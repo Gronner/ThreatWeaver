@@ -24,7 +24,7 @@ The scope of v1 is defined by the
   as Python enums and a rationale per factor value
 - Configurable lints
 - PDF report with embedded Typst and diagraph; default template
-- abi3 wheels for Python ≥ 3.14 built in CI: Linux x86_64/aarch64 (glibc and
+- abi3 wheels for Python ≥ 3.12 built in CI: Linux x86_64/aarch64 (glibc and
   musl), macOS arm64 and Windows x86_64; Windows arm64 and macOS x86_64 if CI
   makes them cheap ([ADR-0025](adr/0025-wheel-platform-matrix.md))
 
@@ -53,7 +53,7 @@ A proposed order of implementation (to be refined):
 | Item | Description | Context |
 |------|-------------|---------|
 | Short threat IDs with lock file | Short, stable aliases (e.g. `TM-0042`) mapped to canonical threat IDs in a lock file committed to version control. Append-only; retired IDs are never reused. | Canonical IDs only for now ([ADR-0007](adr/0007-canonical-human-readable-threat-ids.md)). |
-| Rule versioning and re-review | Rules get a version. Each assessment entry records the rule version it was made against (e.g. `a.threat("...", rule_version=1)`). If the current version differs, the threat is flagged "needs re-review" and a lint reports it. Rules keep a short changelog (e.g. `changes={2: "Now also matches UDP flows"}`) so the lint can say what changed. Threat IDs stay version-free. | Postponed as too cumbersome for v1 ([ADR-0007](adr/0007-canonical-human-readable-threat-ids.md)). Until then, revised rules don't automatically trigger a review of existing assessment entries. |
+| Rule versioning and re-review | Rules get a version. Each assessment entry records the rule version it was made against (e.g. `a.threat("...", rule_version=1)`). If the current version differs, the threat is flagged "needs re-review" and a lint reports it. Rules keep a short changelog (e.g. `changes={2: "Now also matches UDP flows"}`) so the lint can say what changed. Threat IDs stay version-free. | Postponed as too cumbersome for v1. Until then, revised rules don't automatically trigger a review of existing assessment entries. |
 | Assessment skeleton generation | Write Python assessment entries for all unassessed threats to a file (e.g. `analysis.write_assessment_skeleton("todo.py")`), so users don't have to type threat IDs by hand. Would also fill in rule versions once rule versioning exists. | Proposed together with rule versioning. Useful on its own. |
 | Bulk assessment | Apply a rating or treatment to many threats through a selector (e.g. "accept all threats against external entity X"), with individual entries taking precedence. | Postponed in favor of per-threat entries. Also reduces the effort of assessing threats covered by controls ([ADR-0010](adr/0010-controls-do-not-suppress-threats.md)). |
 | Python callable rules | An escape hatch for conditions the expression vocabulary can't express. Slower, and prevents parallel evaluation for these rules. | Left out of v1 ([ADR-0005](adr/0005-declarative-rules-without-python-callables.md)). |
@@ -62,7 +62,7 @@ A proposed order of implementation (to be refined):
 | OTM export | Export to the Open Threat Model format for interoperability with other tools. | Future goal. |
 | Automatic element IDs | Revisit user-provided element IDs, e.g. generated or derived IDs, or assisted renaming that re-keys assessment entries. | User-provided IDs for now ([ADR-0006](adr/0006-user-provided-element-ids-with-component-namespaces.md)). |
 | Additional report formats | Formats other than PDF (e.g. HTML). | PDF only for now ([ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md)). |
-| Free-threaded Python wheels | Separate wheels for free-threaded CPython builds (3.14t), which can't use abi3 wheels. | [ADR-0015](adr/0015-python-3-14-and-abi3-wheels.md). |
+| Free-threaded Python wheels | Separate wheels for free-threaded CPython builds (3.13t and newer), which can't use abi3 wheels. | [ADR-0015](adr/0015-python-3-12-and-abi3-wheels.md). |
 | Licensing review | Reconsider copyleft (e.g. AGPL) or dual licensing to protect against proprietary integration without contribution. Dual licensing would require contributor agreements, ideally introduced before significant outside contributions. | Apache-2.0 for now ([ADR-0016](adr/0016-apache-2-0-license.md)). |
 
 ## Far future

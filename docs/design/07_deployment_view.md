@@ -9,7 +9,7 @@ developer machine or a CI runner. There are no servers or services.
 
 ```text
 ┌───────────── CI (build) ─────────────┐        ┌──────── package index ─────────┐
-│ maturin build matrix (abi3, cp314)   │ wheels │ threatweaver-<ver>-cp314-abi3- │
+│ maturin build matrix (abi3, cp312)   │ wheels │ threatweaver-<ver>-cp312-abi3- │
 │ Linux x86_64, aarch64:               │───────▶│   <platform>.whl               │
 │   manylinux_2_28, musllinux_1_2      │        │ threatweaver-<ver>.tar.gz      │
 │ macOS arm64 (x86_64 optional)        │        └────────────────────────────────┘
@@ -19,7 +19,7 @@ developer machine or a CI runner. There are no servers or services.
                                                                  │ pip / uv install
                                                                  ▼
                                         ┌──────── developer machine or CI runner ────────┐
-                                        │ Python ≥ 3.14 interpreter                      │
+                                        │ Python ≥ 3.12 interpreter                      │
                                         │  ├─ threatweaver (Python front end)            │
                                         │  └─ threatweaver._core (native, incl. Typst,   │
                                         │     diagraph WASM, fonts, default template)    │
@@ -42,13 +42,13 @@ developer machine or a CI runner. There are no servers or services.
 |----------|--------------|-----------|----------|
 | Linux (glibc 2.28+, e.g. RHEL 8+, Debian 10+, Ubuntu 20.04+) | x86_64, aarch64 | `manylinux_2_28` | Must |
 | Linux (musl, e.g. Alpine) | x86_64, aarch64 | `musllinux_1_2` | Must |
-| macOS | arm64 | `macosx_11_0_arm64` (minimum version to be confirmed) | Must |
+| macOS | arm64 | `macosx_11_0_arm64` or newer (minimum: the oldest macOS release that still receives security updates from Apple when the version is released) | Must |
 | Windows | x86_64 | `win_amd64` | Must |
 | Windows | arm64 | `win_arm64` | Should |
 | macOS | x86_64 | `macosx_*_x86_64` | Could |
 | Any other | — | source distribution (needs a Rust toolchain) | Should |
 
-All wheels are abi3 wheels (`cp314-abi3`), so the matrix varies by platform
+All wheels are abi3 wheels (`cp312-abi3`), so the matrix varies by platform
 only. Free-threaded CPython builds would need separate wheels (see the
 [roadmap](../roadmap.md)).
 

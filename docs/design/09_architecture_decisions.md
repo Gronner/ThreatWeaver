@@ -23,7 +23,7 @@ themselves are authoritative.
 | [0012](../adr/0012-pluggable-rating-schemes-with-factor-based-residual-risk.md) | Pluggable rating schemes with factor-based residual risk | Accepted |
 | [0013](../adr/0013-profiles-on-a-standard-agnostic-core.md) | Profiles on a standard-agnostic core | Accepted |
 | [0014](../adr/0014-pdf-reports-with-embedded-typst.md) | PDF reports with embedded Typst | Accepted |
-| [0015](../adr/0015-python-3-14-and-abi3-wheels.md) | Python 3.14 and abi3 wheels | Accepted |
+| [0015](../adr/0015-python-3-12-and-abi3-wheels.md) | Python 3.12 and abi3 wheels | Accepted |
 | [0016](../adr/0016-apache-2-0-license.md) | Apache 2.0 license | Accepted |
 | [0017](../adr/0017-assets-as-separate-model-elements.md) | Assets as separate model elements | Accepted |
 | [0018](../adr/0018-nested-trust-boundaries.md) | Nested trust boundaries | Accepted |

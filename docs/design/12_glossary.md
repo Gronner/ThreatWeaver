@@ -33,7 +33,7 @@
 | Rating | The factor values a user assigns to a threat (and, for residual risk, the changed factor values), with a rationale for each. The rating scheme computes the risk level from them. |
 | Rating scheme | A data-defined method that turns the factors of a rating into a risk level. Every scheme produces a risk level. Most schemes use likelihood and impact as factors, and some also produce a numerical risk value. |
 | Residual risk | The risk remaining after a treatment, computed from the original factors modified by the treatment. |
-| Risk level | The ordered result every rating scheme produces, e.g. low, medium, high, critical. Reports, status overviews and lints rely on it. |
+| Risk level | The ordered result every rating scheme produces, e.g. none, low, medium, high, critical. Reports, status overviews and lints rely on it. |
 | Risk value | An optional numerical result of a rating scheme, e.g. a CVSS score or a risk value from 1 to 5 in ISO/SAE 21434. |
 | Rule | A declarative condition on DFD element types and properties that produces a threat for each matching DFD element. |
 | Scale | A Python enum of ordered factor values, each with a numeric weight. |

@@ -7,7 +7,7 @@
 | Constraint | Background |
 |------------|------------|
 | Users write models, rules and assessments in Python. | Users need only one language ([ADR-0002](../adr/0002-python-modeling-front-end-with-rust-core.md)). |
-| Python 3.14 is the minimum supported version. | Older versions are, or soon will be, end of life ([ADR-0015](../adr/0015-python-3-14-and-abi3-wheels.md)). |
+| Python 3.12 is the minimum supported version. | Users in conservative industries can adopt it, and it is supported by the Python core team until October 2028 ([ADR-0015](../adr/0015-python-3-12-and-abi3-wheels.md)). |
 | The core (validation, rule evaluation, rating, checks, reporting) is implemented in Rust and bound to Python with PyO3. | Performance, strong typing and the main developers' experience ([ADR-0002](../adr/0002-python-modeling-front-end-with-rust-core.md)). |
 | ThreatWeaver is distributed as prebuilt wheels built with maturin in CI, for Linux, macOS and Windows on x86_64 and aarch64 (see the [platform matrix](07_deployment_view.md#platform-matrix)). | Users must not need a Rust toolchain ([ADR-0025](../adr/0025-wheel-platform-matrix.md)). |
 | Reports are PDFs produced by an embedded Typst compiler. Graphs are laid out with Graphviz, compiled to WebAssembly (diagraph Typst package). | No system dependencies and no network access at report time ([ADR-0014](../adr/0014-pdf-reports-with-embedded-typst.md)). |

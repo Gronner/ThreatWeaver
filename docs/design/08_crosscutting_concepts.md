@@ -13,7 +13,7 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
         │     ├── Process
         │     ├── DataStore ── (user specializations, e.g. KeyStore)
         │     └── Flow (source → destination, data: [DataAsset], pair: Flow?)
-        ├── Boundary (nested; contains elements and boundaries)
+        ├── Boundary (nested; lists its child elements and boundaries)
         ├── Component (namespaced, reusable group of elements and flows)
         ├── Asset ── DataAsset
         ├── Control
@@ -30,10 +30,12 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
   chain.
 - **Flows** are one-way. A flow may reference its counterpart as a
   request/response pair. Each flow keeps its own ID and its own threats; the pair
-  link only affects how the report presents them
+  link is used to present them together in the report, and rules can navigate
+  from a flow to its counterpart
   ([ADR-0019](../adr/0019-one-way-flows-with-request-response-pairing.md)).
-- **Boundaries** are nested containers. Every DFD element belongs to at most one
-  innermost boundary. The core derives which boundaries a flow crosses from the
+- **Boundaries** are nested containers that list their children (DFD elements
+  and other boundaries). Every DFD element belongs to at most one innermost
+  boundary. Component instances don't imply boundaries. The core derives which boundaries a flow crosses from the
   boundary tree ([ADR-0018](../adr/0018-nested-trust-boundaries.md)).
 - **Assets** are the things worth protecting. `DataAsset`s can be carried by
   flows and stored in data stores. Other assets (user safety, firmware IP,
@@ -51,9 +53,10 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
 ### Building a model
 
 Elements are plain values. A `Model` is built from the flows and elements
-passed to it. Everything reachable from those (flow endpoints, boundaries,
-assets, controls) is collected automatically. Elements that no flow reaches,
-assumptions and manual threats are passed explicitly. There is no global
+passed to it. Everything reachable from those (flow endpoints, assets,
+controls) is collected automatically. Boundaries, elements that no flow reaches,
+assumptions and manual threats are passed explicitly. A boundary brings its
+children along. There is no global
 registry ([ADR-0003](../adr/0003-explicit-model-without-global-registry.md)).
 
 ```python
@@ -62,6 +65,7 @@ model = Model(
     profile=generic.profile,
     flows=[login, store_order],
     elements=[audit_log],          # not reached by any flow
+    boundaries=[internet, cloud],  # list their children
     assumptions=[asm_vpn_only],
     threats=[supply_chain],        # manual threats
 )
@@ -74,16 +78,17 @@ ordinary Python function. Ports expose selected inner elements so outer flows
 can connect to them.
 
 ```python
-def ota_backend(id: str, boundary: Boundary) -> Component:
+def ota_backend(id: str) -> Component:
     api = Process("api", "OTA API")
     keys = KeyStore("keys", "Signing keys",
                     props=KeyStoreProps(hsm_backed=True, key_types=[KeyType.ECDSA_P256]))
-    return Component(id, "OTA backend", boundary=boundary,
+    return Component(id, "OTA backend",
                      flows=[Flow("f-sign", "Sign image", api, keys)],
                      ports={"api": api})
 
-eu = ota_backend("ota-eu", cloud)
-us = ota_backend("ota-us", cloud)
+eu = ota_backend("ota-eu")
+us = ota_backend("ota-us")
+cloud = Boundary("cloud", "Cloud", children=[eu, us])  # puts their elements into the boundary
 Flow("f-fetch-eu", "Fetch update", vehicle, eu.port("api"))
 ```
 
@@ -127,6 +132,11 @@ class KeyStore(DataStore[KeyStoreProps]):
 - The core validates all values. A missing required property is reported by
   the lint `missing-required-property` (default level `deny`), so incomplete
   models can still be analyzed while being drafted.
+- A property without a value and without a default is *unset*. Rule
+  comparisons with an unset property are false, so rules that need the value
+  don't match, and rules that don't use it are unaffected. Conditions can test
+  explicitly whether a property is set
+  ([ADR-0005](../adr/0005-declarative-rules-without-python-callables.md)).
 
 ## 8.3 Identifiers
 
@@ -158,7 +168,8 @@ A rule consists of:
 - a stable **ID**;
 - a **target** element type (matches the whole subtree of the type chain);
 - a **condition**, a declarative expression over the target's type, properties,
-  boundary crossings, carried data assets and affected assets;
+  boundary crossings, carried data assets, affected assets and the counterpart of
+  a paired flow;
 - a **category** (e.g. STRIDE category or a profile-defined taxonomy);
 - a **title** and **description** template (minijinja syntax, rendered in Rust)
   with access to the target, its endpoints (for flows), its assets and its
@@ -192,8 +203,9 @@ Evaluation:
   uses, i.e. the specialized subtype rather than a parent type
   ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md)).
   If a condition refers to a property that isn't part of the target type's
-  schema, lowering fails with a validation error. Because of this, every
-  matched element is guaranteed to have every property the condition uses.
+  schema, lowering fails with a validation error. Because of this, the schema of
+  every matched element declares every property the condition uses. Its value
+  may still be unset.
 - The default rule set (STRIDE per element) lives in the `generic` profile and
   is written with the same Python syntax as user rules.
 - Rules over multi-hop paths are postponed indefinitely (see the
@@ -265,7 +277,8 @@ a.threat("STRIDE.S.external-entity@sensor") \
 ## 8.6 Rating Schemes
 
 Every rating scheme turns a set of **factors** into a **risk level** on an
-ordered scale (e.g. low, medium, high, critical). The risk level is the only
+ordered scale (e.g. none, low, medium, high, critical). The lowest level is
+always `none`. The risk level is the only
 result all schemes share. Reports, status overviews and lints rely on it alone.
 Beyond that, a scheme provides what its standard or method defines: typically a
 **likelihood** and an **impact** factor (possibly named differently), and
@@ -281,21 +294,24 @@ itself
   impact (ISO/SAE 21434). Users define custom schemes in Python with the same
   vocabulary.
 - Formula-based schemes that can't be expressed this way (e.g. CVSS) are
-  implemented in Rust as built-ins. Their scales are still defined in Python.
+  implemented in Rust as built-ins. Their scales are defined once in the core.
+  The matching Python enums are generated from these definitions.
 - Built-in schemes in v1: *simple* (level assigned directly), configurable
   *likelihood × impact matrix*, and *CVSS* v3.1 and v4.0. ISO/SAE 21434 and
   IEC 62443 follow as profiles (see the [roadmap](../roadmap.md)).
 - **Residual risk** is expressed as changes to individual factors. The core
   recomputes the residual result with the same scheme. Results can't be
   overridden directly.
-- A model uses exactly **one** scheme, chosen explicitly or through its profile.
+- A model uses exactly **one** scheme. Its profile prescribes the scheme, and
+  the user can replace it by choosing another one explicitly.
 - Ratings in reports always show the input factors, with their rationales, next
   to the results.
 
 ### Scales, rating classes and rationale
 
 Factor scales are real Python enums (subclasses of `enum.Enum`) defined in the
-Python front end, for built-in and custom schemes alike. Each member carries its
+Python front end, for built-in and custom schemes alike. Enums of built-in
+schemes are generated from the core's definitions. Each member carries its
 numeric weight. The core receives only data: scale ID, member name and weight
 ([ADR-0024](../adr/0024-rating-scales-as-python-enums-with-rationale.md)).
 
@@ -373,7 +389,8 @@ a level: `allow`, `warn` or `deny`
 
 - Lint levels are configured in Python (on the model or per analysis call).
   Profiles provide defaults.
-- `deny` findings make `analyze` raise by default, which fails CI runs.
+- `deny` findings make `analyze` raise by default, which fails CI runs. The
+  exception carries all findings.
 - Findings carry the lint ID, level, message and affected element or threat IDs.
 
 ## 8.9 Reporting
@@ -381,7 +398,7 @@ a level: `allow`, `warn` or `deny`
 Reports are PDFs compiled by an embedded Typst compiler
 ([ADR-0014](../adr/0014-pdf-reports-with-embedded-typst.md)).
 
-- The core builds a **report data model** from the analysis result (model,
+- The core builds a **report data model** from the analysis result it holds (model,
   threats, assessment, status statistics, lint findings). It's passed to Typst
   as a virtual JSON file. The same data model is used for JSON export.
 - The core generates the **DOT** text for the diagrams (boundaries as nested
@@ -402,7 +419,9 @@ Reports are PDFs compiled by an embedded Typst compiler
 ## 8.10 Python/Rust Boundary
 
 - The Python front end holds no analysis logic. It builds the IR and calls the
-  core **once** per analysis.
+  core **once** per analysis. The core keeps the result and returns an opaque
+  handle (`Analysis`). Reports and other follow-up calls pass only this handle
+  and don't send the model again. Python reads results through read-only views.
 - Python object references are resolved to IDs during lowering. The IR is
   versioned so the two sides can be checked for compatibility.
 - The core releases the Python interpreter lock during analysis and report

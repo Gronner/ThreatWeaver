@@ -46,7 +46,8 @@ Notes:
   and are raised as Python exceptions that list all problems found, not just the
   first.
 - Lint findings don't stop the analysis. Lints configured as `deny` make
-  `analyze` raise by default, so a CI run fails (SR-CHK-04).
+  `analyze` raise by default, so a CI run fails (SR-CHK-04). The exception
+  carries all findings.
 
 ## 6.2 A threat is eliminated by a model change
 

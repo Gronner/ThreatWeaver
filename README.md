@@ -69,7 +69,7 @@ implemented in Rust.
 
 ThreatWeaver will be a mixed Python/Rust project built with
 [maturin](https://www.maturin.rs). Users install prebuilt wheels and need no Rust
-toolchain. Contributors to the core need a stable Rust toolchain and Python 3.14
+toolchain. Contributors to the core need a stable Rust toolchain and Python 3.12
 or newer.
 
 ## License

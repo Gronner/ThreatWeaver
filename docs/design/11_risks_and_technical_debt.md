@@ -11,7 +11,7 @@
 | R3 | Typing the expression syntax (descriptor overloads, generic element and property types) may hit type checker limitations. | Weaker IDE support, the main quality goal. | Prototype the typing approach early against pyright and mypy. |
 | R4 | Bundling Typst, fonts and Graphviz (WebAssembly) makes the wheels large. | Slower installation. | Measure, subset fonts, and only bundle what's needed. |
 | R5 | Bundled third-party licenses (e.g. Graphviz under the EPL) must be honored. | Legal compliance. | Maintain third-party notices. Check every bundled component. |
-| R6 | Free-threaded Python builds (3.14t) can't use abi3 wheels. | No parallel engine benefit for free-threaded users. | Build separate wheels later if needed (see the [roadmap](../roadmap.md)). |
+| R6 | Free-threaded Python builds (3.13t and newer) can't use abi3 wheels. | No parallel engine benefit for free-threaded users. | Build separate wheels later if needed (see the [roadmap](../roadmap.md)). |
 | R7 | Restricting rules to declarative expressions may turn out too limiting for real-world rules. | Users can't express needed rules. | Extend the expression vocabulary based on real models. A Python callable escape hatch is on the roadmap. |
 | R8 | User-provided IDs put naming discipline on the user. Renames orphan assessment entries. | Extra effort, risk of lost assessments. | Orphan lint. Possibly assisted renaming or automatic IDs later (see the [roadmap](../roadmap.md)). |
 

@@ -49,7 +49,7 @@ Out of scope:
 <!-- arc42: Technical interfaces (channels and transmission media) linking the system to its environment. -->
 
 ```text
-┌──────────────────────────── Python 3.14+ interpreter ─────────────────────────────┐
+┌──────────────────────────── Python 3.12+ interpreter ─────────────────────────────┐
 │                                                                                   │
 │  user code (model.py)  ──imports──▶  threatweaver (pure Python front end)         │
 │                                              │ lowers model once (PyO3 call)      │
