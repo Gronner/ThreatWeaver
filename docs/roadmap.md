@@ -1,0 +1,72 @@
+# Roadmap
+
+This roadmap records where ThreatWeaver is headed, and in particular the
+features and decisions we have deliberately **postponed**, so they aren't
+forgotten. Items move into the
+[stakeholder requirements](requirements/stakeholder-requirements.md) and, where
+needed, into [architecture decision records](adr/README.md) once they're
+scheduled.
+
+## v1: initial release
+
+The scope of v1 is defined by the
+[stakeholder requirements](requirements/stakeholder-requirements.md) and the
+[architecture documentation](design/README.md). In short:
+
+- Python front end: elements, typed property schemas, components, assets,
+  controls, assumptions, manual threats
+- Declarative rules evaluated in the Rust core; `generic` profile with STRIDE
+  rules
+- Canonical threat IDs, assessment layer, treatments, verification, derived
+  status
+- Rating schemes: simple, likelihood × impact matrix and CVSS v3.1/4.0 (not the
+  default, since CVSS scores vulnerabilities rather than threats), with scales
+  as Python enums and a rationale per factor value
+- Configurable lints
+- PDF report with embedded Typst and diagraph; default template
+- abi3 wheels for Python ≥ 3.14 built in CI: Linux x86_64/aarch64 (glibc and
+  musl), macOS arm64 and Windows x86_64; Windows arm64 and macOS x86_64 if CI
+  makes them cheap ([ADR-0025](adr/0025-wheel-platform-matrix.md))
+
+A proposed order of implementation (to be refined):
+
+1. **Early spikes** for the riskiest assumptions: typing of property descriptors
+   and expressions (pyright/mypy); embedded Typst with vendored diagraph,
+   including layout performance for large graphs; PyO3/maturin abi3 build.
+2. Front end data model, lowering to the IR, validation.
+3. Rule expressions and engine, threat IDs, `generic` profile.
+4. Assessment merge, status, ratings (including CVSS) and residual risk.
+5. Lints.
+6. Report data model, DOT generation, default Typst template.
+7. CI wheel builds and release process.
+
+## Planned after v1
+
+| Item | Description | Notes |
+|------|-------------|-------|
+| ISO/SAE 21434 profile | Element types, asset extensions with damage scenarios, impact (S/F/O/P) and attack feasibility rating, report template | SR-RAT-05. Not scheduled yet. |
+| IEC 62443 profile | Zones/conduits vocabulary, security levels (SL-T, SL-C), owner-defined risk matrix | SR-RAT-06. Not scheduled yet. |
+| Structured result export | JSON export of the analysis result | SR-RPT-07. Uses the report data model. |
+
+## Postponed features
+
+| Item | Description | Context |
+|------|-------------|---------|
+| Short threat IDs with lock file | Short, stable aliases (e.g. `TM-0042`) mapped to canonical threat IDs in a lock file committed to version control. Append-only; retired IDs are never reused. | Canonical IDs only for now ([ADR-0007](adr/0007-canonical-human-readable-threat-ids.md)). |
+| Rule versioning and re-review | Rules get a version. Each assessment entry records the rule version it was made against (e.g. `a.threat("...", rule_version=1)`). If the current version differs, the threat is flagged "needs re-review" and a lint reports it. Rules keep a short changelog (e.g. `changes={2: "Now also matches UDP flows"}`) so the lint can say what changed. Threat IDs stay version-free. | Postponed as too cumbersome for v1 ([ADR-0007](adr/0007-canonical-human-readable-threat-ids.md)). Until then, revised rules don't automatically trigger a review of existing assessment entries. |
+| Assessment skeleton generation | Write Python assessment entries for all unassessed threats to a file (e.g. `analysis.write_assessment_skeleton("todo.py")`), so users don't have to type threat IDs by hand. Would also fill in rule versions once rule versioning exists. | Proposed together with rule versioning. Useful on its own. |
+| Bulk assessment | Apply a rating or treatment to many threats through a selector (e.g. "accept all threats against external entity X"), with individual entries taking precedence. | Postponed in favor of per-threat entries. Also reduces the effort of assessing threats covered by controls ([ADR-0010](adr/0010-controls-do-not-suppress-threats.md)). |
+| Python callable rules | An escape hatch for conditions the expression vocabulary can't express. Slower, and prevents parallel evaluation for these rules. | Left out of v1 ([ADR-0005](adr/0005-declarative-rules-without-python-callables.md)). |
+| CLI wrapper | A command-line interface (e.g. `threatweaver check/report model.py`) on top of the Python API. | Python API only in v1 ([ADR-0020](adr/0020-python-api-as-sole-entry-point-for-v1.md)). |
+| Threat library import | Import threats or threat catalogs from external libraries (e.g. CAPEC, MITRE ATT&CK) as rules or manual threats. | Out of scope for now. Rules and manual threats are written in Python. |
+| OTM export | Export to the Open Threat Model format for interoperability with other tools. | Future goal. |
+| Automatic element IDs | Revisit user-provided element IDs, e.g. generated or derived IDs, or assisted renaming that re-keys assessment entries. | User-provided IDs for now ([ADR-0006](adr/0006-user-provided-element-ids-with-component-namespaces.md)). |
+| Additional report formats | Formats other than PDF (e.g. HTML). | PDF only for now ([ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md)). |
+| Free-threaded Python wheels | Separate wheels for free-threaded CPython builds (3.14t), which can't use abi3 wheels. | [ADR-0015](adr/0015-python-3-14-and-abi3-wheels.md). |
+| Licensing review | Reconsider copyleft (e.g. AGPL) or dual licensing to protect against proprietary integration without contribution. Dual licensing would require contributor agreements, ideally introduced before significant outside contributions. | Apache-2.0 for now ([ADR-0016](adr/0016-apache-2-0-license.md)). |
+
+## Far future
+
+| Item | Description | Context |
+|------|-------------|---------|
+| Multi-hop path rules | Rules over paths through the graph (e.g. "untrusted data reaches a data store without passing a validating process"). | Hard to express generically and specific to individual systems. Until then, such cases are expected to be found in manual review and recorded as manual threats. |
