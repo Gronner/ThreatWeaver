@@ -1,0 +1,30 @@
+# 11. Risks and Technical Debt
+
+<!-- arc42: Known technical risks and technical debt, ordered by priority. -->
+
+## 11.1 Risks
+
+| # | Risk | Impact | Mitigation |
+|---|------|--------|------------|
+| R1 | Typst's Rust library API is not stable, and diagraph releases target specific Typst versions. | Upgrades can break report generation. | Pin Typst and diagraph together. Vendor diagraph. Test PDF generation in CI. |
+| R2 | Typst runs plugins in a WebAssembly interpreter (wasmi). Graphviz layout of large graphs may be slow. | Slow report generation for large models. | Run a spike with a few hundred elements early. Fallbacks: split diagrams per boundary or component, or precompute layouts. |
+| R3 | Typing the expression syntax (descriptor overloads, generic element and property types) may hit type checker limitations. | Weaker IDE support, the main quality goal. | Prototype the typing approach early against pyright and mypy. |
+| R4 | Bundling Typst, fonts and Graphviz (WebAssembly) makes the wheels large. | Slower installation. | Measure, subset fonts, and only bundle what's needed. |
+| R5 | Bundled third-party licenses (e.g. Graphviz under the EPL) must be honored. | Legal compliance. | Maintain third-party notices. Check every bundled component. |
+| R6 | Free-threaded Python builds (3.14t) can't use abi3 wheels. | No parallel engine benefit for free-threaded users. | Build separate wheels later if needed (see the [roadmap](../roadmap.md)). |
+| R7 | Restricting rules to declarative expressions may turn out too limiting for real-world rules. | Users can't express needed rules. | Extend the expression vocabulary based on real models. A Python callable escape hatch is on the roadmap. |
+| R8 | User-provided IDs put naming discipline on the user. Renames orphan assessment entries. | Extra effort, risk of lost assessments. | Orphan lint. Possibly assisted renaming or automatic IDs later (see the [roadmap](../roadmap.md)). |
+
+## 11.2 Technical Debt
+
+> *None yet.* Nothing is implemented so far.
+
+## 11.3 Open Questions
+
+| # | Question | Resolution |
+|---|----------|------------|
+| Q1 | How should users record the rule version in assessment entries with the least friction (e.g. explicit argument, or a helper that fills in the current version)? | Postponed together with rule versioning (see the [roadmap](../roadmap.md)). |
+| Q2 | Should treatments have a *verified* state backed by evidence references (tests, audits)? | Yes ([ADR-0022](../adr/0022-verification-of-treatments.md)). |
+| Q3 | How should a rule target property schemas that only subtypes of its target type have? | Rules target the subtype directly. Unknown properties are a validation error ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md)). |
+| Q4 | How can rating factors defined as data be exposed to Python as typed values (e.g. generated enums) for type-checked assessments? | Scales are Python enums defined in the front end. Each scheme has a typed rating class, and factor values carry rationales ([ADR-0024](../adr/0024-rating-scales-as-python-enums-with-rationale.md)). |
+| Q5 | Which platforms are in the wheel build matrix, and where are releases published? | Platform matrix defined ([ADR-0025](../adr/0025-wheel-platform-matrix.md)). The CI system and the publishing target are still open. |

@@ -1,0 +1,72 @@
+# 5. Building Block View
+
+<!-- arc42: The static decomposition of the system into building blocks and their relationships. -->
+
+## 5.1 Whitebox Overall System
+
+```text
+┌──────────────────────── threatweaver (wheel) ────────────────────────┐
+│                                                                      │
+│  ┌──────────────────────────────┐        ┌─────────────────────────┐ │
+│  │ Python front end             │ lowers │ Native core             │ │
+│  │ (package threatweaver)       │──IR───▶│ (threatweaver._core)    │ │
+│  │                              │◀───────│                         │ │
+│  └──────────────────────────────┘ result └─────────────────────────┘ │
+│                                                                      │
+│  ┌──────────────────────────────┐                                    │
+│  │ Bundled resources            │  default template, fonts,          │
+│  │                              │  diagraph package (Graphviz WASM)  │
+│  └──────────────────────────────┘                                    │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+| Building block | Responsibility |
+|----------------|----------------|
+| Python front end | The public, fully typed API: model elements, property schemas, rule expressions, assessment, rating scheme definitions, profiles, report options. Holds no logic beyond construction and lowering. |
+| Native core | Validation, rule evaluation, threat identification, assessment merging and status, rating computation, lints, report generation. |
+| Bundled resources | The default Typst report template, fonts, and the vendored diagraph Typst package. Compiled into the native module or shipped as package data. |
+
+Important interfaces:
+
+- **Python API**: the public interface (see [chapter 3](03_context_and_scope.md)).
+- **Lowering interface**: an internal, versioned intermediate representation
+  (IR) of model, rules, rating scheme and assessment. It's the only data that
+  crosses from Python to Rust. Results cross back as read-only objects (lints,
+  threats, status), and the report is written to a file.
+
+## 5.2 Level 2
+
+### 5.2.1 Python front end
+
+| Module (planned) | Responsibility |
+|------------------|----------------|
+| `threatweaver.model` | `Model`, the element base classes (`ExternalEntity`, `Process`, `DataStore`, `Flow`, `Boundary`), `Asset`, `DataAsset`, `Control`, `Assumption`, `Component`. |
+| `threatweaver.props` | The property schema base class, typed field descriptors, built-in property schemas and enums. |
+| `threatweaver.rules` | `Rule`, the expression builders (comparison, boolean logic, collection predicates, type tests), manual `Threat` definitions. |
+| `threatweaver.assessment` | `Assessment`, triage, ratings, treatments (`Accept`, `Mitigate`, `Eliminate`, `Transfer`), residual factor modifications, verifications, references. |
+| `threatweaver.rating` | Rating scheme definitions as data: factor scales (Python enums), typed rating classes, combination steps, matrices, thresholds. Built-in schemes. |
+| `threatweaver.lints` | Lint IDs and level configuration. |
+| `threatweaver.profiles` | The `Profile` type and the built-in `generic` profile. Standard profiles come later. |
+| `threatweaver.report` | Report options: template selection, fonts, output path. |
+| `threatweaver._lower` | Internal. Converts the Python objects into the IR and calls the native core. |
+
+### 5.2.2 Native core
+
+| Crate module (planned) | Responsibility |
+|------------------------|----------------|
+| `bindings` | PyO3 entry points. Converts the lowered IR into Rust types and exposes results to Python. Releases the Python interpreter lock during analysis. |
+| `ir` | The intermediate representation: elements with type chains, typed property values, flows, boundaries, assets, controls, assumptions, rules, rating scheme, assessment. |
+| `schema` | Property schemas and validation (types, enums, required fields, defaults). |
+| `validate` | Structural model validation: unique IDs, references, boundary nesting, flow endpoints. |
+| `engine` | Rule expression evaluation over elements (parallel), threat instantiation, description templating. |
+| `ids` | Canonical ID construction and parsing (`<threat-id>@<element-id>`, component namespaces). |
+| `assessment` | Merges the assessment with the threats: status derivation, orphan detection, assumption propagation. |
+| `rating` | Generic engine for data-defined schemes. Built-in formula schemes (e.g. CVSS). Residual computation. |
+| `lint` | The lint registry, level configuration and findings. |
+| `report` | Builds the report data model, generates DOT, and provides the Typst world (virtual files, bundled fonts and packages). Compiles the PDF. |
+| `export` | Serializes structured results (JSON). |
+
+## 5.3 Level 3
+
+> *Not yet documented.* Will be refined once the implementation of the building
+> blocks above starts.

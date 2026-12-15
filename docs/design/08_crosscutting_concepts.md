@@ -1,0 +1,421 @@
+# 8. Cross-cutting Concepts
+
+<!-- arc42: Overall regulations and solution ideas that are relevant in multiple parts of the system. -->
+
+> The code snippets in this chapter sketch the intended API. They show concepts,
+> not final signatures.
+
+## 8.1 Domain Model
+
+```text
+Model ──┬── Element (a DFD element; has id, name, description, props, controls, assets)
+        │     ├── ExternalEntity
+        │     ├── Process
+        │     ├── DataStore ── (user specializations, e.g. KeyStore)
+        │     └── Flow (source → destination, data: [DataAsset], pair: Flow?)
+        ├── Boundary (nested; contains elements and boundaries)
+        ├── Component (namespaced, reusable group of elements and flows)
+        ├── Asset ── DataAsset
+        ├── Control
+        ├── Assumption
+        └── Threat (manual threats)
+```
+
+- **Model elements** are all items of the threat model that have an element ID:
+  DFD elements, boundaries, assets, controls and assumptions. Only some of them
+  appear in the data flow diagram.
+- **DFD elements** are the visual nodes and edges of the data flow diagram
+  (the `Element` base class). Every DFD element type carries a *type chain*
+  (e.g. `Element → DataStore → KeyStore`), and rules match on any type in that
+  chain.
+- **Flows** are one-way. A flow may reference its counterpart as a
+  request/response pair. Each flow keeps its own ID and its own threats; the pair
+  link only affects how the report presents them
+  ([ADR-0019](../adr/0019-one-way-flows-with-request-response-pairing.md)).
+- **Boundaries** are nested containers. Every DFD element belongs to at most one
+  innermost boundary. The core derives which boundaries a flow crosses from the
+  boundary tree ([ADR-0018](../adr/0018-nested-trust-boundaries.md)).
+- **Assets** are the things worth protecting. `DataAsset`s can be carried by
+  flows and stored in data stores. Other assets (user safety, firmware IP,
+  reputation) don't appear in the diagram, but elements can reference them as
+  affected assets ([ADR-0017](../adr/0017-assets-as-separate-model-elements.md)).
+- **Controls** are security measures that already exist and are attached to
+  elements. They never suppress threats
+  ([ADR-0010](../adr/0010-controls-do-not-suppress-threats.md)).
+- **Assumptions** are premises the model relies on. They have a status
+  (*unvalidated*, *validated*, *invalid*), related elements and optional
+  evidence references.
+- **Manual threats** are threats the user identifies by hand. They have a
+  user-provided ID and a target element.
+
+### Building a model
+
+Elements are plain values. A `Model` is built from the flows and elements
+passed to it. Everything reachable from those (flow endpoints, boundaries,
+assets, controls) is collected automatically. Elements that no flow reaches,
+assumptions and manual threats are passed explicitly. There is no global
+registry ([ADR-0003](../adr/0003-explicit-model-without-global-registry.md)).
+
+```python
+model = Model(
+    "shop", "Web shop",
+    profile=generic.profile,
+    flows=[login, store_order],
+    elements=[audit_log],          # not reached by any flow
+    assumptions=[asm_vpn_only],
+    threats=[supply_chain],        # manual threats
+)
+```
+
+### Components
+
+A component is a namespaced group of elements and flows, usually returned by an
+ordinary Python function. Ports expose selected inner elements so outer flows
+can connect to them.
+
+```python
+def ota_backend(id: str, boundary: Boundary) -> Component:
+    api = Process("api", "OTA API")
+    keys = KeyStore("keys", "Signing keys",
+                    props=KeyStoreProps(hsm_backed=True, key_types=[KeyType.ECDSA_P256]))
+    return Component(id, "OTA backend", boundary=boundary,
+                     flows=[Flow("f-sign", "Sign image", api, keys)],
+                     ports={"api": api})
+
+eu = ota_backend("ota-eu", cloud)
+us = ota_backend("ota-us", cloud)
+Flow("f-fetch-eu", "Fetch update", vehicle, eu.port("api"))
+```
+
+Element IDs inside a component are prefixed with the component instance ID
+(`ota-eu/api`, `ota-us/api`). Components can be nested.
+
+## 8.2 Typed Property System
+
+Property schemas are Python classes. Their fields are typed descriptors that
+behave differently depending on how they're accessed
+([ADR-0004](../adr/0004-typed-extensible-property-schemas.md)):
+
+- on an **instance**, a field is the plain value (`props.encrypted -> bool`);
+- on the **class**, a field is a typed rule expression
+  (`FlowProps.encrypted -> Expr[bool]`).
+
+Typing overloads on the descriptor's `__get__` make both cases visible to static
+type checkers.
+
+```python
+class KeyStoreProps(DataStoreProps):
+    hsm_backed: bool = prop(default=False)
+    key_types: list[KeyType] = prop(required=True)
+
+class KeyStore(DataStore[KeyStoreProps]):
+    """A data store holding cryptographic keys."""
+```
+
+- Built-in element types come with built-in schemas (e.g. `FlowProps` with
+  `protocol`, `encrypted`, `authenticated`).
+- Users extend schemas by subclassing them, including multiple inheritance to
+  combine schemas. An extended schema is always bound to a specialized element
+  type that declares it (e.g. `class MyFlow(Flow[MyFlowProps])`). A built-in
+  element type can't carry an extended schema, because no rule could target
+  its additional properties (see 8.4).
+- Supported value types: `bool`, `int`, `float`, `str`, enums, lists and
+  optionals of these, and references to model elements. More types can be added
+  when needed.
+- At lowering, each schema becomes a Rust schema (fields, types, enum variants,
+  defaults, required flags) with a stable, fully qualified schema ID.
+- The core validates all values. A missing required property is reported by
+  the lint `missing-required-property` (default level `deny`), so incomplete
+  models can still be analyzed while being drafted.
+
+## 8.3 Identifiers
+
+| Kind | Format | Source |
+|------|--------|--------|
+| Element ID (local) | `[a-z0-9][a-z0-9-]*` | User-provided |
+| Element ID (full) | Local IDs of the enclosing component instances and the element, joined by `/`, e.g. `ota-eu/api` | Derived |
+| Rule ID | `[A-Za-z0-9][A-Za-z0-9._-]*`, e.g. `STRIDE.T.flow-tampering` | Rule author |
+| Manual threat ID | Same character set as rule IDs | User-provided |
+| Threat ID | `<rule-or-threat-id>@<full-element-id>`, e.g. `STRIDE.T.flow-tampering@ota-eu/f-sign` | Derived |
+
+- IDs are unique within their kind. Duplicates are a validation error. Reusing
+  the *same* Python object in several places is allowed. Two *different* objects
+  with the same full ID are not.
+- Threat IDs are deterministic. They depend only on the rule (or manual threat)
+  ID and the element ID, so they stay valid when a rule's wording or condition
+  is revised
+  ([ADR-0007](../adr/0007-canonical-human-readable-threat-ids.md)).
+- Short IDs (e.g. `TM-0042`) backed by a lock file are postponed (see the
+  [roadmap](../roadmap.md)).
+- Renaming an element ID changes the IDs of its threats. Their assessment
+  entries then show up as orphaned, and the user re-keys them. Assisted renaming
+  is a possible future extension.
+
+## 8.4 Rules and Threat Generation
+
+A rule consists of:
+
+- a stable **ID**;
+- a **target** element type (matches the whole subtree of the type chain);
+- a **condition**, a declarative expression over the target's type, properties,
+  boundary crossings, carried data assets and affected assets;
+- a **category** (e.g. STRIDE category or a profile-defined taxonomy);
+- a **title** and **description** template (minijinja syntax, rendered in Rust)
+  with access to the target, its endpoints (for flows), its assets and its
+  controls;
+- optionally, the **control kinds** that typically address the threat, used to
+  show relevant existing controls next to the threat;
+- optional **references** (e.g. CAPEC, CWE).
+
+```python
+Rule(
+    id="STRIDE.I.unencrypted-confidential-flow",
+    category=Stride.INFORMATION_DISCLOSURE,
+    target=Flow,
+    when=FlowProps.encrypted.is_(False)
+         & Flow.data.any(DataAsset.confidentiality >= Level.HIGH),
+    title="Confidential data sent unencrypted over {{ target.name }}",
+    description="{{ data | map(attribute='name') | join(', ') }} ...",
+    addressed_by=[ControlKind.ENCRYPTION_IN_TRANSIT],
+)
+```
+
+Evaluation:
+
+- Expressions are lowered to an expression tree and evaluated in Rust. There
+  are no Python callbacks, so evaluation can run in parallel across elements
+  ([ADR-0005](../adr/0005-declarative-rules-without-python-callables.md)).
+- Each rule produces **at most one threat per matching element**. Affected
+  assets are listed in the threat
+  ([ADR-0008](../adr/0008-one-threat-per-rule-and-element.md)).
+- A rule targets the element type that declares the properties its condition
+  uses, i.e. the specialized subtype rather than a parent type
+  ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md)).
+  If a condition refers to a property that isn't part of the target type's
+  schema, lowering fails with a validation error. Because of this, every
+  matched element is guaranteed to have every property the condition uses.
+- The default rule set (STRIDE per element) lives in the `generic` profile and
+  is written with the same Python syntax as user rules.
+- Rules over multi-hop paths are postponed indefinitely (see the
+  [roadmap](../roadmap.md)).
+
+## 8.5 Assessment and Threat Lifecycle
+
+The assessment is a separate object that references threats by ID. Users may
+write it in the same file as the model
+([ADR-0009](../adr/0009-separate-model-and-assessment-layers.md)).
+
+```python
+a = Assessment(model)
+
+a.threat("STRIDE.T.flow-tampering@f-store-order") \
+    .rate(MatrixRating(
+        likelihood=Likelihood.POSSIBLE.because("Requires access to the service VLAN."),
+        impact=Impact.MAJOR.because("Affects the order data of all customers."),
+    )) \
+    .treat(Mitigate(
+        rationale="Service-to-service traffic uses mutual TLS.",
+        controls=[mtls],
+        assumptions=[asm_pki_managed],
+        residual=MatrixRating.residual(
+            likelihood=Likelihood.RARE.because("Requires a valid client certificate."),
+        ),
+        refs=[Ref("SEC-123")],
+    )) \
+    .verify(Verification(evidence=[Ref("TEST-42")], date="2027-02-01", by="QA"))
+
+a.threat("STRIDE.S.external-entity@sensor") \
+    .not_applicable("The sensor is hard-wired and has no identity to spoof.")
+```
+
+- **Triage**: `not_applicable(justification)` and `duplicate_of(threat_id, ...)`
+  close a threat without a rating.
+- **Treatments** ([ADR-0011](../adr/0011-treatment-decisions-and-documented-eliminations.md)):
+
+  | Treatment | Meaning | Residual risk |
+  |-----------|---------|---------------|
+  | `Accept`    | Risk is retained, with justification | Equal to the original rating |
+  | `Mitigate`  | Controls reduce the risk; references controls | Factor modification, required |
+  | `Transfer`  | Risk is shared with or moved to another party (e.g. a supplier or insurance) | Factor modification, optional |
+  | `Eliminate` | The cause is removed, usually by a model change; records the change reference | Optional, defaults to none |
+
+- **Verification** confirms that a treatment has been implemented. It records
+  evidence references (e.g. tests, reviews, audits), and optionally a date and
+  who verified it. `Mitigate`, `Transfer` and `Eliminate` can be verified.
+  `Accept` has nothing to implement and is final once recorded
+  ([ADR-0022](../adr/0022-verification-of-treatments.md)).
+- **Derived status** per threat:
+
+  | Status | Condition |
+  |--------|-----------|
+  | identified | No assessment entry |
+  | triaged | Marked not applicable or duplicate |
+  | rated | Rating present, no treatment |
+  | treated | Treatment present, not verified |
+  | verified | Treatment confirmed as implemented, with evidence |
+  | eliminated | `Eliminate` entry whose threat is no longer generated |
+
+  Independent flags: *relies on invalid assumption*, *existing controls
+  present*, *orphaned* (entry without a threat and not an
+  elimination).
+
+- Bulk assessment via selectors and rule versioning with a "needs re-review"
+  flag are postponed (see the [roadmap](../roadmap.md)).
+
+## 8.6 Rating Schemes
+
+Every rating scheme turns a set of **factors** into a **risk level** on an
+ordered scale (e.g. low, medium, high, critical). The risk level is the only
+result all schemes share. Reports, status overviews and lints rely on it alone.
+Beyond that, a scheme provides what its standard or method defines: typically a
+**likelihood** and an **impact** factor (possibly named differently), and
+sometimes a numerical **risk value**, e.g. a CVSS score or a risk value from 1
+to 5 in ISO/SAE 21434. The simple scheme has a single factor, the risk level
+itself
+([ADR-0012](../adr/0012-pluggable-rating-schemes-with-factor-based-residual-risk.md)).
+
+- Schemes are **data**: factor scales (ordered values with numeric weights),
+  combination steps (`Sum`, `Max`, `Min`, `Lookup` tables, `Matrix`) and
+  `Thresholds` that map numbers to levels. This vocabulary covers simple
+  matrices as well as attack-potential-based feasibility and multi-category
+  impact (ISO/SAE 21434). Users define custom schemes in Python with the same
+  vocabulary.
+- Formula-based schemes that can't be expressed this way (e.g. CVSS) are
+  implemented in Rust as built-ins. Their scales are still defined in Python.
+- Built-in schemes in v1: *simple* (level assigned directly), configurable
+  *likelihood × impact matrix*, and *CVSS* v3.1 and v4.0. ISO/SAE 21434 and
+  IEC 62443 follow as profiles (see the [roadmap](../roadmap.md)).
+- **Residual risk** is expressed as changes to individual factors. The core
+  recomputes the residual result with the same scheme. Results can't be
+  overridden directly.
+- A model uses exactly **one** scheme, chosen explicitly or through its profile.
+- Ratings in reports always show the input factors, with their rationales, next
+  to the results.
+
+### Scales, rating classes and rationale
+
+Factor scales are real Python enums (subclasses of `enum.Enum`) defined in the
+Python front end, for built-in and custom schemes alike. Each member carries its
+numeric weight. The core receives only data: scale ID, member name and weight
+([ADR-0024](../adr/0024-rating-scales-as-python-enums-with-rationale.md)).
+
+```python
+class Likelihood(Scale):
+    RARE = 1
+    UNLIKELY = 2
+    POSSIBLE = 3
+    LIKELY = 4
+
+class Impact(Scale):
+    MINOR = 1
+    MODERATE = 2
+    MAJOR = 3
+    SEVERE = 4
+```
+
+Each scheme provides a typed **rating class** with one field per factor. Its
+`residual(...)` constructor accepts the same fields, all optional. Every factor
+value can carry a rationale via `because(...)`:
+
+```python
+a.threat("STRIDE.T.flow-tampering@f-store-order").rate(MatrixRating(
+    likelihood=Likelihood.POSSIBLE.because("Requires access to the service VLAN."),
+    impact=Impact.MAJOR.because("Affects the order data of all customers."),
+))
+
+residual = MatrixRating.residual(
+    likelihood=Likelihood.RARE.because("Tampering requires a valid client certificate."),
+)
+```
+
+- Type checkers reject factor values from the wrong scale or a rating class of
+  another scheme. At runtime, lowering also rejects a rating class that doesn't
+  belong to the model's scheme.
+- A factor value without a rationale is allowed. The lint
+  `factor-without-rationale` reports it.
+- PyO3's native enums are not `enum.Enum` subclasses and can't be defined at
+  runtime, which custom schemes need. Defining the scales in Python avoids both
+  problems and keeps them visible to type checkers without stubs.
+
+## 8.7 Profiles
+
+A profile bundles element types, property schemas, asset types, rules, a rating
+scheme, lint defaults and report templates
+([ADR-0013](../adr/0013-profiles-on-a-standard-agnostic-core.md)).
+
+- The core is standard-agnostic. The built-in `generic` profile provides STRIDE
+  rules and the simple rating scheme.
+- Standard profiles (e.g. ISO/SAE 21434 with damage scenarios, IEC 62443) are
+  Python packages that use the same extension points as users do.
+- A model uses exactly one profile. Profiles can't be combined.
+- Users can create their own profiles, or start from an existing profile and
+  extend or override parts of it.
+
+## 8.8 Lints (Checks)
+
+Lints are named checks over model and assessment. Each lint has a stable ID and
+a level: `allow`, `warn` or `deny`
+([ADR-0021](../adr/0021-configurable-lints.md)).
+
+| Lint ID (initial set) | Default | Finds |
+|-----------------------|---------|-------|
+| `missing-required-property` | deny | Required properties without a value |
+| `unassessed-threat` | warn | Threats in status *identified* |
+| `orphaned-assessment` | warn | Assessment entries without a threat (except eliminations) |
+| `eliminated-threat-still-present` | warn | `Eliminate` entries whose threat is still generated |
+| `unvalidated-assumption` | warn | Assumptions with status *unvalidated* |
+| `treatment-relies-on-invalid-assumption` | deny | Treatments that reference an *invalid* assumption |
+| `disconnected-element` | warn | Elements without any flow |
+| `flow-without-data` | warn | Flows that carry no data asset |
+| `factor-without-rationale` | warn | Rated factor values (original or residual) without a rationale |
+| `unverified-treatment` | allow | Treatments in status *treated* that are not yet verified |
+| `untreated-risk-above` | allow | Untreated threats at or above a configured risk level |
+
+- Lint levels are configured in Python (on the model or per analysis call).
+  Profiles provide defaults.
+- `deny` findings make `analyze` raise by default, which fails CI runs.
+- Findings carry the lint ID, level, message and affected element or threat IDs.
+
+## 8.9 Reporting
+
+Reports are PDFs compiled by an embedded Typst compiler
+([ADR-0014](../adr/0014-pdf-reports-with-embedded-typst.md)).
+
+- The core builds a **report data model** from the analysis result (model,
+  threats, assessment, status statistics, lint findings). It's passed to Typst
+  as a virtual JSON file. The same data model is used for JSON export.
+- The core generates the **DOT** text for the diagrams (boundaries as nested
+  clusters, element types as shapes, flows as edges). The vendored **diagraph**
+  package lays them out and renders them inside Typst, using Graphviz compiled to
+  WebAssembly. No system Graphviz is needed.
+- The core implements Typst's file-access interface (`World`): virtual files,
+  bundled fonts, the bundled default template and vendored packages. Report
+  generation needs no network access.
+- The **default template** is a complete report and doubles as an example. It
+  is structured into sections that custom templates can reuse or replace:
+  scope and assumptions, system overview diagram, elements and assets, threats
+  per element, threat details (rating, treatment, controls, residual risk),
+  controls, mitigation status overview (counts by status including treated vs.
+  verified, initial vs. residual risk), eliminated threats, lint summary, rules used.
+- Users select a custom template directory and optionally additional fonts.
+
+## 8.10 Python/Rust Boundary
+
+- The Python front end holds no analysis logic. It builds the IR and calls the
+  core **once** per analysis.
+- Python object references are resolved to IDs during lowering. The IR is
+  versioned so the two sides can be checked for compatibility.
+- The core releases the Python interpreter lock during analysis and report
+  generation. Rule evaluation can be parallelized (e.g. with rayon).
+- The native module's API is small and has hand-written type stubs. The public
+  API lives entirely in the typed Python front end.
+
+## 8.11 Error Handling and Diagnostics
+
+> *Not yet documented.* Planned: validation collects all errors before raising.
+> Diagnostics name the affected IDs and, where possible, the Python source
+> location where the element was created.
+
+## 8.12 Testing
+
+> *Not yet documented.*
