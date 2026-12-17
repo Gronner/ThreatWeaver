@@ -527,10 +527,11 @@ impl Checker<'_> {
                     .iter()
                     .filter(|element| element.types.contains(&rule.target))
                     .find_map(|element| {
-                        let result = model
+                        model
                             .templates
-                            .render_part(model, rule_index, part, element)?;
-                        result.err().map(|error| (element, error))
+                            .render_part(model, rule_index, part, element)
+                            .err()
+                            .map(|error| (element, error))
                     });
                 if let Some((element, error)) = failure {
                     self.problems.push(format!(

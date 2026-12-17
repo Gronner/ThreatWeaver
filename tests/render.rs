@@ -54,12 +54,6 @@ fn the_golden_rules_are_rendered() {
             "An attacker may pose as Customer.".to_owned()
         )
     );
-    let (title, description) = texts(&ir, &format!("{DISCLOSURE}@f-order"));
-    assert!(title.starts_with("Confidential data sent unencrypted over "));
-    assert!(!title.contains("{{"));
-    assert!(description.ends_with(" is sent unencrypted."));
-    assert!(description.contains("Card data"));
-    assert!(!description.contains("{{"));
     assert_eq!(texts(&ir, &format!("{REPUDIATION}@orders/api")).1, "");
 }
 
@@ -193,21 +187,40 @@ fn includes_and_macros_are_not_available() {
         "{% include 'other' %}",
         "{% macro m() %}x{% endmacro %}",
     );
-    assert_eq!(problems(&ir).len(), 2);
+    let found = problems(&ir);
+    assert_eq!(found.len(), 2, "{found:#?}");
+    assert!(
+        found[0].contains("syntax error: unknown statement include"),
+        "{found:#?}"
+    );
+    assert!(
+        found[1].contains("syntax error: unknown statement macro"),
+        "{found:#?}"
+    );
 }
 
 #[test]
-fn a_runaway_template_runs_out_of_fuel() {
+fn a_misspelled_name_in_an_if_is_a_problem() {
+    let mut ir = golden();
+    set(&mut ir, TAMPERING, "{% if target.nmae %}x{% endif %}", "");
+    let found = problems(&ir);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(found[0].starts_with(&format!("rule '{TAMPERING}': title: ")));
+}
+
+#[test]
+fn a_none_value_still_works_in_an_if_and_with_default() {
     let mut ir = golden();
     set(
         &mut ir,
         TAMPERING,
-        "{% for i in range(100000000) %}x{% endfor %}",
-        "",
+        "{% if target.boundary %}in{% else %}out{% endif %}",
+        "{{ target.component | default('none') }}",
     );
-    let found = problems(&ir);
-    assert_eq!(found.len(), 1, "{found:#?}");
-    assert!(found[0].starts_with(&format!("rule '{TAMPERING}': title: ")));
+    assert_eq!(
+        texts(&ir, &format!("{TAMPERING}@f-order")),
+        ("out".to_owned(), "None".to_owned())
+    );
 }
 
 #[test]

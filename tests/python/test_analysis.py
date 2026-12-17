@@ -208,9 +208,8 @@ def test_titles_and_descriptions_are_rendered() -> None:
     assert spoofing.title == "Customer can be spoofed"
     assert spoofing.description == "An attacker may pose as Customer."
     disclosure = analysis.threat(f"{STRIDE_I}@f-order")
-    assert disclosure.title.startswith("Confidential data sent unencrypted over ")
-    assert disclosure.description.endswith(" is sent unencrypted.")
-    assert "{{" not in disclosure.title + disclosure.description
+    assert disclosure.title == "Confidential data sent unencrypted over Place order"
+    assert disclosure.description == "Card data, Order data is sent unencrypted."
     assert analysis.threat(f"{STRIDE_R}@orders/api").description == ""
 
 
@@ -301,8 +300,7 @@ def _audit_rule() -> Rule[WebApp]:
     )
 
 
-# -- known bugs (review of m0-core) ------------------------------------------
-# Each test fails today. Remove the marker with the fix.
+# -- regressions found in reviews --------------------------------------------
 
 
 class SafeFlowProps(FlowProps):
@@ -386,13 +384,6 @@ def test_in_an_empty_list_is_false_even_for_an_unset_property() -> None:
     assert analyze(model).threats == ()
 
 
-# -- known bugs (review of rule-rendering) -----------------------------------
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="SemiStrict undefined is false in `if`, so a typo there is silent",
-)
 def test_an_undefined_name_in_an_if_is_a_problem() -> None:
     process = Process("p", "P")
     rule = Rule(

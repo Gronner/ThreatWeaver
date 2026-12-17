@@ -232,7 +232,8 @@ Rule(
 Templates:
 
 - A template can use `target` (with `id`, `name`, `description`, `props`,
-  `controls`, `boundary` and `component`; flows also have `source`,
+  `controls` (each with `id`, `name` and `description`, but no state),
+  `boundary` and `component`; flows also have `source`,
   `destination` and `data`, data stores `data`) and the shortcuts `source`,
   `destination`, `data` and `controls`. `data` is a list of assets with `id`,
   `name`, `description` and `props`, sorted by ID. `props` holds every
@@ -241,9 +242,10 @@ Templates:
   ID. Booleans and `None` render as in Python (`True`, `None`).
 - The environment is restricted. Expressions, filters and `if` and `for`
   blocks work. Includes, inheritance and macros don't, and a render has a fuel
-  budget, so a loop like `range(100000000)` fails.
+  budget, so nested loops like `range(1000)` in `range(1000)` fail. A single
+  `range` is limited to 100000 items by minijinja.
 - Undefined names are errors, so `{{ target.nmae }}` is a problem and not an
-  empty string. An unset property is `None`, not undefined, so a threat that
+  empty string, also inside `if`. An unset property is `None`, not undefined, so a threat that
   exists only because of a missing value still renders.
 - Syntax errors are reported when the model is indexed. Then, if the model has
   no other problems, each template is rendered for every element its rule

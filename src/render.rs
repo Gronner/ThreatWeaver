@@ -13,7 +13,7 @@
 //! What a template can use:
 //!
 //! - `target`: the element, with `id`, `name`, `description`, `props` (all
-//!   properties of its schema, `none` if unset), `controls`, `boundary` and
+//!   properties of its schema, `None` if unset), `controls`, `boundary` and
 //!   `component` (IDs or `none`). Flows also have `source` and `destination`
 //!   (elements with `id`, `name` and `description`), flows and data stores
 //!   `data`.
@@ -34,7 +34,8 @@ use serde_json::{Map, Value as Json, json};
 use crate::ir::{AssetDefinition, ElementDefinition, RuleDefinition, Value};
 use crate::model::Model;
 
-/// Work a single render may do. Bounds loops like `range(1000000000)`.
+/// Work a single render may do. Bounds nested loops. (`range` alone refuses
+/// more than 100000 items by itself.)
 const FUEL: u64 = 100_000;
 
 /// The compiled titles and descriptions of all rules.
@@ -84,7 +85,7 @@ impl Templates {
     /// template is left out, so later steps skip it.
     pub fn compile(rules: &[RuleDefinition], problems: &mut Vec<String>) -> Self {
         let mut environment = Environment::new();
-        environment.set_undefined_behavior(UndefinedBehavior::SemiStrict);
+        environment.set_undefined_behavior(UndefinedBehavior::Strict);
         environment.set_auto_escape_callback(|_| AutoEscape::None);
         environment.set_fuel(Some(FUEL));
         for (index, rule) in rules.iter().enumerate() {
@@ -107,21 +108,21 @@ impl Templates {
         Self { environment }
     }
 
-    /// Render one part of a rule for an element. `None` if the template didn't
-    /// compile, which is reported by [`Templates::compile`].
+    /// Render one part of a rule for an element. A template that didn't compile
+    /// is an error here, too. [`Templates::compile`] reports its syntax error.
     pub fn render_part(
         &self,
         model: &Model,
         rule_index: usize,
         part: Part,
         element: &ElementDefinition,
-    ) -> Option<Result<String, String>> {
+    ) -> Result<String, String> {
         let template = self
             .environment
             .get_template(&template_name(rule_index, part))
-            .ok()?;
+            .map_err(|error| describe(&error))?;
         let context = Serde(context(model, element));
-        Some(template.render(context).map_err(|error| describe(&error)))
+        template.render(context).map_err(|error| describe(&error))
     }
 
     /// Render the title and the description for an element. Problems name the
@@ -134,9 +135,9 @@ impl Templates {
     ) -> Result<Rendered, String> {
         let mut texts = [String::new(), String::new()];
         for (text, part) in texts.iter_mut().zip([Part::Title, Part::Description]) {
-            if let Some(result) = self.render_part(model, rule_index, part, element) {
-                *text = result.map_err(|error| format!("{}: {error}", part.name()))?;
-            }
+            *text = self
+                .render_part(model, rule_index, part, element)
+                .map_err(|error| format!("{}: {error}", part.name()))?;
         }
         let [title, description] = texts;
         Ok(Rendered { title, description })
