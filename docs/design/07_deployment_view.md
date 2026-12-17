@@ -30,7 +30,7 @@ developer machine or a CI runner. There are no servers or services.
 
 | Node | Mapped building blocks | Notes |
 |------|------------------------|-------|
-| CI build | The whole code base | Builds and tests abi3 wheels and a source distribution for the platform matrix below. The CI system is still to be decided. |
+| CI build | The whole code base | Builds and tests abi3 wheels and a source distribution for the platform matrix below. CI runs on GitHub Actions (see 7.2). |
 | Package index | Wheels | Publishing target (e.g. PyPI) still to be decided. |
 | User environment | Python front end, native core, bundled resources | Works offline. Needs no system dependencies. |
 
@@ -54,6 +54,44 @@ only. Free-threaded CPython builds would need separate wheels (see the
 
 ## 7.2 Infrastructure Level 2
 
-> *Not yet documented.* Will describe the wheel layout (native module, package
-> data, bundled Typst packages and fonts) and the CI pipeline in detail once
-> they're implemented.
+> *Not yet documented:* the wheel layout (native module, package data, bundled
+> Typst packages and fonts).
+
+### CI pipeline
+
+CI runs on GitHub Actions. All workflow steps call `just` recipes, so a
+contributor runs the same commands locally (`just ci` runs everything). The
+workflows pin every action to a commit SHA.
+
+| Workflow | Trigger | Content |
+|----------|---------|---------|
+| `ci.yaml` | Pull request, push to `main` | `lint`, `test` (Python 3.12 and 3.14, to exercise the abi3 build) and `audit` jobs |
+| `sbom.yaml` | Pull request, push to `main`, release | Generates the CycloneDX SBOM. On `main` and for releases it also uploads the SBOM to Dependency-Track (see 8.13). |
+
+Setup time is kept low with caches:
+
+- Rust dependencies and build output (`setup-rust-toolchain`, keyed on the
+  lock file and the compiler version), and the uv cache and downloaded Python
+  builds (`setup-uv`, keyed on `uv.lock`).
+- `cargo-deny` and `cargo-cyclonedx` are compiled once per tool version
+  (`cache-cargo-install-action`) and restored from the cache after that. Pull
+  requests can read the caches written by `main`.
+- The lint and audit jobs skip the native build. pyright reads the stubs in
+  `python/`, and `pip-audit` reads `uv.lock`.
+
+### Dependency updates
+
+Dependabot (`.github/dependabot.yml`) checks weekly and opens one pull request
+per update for review. It never merges. It covers three ecosystems:
+
+| Ecosystem | Files |
+|-----------|-------|
+| `github-actions` | `.github/workflows/`. Updates the pinned commit SHA and the `# vX.Y.Z` comment together. |
+| `cargo` | `Cargo.toml`, `Cargo.lock` |
+| `uv` | `pyproject.toml`, `uv.lock` |
+
+New releases wait seven days before Dependabot proposes them (security updates
+excepted). Dependabot doesn't see the tool versions in the workflow inputs
+(`cargo-deny`, `cargo-cyclonedx`). They are bumped by hand.
+
+The wheel build matrix and publishing are not part of the pipeline yet.

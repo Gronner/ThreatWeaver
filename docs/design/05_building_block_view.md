@@ -70,3 +70,14 @@ Important interfaces:
 
 > *Not yet documented.* Will be refined once the implementation of the building
 > blocks above starts.
+
+## 5.4 Repository Layout
+
+maturin's mixed layout puts the Python package and the Rust crate side by side.
+
+| Path | Content |
+|------|---------|
+| `python/threatweaver/` | Python front end, the stubs of the native module (`_core.pyi`) and `py.typed` |
+| `src/` | Rust crate `threatweaver-core`, built as the native module `threatweaver._core` |
+| `tests/python/` | pytest tests and typing tests |
+| `deny.toml`, `justfile`, `.github/workflows/` | Dependency policy, local and CI tasks, CI workflows (see 7.2) |

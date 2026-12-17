@@ -31,8 +31,9 @@ The scope of v1 is defined by the
 A proposed order of implementation (to be refined):
 
 1. **Early spikes** for the riskiest assumptions: typing of property descriptors
-   and expressions (pyright/mypy); embedded Typst with vendored diagraph,
-   including layout performance for large graphs; PyO3/maturin abi3 build.
+   and expressions (pyright; mypy may follow); embedded Typst with vendored
+   diagraph, including layout performance for large graphs; PyO3/maturin abi3
+   build.
 2. Front end data model, lowering to the IR, validation.
 3. Rule expressions and engine, threat IDs, `generic` profile.
 4. Assessment merge, status, ratings (including CVSS) and residual risk.
