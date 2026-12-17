@@ -1,0 +1,109 @@
+"""Typed rule expressions.
+
+An expression is a tree of `Node` objects. Building one evaluates nothing. The
+tree is lowered to the IR (`threatweaver._lower`) and evaluated in the core.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any, Never
+
+
+@dataclass(frozen=True, eq=False)
+class Node:
+    """One node of an expression tree.
+
+    `eq=False` on purpose: the arguments can hold values whose `==` builds an
+    expression.
+    """
+
+    op: str
+    args: tuple[Any, ...] = ()
+
+
+def lit(value: object) -> Node:
+    return Node("lit", (value,))
+
+
+def _operand(value: object) -> Node:
+    if isinstance(value, Expr):
+        return value.node
+    return lit(value)
+
+
+class Expr[T]:
+    """A typed rule expression. `T` is the type of the value it yields."""
+
+    __slots__ = ("node",)
+
+    def __init__(self, node: Node) -> None:
+        self.node = node
+
+    def __repr__(self) -> str:
+        return f"Expr({self.node.op}, {self.node.args!r})"
+
+    def __bool__(self) -> Never:
+        # `if expr:` and `a and b` would silently drop the expression.
+        raise TypeError("rule expressions have no truth value, use & | ~")
+
+    # `==` yields an expression, so it can't keep the signature of `object`.
+    # Static checkers don't check the operand of `==` (see ADR-0004).
+    def __eq__(self, other: T) -> Expr[bool]:  # pyright: ignore[reportIncompatibleMethodOverride]
+        return Expr(Node("eq", (self.node, _operand(other))))
+
+    def __ne__(self, other: T) -> Expr[bool]:  # pyright: ignore[reportIncompatibleMethodOverride]
+        return Expr(Node("ne", (self.node, _operand(other))))
+
+    __hash__ = None  # pyright: ignore[reportAssignmentType]
+
+    def __lt__(self, other: T) -> Expr[bool]:
+        return Expr(Node("lt", (self.node, _operand(other))))
+
+    def __le__(self, other: T) -> Expr[bool]:
+        return Expr(Node("le", (self.node, _operand(other))))
+
+    def __gt__(self, other: T) -> Expr[bool]:
+        return Expr(Node("gt", (self.node, _operand(other))))
+
+    def __ge__(self, other: T) -> Expr[bool]:
+        return Expr(Node("ge", (self.node, _operand(other))))
+
+    def is_(self, value: T) -> Expr[bool]:
+        """Like `==`, but the operand is type-checked."""
+        return Expr(Node("eq", (self.node, _operand(value))))
+
+    def in_(self, values: Sequence[T]) -> Expr[bool]:
+        return Expr(Node("in", (self.node, lit(tuple(values)))))
+
+    def is_set(self) -> Expr[bool]:
+        """Whether the value is set (has a value or a default)."""
+        return Expr(Node("is_set", (self.node,)))
+
+    # Boolean logic is only available on boolean expressions.
+    def __and__(self: Expr[bool], other: Expr[bool]) -> Expr[bool]:
+        return Expr(Node("and", (self.node, _operand(other))))
+
+    def __or__(self: Expr[bool], other: Expr[bool]) -> Expr[bool]:
+        return Expr(Node("or", (self.node, _operand(other))))
+
+    def __invert__(self: Expr[bool]) -> Expr[bool]:
+        return Expr(Node("not", (self.node,)))
+
+
+class ListExpr[T]:
+    """An expression yielding the related objects of type `T`."""
+
+    __slots__ = ("node",)
+
+    def __init__(self, node: Node) -> None:
+        self.node = node
+
+    def any(self, predicate: Expr[bool]) -> Expr[bool]:
+        """True if the predicate holds for at least one related object."""
+        return Expr(Node("any", (self.node, predicate.node)))
+
+    def all(self, predicate: Expr[bool]) -> Expr[bool]:
+        """True if the predicate holds for every related object."""
+        return Expr(Node("all", (self.node, predicate.node)))

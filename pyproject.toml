@@ -11,6 +11,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Gronner" }]
 dynamic = ["version"]
+dependencies = ["typing_extensions>=4.12"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Rust",
@@ -42,6 +43,7 @@ include = ["python", "tests/python"]
 pythonVersion = "3.12"
 extraPaths = ["python"]
 typeCheckingMode = "strict"
+reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]
 target-version = "py312"
