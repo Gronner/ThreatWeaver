@@ -360,16 +360,18 @@ and return the entry, so calls can be chained:
   | `Transfer(rationale, residual=...)` | Risk is shared with or moved to another party (e.g. a supplier or insurance) | Yes | Factor modification, optional. Defaults to the original rating |
   | `Eliminate(rationale, change_reference=...)` | The cause is removed, usually by a model change; records the change reference (e.g. ADR, commit, ticket) | No | Factor modification, optional. Defaults to the lowest risk level (`none`) |
 
-  A residual risk is a modification of the original rating (8.6), so it can
-  only be computed if there is one. That's why `Accept`, `Mitigate` and
-  `Transfer` need a rating, and why an `Eliminate` without a rating can't have
-  a residual. An elimination can be recorded without a rating, because the
-  threat may be gone before anyone rated it. All treatments take optional
-  `references` (ticket or requirement IDs as plain strings). `controls` are
-  `Control` objects attached to elements of the model, and the list may be
-  empty. A control referenced by `Mitigate` entries counts as *planned* until
-  one of them is verified, and as *implemented* from then on. A control no
-  treatment references is *implemented*: it describes what already exists.
+  `Accept` takes no residual: nothing is done about the risk, so the residual
+  risk is the original rating. It needs a rating, because only a rated risk
+  can be accepted. For `Mitigate` and `Transfer`, the residual is a
+  modification of the original rating (8.6), so they need a rating as well.
+  An elimination can be recorded without a rating, because the threat may be
+  gone before anyone rated it. Without a rating, it can't state a residual.
+  All treatments take optional `references` (ticket or requirement IDs as
+  plain strings). `controls` are `Control` objects attached to elements of the
+  model, and the list may be empty. A control referenced by `Mitigate` entries
+  counts as *planned* until one of them is verified, and as *implemented* from
+  then on. A control no treatment references is *implemented*: it describes
+  what already exists.
   - Only entries that survive the merge count. An orphaned `Mitigate` entry
     doesn't make a control planned.
   - Without an assessment, every control is implemented. Which controls are
