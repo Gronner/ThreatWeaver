@@ -261,6 +261,89 @@ def test_both_threats_on_the_flow_list_the_control_as_implemented() -> None:
     assert analysis.threat(f"{REPUDIATION}@orders/api").controls == ()
 
 
+def test_control_views_are_sorted_and_unique() -> None:
+    shop = fresh_shop()
+    audit_log = Control(
+        "a-audit-log", "Audit log", description="Record security events."
+    )
+    shop.f_order.controls.extend([audit_log, shop.order_signing])
+    mitigation = shop.assessment.entries[0].treatments[0]
+    assert isinstance(mitigation, Mitigate)
+    shop.assessment.entries[0].treatments[0] = Mitigate(
+        mitigation.rationale,
+        controls=[shop.order_signing, audit_log, shop.order_signing],
+        residual=mitigation.residual,
+    )
+
+    threat = analyze(shop.model, shop.assessment).threat(f"{TAMPERING}@f-order")
+    assert threat.treatment is not None
+
+    expected_controls = [
+        ("a-audit-log", "Audit log", "Record security events.", "implemented"),
+        (
+            "order-signing",
+            "Signed orders",
+            "The client signs each order, and the API checks the signature.",
+            "implemented",
+        ),
+    ]
+    for controls in (threat.controls, threat.treatment.controls):
+        assert [
+            (control.id, control.name, control.description, control.state.value)
+            for control in controls
+        ] == expected_controls
+
+
+def test_treatment_views_keep_their_rationale_and_references() -> None:
+    shop = fresh_shop()
+    shop.assessment.entries[0].treatments[0] = Mitigate(
+        "Mitigation rationale.",
+        controls=[shop.order_signing],
+        residual=SimpleRating.residual(level=RiskLevel.LOW),
+        references=["SEC-4"],
+    )
+    shop.assessment.entries[1].treat(
+        Transfer("Transfer rationale.", references=["INS-2"])
+    )
+    shop.assessment.threat(f"{REPUDIATION}@orders/api").rate(
+        SimpleRating(level=RiskLevel.MEDIUM)
+    ).treat(Accept("Acceptance rationale.", references=["RISK-3"]))
+    shop.assessment.threat(f"{DISCLOSURE}@f-debug-port").treat(
+        Eliminate(
+            "Elimination rationale.",
+            change_reference="CHG-1",
+            references=["REQ-2"],
+        )
+    )
+
+    analysis = analyze(shop.model, shop.assessment)
+
+    mitigated = analysis.threat(f"{TAMPERING}@f-order")
+    assert mitigated.treatment is not None
+    assert (mitigated.treatment.rationale, mitigated.treatment.references) == (
+        "Mitigation rationale.",
+        ("SEC-4",),
+    )
+    transferred = analysis.threat(f"{DISCLOSURE}@f-order")
+    assert transferred.treatment is not None
+    assert (transferred.treatment.rationale, transferred.treatment.references) == (
+        "Transfer rationale.",
+        ("INS-2",),
+    )
+    accepted = analysis.threat(f"{REPUDIATION}@orders/api")
+    assert accepted.treatment is not None
+    assert (accepted.treatment.rationale, accepted.treatment.references) == (
+        "Acceptance rationale.",
+        ("RISK-3",),
+    )
+    (eliminated,) = analysis.eliminated
+    assert (
+        eliminated.treatment.rationale,
+        eliminated.treatment.references,
+        eliminated.treatment.change_reference,
+    ) == ("Elimination rationale.", ("REQ-2",), "CHG-1")
+
+
 def test_the_triage_and_the_unassessed_threat() -> None:
     analysis = analyze(web_shop, m0_web_shop.assessment)
     spoofing = analysis.threat(f"{SPOOFING}@customer")
