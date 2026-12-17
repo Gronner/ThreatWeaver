@@ -74,6 +74,16 @@ Out of scope: PDF report and Typst, CVSS and matrix rating schemes, lints,
 profiles beyond a minimal `generic` stub, controls beyond what the example
 needs, CI wheel builds.
 
+Parts of v1 that M0 leaves out and that still need to be done:
+
+- a helper that creates both flows of a request/response pair, and rule
+  navigation to the counterpart of a flow
+  ([ADR-0019](adr/0019-one-way-flows-with-request-response-pairing.md));
+- a lint for pairs whose flows don't run in opposite directions;
+- controls, assumptions and manual threats in the model;
+- `addressed_by` and references on rules, and rule titles rendered from
+  templates.
+
 The Typst and diagraph spike runs separately in parallel. It can fail
 independently and doesn't block M0.
 

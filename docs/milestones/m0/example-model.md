@@ -59,15 +59,16 @@ and `orders/db` into the boundary.
 |----|------|-------|
 | `customer` | `ExternalEntity` | In boundary `internet` |
 | `orders/api` | `WebApp` (specialized `Process`) | Extended schema with `audit_logging: bool`, set to `False` |
-| `orders/db` | `DataStore` | |
+| `orders/db` | `DataStore` | Stores `order-data` |
 | `f-order` | `Flow` customer → `orders/api` | `https`, `encrypted=False`, carries `card-data` and `order-data`, crosses `internet` → `cloud` |
 | `f-confirm` | `Flow` `orders/api` → customer | `https`, `encrypted=True`, carries `order-data`, paired with `f-order` |
 | `orders/f-store` | `Flow` `orders/api` → `orders/db` | `encrypted=False`, carries `order-data`, stays inside `cloud` |
 | `card-data`, `order-data` | `DataAsset` | Confidentiality `HIGH` and `MEDIUM` |
 
 What this covers: element types and a type chain (`WebApp` → `Process`), a
-component with namespaced IDs, a nested boundary, a flow pair, data assets and
-an extended property schema (ADR-0004, ADR-0023).
+component with namespaced IDs, two boundaries, a flow pair, data assets carried
+by flows and stored in a data store, and an extended property schema (ADR-0004,
+ADR-0023). Nested boundaries are covered by the lowering unit tests.
 
 ## Rules
 
@@ -102,10 +103,13 @@ again on every run. The negative cases matter as much:
 
 Variations for the tests:
 
-- Remove `encrypted` from `f-confirm`. The property is unset, comparisons are
-  false, so it still produces no threat. No validation error is raised.
-- Leave `audit_logging` unset on `orders/api`. The comparison is false, so
-  `STRIDE.R.no-audit-logging@orders/api` disappears without an error.
+- Remove `encrypted` from `f-confirm`. The property is unset, so the condition
+  of `STRIDE.T.flow-tampering` is unknown (ADR-0005) and the rule produces
+  `STRIDE.T.flow-tampering@f-confirm`, since the flow crosses a boundary.
+  `STRIDE.I.unencrypted-confidential-flow` still doesn't match, because
+  `f-confirm` carries no `HIGH` data. No validation error is raised.
+- Leave `audit_logging` unset on `orders/api`. The threat
+  `STRIDE.R.no-audit-logging@orders/api` is still produced.
 - Rename `orders/api` to `orders/web`. The threat IDs change.
 
 ## Assessment
@@ -135,8 +139,5 @@ recomputed by the core.
   read threats, statuses and ratings?
 - Do namespaced IDs and the component port mechanism behave as designed?
   (Settled in the front end, see the lowering tests.)
-- How does `~` treat an unset property, e.g. `~FlowProps.encrypted` on a flow
-  without `encrypted`? ADR-0005 says comparisons with unset values are false.
-  Negating that would make a rule match exactly where the value is missing. The
-  engine needs a rule for it, e.g. three-valued logic in which an expression
-  over an unset property is *unknown* and a rule only matches on *true*.
+- Does three-valued evaluation (ADR-0005) work as specified: an unset property
+  is *unknown*, and a rule produces a threat unless its condition is false?
