@@ -12,6 +12,7 @@ pub mod ids;
 pub mod ir;
 pub mod model;
 pub mod rating;
+pub mod render;
 pub mod schema;
 pub mod threat;
 pub mod validate;

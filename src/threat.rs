@@ -19,9 +19,9 @@ pub struct Threat {
     pub rule_id: String,
     pub element_id: String,
     pub category: Option<Category>,
-    /// The title template of the rule. Rendering is not implemented yet.
+    /// The title of the rule, rendered for the element.
     pub title: String,
-    /// The description template of the rule. Rendering is not implemented yet.
+    /// The description of the rule, rendered for the element.
     pub description: String,
     /// The assets a flow carries or a data store holds, sorted.
     pub affected_assets: Vec<String>,

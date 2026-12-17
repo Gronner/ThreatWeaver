@@ -200,6 +200,35 @@ def test_a_rule_on_a_flow_with_data_and_a_boundary_free_model() -> None:
     assert threat.affected_assets == ("secret",)
 
 
+def test_titles_and_descriptions_are_rendered() -> None:
+    analysis = analyze(web_shop)
+    spoofing = analysis.threat(f"{STRIDE_S}@customer")
+    assert spoofing.title == "Customer can be spoofed"
+    assert spoofing.description == "An attacker may pose as Customer."
+    disclosure = analysis.threat(f"{STRIDE_I}@f-order")
+    assert disclosure.title.startswith("Confidential data sent unencrypted over ")
+    assert disclosure.description.endswith(" is sent unencrypted.")
+    assert "{{" not in disclosure.title + disclosure.description
+    assert analysis.threat(f"{STRIDE_R}@orders/api").description == ""
+
+
+def test_a_plain_string_is_not_a_template() -> None:
+    process = Process("p", "P")
+    rule = Rule(id="X.plain", target=Process, title="Plain title", description="a % b")
+    model = Model("m", "M", elements=[process], profile=Profile("x", rules=[rule]))
+    (threat,) = analyze(model).threats
+    assert (threat.title, threat.description) == ("Plain title", "a % b")
+
+
+def test_an_unknown_placeholder_is_a_problem() -> None:
+    process = Process("p", "P")
+    rule = Rule(id="X.typo", target=Process, title="{{ target.nmae }}")
+    model = Model("m", "M", elements=[process], profile=Profile("x", rules=[rule]))
+    with pytest.raises(ModelError) as info:
+        analyze(model)
+    assert info.value.problems == ["rule 'X.typo': title: undefined value (on 'p')"]
+
+
 def _audit_rule() -> Rule[WebApp]:
     return Rule(
         id=STRIDE_R,

@@ -106,23 +106,24 @@ type EvalResult<T> = Result<T, String>;
 /// and rule ID, so the order doesn't depend on the order of the input or on
 /// the number of threads.
 pub fn run(model: &Model) -> Result<Vec<Threat>, Vec<String>> {
-    let pairs: Vec<(&RuleDefinition, &ElementDefinition)> = model
+    let pairs: Vec<(usize, &RuleDefinition, &ElementDefinition)> = model
         .ir
         .rules
         .iter()
-        .flat_map(|rule| {
+        .enumerate()
+        .flat_map(|(rule_index, rule)| {
             model
                 .ir
                 .elements
                 .iter()
                 .filter(|element| element.types.contains(&rule.target))
-                .map(move |element| (rule, element))
+                .map(move |element| (rule_index, rule, element))
         })
         .collect();
 
     let results: Vec<EvalResult<Option<Threat>>> = pairs
         .par_iter()
-        .map(|(rule, element)| evaluate(model, rule, element))
+        .map(|&(rule_index, rule, element)| evaluate(model, rule_index, rule, element))
         .collect();
 
     let mut threats = Vec::new();
@@ -145,6 +146,7 @@ pub fn run(model: &Model) -> Result<Vec<Threat>, Vec<String>> {
 
 fn evaluate(
     model: &Model,
+    rule_index: usize,
     rule: &RuleDefinition,
     element: &ElementDefinition,
 ) -> EvalResult<Option<Threat>> {
@@ -169,6 +171,12 @@ fn evaluate(
     if matches == Truth::False {
         return Ok(None);
     }
+    // Validation rendered the templates for this element already. This is the
+    // safety net.
+    let rendered = model
+        .templates
+        .render(model, rule_index, element)
+        .map_err(context)?;
     Ok(Some(Threat {
         id: threat_id(&rule.id, &element.id),
         rule_id: rule.id.clone(),
@@ -180,8 +188,8 @@ fn evaluate(
             }),
             _ => None,
         },
-        title: rule.title.clone(),
-        description: rule.description.clone(),
+        title: rendered.title,
+        description: rendered.description,
         affected_assets: related_assets(element),
         references: rule.references.clone(),
         // Unknown means the data to decide is missing.
