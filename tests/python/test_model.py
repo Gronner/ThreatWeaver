@@ -3,6 +3,7 @@ import pytest
 from threatweaver import (
     Boundary,
     Component,
+    Control,
     DataStore,
     ExternalEntity,
     Flow,
@@ -181,3 +182,19 @@ def test_the_public_views_of_a_component() -> None:
     assert component.ports == {"api": api}
     assert inner.parent is component
     assert component.parent is None
+
+
+def test_controls_are_attached_to_elements() -> None:
+    signing = Control("order-signing", "Signed orders", description="HMAC")
+    entity = ExternalEntity("user", "User")
+    api = Process("api", "API", controls=[signing])
+    db = DataStore("db", "DB", controls=(signing,))
+    flow = Flow("f", "F", entity, api, controls=[signing])
+    assert entity.controls == []
+    assert api.controls == db.controls == flow.controls == [signing]
+    assert (signing.id, signing.name, signing.description) == (
+        "order-signing",
+        "Signed orders",
+        "HMAC",
+    )
+    assert repr(signing) == "Control('order-signing')"

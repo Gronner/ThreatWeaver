@@ -77,6 +77,27 @@ class DataAsset(Asset):
 
 
 # --------------------------------------------------------------------------
+# Controls
+# --------------------------------------------------------------------------
+
+
+class Control:
+    """A security measure attached to elements with `controls=[...]`.
+
+    A control never suppresses a threat (ADR-0010). Its ID must be unique in
+    the model, since it isn't namespaced by component yet.
+    """
+
+    def __init__(self, id: str, name: str, *, description: str = "") -> None:
+        self.id = id
+        self.name = name
+        self.description = description
+
+    def __repr__(self) -> str:
+        return f"Control({self.id!r})"
+
+
+# --------------------------------------------------------------------------
 # DFD elements
 # --------------------------------------------------------------------------
 
@@ -91,10 +112,12 @@ class Element(Generic[PropsT]):
         props: PropsT | None = None,
         *,
         description: str = "",
+        controls: Sequence[Control] = (),
     ) -> None:
         self.id = id
         self.name = name
         self.description = description
+        self.controls = list(controls)
         self._props = props
         self._component: Component | None = None
 
@@ -138,8 +161,9 @@ class DataStore(Element[DataStorePropsT]):
         *,
         data: Sequence[DataAsset] = (),
         description: str = "",
+        controls: Sequence[Control] = (),
     ) -> None:
-        super().__init__(id, name, props, description=description)
+        super().__init__(id, name, props, description=description, controls=controls)
         self.data = data
 
 
@@ -160,8 +184,9 @@ class Flow(Element[FlowPropsT]):
         props: FlowPropsT | None = None,
         pair: Flow[Any] | None = None,
         description: str = "",
+        controls: Sequence[Control] = (),
     ) -> None:
-        super().__init__(id, name, props, description=description)
+        super().__init__(id, name, props, description=description, controls=controls)
         self.source = source
         self.destination = destination
         self.data = data
