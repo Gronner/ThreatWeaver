@@ -615,13 +615,72 @@ residual = MatrixRating.residual(
 ```
 
 - Type checkers reject factor values from the wrong scale or a rating class of
-  another scheme. At runtime, lowering also rejects a rating class that doesn't
-  belong to the model's scheme.
+  another scheme. The second check needs generic profiles and models and comes
+  with the second scheme (see below). At runtime, lowering also rejects a
+  rating class that doesn't belong to the model's scheme.
 - A factor value without a rationale is allowed. The lint
   `factor-without-rationale` reports it.
 - PyO3's native enums are not `enum.Enum` subclasses and can't be defined at
   runtime, which custom schemes need. Defining the scales in Python avoids both
   problems and keeps them visible to type checkers without stubs.
+
+### The simple scheme
+
+The simple scheme is the scheme of the `generic` profile (8.7) and the only one
+in M0. Its single factor is the risk level itself:
+
+```python
+class RiskLevel(Scale):
+    NONE = 0
+    LOW = 1
+    MEDIUM = 2
+    HIGH = 3
+    CRITICAL = 4
+
+profile = Profile("generic", rules=[...], rating_scheme=simple)
+
+a.threat(generic.flow_tampering, f_order).rate(
+    SimpleRating(level=RiskLevel.HIGH.because("Orders cross the internet unencrypted."))
+).treat(
+    Mitigate(
+        "The client signs every order. The API rejects orders with a bad signature.",
+        controls=[order_signing],
+        residual=SimpleRating.residual(
+            level=RiskLevel.LOW.because("Changing an order needs the signing key."),
+        ),
+    )
+)
+```
+
+- `RiskLevel` is the level scale of the simple scheme. Its lowest member is
+  `NONE`. Whether other schemes reuse it or bring their own level scales is
+  open. It's written in Python and lowered like a custom scale. It isn't
+  generated from the core, because the simple scheme is data, not a formula.
+  Generated enums are for formula-based schemes such as CVSS.
+- `Scale.because(rationale)` returns a `Rated` holding the member and its
+  rationale. A factor accepts the member alone or a `Rated` of the same scale.
+  The rationale is optional
+  ([ADR-0024](../adr/0024-rating-scales-as-python-enums-with-rationale.md)).
+- The scheme object `threatweaver.rating.simple` has the ID
+  `threatweaver.rating.simple`, the kind `simple`, the level scale `RiskLevel`
+  and the rating class `SimpleRating`. A profile prescribes it with
+  `Profile(..., rating_scheme=simple)`, and `Profile.extended` keeps it. A model
+  without a profile has no scheme, so a rating is a problem. Replacing the
+  profile's scheme on the model comes with the second scheme.
+- The core computes the risk level. For the simple scheme it's the value of
+  `level`. A residual starts from the original factors and replaces the ones it
+  gives: `SimpleRating.residual()` keeps the level, `residual(level=...)`
+  replaces it. Levels are ordered by their weights (the member values), like
+  enum values in rule conditions (8.10).
+- The residual of `Accept`, and of a `Transfer` without a residual, is the
+  original rating. The residual of an `Eliminate` without a residual is the
+  lowest level. The core doesn't check that a residual is lower than the
+  rating.
+- Until a second scheme exists, `Profile`, `Model` and `Assessment` aren't
+  generic over the rating class, and `rate()` accepts any rating. pyright still
+  rejects a factor value from another scale (`SimpleRating(level=Level.HIGH)`),
+  but not a rating class of another scheme. Lowering checks that at runtime.
+  The generic classes are planned together with the matrix scheme.
 
 ## 8.7 Profiles
 
