@@ -28,6 +28,18 @@ impl PyAnalysis {
         py.detach(move || analysis.threats_json())
     }
 
+    /// The eliminated threats as JSON, sorted like threats.
+    fn eliminated_json(&self, py: Python<'_>) -> String {
+        let analysis = Arc::clone(&self.inner);
+        py.detach(move || analysis.eliminated_json())
+    }
+
+    /// The orphaned entries as JSON, sorted like threats.
+    fn orphans_json(&self, py: Python<'_>) -> String {
+        let analysis = Arc::clone(&self.inner);
+        py.detach(move || analysis.orphans_json())
+    }
+
     fn __repr__(&self) -> String {
         format!(
             "Analysis(model={:?}, threats={})",
