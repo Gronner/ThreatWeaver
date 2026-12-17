@@ -437,4 +437,45 @@ Reports are PDFs compiled by an embedded Typst compiler
 
 ## 8.12 Testing
 
-> *Not yet documented.*
+Each layer is tested where it lives:
+
+| Layer | Tool | Scope |
+|-------|------|-------|
+| Native core | `cargo test` | Unit tests per module (IR, validation, engine, ...) |
+| Python front end and boundary | `pytest` | Runs against the native module built with `maturin develop`, so the tests cover lowering and the call into the core |
+| Static typing | `pyright` (strict) | Checks the package, the tests and the example models. The typed API (8.2) is part of the contract. |
+
+Linting is part of the same pipeline: `cargo fmt --check` and `clippy` with
+warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
+
+- Only pyright is checked for now. The descriptor typing (8.2) is designed for
+  static type checkers in general, but mypy isn't verified yet. It can be added
+  once the descriptor typing spike has shown what works
+  ([risk R3](11_risks_and_technical_debt.md)).
+- The recipes live in the `justfile`. CI calls the same recipes (see 7.2).
+- Test strategies for rules, assessment and reports are *not yet documented*.
+  They will be added with the corresponding implementation.
+
+## 8.13 Dependency Audit and SBOM
+
+Third-party code is checked and inventoried in CI. The checks run on every pull
+request, so a broken audit or SBOM build shows up before merging.
+
+- `cargo deny` checks the Rust dependencies for known vulnerabilities
+  (RustSec), unmaintained or yanked crates, licenses, and unknown registries or
+  git sources. The license allow list in `deny.toml` contains permissive
+  licenses only, since bundled third-party code must be Apache-2.0-compatible
+  ([ADR-0016](../adr/0016-apache-2-0-license.md)).
+- `pip-audit` checks the pinned Python development dependencies in `uv.lock`,
+  so it needs no build of the native module. The wheel has no Python runtime
+  dependencies.
+- A single CycloneDX SBOM (`cargo cyclonedx`) lists the Rust dependencies that
+  end up in the wheel. Development tools aren't part of it.
+- There are no scheduled audits. The SBOM is uploaded to a Dependency-Track
+  server, which watches for newly published vulnerabilities. It tracks two
+  things: the current `main` branch (one version per commit) and the latest
+  release (a new version below a parent project per release). Uploads from
+  other branches are not allowed, also not for manual runs.
+- Bundled non-crate resources (Typst packages such as diagraph, fonts, the
+  report template) don't appear in the Cargo SBOM. They must be added to the
+  SBOM and the license notices when the report is implemented.

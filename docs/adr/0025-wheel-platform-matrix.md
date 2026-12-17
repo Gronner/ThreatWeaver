@@ -34,5 +34,5 @@ requires a Rust toolchain.
 - Nearly all desktop, server and CI environments get a prebuilt wheel.
 - Six to eight wheels per release. Building aarch64 and Windows arm64 wheels
   needs native ARM runners or cross-compilation.
-- The CI system and the publishing target are still open.
+- The CI system is GitHub Actions. The publishing target is still open.
 - Free-threaded CPython builds aren't covered (see the roadmap).
