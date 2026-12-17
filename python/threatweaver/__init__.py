@@ -4,6 +4,15 @@ from threatweaver._core import version
 from threatweaver._expr import Expr, ListExpr
 from threatweaver._fields import Prop, prop
 from threatweaver.analysis import Analysis, Category, Threat, analyze
+from threatweaver.assessment import (
+    Accept,
+    Assessment,
+    Eliminate,
+    Entry,
+    Mitigate,
+    Transfer,
+    Verification,
+)
 from threatweaver.errors import ModelError
 from threatweaver.model import (
     Asset,
@@ -27,12 +36,15 @@ from threatweaver.props import (
     ProcessProps,
     Props,
 )
+from threatweaver.rating import Rated, RiskLevel, Scale, SimpleRating
 from threatweaver.rules import Rule, Stride
 
 __version__ = version()
 
 __all__ = [
+    "Accept",
     "Analysis",
+    "Assessment",
     "Asset",
     "Boundary",
     "Category",
@@ -42,6 +54,8 @@ __all__ = [
     "DataStore",
     "DataStoreProps",
     "Element",
+    "Eliminate",
+    "Entry",
     "Expr",
     "ExternalEntity",
     "ExternalEntityProps",
@@ -49,6 +63,7 @@ __all__ = [
     "FlowProps",
     "Level",
     "ListExpr",
+    "Mitigate",
     "Model",
     "ModelError",
     "Process",
@@ -56,9 +71,15 @@ __all__ = [
     "Profile",
     "Prop",
     "Props",
+    "Rated",
+    "RiskLevel",
     "Rule",
+    "Scale",
+    "SimpleRating",
     "Stride",
     "Threat",
+    "Transfer",
+    "Verification",
     "__version__",
     "analyze",
     "prop",

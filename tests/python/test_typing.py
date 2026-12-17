@@ -8,14 +8,19 @@ they only have to type-check, and some would fail at runtime on purpose.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import assert_type
 
 from threatweaver import (
+    Accept,
+    Assessment,
     Boundary,
     Component,
     DataAsset,
     DataStore,
     DataStoreProps,
+    Eliminate,
+    Entry,
     Expr,
     ExternalEntity,
     ExternalEntityProps,
@@ -23,13 +28,20 @@ from threatweaver import (
     FlowProps,
     Level,
     ListExpr,
+    Mitigate,
     Model,
     Process,
     ProcessProps,
     Prop,
+    Rated,
+    RiskLevel,
     Rule,
+    SimpleRating,
+    Transfer,
+    Verification,
     prop,
 )
+from threatweaver.profiles import generic
 
 
 class WebAppProps(ProcessProps):
@@ -104,6 +116,41 @@ def check_rules() -> None:
     assert_type(Rule(id="r", target=Flow, title="t").target, type[Flow[FlowProps]])
 
 
+def check_ratings() -> None:
+    assert_type(RiskLevel.HIGH.because("why"), Rated[RiskLevel])
+    rating = SimpleRating(level=RiskLevel.HIGH.because("why"))
+    assert_type(rating, SimpleRating)
+    SimpleRating(level=RiskLevel.LOW)
+    SimpleRating.residual()
+    SimpleRating.residual(level=RiskLevel.LOW.because("why"))
+
+
+def check_assessment() -> None:
+    model = Model("m", "M", profile=generic.profile)
+    assessment = Assessment(model)
+    customer = ExternalEntity("customer", "Customer")
+    f_order = Flow("f-order", "Order", customer, customer)
+    rating = SimpleRating(level=RiskLevel.HIGH)
+    residual = SimpleRating.residual(level=RiskLevel.LOW)
+
+    entry = assessment.threat(generic.flow_tampering, f_order)
+    assert_type(entry, Entry)
+    assert_type(assessment.threat(generic.spoofing, customer), Entry)
+    assert_type(assessment.threat("STRIDE.T.flow-tampering@f-order"), Entry)
+    assert_type(entry.rate(rating), Entry)
+    assert_type(entry.treat(Accept("fine")), Entry)
+    assert_type(entry.treat(Mitigate("done", residual=residual)), Entry)
+    assert_type(entry.treat(Transfer("insured")), Entry)
+    assert_type(entry.treat(Transfer("insured", residual=residual)), Entry)
+    assert_type(entry.treat(Eliminate("gone", change_reference="ADR-12")), Entry)
+    assert_type(
+        entry.verify(Verification(evidence=["T-1"], date=date(2027, 1, 1))), Entry
+    )
+    assert_type(entry.not_applicable("no"), Entry)
+    assert_type(entry.duplicate_of("STRIDE.T.flow-tampering@f-order", "same"), Entry)
+    assert_type(entry.duplicate_of(generic.flow_tampering, f_order, "same"), Entry)
+
+
 def check_misuse_is_rejected() -> None:
     props = WebAppProps()
     FlowProps(encrypted="yes")  # pyright: ignore[reportArgumentType]
@@ -137,6 +184,24 @@ def check_misuse_is_rejected() -> None:
     Rule(id="r", target=Flow, title="t", when=FlowProps.protocol)  # pyright: ignore[reportArgumentType]
     Rule(id="r", target=int, title="t")  # pyright: ignore[reportArgumentType]
     Rule(id="r", target=WebApp, title="t", when=True)  # pyright: ignore[reportArgumentType]
+
+    assessment = Assessment(Model("m", "M"))
+    rating = SimpleRating(level=RiskLevel.HIGH)
+    residual = SimpleRating.residual(level=RiskLevel.LOW)
+    f_order = Flow("f-order", "Order", entity, api)
+    SimpleRating(level=Level.HIGH)  # pyright: ignore[reportArgumentType]
+    RiskLevel.HIGH.because(3)  # pyright: ignore[reportArgumentType]
+    assessment.threat(generic.flow_tampering, entity)  # pyright: ignore[reportArgumentType]
+    assessment.threat(generic.flow_tampering)  # pyright: ignore[reportArgumentType]
+    entry = assessment.threat(generic.flow_tampering, f_order)
+    entry.rate(RiskLevel.HIGH)  # pyright: ignore[reportArgumentType]
+    entry.rate(residual)  # pyright: ignore[reportArgumentType]
+    entry.treat(Mitigate("done"))  # pyright: ignore[reportCallIssue]
+    entry.treat(Accept("fine", residual=residual))  # pyright: ignore[reportCallIssue]
+    entry.treat(Eliminate("gone"))  # pyright: ignore[reportCallIssue]
+    entry.treat(rating)  # pyright: ignore[reportArgumentType]
+    entry.verify(Verification(evidence=["T-1"], date="2027-01-01"))  # pyright: ignore[reportArgumentType]
+    entry.duplicate_of(generic.flow_tampering, entity, "same")  # pyright: ignore[reportArgumentType]
 
 
 def test_the_module_imports() -> None:
