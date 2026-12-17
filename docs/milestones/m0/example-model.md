@@ -6,11 +6,11 @@ data assets and four rules, chosen so that each part of the pipeline has
 something to prove. Each rule matches at least one element, and most also have
 an element they must not match.
 
-> The code is a sketch based on
-> [chapter 8](../../design/08_crosscutting_concepts.md), not a final API. In
-> particular, the expression for boundary crossings (`crosses_boundary`) is not
-> designed yet. The first implementation settles it and feeds the result back
-> into chapter 8.
+> The model is written in Python in `tests/python/m0_web_shop.py`, and its
+> lowered form is checked in as `tests/data/m0_web_shop.ir.json`
+> ([lowering and the IR](../../design/08_crosscutting_concepts.md)). Boundary
+> crossings are exposed as the derived value `Flow.crosses_boundary`. The code
+> is not a final API.
 
 ## Data flow diagram
 
@@ -59,7 +59,7 @@ and `orders/db` into the boundary.
 |----|------|-------|
 | `customer` | `ExternalEntity` | In boundary `internet` |
 | `orders/api` | `WebApp` (specialized `Process`) | Extended schema with `audit_logging: bool`, set to `False` |
-| `orders/db` | `DataStore` | Holds `order-data` |
+| `orders/db` | `DataStore` | |
 | `f-order` | `Flow` customer → `orders/api` | `https`, `encrypted=False`, carries `card-data` and `order-data`, crosses `internet` → `cloud` |
 | `f-confirm` | `Flow` `orders/api` → customer | `https`, `encrypted=True`, carries `order-data`, paired with `f-order` |
 | `orders/f-store` | `Flow` `orders/api` → `orders/db` | `encrypted=False`, carries `order-data`, stays inside `cloud` |
@@ -134,3 +134,9 @@ recomputed by the core.
 - Is the IR plus one `analyze` call plus an opaque `Analysis` handle enough to
   read threats, statuses and ratings?
 - Do namespaced IDs and the component port mechanism behave as designed?
+  (Settled in the front end, see the lowering tests.)
+- How does `~` treat an unset property, e.g. `~FlowProps.encrypted` on a flow
+  without `encrypted`? ADR-0005 says comparisons with unset values are false.
+  Negating that would make a rule match exactly where the value is missing. The
+  engine needs a rule for it, e.g. three-valued logic in which an expression
+  over an unset property is *unknown* and a rule only matches on *true*.

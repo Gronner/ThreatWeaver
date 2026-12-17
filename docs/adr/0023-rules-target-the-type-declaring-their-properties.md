@@ -29,8 +29,8 @@ element types can't carry extended schemas.
 
 - Rules are checked strictly. Every matched element's schema declares every
   property its condition uses. The value may still be unset (ADR-0005).
-- Type checkers can also catch many such mistakes when rules are written,
-  because the target type and the property schema are both typed.
+- Type checkers catch wrong value types in rules, but not a property of the
+  wrong schema (see ADR-0004). Lowering reports those.
 - Rules on a parent type still match all its subtypes as long as they only use
   the parent's properties.
 - Adding custom properties requires defining a specialized element type, which
