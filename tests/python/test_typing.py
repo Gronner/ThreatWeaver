@@ -106,37 +106,37 @@ def check_rules() -> None:
 
 def check_misuse_is_rejected() -> None:
     props = WebAppProps()
-    FlowProps(encrypted="yes")  # pyright: ignore
-    FlowProps(typo=True)  # pyright: ignore
-    props.audit_logging = "no"  # pyright: ignore
-    print(props.nonexistent)  # pyright: ignore
+    FlowProps(encrypted="yes")  # pyright: ignore[reportArgumentType]
+    FlowProps(typo=True)  # pyright: ignore[reportCallIssue]
+    props.audit_logging = "no"  # pyright: ignore[reportAttributeAccessIssue]
+    print(props.nonexistent)  # pyright: ignore[reportAttributeAccessIssue, reportUnknownArgumentType, reportUnknownMemberType]
 
     entity = ExternalEntity("user", "User")
     api = WebApp("api", "API")
-    Flow("f", "F", entity, api, props=WebAppProps())  # pyright: ignore
-    MyFlow("f", "F", entity, api, props=FlowProps())  # pyright: ignore
+    Flow("f", "F", entity, api, props=WebAppProps())  # pyright: ignore[reportArgumentType]
+    MyFlow("f", "F", entity, api, props=FlowProps())  # pyright: ignore[reportArgumentType]
 
-    _ = FlowProps.encrypted >= 1  # pyright: ignore
-    _ = FlowProps.protocol.is_(3)  # pyright: ignore
-    _ = DataAsset.confidentiality >= 5  # pyright: ignore
-    _ = FlowProps.protocol & FlowProps.encrypted  # pyright: ignore
-    _ = FlowProps.encrypted & FlowProps.protocol  # pyright: ignore
-    _ = Flow.data.any(DataAsset.confidentiality)  # pyright: ignore
-    _ = Flow.data.any(Level.HIGH)  # pyright: ignore
-    if FlowProps.encrypted:  # pyright: ignore
+    _ = FlowProps.encrypted >= 1  # pyright: ignore[reportOperatorIssue, reportUnknownVariableType]
+    _ = FlowProps.protocol.is_(3)  # pyright: ignore[reportArgumentType]
+    _ = DataAsset.confidentiality >= 5  # pyright: ignore[reportOperatorIssue, reportUnknownVariableType]
+    _ = FlowProps.protocol & FlowProps.encrypted  # pyright: ignore[reportOperatorIssue, reportUnknownVariableType]
+    _ = FlowProps.encrypted & FlowProps.protocol  # pyright: ignore[reportOperatorIssue, reportUnknownVariableType]
+    _ = Flow.data.any(DataAsset.confidentiality)  # pyright: ignore[reportArgumentType]
+    _ = Flow.data.any(Level.HIGH)  # pyright: ignore[reportArgumentType]
+    if FlowProps.encrypted:  # pyright: ignore[reportGeneralTypeIssues]
         pass
 
-    Process("p", "P", FlowProps())  # pyright: ignore
-    DataAsset("d", "D", confidentiality="high")  # pyright: ignore
-    Flow("f", "F", entity, api, data=[api])  # pyright: ignore
-    Component("c", "C", ports={"x": DataAsset("d", "D")})  # pyright: ignore
-    Boundary("b", "B", [DataAsset("d", "D")])  # pyright: ignore
-    Model("m", "M", flows=[api])  # pyright: ignore
+    Process("p", "P", FlowProps())  # pyright: ignore[reportArgumentType]
+    DataAsset("d", "D", confidentiality="high")  # pyright: ignore[reportArgumentType]
+    Flow("f", "F", entity, api, data=[api])  # pyright: ignore[reportArgumentType]
+    Component("c", "C", ports={"x": DataAsset("d", "D")})  # pyright: ignore[reportArgumentType]
+    Boundary("b", "B", [DataAsset("d", "D")])  # pyright: ignore[reportArgumentType]
+    Model("m", "M", flows=[api])  # pyright: ignore[reportArgumentType]
 
-    Rule(id="r", target=Flow, title="t", when=Flow.data)  # pyright: ignore
-    Rule(id="r", target=Flow, title="t", when=FlowProps.protocol)  # pyright: ignore
-    Rule(id="r", target=int, title="t")  # pyright: ignore
-    Rule(id="r", target=WebApp, title="t", when=True)  # pyright: ignore
+    Rule(id="r", target=Flow, title="t", when=Flow.data)  # pyright: ignore[reportArgumentType]
+    Rule(id="r", target=Flow, title="t", when=FlowProps.protocol)  # pyright: ignore[reportArgumentType]
+    Rule(id="r", target=int, title="t")  # pyright: ignore[reportArgumentType]
+    Rule(id="r", target=WebApp, title="t", when=True)  # pyright: ignore[reportArgumentType]
 
 
 def test_the_module_imports() -> None:

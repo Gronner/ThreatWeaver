@@ -1,4 +1,4 @@
-# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportPrivateUsage=false, reportUnnecessaryIsInstance=false
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnnecessaryIsInstance=false
 """Lowering: converts a `Model` into the intermediate representation (IR).
 
 The IR is a JSON-compatible dict. It is the only data that crosses from Python
@@ -15,22 +15,31 @@ The format is documented in chapter 8.10 of the design documentation.
 
 from __future__ import annotations
 
-import builtins
+import sys
 import types
 import typing
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 from threatweaver._expr import Node
-from threatweaver._fields import Prop, Rel, Schema, all_fields, own_fields
+from threatweaver._fields import (
+    Prop,
+    Rel,
+    Schema,
+    all_fields,
+    object_id,
+    own_fields,
+)
 from threatweaver.errors import ModelError
 from threatweaver.model import (
     Asset,
     Boundary,
     Component,
     DataAsset,
+    DataStore,
     Element,
     Flow,
     Model,
@@ -40,14 +49,33 @@ from threatweaver.rules import Rule
 
 IR_VERSION = 1
 
-_oid = builtins.id  # constructors and some functions take a parameter named `id`
-
 IR = dict[str, Any]
 
 
+def module_name(cls: type[Any]) -> str:
+    """The module of a class, the same whether it runs as a script or is imported.
+
+    A script has the module name `__main__`. Its IDs would change when the file
+    is imported instead, so the name of the module or of the file is used.
+    """
+    module = cls.__module__
+    if module != "__main__":
+        return module
+    main = sys.modules.get("__main__")
+    spec = getattr(main, "__spec__", None)
+    if spec is not None and spec.name:
+        return spec.name
+    path = getattr(main, "__file__", None)
+    return Path(path).stem if path else module
+
+
 def type_id(cls: type[Any]) -> str:
-    """The stable, fully qualified ID of a class: `module.QualName`."""
-    return f"{cls.__module__}.{cls.__qualname__}"
+    """The fully qualified ID of a class: `module.QualName`.
+
+    Two different classes can have the same ID, e.g. classes defined in a
+    function. Lowering reports that.
+    """
+    return f"{module_name(cls)}.{cls.__qualname__}"
 
 
 def lower(model: Model) -> IR:
@@ -84,6 +112,20 @@ class _Lowering:
         self.schemas: dict[type[Any], IR | None] = {}
         self.enums: dict[type[Enum], IR] = {}
         self._hints: dict[type[Any], dict[str, Any]] = {}
+        self._type_ids: dict[str, type[Any]] = {}
+        self._clashes: set[str] = set()
+
+    def _tid(self, cls: type[Any]) -> str:
+        """`type_id`, and a problem if another class has the same ID."""
+        tid = type_id(cls)
+        other = self._type_ids.setdefault(tid, cls)
+        if other is not cls and tid not in self._clashes:
+            self._clashes.add(tid)
+            self.problems.append(
+                f"two different classes have the type ID '{tid}'. Define classes at"
+                " module level, with distinct names."
+            )
+        return tid
 
     # ------------------------------------------------------------------ run
 
@@ -135,37 +177,40 @@ class _Lowering:
         while pending:
             obj = pending.pop()
             if isinstance(obj, Boundary):
-                if _oid(obj) in col.boundaries:
+                if object_id(obj) in col.boundaries:
                     continue
-                col.boundaries[_oid(obj)] = obj
+                col.boundaries[object_id(obj)] = obj
                 pending.extend(obj.children)
             elif isinstance(obj, Component):
                 root = obj
-                while root._parent is not None:
-                    root = root._parent
-                if _oid(root) in col.components:
+                while root.parent is not None:
+                    root = root.parent
+                if object_id(root) in col.components:
                     continue
                 self._add_component_tree(root, pending)
             elif isinstance(obj, Element):
-                if _oid(obj) in col.elements:
+                if object_id(obj) in col.elements:
                     continue
-                col.elements[_oid(obj)] = obj
-                if obj._component is not None:
-                    pending.append(obj._component)
+                col.elements[object_id(obj)] = obj
+                if obj.component is not None:
+                    pending.append(obj.component)
+                if isinstance(obj, DataStore):
+                    for asset in obj.data:
+                        col.assets[object_id(asset)] = asset
                 if isinstance(obj, Flow):
                     pending.extend((obj.source, obj.destination))
                     for asset in obj.data:
-                        col.assets[_oid(asset)] = asset
+                        col.assets[object_id(asset)] = asset
                     if obj.pair is not None:
                         pending.append(obj.pair)
             else:
                 self.problems.append(f"{obj!r} is not a model element")
 
     def _add_component_tree(self, root: Component, pending: list[Any]) -> None:
-        self.col.components[_oid(root)] = root
-        pending.extend(root._elements)
-        pending.extend(root._flows)
-        for nested in root._components:
+        self.col.components[object_id(root)] = root
+        pending.extend(root.elements)
+        pending.extend(root.flows)
+        for nested in root.components:
             self._add_component_tree(nested, pending)
 
     # ------------------------------------------------------------------ IDs
@@ -175,40 +220,46 @@ class _Lowering:
         path: list[Component] = []
         while component is not None:
             path.append(component)
-            component = component._parent
+            component = component.parent
         path.reverse()
         return path
+
+    def _local_id(self, obj: Any) -> str:
+        """The ID of `obj`. Anything but a string is a problem."""
+        if not isinstance(obj.id, str):
+            self.problems.append(f"{obj!r} has an ID that is not a string: {obj.id!r}")
+            return str(obj.id)
+        return obj.id
 
     def _assign_ids(self) -> None:
         seen: dict[tuple[str, str], Any] = {}
 
         def register(kind: str, full_id: str, obj: Any, target: dict[int, str]) -> None:
-            target[_oid(obj)] = full_id
+            target[object_id(obj)] = full_id
             other = seen.setdefault((kind, full_id), obj)
             if other is not obj:
                 self.problems.append(f"duplicate {kind} ID '{full_id}'")
 
         for component in self.col.components.values():
-            full = "/".join(c.id for c in self._component_path(component))
+            full = "/".join(self._local_id(c) for c in self._component_path(component))
             register("element", full, component, self.component_ids)
         for element in self.col.elements.values():
-            path = [c.id for c in self._component_path(element._component)]
-            register(
-                "element", "/".join([*path, element.id]), element, self.element_ids
-            )
+            path = [self._local_id(c) for c in self._component_path(element.component)]
+            full = "/".join([*path, self._local_id(element)])
+            register("element", full, element, self.element_ids)
         for asset in self.col.assets.values():
-            register("asset", asset.id, asset, self.asset_ids)
+            register("asset", self._local_id(asset), asset, self.asset_ids)
         for boundary in self.col.boundaries.values():
-            register("boundary", boundary.id, boundary, self.boundary_ids)
+            register("boundary", self._local_id(boundary), boundary, self.boundary_ids)
 
     # ---------------------------------------------------------------- ports
 
     def _check_ports(self) -> None:
         """Elements inside a component are reachable from outside only via ports."""
         for flow in (e for e in self.col.elements.values() if isinstance(e, Flow)):
-            flow_path = self._component_path(flow._component)
+            flow_path = self._component_path(flow.component)
             for end in (flow.source, flow.destination):
-                end_path = self._component_path(end._component)
+                end_path = self._component_path(end.component)
                 shared = 0
                 while (
                     shared < min(len(flow_path), len(end_path))
@@ -216,11 +267,11 @@ class _Lowering:
                 ):
                     shared += 1
                 for component in end_path[shared:]:
-                    exposed = {_oid(e) for e in component._ports.values()}
-                    if _oid(end) not in exposed:
-                        flow_id = self.element_ids[_oid(flow)]
-                        end_id = self.element_ids.get(_oid(end), end.id)
-                        component_id = self.component_ids[_oid(component)]
+                    exposed = {object_id(e) for e in component.ports.values()}
+                    if object_id(end) not in exposed:
+                        flow_id = self.element_ids[object_id(flow)]
+                        end_id = self.element_ids.get(object_id(end), end.id)
+                        component_id = self.component_ids[object_id(component)]
                         self.problems.append(
                             f"flow '{flow_id}': endpoint '{end_id}' is not exposed"
                             f" as a port of component '{component_id}'"
@@ -232,18 +283,18 @@ class _Lowering:
     def _boundaries(self) -> tuple[dict[int, int], dict[int, int | None]]:
         """The innermost boundary per element and the parent of each boundary."""
         parent: dict[int, int | None] = {
-            _oid(b): None for b in self.col.boundaries.values()
+            object_id(b): None for b in self.col.boundaries.values()
         }
         listed: dict[int, list[int]] = {}
         for boundary in self.col.boundaries.values():
             for child in boundary.children:
                 if isinstance(child, Boundary):
-                    cid = _oid(child)
-                    if parent.get(cid) not in (None, _oid(boundary)):
+                    cid = object_id(child)
+                    if parent.get(cid) not in (None, object_id(boundary)):
                         self.problems.append(
                             f"boundary '{child.id}' is a child of several boundaries"
                         )
-                    parent[cid] = _oid(boundary)
+                    parent[cid] = object_id(boundary)
                     continue
                 members: Iterable[Element[Any]]
                 if isinstance(child, Component):
@@ -257,16 +308,25 @@ class _Lowering:
                 else:
                     members = [child]
                 for member in members:
-                    listed.setdefault(_oid(member), []).append(_oid(boundary))
+                    listed.setdefault(object_id(member), []).append(object_id(boundary))
 
-        def depth(bid: int) -> int:
-            n, seen = 0, {bid}
-            current = parent[bid]
+        def in_cycle(bid: int) -> bool:
+            seen: set[int] = set()
+            current: int | None = bid
             while current is not None:
                 if current in seen:
-                    self.problems.append("boundaries are nested in a cycle")
-                    return n
+                    return True
                 seen.add(current)
+                current = parent[current]
+            return False
+
+        if any(in_cycle(bid) for bid in parent):
+            self.problems.append("boundaries are nested in a cycle")
+            return {}, parent
+
+        def depth(bid: int) -> int:
+            n, current = 0, parent[bid]
+            while current is not None:
                 n += 1
                 current = parent[current]
             return n
@@ -274,7 +334,7 @@ class _Lowering:
         def ancestors(bid: int) -> set[int]:
             result: set[int] = set()
             current = parent[bid]
-            while current is not None and current not in result:
+            while current is not None:
                 result.add(current)
                 current = parent[current]
             return result
@@ -294,9 +354,9 @@ class _Lowering:
         return innermost, parent
 
     def _boundary(self, boundary: Boundary, parent: dict[int, int | None]) -> IR:
-        parent_id = parent[_oid(boundary)]
+        parent_id = parent[object_id(boundary)]
         return {
-            "id": self.boundary_ids[_oid(boundary)],
+            "id": self.boundary_ids[object_id(boundary)],
             "name": boundary.name,
             "description": boundary.description,
             "parent": None if parent_id is None else self.boundary_ids[parent_id],
@@ -305,34 +365,34 @@ class _Lowering:
     # ------------------------------------------------------------- elements
 
     def _element_types(self, cls: type[Any]) -> list[str]:
-        return [type_id(c) for c in reversed(cls.__mro__) if issubclass(c, Element)]
+        return [self._tid(c) for c in reversed(cls.__mro__) if issubclass(c, Element)]
 
     def _element(self, element: Element[Any], boundary_of: dict[int, int]) -> IR:
-        eid = self.element_ids[_oid(element)]
+        eid = self.element_ids[object_id(element)]
         schema = element_schema(type(element))
         self._schema(schema)
-        props = element._props
+        props = element.explicit_props()
         values: IR = {}
         if props is not None:
-            if not isinstance(props, schema):
+            if type(props) is not schema:
                 self.problems.append(
                     f"'{eid}': properties are a {type(props).__name__}, but"
                     f" {type(element).__name__} takes {schema.__name__}"
                 )
             else:
                 values = self._values(props, f"'{eid}'")
-        component = element._component
-        boundary = boundary_of.get(_oid(element))
+        component = element.component
+        boundary = boundary_of.get(object_id(element))
         result: IR = {
             "id": eid,
             "name": element.name,
             "description": element.description,
             "types": self._element_types(type(element)),
-            "schema": type_id(schema),
+            "schema": self._tid(schema),
             "props": values,
             "component": None
             if component is None
-            else self.component_ids[_oid(component)],
+            else self.component_ids[object_id(component)],
             "boundary": None if boundary is None else self.boundary_ids[boundary],
         }
         if isinstance(element, Flow):
@@ -340,48 +400,57 @@ class _Lowering:
             result["flow"] = {
                 "source": self._endpoint(flow.source, eid),
                 "destination": self._endpoint(flow.destination, eid),
-                "data": sorted(self.asset_ids[_oid(a)] for a in flow.data),
+                "data": sorted(self.asset_ids[object_id(a)] for a in flow.data),
                 "pair": None
                 if flow.pair is None
-                else self.element_ids[_oid(flow.pair)],
+                else self.element_ids[object_id(flow.pair)],
+            }
+        if isinstance(element, DataStore):
+            result["store"] = {
+                "data": sorted(self.asset_ids[object_id(a)] for a in element.data)
             }
         return result
 
     def _endpoint(self, end: Element[Any], flow_id: str) -> str:
-        if _oid(end) not in self.element_ids:
+        if isinstance(end, Flow):
+            self.problems.append(
+                f"flow '{flow_id}': endpoint '{end.id}' is a flow, not a DFD element"
+            )
+            return ""
+        if object_id(end) not in self.element_ids:
             self.problems.append(
                 f"flow '{flow_id}': endpoint {end!r} is not part of the model"
             )
             return ""
-        return self.element_ids[_oid(end)]
+        return self.element_ids[object_id(end)]
 
     def _asset(self, asset: DataAsset) -> IR:
-        aid = self.asset_ids[_oid(asset)]
+        aid = self.asset_ids[object_id(asset)]
         self._schema(type(asset))
         return {
             "id": aid,
             "name": asset.name,
             "description": asset.description,
             "types": [
-                type_id(c)
+                self._tid(c)
                 for c in reversed(type(asset).__mro__)
                 if issubclass(c, Asset)
             ],
-            "schema": type_id(type(asset)),
+            "schema": self._tid(type(asset)),
             "props": self._values(asset, f"asset '{aid}'"),
         }
 
     def _component(self, component: Component) -> IR:
-        parent = component._parent
+        parent = component.parent
         return {
-            "id": self.component_ids[_oid(component)],
+            "id": self.component_ids[object_id(component)],
             "name": component.name,
             "description": component.description,
-            "parent": None if parent is None else self.component_ids[_oid(parent)],
+            "parent": None if parent is None else self.component_ids[object_id(parent)],
             "ports": {
-                name: self.element_ids[_oid(e)]
-                for name, e in sorted(component._ports.items())
-                if _oid(e) in self.element_ids
+                name: self.element_ids[object_id(e)]
+                for name, e in sorted(component.ports.items())
+                if object_id(e) in self.element_ids
             },
         }
 
@@ -393,7 +462,7 @@ class _Lowering:
                 self._hints[cls] = typing.get_type_hints(cls)
             except Exception as error:
                 self.problems.append(
-                    f"can't resolve the annotations of {type_id(cls)}: {error}"
+                    f"can't resolve the annotations of {self._tid(cls)}: {error}"
                 )
                 self._hints[cls] = {}
         return self._hints[cls]
@@ -405,7 +474,7 @@ class _Lowering:
             return typing.get_args(hint)[0]
         if name in self._field_types(owner):
             self.problems.append(
-                f"{type_id(owner)}.{name} must be annotated Prop[T], not {hint!r}"
+                f"{self._tid(owner)}.{name} must be annotated Prop[T], not {hint!r}"
             )
         return None
 
@@ -421,7 +490,7 @@ class _Lowering:
             declared = self._field_type(cls, name)
             if declared is None:
                 continue
-            where = f"{type_id(cls)}.{name}"
+            where = f"{self._tid(cls)}.{name}"
             entry: IR = {
                 "name": name,
                 "type": self._type(declared, where),
@@ -431,8 +500,8 @@ class _Lowering:
                 entry["default"] = self._value(prop.default, declared, where)
             fields.append(entry)
         self.schemas[cls] = {
-            "id": type_id(cls),
-            "bases": [type_id(b) for b in bases],
+            "id": self._tid(cls),
+            "bases": [self._tid(b) for b in bases],
             "fields": fields,
         }
 
@@ -447,7 +516,7 @@ class _Lowering:
             return {"type": "str"}
         if isinstance(tp, type) and issubclass(tp, Enum):
             self._enum(tp)
-            return {"type": "enum", "id": type_id(tp)}
+            return {"type": "enum", "id": self._tid(tp)}
         origin = typing.get_origin(tp)
         args = typing.get_args(tp)
         if origin is list and len(args) == 1:
@@ -458,23 +527,27 @@ class _Lowering:
                 return {"type": "optional", "item": self._type(inner[0], where)}
         target: Any = origin if isinstance(origin, type) else tp
         if isinstance(target, type) and issubclass(target, (Element, Asset)):
-            return {"type": "ref", "target": type_id(target)}
+            return {"type": "ref", "target": self._tid(target)}
         self.problems.append(f"{where}: unsupported property type {tp!r}")
         return {"type": "unsupported"}
 
     def _enum(self, cls: type[Enum]) -> None:
+        """Register an enum. Variants are numbered for ordering comparisons.
+
+        If every member value is an int, the values are the numbers. Otherwise
+        the numbers are the positions of the members, so they never collide.
+        """
         if cls in self.enums:
             return
-        variants: list[IR] = []
-        for index, member in enumerate(cls):
-            value = member.value
-            number = (
-                value
-                if isinstance(value, int) and not isinstance(value, bool)
-                else index
-            )
-            variants.append({"name": member.name, "value": number})
-        self.enums[cls] = {"id": type_id(cls), "variants": variants}
+        members = list(cls)
+        by_value = all(
+            isinstance(m.value, int) and not isinstance(m.value, bool) for m in members
+        )
+        variants: list[IR] = [
+            {"name": m.name, "value": m.value if by_value else index}
+            for index, m in enumerate(members)
+        ]
+        self.enums[cls] = {"id": self._tid(cls), "variants": variants}
 
     # --------------------------------------------------------------- values
 
@@ -524,7 +597,11 @@ class _Lowering:
         if isinstance(tp, type) and issubclass(tp, Enum):
             if isinstance(value, tp):
                 self._enum(tp)
-                return True, {"type": "enum", "id": type_id(tp), "variant": value.name}
+                return True, {
+                    "type": "enum",
+                    "id": self._tid(tp),
+                    "variant": value.name,
+                }
             return bad
         origin = typing.get_origin(tp)
         args = typing.get_args(tp)
@@ -547,10 +624,10 @@ class _Lowering:
             if not isinstance(value, target):
                 return bad
             ids = self.element_ids if isinstance(value, Element) else self.asset_ids
-            if _oid(value) not in ids:
+            if object_id(value) not in ids:
                 self.problems.append(f"{where}: {value!r} is not part of the model")
                 return True, {"type": "invalid"}
-            return True, {"type": "ref", "value": ids[_oid(value)]}
+            return True, {"type": "ref", "value": ids[object_id(value)]}
         return bad
 
     def _literal(self, value: Any, where: str) -> IR:
@@ -567,7 +644,7 @@ class _Lowering:
             return {"type": "str", "value": value}
         if isinstance(value, Enum):
             self._enum(type(value))
-            return {"type": "enum", "id": type_id(type(value)), "variant": value.name}
+            return {"type": "enum", "id": self._tid(type(value)), "variant": value.name}
         if isinstance(value, (list, tuple)):
             return {
                 "type": "list",
@@ -582,12 +659,14 @@ class _Lowering:
         profile = self.model.profile
         if profile is None:
             return []
-        seen: set[str] = set()
+        seen: dict[str, Rule[Any]] = {}
         lowered: list[IR] = []
         for rule in profile.rules:
-            if rule.id in seen:
+            other = seen.setdefault(rule.id, rule)
+            if other is not rule:
                 self.problems.append(f"duplicate rule ID '{rule.id}'")
-            seen.add(rule.id)
+            elif any(r["id"] == rule.id for r in lowered):
+                continue  # the same rule object listed twice
             lowered.append(self._rule(rule))
         return sorted(lowered, key=lambda r: r["id"])
 
@@ -604,11 +683,9 @@ class _Lowering:
         category = rule.category
         return {
             "id": rule.id,
-            "category": None
-            if category is None
-            else f"{type(category).__name__}.{category.name}",
-            "target": type_id(target),
-            "schema": type_id(schema),
+            "category": None if category is None else self._literal(category, where),
+            "target": self._tid(target),
+            "schema": self._tid(schema),
             "when": None
             if rule.when is None
             else self._expr(rule.when.node, _Scope(target, schema), where),
@@ -629,7 +706,7 @@ class _Lowering:
                     f"{where}: property '{name}' of {owner.__name__} is not part of"
                     f" {scope.schema.__name__}, the schema of {scope.element.__name__}"
                 )
-            return {"op": "prop", "schema": type_id(owner), "name": name}
+            return {"op": "prop", "schema": self._tid(owner), "name": name}
         if op in ("rel", "derived"):
             owner, name = node.args
             if not issubclass(scope.element, owner):
@@ -637,7 +714,7 @@ class _Lowering:
                     f"{where}: '{name}' of {owner.__name__} is not available on"
                     f" {scope.element.__name__}"
                 )
-            return {"op": op, "owner": type_id(owner), "name": name}
+            return {"op": op, "owner": self._tid(owner), "name": name}
         if op in ("any", "all"):
             relation, predicate = node.args
             rel = self._expr(relation, scope, where)

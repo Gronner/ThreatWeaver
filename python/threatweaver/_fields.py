@@ -7,12 +7,17 @@ expression (ADR-0004). Fields are annotated with the descriptor type, e.g.
 
 from __future__ import annotations
 
+import builtins
+import copy
 from collections.abc import Sequence
-from typing import Any, overload
+from typing import Any, cast, overload
 
 from threatweaver._expr import Expr, ListExpr, Node
 
 _MISSING: Any = object()
+
+# Constructors take a parameter named `id`, which shadows the builtin.
+object_id = builtins.id
 
 
 class Schema:
@@ -37,6 +42,12 @@ class Prop[T]:
         return self.default is not _MISSING
 
     def __set_name__(self, owner: type[Any], name: str) -> None:
+        if not issubclass(owner, Schema):
+            raise TypeError(
+                f"'{name}' is declared on {owner.__qualname__}, which is not a"
+                " property schema (Props) or an asset. Declare properties on a"
+                " Props subclass and bind it to the element type."
+            )
         self.name = name
         self.owner = owner
 
@@ -50,11 +61,18 @@ class Prop[T]:
         try:
             return obj.__dict__[self.name]
         except KeyError:
-            if self.has_default:
-                return self.default
-            raise AttributeError(
-                f"property '{self.name}' is unset and has no default"
-            ) from None
+            if not self.has_default:
+                raise AttributeError(
+                    f"property '{self.name}' is unset and has no default"
+                ) from None
+            default: Any = self.default
+            if isinstance(default, list | dict | set):
+                # Every instance gets its own copy, so changing one doesn't
+                # change the default of the others.
+                value = cast(T, copy.deepcopy(cast("object", default)))
+                obj.__dict__[self.name] = value
+                return value
+            return self.default
 
     def __set__(self, obj: object, value: T) -> None:
         obj.__dict__[self.name] = value

@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import importlib.machinery
 import json
 import os
+import sys
+import types
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -27,7 +30,7 @@ from threatweaver import (
     Rule,
     prop,
 )
-from threatweaver._lower import IR_VERSION, lower
+from threatweaver._lower import IR_VERSION, lower, type_id
 
 GOLDEN = Path(__file__).parent.parent / "data" / "m0_web_shop.ir.json"
 
@@ -57,10 +60,6 @@ def test_the_ir_is_versioned_and_json_compatible() -> None:
     ir = lower(m0_web_shop.model)
     assert ir["ir_version"] == IR_VERSION
     assert json.loads(json.dumps(ir)) == ir
-
-
-def test_lowering_is_deterministic() -> None:
-    assert lower(m0_web_shop.model) == lower(m0_web_shop.model)
 
 
 def test_m0_everything_reachable_from_the_flows_is_collected() -> None:
@@ -122,7 +121,12 @@ def test_m0_rules() -> None:
     ]
     assert rules["STRIDE.R.no-audit-logging"]["target"] == "m0_web_shop.WebApp"
     assert rules["STRIDE.S.external-entity"]["when"] is None
-    assert rules["STRIDE.T.flow-tampering"]["category"] == "Stride.TAMPERING"
+    assert rules["STRIDE.T.flow-tampering"]["category"] == {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "TAMPERING",
+    }
+    assert "threatweaver.rules.Stride" in by_id(lower(m0_web_shop.model)["enums"])
 
 
 # -- IDs --------------------------------------------------------------------
@@ -166,13 +170,13 @@ def test_duplicate_assets_boundaries_and_rules_are_errors() -> None:
         Flow("f1", "F1", a, b, data=[DataAsset("d", "D1")]),
         Flow("f2", "F2", a, b, data=[DataAsset("d", "D2")]),
     ]
-    rule = Rule(id="r", target=Process, title="t")
+    rules = [Rule(id="r", target=Process, title=t) for t in ("one", "two")]
     model = Model(
         "m",
         "M",
         flows=flows,
         boundaries=[Boundary("x", "X1", [a]), Boundary("x", "X2", [b])],
-        profile=Profile("p", rules=[rule, rule]),
+        profile=Profile("p", rules=rules),
     )
     found = problems(model)
     assert "duplicate asset ID 'd'" in found
@@ -697,11 +701,9 @@ def test_the_error_message_lists_every_problem() -> None:
     assert str(ModelError(["one"])).startswith("1 problem in the model:")
 
 
-# -- known bugs (review of m0-front-end) ------------------------------------
-# strict=True: a fix makes these pass, and the marker must then be removed.
+# -- regressions found in review ----------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="isinstance accepts extended schemas")
 def test_a_built_in_element_cannot_carry_an_extended_schema() -> None:
     # Ch. 8.2: no rule could target the additional properties. pyright can't
     # reject it (the schema type variable is inferred), so lowering must.
@@ -710,7 +712,6 @@ def test_a_built_in_element_cannot_carry_an_extended_schema() -> None:
     assert any("WebAppProps" in p for p in found)
 
 
-@pytest.mark.xfail(strict=True, reason="rule duplicates are checked by ID only")
 def test_reusing_the_same_rule_object_is_fine() -> None:
     # Ch. 8.3 and 8.10: only two *different* objects with one ID are an error.
     from threatweaver.profiles import generic
@@ -729,7 +730,6 @@ def _local_schema() -> type[Process[Any]]:
     return LocalProcess
 
 
-@pytest.mark.xfail(strict=True, reason="type IDs from __qualname__ can collide")
 def test_two_schema_classes_with_the_same_type_id_are_an_error() -> None:
     one, two = _local_schema(), _local_schema()
     model = Model("m", "M", elements=[one("a", "A"), two("b", "B")])
@@ -751,7 +751,6 @@ class MixedProcess(Process[MixedProps]):
     pass
 
 
-@pytest.mark.xfail(strict=True, reason="int values and positions are mixed")
 def test_enum_variant_numbers_are_unique() -> None:
     ir = lower(Model("m", "M", elements=[MixedProcess("p", "P")]))
     variants = by_id(ir["enums"])["test_lowering.Mixed"]["variants"]
@@ -759,7 +758,6 @@ def test_enum_variant_numbers_are_unique() -> None:
     assert len(set(numbers)) == len(numbers)
 
 
-@pytest.mark.xfail(strict=True, reason="cycles are only found via elements")
 def test_a_boundary_cycle_is_reported_once_even_without_elements() -> None:
     a = Boundary("a", "A")
     b = Boundary("b", "B", [a])
@@ -769,7 +767,6 @@ def test_a_boundary_cycle_is_reported_once_even_without_elements() -> None:
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="a flow in elements= is silently dropped")
 def test_a_flow_passed_as_a_component_element_is_not_lost() -> None:
     a, b = Process("a", "A"), Process("b", "B")
     component = Component("c", "C", elements=[Flow("f", "F", a, b)])
@@ -782,7 +779,6 @@ def test_a_flow_passed_as_a_component_element_is_not_lost() -> None:
     assert ids == {"c/a", "c/b", "c/f"}
 
 
-@pytest.mark.xfail(strict=True, reason="Prop outside a Schema is ignored")
 def test_a_property_declared_on_an_element_type_is_rejected() -> None:
     with pytest.raises((TypeError, RuntimeError, ModelError)):
 
@@ -790,3 +786,104 @@ def test_a_property_declared_on_an_element_type_is_rejected() -> None:
             secret: Prop[bool] = prop()
 
         lower(Model("m", "M", elements=[Odd("o", "O")]))
+
+
+# -- fixes from the review --------------------------------------------------
+
+
+def test_data_stores_list_the_assets_they_store() -> None:
+    asset = DataAsset("secrets", "Secrets", confidentiality=Level.HIGH)
+    store = DataStore("db", "DB", data=[asset])
+    ir = lower(Model("m", "M", elements=[store]))
+    assert by_id(ir["elements"])["db"]["store"] == {"data": ["secrets"]}
+    assert [a["id"] for a in ir["assets"]] == ["secrets"]
+    assert "store" not in by_id(lower(m0_web_shop.model)["elements"])["customer"]
+
+
+def test_a_flow_cannot_be_the_endpoint_of_a_flow() -> None:
+    a, b = ExternalEntity("a", "A"), Process("b", "B")
+    inner = Flow("inner", "Inner", a, b)
+    outer = Flow("outer", "Outer", inner, b)
+    found = problems(Model("m", "M", flows=[outer]))
+    assert found == ["flow 'outer': endpoint 'inner' is a flow, not a DFD element"]
+
+
+def test_an_id_that_is_not_a_string_is_a_problem_not_a_crash() -> None:
+    node = Process(3, "Three")  # pyright: ignore[reportArgumentType]
+    component = Component(4, "Four", elements=[Process("p", "P")])  # pyright: ignore[reportArgumentType]
+    found = problems(Model("m", "M", elements=[node], components=[component]))
+    assert "Process(3) has an ID that is not a string: 3" in found
+    assert "Component(4) has an ID that is not a string: 4" in found
+
+
+def test_a_subclass_of_the_bound_schema_is_not_accepted() -> None:
+    class Narrower(m0_web_shop.WebAppProps):
+        pass
+
+    node = m0_web_shop.WebApp("w", "W", Narrower(audit_logging=True))
+    found = problems(Model("m", "M", elements=[node]))
+    assert found == ["'w': properties are a Narrower, but WebApp takes WebAppProps"]
+
+
+def test_the_same_rule_object_twice_is_one_rule_but_two_objects_clash() -> None:
+    rule = Rule(id="r", target=Process, title="t")
+    ir = lower(Model("m", "M", profile=Profile("p", rules=[rule, rule])))
+    assert [r["id"] for r in ir["rules"]] == ["r"]
+    twin = Rule(id="r", target=Process, title="other")
+    found = problems(Model("m", "M", profile=Profile("p", rules=[rule, twin])))
+    assert found == ["duplicate rule ID 'r'"]
+
+
+def test_a_boundary_cycle_with_elements_is_reported_once() -> None:
+    a_entity = ExternalEntity("e", "E")
+    a = Boundary("a", "A", [a_entity])
+    b = Boundary("b", "B", [a])
+    a.children.append(b)
+    found = problems(Model("m", "M", boundaries=[a, b]))
+    assert found == ["boundaries are nested in a cycle"]
+
+
+def test_a_rule_category_is_an_enum_value_of_its_own_type() -> None:
+    class Taxonomy(Enum):
+        ONE = "one"
+
+    rule = Rule(id="r", target=Process, title="t", category=Taxonomy.ONE)
+    ir = lower(Model("m", "M", profile=Profile("p", rules=[rule])))
+    assert ir["rules"][0]["category"]["id"].endswith("Taxonomy")
+    assert [e["id"] for e in ir["enums"]] == [ir["rules"][0]["category"]["id"]]
+
+
+def test_a_main_module_gets_the_same_type_id_as_when_imported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Fake:
+        __module__ = "__main__"
+        __qualname__ = "WebAppProps"
+
+    main = types.ModuleType("__main__")
+    main.__file__ = "/somewhere/web_shop.py"
+    main.__spec__ = None
+    monkeypatch.setitem(sys.modules, "__main__", main)
+    assert type_id(Fake) == "web_shop.WebAppProps"
+
+    main.__spec__ = importlib.machinery.ModuleSpec("pkg.web_shop", None)
+    assert type_id(Fake) == "pkg.web_shop.WebAppProps"
+
+
+class Backwards(Enum):
+    HIGH = 3
+    LOW = 1
+
+
+class BackwardsProps(ProcessProps):
+    level: Prop[Backwards] = prop()
+
+
+class BackwardsProcess(Process[BackwardsProps]):
+    pass
+
+
+def test_an_enum_with_int_values_is_ordered_by_value_not_position() -> None:
+    ir = lower(Model("m", "M", elements=[BackwardsProcess("p", "P")]))
+    variants = by_id(ir["enums"])["test_lowering.Backwards"]["variants"]
+    assert variants == [{"name": "HIGH", "value": 3}, {"name": "LOW", "value": 1}]

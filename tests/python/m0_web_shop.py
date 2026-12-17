@@ -44,7 +44,7 @@ order_data = DataAsset("order-data", "Order data", confidentiality=Level.MEDIUM)
 
 def orders(id: str) -> Component:
     api = WebApp("api", "Orders API", WebAppProps(audit_logging=False))
-    db = DataStore("db", "Orders database")
+    db = DataStore("db", "Orders database", data=[order_data])
     store = Flow(
         "f-store",
         "Store order",

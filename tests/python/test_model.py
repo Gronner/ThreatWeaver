@@ -9,6 +9,7 @@ from threatweaver import (
     FlowProps,
     ModelError,
     Process,
+    ProcessProps,
     Prop,
     prop,
 )
@@ -29,7 +30,7 @@ class Plain(Process):
 
 def test_element_schema_defaults_to_the_builtin_schema() -> None:
     assert element_schema(Flow) is FlowProps
-    assert element_schema(Process).__name__ == "ProcessProps"
+    assert element_schema(Process) is ProcessProps
 
 
 def test_element_schema_follows_the_type_argument() -> None:
@@ -41,7 +42,7 @@ def test_element_schema_is_inherited() -> None:
         pass
 
     assert element_schema(Sub) is MyFlowProps
-    assert element_schema(Plain).__name__ == "ProcessProps"
+    assert element_schema(Plain) is ProcessProps
 
 
 def test_props_default_to_an_instance_of_the_schema() -> None:
@@ -130,11 +131,9 @@ def test_boundary_keeps_its_children() -> None:
     assert inner.children == [a]
 
 
-# -- known bugs (review of m0-front-end) ------------------------------------
-# strict=True: a fix makes these pass, and the marker must then be removed.
+# -- regressions found in review ----------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="adoption happens before validation")
 def test_a_failed_component_leaves_its_elements_free() -> None:
     taken, free = Process("taken", "Taken"), Process("free", "Free")
     Component("one", "One", elements=[taken])
@@ -143,8 +142,42 @@ def test_a_failed_component_leaves_its_elements_free() -> None:
     Component("three", "Three", elements=[free])  # `free` must still be free
 
 
-@pytest.mark.xfail(strict=True, reason="pair_with doesn't check its argument")
 def test_a_flow_cannot_be_paired_with_itself() -> None:
     flow = Flow("f", "F", ExternalEntity("a", "A"), Process("b", "B"))
     with pytest.raises(ModelError):
         flow.pair_with(flow)
+
+
+def test_flows_in_elements_are_treated_as_flows() -> None:
+    a, b = Process("a", "A"), Process("b", "B")
+    flow = Flow("f", "F", a, b)
+    component = Component("c", "C", elements=[flow])
+    assert component.flows == (flow,)
+    assert component.elements == (a, b)
+    assert a.component is component
+
+
+def test_a_failed_component_changes_nothing() -> None:
+    taken, free = Process("taken", "Taken"), Process("free", "Free")
+    one = Component("one", "One", elements=[taken])
+    inner = Component("inner", "Inner")
+    Component("outer", "Outer", components=[inner])
+    with pytest.raises(ModelError) as info:
+        Component("two", "Two", elements=[free, taken], components=[inner])
+    assert len(info.value.problems) == 2
+    assert free.component is None
+    assert taken.component is one
+    assert inner.parent is not None and inner.parent.id == "outer"
+
+
+def test_the_public_views_of_a_component() -> None:
+    api = Process("api", "API")
+    inner = Component("inner", "Inner")
+    component = Component(
+        "c", "C", elements=[api], components=[inner], ports={"api": api}
+    )
+    assert component.elements == (api,)
+    assert component.components == (inner,)
+    assert component.ports == {"api": api}
+    assert inner.parent is component
+    assert component.parent is None

@@ -25,6 +25,35 @@
           "value": 3
         }
       ]
+    },
+    {
+      "id": "threatweaver.rules.Stride",
+      "variants": [
+        {
+          "name": "SPOOFING",
+          "value": 0
+        },
+        {
+          "name": "TAMPERING",
+          "value": 1
+        },
+        {
+          "name": "REPUDIATION",
+          "value": 2
+        },
+        {
+          "name": "INFORMATION_DISCLOSURE",
+          "value": 3
+        },
+        {
+          "name": "DENIAL_OF_SERVICE",
+          "value": 4
+        },
+        {
+          "name": "ELEVATION_OF_PRIVILEGE",
+          "value": 5
+        }
+      ]
     }
   ],
   "schemas": [
@@ -286,7 +315,12 @@
       "schema": "threatweaver.props.DataStoreProps",
       "props": {},
       "component": "orders",
-      "boundary": "cloud"
+      "boundary": "cloud",
+      "store": {
+        "data": [
+          "order-data"
+        ]
+      }
     },
     {
       "id": "orders/f-store",
@@ -318,7 +352,11 @@
   "rules": [
     {
       "id": "STRIDE.I.unencrypted-confidential-flow",
-      "category": "Stride.INFORMATION_DISCLOSURE",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "INFORMATION_DISCLOSURE"
+      },
       "target": "threatweaver.model.Flow",
       "schema": "threatweaver.props.FlowProps",
       "when": {
@@ -368,7 +406,11 @@
     },
     {
       "id": "STRIDE.R.no-audit-logging",
-      "category": "Stride.REPUDIATION",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "REPUDIATION"
+      },
       "target": "m0_web_shop.WebApp",
       "schema": "m0_web_shop.WebAppProps",
       "when": {
@@ -387,7 +429,11 @@
     },
     {
       "id": "STRIDE.S.external-entity",
-      "category": "Stride.SPOOFING",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "SPOOFING"
+      },
       "target": "threatweaver.model.ExternalEntity",
       "schema": "threatweaver.props.ExternalEntityProps",
       "when": null,
@@ -397,7 +443,11 @@
     },
     {
       "id": "STRIDE.T.flow-tampering",
-      "category": "Stride.TAMPERING",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "TAMPERING"
+      },
       "target": "threatweaver.model.Flow",
       "schema": "threatweaver.props.FlowProps",
       "when": {
