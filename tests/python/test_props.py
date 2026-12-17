@@ -1,0 +1,122 @@
+import pytest
+
+from threatweaver import (
+    DataAsset,
+    Expr,
+    ExternalEntity,
+    Flow,
+    FlowProps,
+    Level,
+    Prop,
+    Props,
+    prop,
+)
+
+
+class SampleProps(Props):
+    count: Prop[int] = prop(default=3)
+    label: Prop[str] = prop()
+    on: Prop[bool] = prop(required=True)
+
+
+def test_instance_access_gives_the_value() -> None:
+    props = SampleProps(label="x", on=True)
+    assert props.label == "x"
+    assert props.on is True
+
+
+def test_default_applies_until_overridden() -> None:
+    assert SampleProps().count == 3
+    assert SampleProps(count=5).count == 5
+
+
+def test_unset_property_raises_on_read() -> None:
+    props = SampleProps()
+    with pytest.raises(AttributeError, match="unset"):
+        _ = props.label
+
+
+def test_is_set_covers_values_and_defaults() -> None:
+    props = SampleProps(label="x")
+    assert props.is_set("label")
+    assert props.is_set("count")  # has a default
+    assert not props.is_set("on")
+    with pytest.raises(AttributeError):
+        props.is_set("nope")
+
+
+def test_unknown_property_is_rejected() -> None:
+    with pytest.raises(TypeError, match="no property typo"):
+        SampleProps(typo=1)  # pyright: ignore[reportCallIssue]
+
+
+def test_class_access_gives_an_expression() -> None:
+    expr = FlowProps.encrypted
+    assert isinstance(expr, Expr)
+    assert expr.node.op == "prop"
+    assert expr.node.args == (FlowProps, "encrypted")
+
+
+def test_inherited_property_keeps_its_defining_schema() -> None:
+    class Child(SampleProps):
+        extra: Prop[int] = prop()
+
+    assert Child.label.node.args == (SampleProps, "label")
+    assert Child.extra.node.args == (Child, "extra")
+
+
+def test_comparisons_build_expressions() -> None:
+    assert DataAsset.confidentiality.node.op == "prop"
+    expr = DataAsset.confidentiality >= Level.HIGH
+    assert expr.node.op == "ge"
+    left, right = expr.node.args
+    assert left.op == "prop"
+    assert right.op == "lit"
+    assert right.args == (Level.HIGH,)
+
+
+def test_equality_builds_an_expression_too() -> None:
+    expr = FlowProps.protocol == "https"
+    assert isinstance(expr, Expr)
+    assert expr.node.op == "eq"
+    assert FlowProps.protocol.is_("https").node.op == "eq"
+
+
+def test_boolean_logic_builds_expressions() -> None:
+    expr = ~FlowProps.encrypted & FlowProps.authenticated | FlowProps.encrypted
+    assert expr.node.op == "or"
+
+
+def test_expressions_have_no_truth_value() -> None:
+    expr = FlowProps.encrypted == True  # noqa: E712
+    with pytest.raises(TypeError, match="truth value"):
+        bool(expr)
+    with pytest.raises(TypeError):
+        _ = FlowProps.encrypted and FlowProps.authenticated
+
+
+def test_expressions_are_not_hashable() -> None:
+    with pytest.raises(TypeError):
+        hash(FlowProps.encrypted)
+
+
+def test_relations_and_derived_values_are_expressions_on_the_class() -> None:
+    assert Flow.data.node.op == "rel"
+    assert Flow.crosses_boundary.node.op == "derived"
+    predicate = DataAsset.confidentiality >= Level.HIGH
+    assert Flow.data.any(predicate).node.op == "any"
+    assert Flow.data.all(predicate).node.op == "all"
+
+
+def test_relation_on_an_instance_is_a_list() -> None:
+    entity = ExternalEntity("a", "A")
+    asset = DataAsset("d", "D")
+    flow = Flow("f", "F", entity, entity, data=[asset])
+    assert flow.data == [asset]
+
+
+def test_derived_value_is_not_readable_on_an_instance() -> None:
+    entity = ExternalEntity("a", "A")
+    flow = Flow("f", "F", entity, entity)
+    with pytest.raises(AttributeError, match="derived by the core"):
+        _ = flow.crosses_boundary

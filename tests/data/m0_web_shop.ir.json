@@ -1,0 +1,428 @@
+{
+  "ir_version": 1,
+  "model": {
+    "id": "shop",
+    "name": "Web shop",
+    "description": ""
+  },
+  "profile": {
+    "id": "shop"
+  },
+  "enums": [
+    {
+      "id": "threatweaver.props.Level",
+      "variants": [
+        {
+          "name": "LOW",
+          "value": 1
+        },
+        {
+          "name": "MEDIUM",
+          "value": 2
+        },
+        {
+          "name": "HIGH",
+          "value": 3
+        }
+      ]
+    }
+  ],
+  "schemas": [
+    {
+      "id": "m0_web_shop.WebAppProps",
+      "bases": [
+        "threatweaver.props.ProcessProps"
+      ],
+      "fields": [
+        {
+          "name": "audit_logging",
+          "type": {
+            "type": "bool"
+          },
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "threatweaver.model.Asset",
+      "bases": [],
+      "fields": []
+    },
+    {
+      "id": "threatweaver.model.DataAsset",
+      "bases": [
+        "threatweaver.model.Asset"
+      ],
+      "fields": [
+        {
+          "name": "confidentiality",
+          "type": {
+            "type": "enum",
+            "id": "threatweaver.props.Level"
+          },
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "threatweaver.props.DataStoreProps",
+      "bases": [
+        "threatweaver.props.Props"
+      ],
+      "fields": []
+    },
+    {
+      "id": "threatweaver.props.ExternalEntityProps",
+      "bases": [
+        "threatweaver.props.Props"
+      ],
+      "fields": []
+    },
+    {
+      "id": "threatweaver.props.FlowProps",
+      "bases": [
+        "threatweaver.props.Props"
+      ],
+      "fields": [
+        {
+          "name": "protocol",
+          "type": {
+            "type": "str"
+          },
+          "required": false
+        },
+        {
+          "name": "encrypted",
+          "type": {
+            "type": "bool"
+          },
+          "required": false
+        },
+        {
+          "name": "authenticated",
+          "type": {
+            "type": "bool"
+          },
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "threatweaver.props.ProcessProps",
+      "bases": [
+        "threatweaver.props.Props"
+      ],
+      "fields": []
+    },
+    {
+      "id": "threatweaver.props.Props",
+      "bases": [],
+      "fields": []
+    }
+  ],
+  "components": [
+    {
+      "id": "orders",
+      "name": "Orders",
+      "description": "",
+      "parent": null,
+      "ports": {
+        "api": "orders/api"
+      }
+    }
+  ],
+  "boundaries": [
+    {
+      "id": "cloud",
+      "name": "Cloud",
+      "description": "",
+      "parent": null
+    },
+    {
+      "id": "internet",
+      "name": "Internet",
+      "description": "",
+      "parent": null
+    }
+  ],
+  "assets": [
+    {
+      "id": "card-data",
+      "name": "Card data",
+      "description": "",
+      "types": [
+        "threatweaver.model.Asset",
+        "threatweaver.model.DataAsset"
+      ],
+      "schema": "threatweaver.model.DataAsset",
+      "props": {
+        "confidentiality": {
+          "type": "enum",
+          "id": "threatweaver.props.Level",
+          "variant": "HIGH"
+        }
+      }
+    },
+    {
+      "id": "order-data",
+      "name": "Order data",
+      "description": "",
+      "types": [
+        "threatweaver.model.Asset",
+        "threatweaver.model.DataAsset"
+      ],
+      "schema": "threatweaver.model.DataAsset",
+      "props": {
+        "confidentiality": {
+          "type": "enum",
+          "id": "threatweaver.props.Level",
+          "variant": "MEDIUM"
+        }
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "customer",
+      "name": "Customer",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.ExternalEntity"
+      ],
+      "schema": "threatweaver.props.ExternalEntityProps",
+      "props": {},
+      "component": null,
+      "boundary": "internet"
+    },
+    {
+      "id": "f-confirm",
+      "name": "Confirm order",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Flow"
+      ],
+      "schema": "threatweaver.props.FlowProps",
+      "props": {
+        "encrypted": {
+          "type": "bool",
+          "value": true
+        },
+        "protocol": {
+          "type": "str",
+          "value": "https"
+        }
+      },
+      "component": null,
+      "boundary": null,
+      "flow": {
+        "source": "orders/api",
+        "destination": "customer",
+        "data": [
+          "order-data"
+        ],
+        "pair": "f-order"
+      }
+    },
+    {
+      "id": "f-order",
+      "name": "Place order",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Flow"
+      ],
+      "schema": "threatweaver.props.FlowProps",
+      "props": {
+        "encrypted": {
+          "type": "bool",
+          "value": false
+        },
+        "protocol": {
+          "type": "str",
+          "value": "https"
+        }
+      },
+      "component": null,
+      "boundary": null,
+      "flow": {
+        "source": "customer",
+        "destination": "orders/api",
+        "data": [
+          "card-data",
+          "order-data"
+        ],
+        "pair": "f-confirm"
+      }
+    },
+    {
+      "id": "orders/api",
+      "name": "Orders API",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Process",
+        "m0_web_shop.WebApp"
+      ],
+      "schema": "m0_web_shop.WebAppProps",
+      "props": {
+        "audit_logging": {
+          "type": "bool",
+          "value": false
+        }
+      },
+      "component": "orders",
+      "boundary": "cloud"
+    },
+    {
+      "id": "orders/db",
+      "name": "Orders database",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.DataStore"
+      ],
+      "schema": "threatweaver.props.DataStoreProps",
+      "props": {},
+      "component": "orders",
+      "boundary": "cloud"
+    },
+    {
+      "id": "orders/f-store",
+      "name": "Store order",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Flow"
+      ],
+      "schema": "threatweaver.props.FlowProps",
+      "props": {
+        "encrypted": {
+          "type": "bool",
+          "value": false
+        }
+      },
+      "component": "orders",
+      "boundary": null,
+      "flow": {
+        "source": "orders/api",
+        "destination": "orders/db",
+        "data": [
+          "order-data"
+        ],
+        "pair": null
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "STRIDE.I.unencrypted-confidential-flow",
+      "category": "Stride.INFORMATION_DISCLOSURE",
+      "target": "threatweaver.model.Flow",
+      "schema": "threatweaver.props.FlowProps",
+      "when": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "op": "prop",
+                "schema": "threatweaver.props.FlowProps",
+                "name": "encrypted"
+              }
+            ]
+          },
+          {
+            "op": "any",
+            "relation": {
+              "op": "rel",
+              "owner": "threatweaver.model.Flow",
+              "name": "data"
+            },
+            "predicate": {
+              "op": "ge",
+              "args": [
+                {
+                  "op": "prop",
+                  "schema": "threatweaver.model.DataAsset",
+                  "name": "confidentiality"
+                },
+                {
+                  "op": "lit",
+                  "value": {
+                    "type": "enum",
+                    "id": "threatweaver.props.Level",
+                    "variant": "HIGH"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "title": "Confidential data sent unencrypted over {{ target.name }}",
+      "description": "{{ data | map(attribute='name') | join(', ') }} is sent unencrypted.",
+      "references": []
+    },
+    {
+      "id": "STRIDE.R.no-audit-logging",
+      "category": "Stride.REPUDIATION",
+      "target": "m0_web_shop.WebApp",
+      "schema": "m0_web_shop.WebAppProps",
+      "when": {
+        "op": "not",
+        "args": [
+          {
+            "op": "prop",
+            "schema": "m0_web_shop.WebAppProps",
+            "name": "audit_logging"
+          }
+        ]
+      },
+      "title": "No audit logging in {{ target.name }}",
+      "description": "",
+      "references": []
+    },
+    {
+      "id": "STRIDE.S.external-entity",
+      "category": "Stride.SPOOFING",
+      "target": "threatweaver.model.ExternalEntity",
+      "schema": "threatweaver.props.ExternalEntityProps",
+      "when": null,
+      "title": "{{ target.name }} can be spoofed",
+      "description": "An attacker may pose as {{ target.name }}.",
+      "references": []
+    },
+    {
+      "id": "STRIDE.T.flow-tampering",
+      "category": "Stride.TAMPERING",
+      "target": "threatweaver.model.Flow",
+      "schema": "threatweaver.props.FlowProps",
+      "when": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "op": "prop",
+                "schema": "threatweaver.props.FlowProps",
+                "name": "encrypted"
+              }
+            ]
+          },
+          {
+            "op": "derived",
+            "owner": "threatweaver.model.Flow",
+            "name": "crosses_boundary"
+          }
+        ]
+      },
+      "title": "Data on {{ target.name }} can be tampered with",
+      "description": "{{ target.name }} crosses a trust boundary without encryption.",
+      "references": []
+    }
+  ]
+}

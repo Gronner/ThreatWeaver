@@ -1,0 +1,129 @@
+"""Typed field descriptors: `Prop`, `Rel` and `Derived`.
+
+On an instance, a field is the plain value. On the class, it is a typed rule
+expression (ADR-0004). Fields are annotated with the descriptor type, e.g.
+`encrypted: Prop[bool] = prop()`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any, overload
+
+from threatweaver._expr import Expr, ListExpr, Node
+
+_MISSING: Any = object()
+
+
+class Schema:
+    """Base of the classes that declare `Prop` fields.
+
+    Property schemas (`Props`) and assets derive from it. Its subclasses become
+    schemas in the IR.
+    """
+
+
+class Prop[T]:
+    """A typed property. Class access yields `Expr[T]`, instance access `T`."""
+
+    def __init__(self, *, default: T = _MISSING, required: bool = False) -> None:
+        self.default = default
+        self.required = required
+        self.name = ""
+        self.owner: type[Schema] | None = None
+
+    @property
+    def has_default(self) -> bool:
+        return self.default is not _MISSING
+
+    def __set_name__(self, owner: type[Any], name: str) -> None:
+        self.name = name
+        self.owner = owner
+
+    @overload
+    def __get__(self, obj: None, owner: type[object]) -> Expr[T]: ...
+    @overload
+    def __get__(self, obj: object, owner: type[object]) -> T: ...
+    def __get__(self, obj: object | None, owner: type[object]) -> Expr[T] | T:
+        if obj is None:
+            return Expr(Node("prop", (self.owner, self.name)))
+        try:
+            return obj.__dict__[self.name]
+        except KeyError:
+            if self.has_default:
+                return self.default
+            raise AttributeError(
+                f"property '{self.name}' is unset and has no default"
+            ) from None
+
+    def __set__(self, obj: object, value: T) -> None:
+        obj.__dict__[self.name] = value
+
+
+def prop[T](*, default: T = _MISSING, required: bool = False) -> Prop[T]:
+    """Declare a property. Without a default, the property is unset until given."""
+    return Prop(default=default, required=required)
+
+
+class Rel[T]:
+    """A relation to model objects of type `T`, e.g. the data a flow carries."""
+
+    def __init__(self, item: type[T]) -> None:
+        self.item = item
+        self.name = ""
+        self.owner: type[Any] | None = None
+
+    def __set_name__(self, owner: type[Any], name: str) -> None:
+        self.name = name
+        self.owner = owner
+
+    @overload
+    def __get__(self, obj: None, owner: type[object]) -> ListExpr[T]: ...
+    @overload
+    def __get__(self, obj: object, owner: type[object]) -> list[T]: ...
+    def __get__(self, obj: object | None, owner: type[object]) -> ListExpr[T] | list[T]:
+        if obj is None:
+            return ListExpr(Node("rel", (self.owner, self.name)))
+        return obj.__dict__.get(self.name, [])
+
+    def __set__(self, obj: object, value: Sequence[T]) -> None:
+        obj.__dict__[self.name] = list(value)
+
+
+class Derived[T]:
+    """A value the core derives from the model, e.g. whether a flow crosses a boundary.
+
+    It is only available in rule expressions.
+    """
+
+    def __init__(self) -> None:
+        self.name = ""
+        self.owner: type[Any] | None = None
+
+    def __set_name__(self, owner: type[Any], name: str) -> None:
+        self.name = name
+        self.owner = owner
+
+    @overload
+    def __get__(self, obj: None, owner: type[object]) -> Expr[T]: ...
+    @overload
+    def __get__(self, obj: object, owner: type[object]) -> T: ...
+    def __get__(self, obj: object | None, owner: type[object]) -> Expr[T] | T:
+        if obj is None:
+            return Expr(Node("derived", (self.owner, self.name)))
+        raise AttributeError(
+            f"'{self.name}' is derived by the core and only available in rules"
+        )
+
+
+def own_fields(cls: type[Any]) -> dict[str, Prop[Any]]:
+    """The `Prop` fields declared by `cls` itself, in definition order."""
+    return {name: value for name, value in vars(cls).items() if isinstance(value, Prop)}
+
+
+def all_fields(cls: type[Any]) -> dict[str, Prop[Any]]:
+    """The `Prop` fields of `cls` including the inherited ones."""
+    fields: dict[str, Prop[Any]] = {}
+    for klass in reversed(cls.__mro__):
+        fields.update(own_fields(klass))
+    return fields
