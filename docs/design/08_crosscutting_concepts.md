@@ -569,7 +569,7 @@ The core reports the rest. These come before rule evaluation:
 | Verification of `Accept` | `assessment entry 'X': 'accept' can't be verified, there is nothing to implement` |
 | Verification without evidence | `assessment entry 'X': the verification has no evidence` |
 | An invalid date | `assessment entry 'X': '2027-13-01' is not a date (YYYY-MM-DD)` |
-| Empty text | `assessment entry 'X': the rationale is empty` (likewise the justification, change reference, an evidence entry and `the rationale of factor 'level'`) |
+| Empty text | `assessment entry 'X': the rationale is empty` (likewise the justification, change reference, an evidence entry and `the rationale of factor 'level'`; in a residual: `assessment entry 'X', residual: the rationale of factor 'level' is empty`) |
 | A rating without a scheme | `assessment entry 'X': has a rating, but the model has no rating scheme` |
 | Factors that don't fit the scheme | `assessment entry 'X', rating: unknown factor 'impact' of scheme 'threatweaver.rating.simple'`, `... factor 'level' is missing` |
 | A factor value of the wrong scale or variant | `assessment entry 'X', rating, factor 'level': expected enum 'threatweaver.rating.RiskLevel', got 'threatweaver.props.Level'`, `... unknown variant 'HUGE'` |

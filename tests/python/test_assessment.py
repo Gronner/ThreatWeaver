@@ -162,6 +162,8 @@ class Shop:
 
 
 def fresh_shop() -> Shop:
+    # Schema annotations are resolved through `sys.modules["m0_web_shop"]`, so
+    # the module imported at the top of this file must stay imported.
     path = Path(m0_web_shop.__file__)
     spec = importlib.util.spec_from_file_location("m0_web_shop", path)
     assert spec is not None and spec.loader is not None
@@ -679,6 +681,19 @@ def test_a_rating_class_of_another_scheme() -> None:
     ]
 
 
+def test_a_wrong_rating_type_in_a_model_without_a_scheme() -> None:
+    process = Process("p", "P")
+    model = Model("m", "M", elements=[process])
+    assessment = Assessment(model)
+    assessment.threat("r@p").rate(cast("Any", RiskLevel.LOW))
+    with pytest.raises(ModelError) as info:
+        lower(model, assessment)
+    assert info.value.problems == [
+        "assessment entry 'r@p': RiskLevel is not a rating, the model has no rating"
+        " scheme"
+    ]
+
+
 def test_a_rating_value_that_is_no_scale_member() -> None:
     shop = fresh_shop()
     shop.assessment.threat("a@b").rate(SimpleRating(level=cast("Any", 3))).treat(
@@ -762,6 +777,16 @@ def test_a_verification_date_that_is_a_string_is_left_to_the_core() -> None:
         f"assessment entry '{TAMPERING}@f-order': '2027-13-01' is not a date"
         " (YYYY-MM-DD)"
     ]
+
+
+def test_a_date_in_year_zero_is_a_problem_not_a_crash_when_reading() -> None:
+    shop = fresh_shop()
+    shop.assessment.entries[0].verifications[0] = Verification(
+        ["TEST-117"], date=cast("Any", "0000-01-15")
+    )
+    with pytest.raises(ModelError) as info:
+        analyze(shop.model, shop.assessment)
+    assert "'0000-01-15' is not a date (YYYY-MM-DD)" in info.value.problems[0]
 
 
 def test_problems_are_collected_not_stopped_at_the_first() -> None:

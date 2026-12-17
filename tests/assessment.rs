@@ -457,7 +457,6 @@ fn an_elimination_survives_its_threat_and_other_entries_do_not() {
                "message": "the condition of rule 'STRIDE.T.flow-tampering' is false for 'f-order'",
                "suggestions": []})
     );
-    // An orphaned `Mitigate` doesn't make a control planned. Nothing references it.
     assert_eq!(analysis.threats.len(), 2);
 }
 

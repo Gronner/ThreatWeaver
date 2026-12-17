@@ -974,9 +974,13 @@ class _Lowering:
         base = Rating if role == "rating" else Residual
         label = "a rating" if role == "rating" else "a residual"
         if not isinstance(value, base):
+            where = (
+                ", the model has no rating scheme"
+                if scheme is None
+                else f" of the scheme '{scheme.id}'"
+            )
             self.problems.append(
-                f"{subject}: {type(value).__name__} is not {label} of the"
-                f" scheme '{scheme.id if scheme else None}'"
+                f"{subject}: {type(value).__name__} is not {label}{where}"
             )
             return None
         if scheme is not None:
