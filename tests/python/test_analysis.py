@@ -384,3 +384,23 @@ def test_in_an_empty_list_is_false_even_for_an_unset_property() -> None:
     element = Scored("s", "S", ScoreProps())
     model = Model("m", "M", elements=[element], profile=Profile("p", rules=[rule]))
     assert analyze(model).threats == ()
+
+
+# -- known bugs (review of rule-rendering) -----------------------------------
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="SemiStrict undefined is false in `if`, so a typo there is silent",
+)
+def test_an_undefined_name_in_an_if_is_a_problem() -> None:
+    process = Process("p", "P")
+    rule = Rule(
+        id="X.typo",
+        target=Process,
+        title="{% if target.nmae %}named{% endif %}",
+    )
+    model = Model("m", "M", elements=[process], profile=Profile("x", rules=[rule]))
+    with pytest.raises(ModelError) as info:
+        analyze(model)
+    assert info.value.problems == ["rule 'X.typo': title: undefined value (on 'p')"]
