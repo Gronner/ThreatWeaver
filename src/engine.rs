@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use rayon::prelude::*;
 
+use crate::assessment::Assessed;
 use crate::ids::threat_id;
 use crate::ir::{ElementDefinition, Expr, RefKind, RuleDefinition, Value};
 use crate::model::{Derived, Model, Relation};
@@ -185,6 +186,7 @@ fn evaluate(
         references: rule.references.clone(),
         // Unknown means the data to decide is missing.
         undecided: matches == Truth::Unknown,
+        assessment: Assessed::default(),
     }))
 }
 

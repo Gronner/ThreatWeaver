@@ -5,6 +5,7 @@
 //! ([`analysis`]). [`bindings`] is the Python API.
 
 pub mod analysis;
+pub mod assessment;
 mod bindings;
 pub mod engine;
 pub mod ids;
