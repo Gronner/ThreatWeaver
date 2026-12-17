@@ -1,0 +1,3 @@
+"""Type stubs for the native module `threatweaver._core`."""
+
+def version() -> str: ...

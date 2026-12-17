@@ -1,0 +1,10 @@
+/target
+/dist
+/sbom*.json
+.venv/
+__pycache__/
+*.py[cod]
+*.so
+*.pyd
+.pytest_cache/
+.ruff_cache/

@@ -1,0 +1,52 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "threatweaver"
+description = "Threat modeling as code"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Gronner" }]
+dynamic = ["version"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/Gronner/ThreatWeaver"
+
+[dependency-groups]
+dev = [
+    "maturin>=1.7,<2",
+    "pip-audit",
+    "pyright",
+    "pytest",
+    "ruff",
+]
+
+[tool.maturin]
+python-source = "python"
+module-name = "threatweaver._core"
+features = ["pyo3/extension-module"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]
+
+[tool.pyright]
+include = ["python", "tests/python"]
+pythonVersion = "3.12"
+extraPaths = ["python"]
+typeCheckingMode = "strict"
+
+[tool.ruff]
+target-version = "py312"
+src = ["python", "tests/python"]
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
