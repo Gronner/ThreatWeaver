@@ -176,9 +176,10 @@ need the string as well, since `shop.port("api")` is typed `Element[Any]`, not
 - The residual `LOW` is computed by the core from the factor change, and its
   factor `level` is marked as changed. The verification keeps its evidence,
   date and author.
-- Both threats on `f-order` list the control `order-signing`. The information
-  disclosure threat is still only *rated*: a control on the element doesn't
-  treat it (ADR-0010).
+- Both threats on `f-order` list the control `order-signing` as
+  *implemented*, because the `Mitigate` that references it is verified. The
+  information disclosure threat is still only *rated*: a control on the
+  element doesn't treat it (ADR-0010).
 - No threat is undecided, and nothing is eliminated.
 
 ### Expected orphans
@@ -211,6 +212,9 @@ Each variation changes the example above and is expected to give exactly this:
 | Add an entry for `STRIDE.T.flow-tampering@f-ordr` | Orphaned (`unknown_element`), suggestion `STRIDE.T.flow-tampering@f-order` |
 | Add an entry for `STRIDE.T.flow-tamper@f-order` | Orphaned (`unknown_rule`), suggestions `STRIDE.T.flow-tampering@f-order`, then `STRIDE.I.unencrypted-confidential-flow@f-order` |
 | Add an entry for `STRIDE.T.flow-tampering@orders/db` | Orphaned (`no_match`): `rule 'STRIDE.T.flow-tampering' targets Flow, but 'orders/db' is a DataStore` |
+| Leave out the `.verify(...)` of the `Mitigate` entry | `STRIDE.T.flow-tampering@f-order` is *treated*, and both threats on `f-order` list `order-signing` as *planned* |
+| Replace the rating of `STRIDE.I.unencrypted-confidential-flow@f-order` with `.duplicate_of("STRIDE.T.flow-tampering@f-ordr", "...")` | Orphaned (`unknown_duplicate_target`): `duplicate of 'STRIDE.T.flow-tampering@f-ordr', which is not a threat of the model: there is no element 'f-ordr'`, suggestion `STRIDE.T.flow-tampering@f-order`. The threat is *identified* |
+| As before, with the correct target `STRIDE.T.flow-tampering@f-order` | *triaged*, no orphan |
 | Add `.treat(Accept("..."))` to a `MEDIUM` rating of `STRIDE.R.no-audit-logging@orders/api` | *treated*, residual `MEDIUM`. Adding `.verify(...)` is a problem |
 | Add `.treat(Eliminate("Orders go over TLS.", change_reference="ADR-12"))` to the information disclosure entry | *treated* (the threat is still generated), residual `NONE` |
 | As before, and set `encrypted=True` on `f-order` | `STRIDE.I.unencrypted-confidential-flow@f-order` is *eliminated* and listed in `analysis.eliminated`. The verified `Mitigate` entry of `STRIDE.T.flow-tampering@f-order` is orphaned (`no_match`), because only eliminations survive their threat |
@@ -256,14 +260,16 @@ an orphan with suggestions.
   changed, `Accept` and `Transfer` default to the rating, `Eliminate` to the
   lowest level by weight, not by name or position). Status derivation in
   `assessment`, table-driven over every valid entry shape with the threat
-  generated or not. Orphan reasons and their order, suggestions (ranking,
-  ties, at most three, none for `no_match`) and the edit distance. Every core
-  problem listed in chapter 8.5 in `validate`.
+  generated or not, including a duplicate whose target isn't generated. Control
+  states (no treatment, only unverified, one verified). Orphan reasons and
+  their order, suggestions (ranking, ties, at most three, none for `no_match`,
+  computed on the target for `unknown_duplicate_target`) and the edit
+  distance. Every core problem listed in chapter 8.5 in `validate`.
 - **Rust integration tests** (`tests/m0.rs`): the golden IR gives the expected
   statuses, residual and orphan. Shuffled entries give the same JSON. IR
   version 1 is rejected. The variations above as edited IR. Assessment
-  problems are collected together with model problems, and the `duplicate_of`
-  problems only appear when everything else is valid.
+  problems are collected together with model problems, and a duplicate of a
+  duplicate only appears when everything else is valid.
 - **Python end-to-end tests** (`tests/python/test_assessment.py`): the
   expected statuses, orphans and exact `text()` of the example. The views:
   `rating.level is RiskLevel.HIGH`, factor rationales, `changed` in the
@@ -283,37 +289,40 @@ an orphan with suggestions.
   `Accept("...", residual=...)`, `rate(RiskLevel.HIGH)` (a scale member, not a
   rating), and a `str` as verification date.
 
+### Review decisions
+
+- A `duplicate_of` entry whose target isn't generated is an orphan
+  (`unknown_duplicate_target`), not a problem. Re-keying is expected to be
+  rare, and the analysis must still run after a rename.
+- A misspelled `Eliminate` entry can't be detected. That's for review and spell
+  checkers, not for ThreatWeaver.
+- `RiskLevel` is fixed for M0. Further rating schemes will need a refactoring
+  anyway.
+- A residual above the rating and a `Mitigate` without a control are allowed.
+  The lints `residual-above-rating` and `mitigation-without-control` (default
+  `warn`) report them. A higher residual can be intended, e.g. when a
+  treatment increases the attack surface.
+- Suggestions may name threats that already have an entry.
+- References, change references and evidence are plain strings, since it's
+  hard to anticipate what they will be.
+- A control referenced by `Mitigate` entries is *planned* until one of them is
+  verified, then *implemented*.
+- `Transfer` has no field for the party taking the risk. The transfer happens
+  outside the threat model, and the rationale names the party.
+
 ### Open decisions
 
-- `duplicate_of` a threat that isn't generated is a problem in this design,
-  like any dangling reference. The alternative is to report it like an orphan.
-  As designed, renaming the original's element stops the analysis until the
-  duplicate is re-keyed as well.
-- An entry that records nothing is a problem. The alternative is to treat it as
-  *identified*, as a placeholder.
-- Misspelled `Eliminate` entries can't be detected, because eliminations are
-  never orphaned.
-- M0 has one fixed level scale (`RiskLevel`, `NONE` to `CRITICAL`). Whether
-  other schemes reuse it is open.
-- A residual above the rating isn't checked. A lint could report it later.
-- `Mitigate` may name no control (SR-ASM-07 says treatments are *able* to
-  reference controls). A lint could report it later.
-- Suggestions include threats that already have an entry. Restricting them to
-  *identified* threats would hide the right suggestion when a typo duplicates
-  an entry.
-- References, change references and evidence are plain strings. The `Ref`
-  type of the earlier sketch is dropped for now.
-- ADR-0024 says scales of *built-in* schemes are generated from the core.
-  Chapter 8.6 limits that to formula-based schemes, and this design follows
-  8.6: `RiskLevel` is written in Python. ADR-0024 should say the same.
-- The glossary calls controls measures that *already exist*, but a `Mitigate`
-  can be treated and not yet verified. Is the referenced control planned until
-  the treatment is verified?
-- `Transfer` has no field for the party the risk goes to. It belongs in the
-  rationale.
-- `Sequence[str]` accepts a `str`, and pyright doesn't flag it. Lowering
-  rejects a string for the assessment's lists. `Rule(references="CWE-319")`
-  has the same gap today.
+- An entry that records nothing (`a.threat(...)` without any further call) is
+  a problem in this design. The alternative is to accept it as a placeholder
+  that leaves the threat *identified*.
+- ADR-0024 says scales of all built-in schemes are generated from core
+  definitions. Chapter 8.6 limits generation to formula-based schemes such as
+  CVSS, and this design writes `RiskLevel` in Python. One of the two needs to
+  be adjusted.
+- `Sequence[str]` accepts a `str`, because a string is a sequence of
+  one-character strings, so pyright doesn't flag `evidence="TEST-42"`.
+  Lowering rejects a string for the assessment's lists.
+  `Rule(references="CWE-319")` has the same gap today.
 
 ## What M0 should settle
 
