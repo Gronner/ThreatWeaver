@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use crate::ir::{ElementDef, Expr, FieldType, Ir, RuleDef, Value};
 use crate::model::{DATA_STORE, DERIVED, FLOW, Model, RELATIONS};
+use crate::schema::kind;
 
 /// Validate the IR and index it. Returns all problems if there are any.
 pub fn validate(ir: Ir) -> Result<Model, Vec<String>> {
@@ -38,32 +39,6 @@ fn valid_rule_id(id: &str) -> bool {
     let mut chars = id.chars();
     matches!(chars.next(), Some(c) if c.is_ascii_alphanumeric())
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
-}
-
-fn kind(value: &Value) -> &'static str {
-    match value {
-        Value::Bool { .. } => "bool",
-        Value::Int { .. } => "int",
-        Value::Float { .. } => "float",
-        Value::Str { .. } => "str",
-        Value::None => "none",
-        Value::Ref { .. } => "ref",
-        Value::Enum { .. } => "enum",
-        Value::List { .. } => "list",
-    }
-}
-
-fn describe(ty: &FieldType) -> String {
-    match ty {
-        FieldType::Bool => "bool".into(),
-        FieldType::Int => "int".into(),
-        FieldType::Float => "float".into(),
-        FieldType::Str => "str".into(),
-        FieldType::Enum { id } => format!("enum {id}"),
-        FieldType::List { item } => format!("list of {}", describe(item)),
-        FieldType::Optional { item } => format!("optional {}", describe(item)),
-        FieldType::Ref { target } => format!("ref to {target}"),
-    }
 }
 
 struct Checker<'a> {
@@ -113,11 +88,11 @@ impl Checker<'_> {
     fn schemas(&mut self) {
         for schema in &self.model.ir.schemas {
             for base in &schema.bases {
-                if self.model.schema(base).is_none() {
+                if self.model.schemas.get(base).is_none() {
                     self.problems
                         .push(format!("schema '{}': unknown base '{base}'", schema.id));
                 }
-                if self.model.is_schema(base, &schema.id) {
+                if self.model.schemas.is_schema(base, &schema.id) {
                     self.problems.push(format!(
                         "schema '{}': inherits from itself through '{base}'",
                         schema.id
@@ -138,7 +113,7 @@ impl Checker<'_> {
 
     fn field_type(&mut self, where_: &str, ty: &FieldType) {
         match ty {
-            FieldType::Enum { id } if self.model.enum_variants(id).is_none() => {
+            FieldType::Enum { id } if self.model.schemas.enum_variants(id).is_none() => {
                 self.problems.push(format!("{where_}: unknown enum '{id}'"));
             }
             FieldType::List { item } | FieldType::Optional { item } => {
@@ -150,45 +125,21 @@ impl Checker<'_> {
 
     /// `Ok` if the value matches the type, else what is wrong.
     fn check_value(&self, value: &Value, ty: &FieldType) -> Result<(), String> {
-        let mismatch = || Err(format!("expected {}, got {}", describe(ty), kind(value)));
-        match (ty, value) {
-            (FieldType::Bool, Value::Bool { .. })
-            | (FieldType::Int, Value::Int { .. })
-            | (FieldType::Float, Value::Int { .. } | Value::Float { .. })
-            | (FieldType::Str, Value::Str { .. })
-            | (FieldType::Optional { .. }, Value::None) => Ok(()),
-            (FieldType::Optional { item }, _) => self.check_value(value, item),
-            (FieldType::Enum { id }, Value::Enum { id: given, variant }) => {
-                if id != given {
-                    return Err(format!("expected a value of enum {id}, got one of {given}"));
-                }
-                match self.model.enum_number(id, variant) {
-                    Some(_) => Ok(()),
-                    None => Err(format!("enum {id} has no variant '{variant}'")),
-                }
-            }
-            (FieldType::List { item }, Value::List { items }) => {
-                items.iter().try_for_each(|v| self.check_value(v, item))
-            }
-            (FieldType::Ref { target }, Value::Ref { value: id }) => {
-                let types = match (self.model.element(id), self.model.asset(id)) {
-                    (Some(element), _) => &element.types,
-                    (None, Some(asset)) => &asset.types,
-                    (None, None) => return Err(format!("refers to '{id}', which doesn't exist")),
-                };
-                if types.contains(target) {
-                    Ok(())
-                } else {
-                    Err(format!("'{id}' is not a {target}"))
-                }
-            }
-            _ => mismatch(),
-        }
+        let model = self.model;
+        self.model.schemas.check_value(
+            value,
+            ty,
+            &|id| match (model.element(id), model.asset(id)) {
+                (Some(element), _) => Some(element.types.as_slice()),
+                (None, Some(asset)) => Some(asset.types.as_slice()),
+                (None, None) => None,
+            },
+        )
     }
 
     fn props(&mut self, owner: &str, schema: &str, props: &BTreeMap<String, Value>) {
         for (name, value) in props {
-            match self.model.field(schema, name) {
+            match self.model.schemas.field(schema, name) {
                 None => self.problems.push(format!(
                     "{owner}: schema '{schema}' has no property '{name}'"
                 )),
@@ -285,7 +236,7 @@ impl Checker<'_> {
             if asset.types.is_empty() {
                 self.problems.push(format!("{owner}: no types"));
             }
-            if self.model.schema(&asset.schema).is_none() {
+            if self.model.schemas.get(&asset.schema).is_none() {
                 self.problems
                     .push(format!("{owner}: unknown schema '{}'", asset.schema));
             } else {
@@ -304,7 +255,7 @@ impl Checker<'_> {
                 self.problems
                     .push(format!("{owner}: unknown boundary '{boundary}'"));
             }
-            if self.model.schema(&element.schema).is_none() {
+            if self.model.schemas.get(&element.schema).is_none() {
                 self.problems
                     .push(format!("{owner}: unknown schema '{}'", element.schema));
             } else {
@@ -418,14 +369,14 @@ impl Checker<'_> {
     }
 
     fn rule(&mut self, owner: &str, rule: &RuleDef) {
-        if self.model.schema(&rule.schema).is_none() {
+        if self.model.schemas.get(&rule.schema).is_none() {
             self.problems
                 .push(format!("{owner}: unknown schema '{}'", rule.schema));
         }
         match &rule.category {
             None => {}
             Some(Value::Enum { id, variant }) => {
-                if self.model.enum_number(id, variant).is_none() {
+                if self.model.schemas.enum_number(id, variant).is_none() {
                     self.problems.push(format!(
                         "{owner}: the category {id}.{variant} doesn't exist"
                     ));
@@ -453,7 +404,7 @@ impl Checker<'_> {
         match expr {
             Expr::Lit { value } => self.literal(owner, value),
             Expr::Prop { schema, name } => {
-                if self.model.field(schema, name).is_none() {
+                if self.model.schemas.field(schema, name).is_none() {
                     self.problems.push(format!(
                         "{owner}: schema '{schema}' has no property '{name}'"
                     ));
@@ -534,7 +485,9 @@ impl Checker<'_> {
 
     fn literal(&mut self, owner: &str, value: &Value) {
         match value {
-            Value::Enum { id, variant } if self.model.enum_number(id, variant).is_none() => {
+            Value::Enum { id, variant }
+                if self.model.schemas.enum_number(id, variant).is_none() =>
+            {
                 self.problems.push(format!(
                     "{owner}: the enum value {id}.{variant} doesn't exist"
                 ));

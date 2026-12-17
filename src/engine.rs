@@ -142,7 +142,7 @@ pub fn run(model: &Model) -> std::result::Result<Vec<Threat>, Vec<String>> {
 
 fn evaluate(model: &Model, rule: &RuleDef, element: &ElementDef) -> Result<Option<Threat>> {
     let context = |why: String| format!("rule '{}' on '{}': {why}", rule.id, element.id);
-    if !model.is_schema(&element.schema, &rule.schema) {
+    if !model.schemas.is_schema(&element.schema, &rule.schema) {
         return Err(context(format!(
             "the schema '{}' of the element is not a '{}'",
             element.schema, rule.schema
@@ -207,13 +207,13 @@ impl Eval<'_> {
         match expr {
             Expr::Lit { value } => self.to_v(value),
             Expr::Prop { schema, name } => {
-                if !self.model.is_schema(object.schema, schema) {
+                if !self.model.schemas.is_schema(object.schema, schema) {
                     return Err(format!(
                         "property '{name}' of '{schema}' is not part of '{}'",
                         object.schema
                     ));
                 }
-                match self.model.prop_value(schema, object.props, name) {
+                match self.model.schemas.prop_value(schema, object.props, name) {
                     Some(value) => self.to_v(value),
                     None => Ok(V::Unknown),
                 }
@@ -256,8 +256,12 @@ impl Eval<'_> {
             }
             Expr::IsSet { args } => match args.first() {
                 Some(Expr::Prop { schema, name }) => Ok(V::Bool(
-                    self.model.is_schema(object.schema, schema)
-                        && self.model.prop_value(schema, object.props, name).is_some(),
+                    self.model.schemas.is_schema(object.schema, schema)
+                        && self
+                            .model
+                            .schemas
+                            .prop_value(schema, object.props, name)
+                            .is_some(),
                 )),
                 _ => Err("is_set needs a property".into()),
             },
@@ -311,6 +315,7 @@ impl Eval<'_> {
             Value::Enum { id, variant } => {
                 let number = self
                     .model
+                    .schemas
                     .enum_number(id, variant)
                     .ok_or_else(|| format!("enum {id} has no variant '{variant}'"))?;
                 V::Enum(id.clone(), number)
