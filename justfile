@@ -50,9 +50,10 @@ audit-rust:
 audit-python:
     uv export --locked --no-emit-project --quiet | uv run --no-sync pip-audit -r /dev/stdin --disable-pip --require-hashes
 
-# Generate the CycloneDX SBOM (sbom.json, or <name>.json) of the Rust dependencies.
+# Generate the CycloneDX 1.7 SBOM (sbom.json, or <name>.json) of the Rust
+# dependencies. 1.7 needs cargo-cyclonedx 0.5.10 or newer.
 sbom name="sbom":
-    cargo cyclonedx --all --all-features --format json --override-filename {{ name }}
+    cargo cyclonedx --all --all-features --format json --spec-version 1.7 --override-filename {{ name }}
 
 # Everything CI runs.
 ci: lint test audit sbom

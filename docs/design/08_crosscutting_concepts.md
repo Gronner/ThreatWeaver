@@ -509,10 +509,11 @@ request, so a broken audit or SBOM build shows up before merging.
   so it needs no build of the native module. The only Python runtime
   dependency is `typing_extensions` (PSF-2.0, permissive and compatible with
   Apache-2.0).
-- A single CycloneDX SBOM (`cargo cyclonedx`) lists the Rust dependencies that
-  end up in the wheel. Development tools aren't part of it. The Python runtime
-  dependency (`typing_extensions`) isn't in it yet. It has to be added once the
-  package declares it.
+- A single CycloneDX 1.7 SBOM (`cargo cyclonedx --spec-version 1.7`, which needs
+  version 0.5.10 or newer) lists the Rust dependencies that end up in the
+  wheel. Development tools aren't part of it. The Python runtime dependency
+  (`typing_extensions`) isn't in it yet. It has to be added once the package
+  declares it.
 - There are no scheduled audits. The SBOM is uploaded to a Dependency-Track
   server, which watches for newly published vulnerabilities. It tracks two
   things: the current `main` branch (one version per commit) and the latest
