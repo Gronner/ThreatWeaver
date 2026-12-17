@@ -26,10 +26,12 @@ We will support four treatments, each with a rationale:
   reference (e.g. ADR, commit, ticket); residual risk is optional and defaults to
   the risk level `none` (ADR-0012).
 
-Since residual risk is a modification of the original rating (ADR-0012),
-`Accept`, `Mitigate` and `Transfer` need a rating. `Eliminate` doesn't, because
-a threat may be eliminated before anyone rated it. Without a rating, it can't
-state a residual risk.
+`Accept` takes no residual risk of its own: nothing is done about the risk, so
+the residual risk is the original rating. It needs a rating, because only a
+rated risk can be accepted. `Mitigate` and `Transfer` need a rating, because
+their residual risk is a modification of it (ADR-0012). `Eliminate` doesn't
+need one, because a threat may be eliminated before anyone rated it. Without a
+rating, it can't state a residual risk.
 
 An assessment entry whose threat is no longer generated is normally reported as
 orphaned. If it's an `Eliminate` entry, it's valid instead: the threat gets the

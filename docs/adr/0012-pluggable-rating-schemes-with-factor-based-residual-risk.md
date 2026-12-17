@@ -38,7 +38,9 @@ Schemes work as follows:
   Python with this vocabulary.
 - Formula-based schemes (CVSS v3.1 and v4.0) are built into the core.
 - Residual risk is expressed as changes to factors and recomputed with the same
-  scheme. Results can't be overridden.
+  scheme. Results can't be overridden. A treatment that leaves the risk as it
+  is, i.e. `Accept` (ADR-0011), has no residual rating of its own. Its residual
+  risk is the original rating.
 - Each model uses exactly one scheme. Its profile prescribes the scheme, and the
   user can replace it by choosing another scheme explicitly, e.g. because the
   organization rates differently than the profile's default. Standards such as
