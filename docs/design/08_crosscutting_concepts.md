@@ -43,7 +43,10 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
   affected assets ([ADR-0017](../adr/0017-assets-as-separate-model-elements.md)).
 - **Controls** are security measures that already exist and are attached to
   elements. They never suppress threats
-  ([ADR-0010](../adr/0010-controls-do-not-suppress-threats.md)).
+  ([ADR-0010](../adr/0010-controls-do-not-suppress-threats.md)). A control has
+  an ID, a name and a description, and is attached with `controls=[...]` on the
+  element (`Control("order-signing", "Signed orders")`). Treatments reference
+  controls (8.5).
 - **Assumptions** are premises the model relies on. They have a status
   (*unvalidated*, *validated*, *invalid*), related elements and optional
   evidence references.
@@ -175,6 +178,7 @@ class KeyStore(DataStore[KeyStoreProps]):
 |------|--------|--------|
 | Element ID (local) | `[a-z0-9][a-z0-9-]*` | User-provided |
 | Element ID (full) | Local IDs of the enclosing component instances and the element, joined by `/`, e.g. `ota-eu/api` | Derived |
+| Control ID | Like a local element ID. Not namespaced by component yet | User-provided |
 | Rule ID | `[A-Za-z0-9][A-Za-z0-9._-]*`, e.g. `STRIDE.T.flow-tampering` | Rule author |
 | Manual threat ID | Same character set as rule IDs | User-provided |
 | Threat ID | `<rule-or-threat-id>@<full-element-id>`, e.g. `STRIDE.T.flow-tampering@ota-eu/f-sign` | Derived |
@@ -757,25 +761,29 @@ Reports are PDFs compiled by an embedded Typst compiler
   generation. Rule evaluation can be parallelized (e.g. with rayon).
 - The native module's API is small and has hand-written type stubs. The public
   API lives entirely in the typed Python front end.
-- `threatweaver.analyze(model)` lowers the model, passes the IR as a JSON string
-  to `_core.analyze` and wraps the returned handle. The core parses and
-  validates the IR, evaluates the rules and keeps the result. Python reads it
-  through read-only views (`Analysis.threats`). The GIL is released during
-  parsing, validation and evaluation, and the handle reads release it as well.
+- `threatweaver.analyze(model, assessment=None)` lowers the model and the
+  assessment into one IR document, passes it as a JSON string to
+  `_core.analyze` and wraps the returned handle. The core parses and validates
+  the IR, evaluates the rules, merges the assessment and keeps the result.
+  Python reads it through read-only views (`Analysis.threats`, `eliminated`,
+  `orphans`, see 8.5). The GIL is released during parsing, validation,
+  evaluation and the merge, and the handle reads release it as well.
 - If the core finds problems, `_core.analyze` raises `ValidationError` with the
   list of problems as `args[0]`, and `analyze` raises them as `ModelError`.
 
 ### Lowering and the IR
 
-`threatweaver._lower.lower(model)` converts a model and its profile into the IR
-(version 1), a JSON-compatible dict. Everything that needs Python object
-identity happens here, so the core only sees IDs.
+`threatweaver._lower.lower(model, assessment=None)` converts a model, its
+profile and the assessment into the IR (version 2), a JSON-compatible dict.
+Everything that needs Python object identity happens here, so the core only
+sees IDs.
 
 Lowering collects what the model reaches, builds the full IDs from the
 component instances, and reports as `ModelError` (all problems at once):
 
 - two different objects with the same ID in the same kind (element or
-  component, asset, boundary, rule). Using the same object twice is fine;
+  component, asset, boundary, control, rule). Using the same object twice is
+  fine;
 - two different classes with the same type ID, and IDs that aren't strings;
 - flow endpoints that aren't exposed as ports, or that are flows themselves;
 - an element in boundaries that don't contain each other, flows or boundaries
@@ -788,17 +796,22 @@ component instances, and reports as `ModelError` (all problems at once):
 - values that don't match the declared type of their property, and floats that
   aren't finite (`inf`, `nan` can't be written as JSON);
 - a rule that uses a property, relation or derived value its target type
-  doesn't have ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md)).
+  doesn't have ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md));
+- the assessment problems that need the Python objects (8.5): an assessment of
+  another model, a method called twice on an entry, a rating class of another
+  scheme, a factor value from another scale, a control that isn't attached to
+  any element, a string instead of a list of strings, and a scale whose member
+  values aren't distinct integers.
 
 Everything else is up to the core. It collects all problems and reports them
 together:
 
 - an IR version it doesn't understand (checked first), unknown keys, a document
   that isn't valid JSON;
-- the syntax of element, component and rule IDs, and elements whose ID doesn't
-  match their component;
+- the syntax of element, component, control and rule IDs, and elements whose
+  ID doesn't match their component;
 - duplicate IDs per kind, and references to unknown elements, assets,
-  boundaries, components, schemas and enums;
+  boundaries, components, controls, schemas and enums;
 - property values that don't match their schema (type, enum variant, reference
   target), properties a schema doesn't have, and defaults of the wrong type;
 - flows that end at flows, pairs that aren't mutual, boundary cycles;
@@ -813,10 +826,14 @@ together:
 - the rules against the elements they apply to: the schema of each matching
   element must derive from the schema of the rule, and a relation or derived
   value (`Flow.data`, `Flow.crosses_boundary`) needs a target that has that
-  type. Each problem is reported once per rule, with the first element.
+  type. Each problem is reported once per rule, with the first element;
+- the rating scheme (its kind and level scale) and the assessment entries: the
+  checks listed in 8.5 that don't need the generated threats.
 
 Evaluation of a validated IR doesn't fail. The errors the engine still has are
-a safety net.
+a safety net. After evaluation, the core merges the assessment: statuses,
+residual risks, eliminations and orphans. The merge can only report the
+problems with `duplicate_of` targets (8.5).
 
 Required properties are not checked here. That is the lint
 `missing-required-property`.
@@ -830,9 +847,17 @@ Required properties are not checked here. That is the lint
 | `components` | Component instances by full ID: `parent` and `ports` (name to element ID) |
 | `boundaries` | `id`, `name`, `parent` |
 | `assets` | Data assets: `id`, `types`, `schema`, `props` |
-| `elements` | DFD elements and flows: full `id`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`. Flows add `flow`: `source`, `destination`, `data` and `pair`. Data stores add `store`: `data`. |
+| `controls` | `id`, `name`, `description` |
+| `elements` | DFD elements and flows: full `id`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`, `controls` (IDs). Flows add `flow`: `source`, `destination`, `data` and `pair`. Data stores add `store`: `data`. |
 | `rules` | `id`, `category` (an enum value), `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `references` |
+| `rating_scheme` | `null`, or `id`, `kind` (`simple`) and `levels` (the enum ID of the level scale). The single factor of the simple scheme is `level`, on the level scale. |
+| `assessment` | Assessment entries: `threat` (the threat ID), `triage`, `rating`, `treatment`, `verification` |
 
+- Version 2 added `controls`, `rating_scheme` and `assessment`. Like the other
+  keys, they are always present (`[]` or `null`), so a model analyzed without
+  an assessment has `"assessment": []`. Front end and core ship in one wheel,
+  so a version bump costs nothing, and a core that doesn't know the new keys
+  says so instead of failing on them.
 - IDs of types and schemas are `module.QualName` of the Python class. Lists are
   sorted by ID, so the IR is deterministic. A script run as `python model.py`
   has the module name `__main__`. Its classes get the module name of the file
@@ -852,6 +877,23 @@ Required properties are not checked here. That is the lint
   as property values, not in conditions. A field type is `{"type": "bool"}`,
   `enum` with an `id`, `list` and `optional` with an `item`, or `ref` with a
   `target` type ID.
+- Scales are lowered into `enums` like any other enum. Their member values are
+  the weights.
+- In an assessment entry, `triage`, `rating`, `treatment` and `verification` are
+  `null` if not recorded. `triage` is `{"kind": "not_applicable",
+  "justification": ...}` or `{"kind": "duplicate", "of": <threat ID>,
+  "justification": ...}`. A rating is `{"factors": {<name>: {"value": <enum
+  value>, "rationale": <string or null>}}}`. A residual has the same form, but
+  only with the factors it changes. `treatment` is tagged by `kind`: `accept`
+  (`rationale`, `references`), `mitigate` (`rationale`, `residual`, `controls`,
+  `references`), `transfer` (`rationale`, `residual` or `null`, `references`)
+  and `eliminate` (`rationale`, `change_reference`, `residual` or `null`,
+  `references`). `verification` has `evidence`, `date` (`YYYY-MM-DD` or `null`)
+  and `by` (a string or `null`).
+- Entries are sorted by threat ID, and control lists by ID. Evidence and
+  references keep the user's order, because the order is part of their content.
+  The IR therefore depends neither on the order of the `a.threat` calls nor on
+  how an entry names its threat.
 - An expression is `{"op": ..., "args": [...]}`. The leaves are `lit` (a
   value), `prop` (`schema` and `name`), `rel` and `derived` (`owner` and
   `name`). `any` and `all` have a `relation` and a `predicate` instead of
@@ -869,7 +911,18 @@ Required properties are not checked here. That is the lint
   default, including `none` of an optional one. `x in []` is `false` even if `x`
   is unset.
   Titles and descriptions are the unrendered templates for now.
-- A golden file of the M0 example is checked in as
+- A threat also carries its `status`, the `controls` of its element, and
+  `triage`, `rating`, `treatment`, `residual` and `verification` (8.5). In the
+  result, a rating lists each factor with `scale`, `variant`, `weight`,
+  `rationale` and `changed` (always `false` outside a residual), and the risk
+  `level` with `scale`, `variant` and `weight`. The front end turns enum IDs
+  back into the Python scale members it lowered, which is a lookup, not
+  analysis logic.
+- Eliminated threats and orphans are sorted like threats, by element ID and
+  then rule ID, both taken from the threat ID. Suggestions are sorted by edit
+  distance, then in the same order. The handle has one read per list:
+  `threats_json`, `eliminated_json` and `orphans_json`.
+- A golden file of the M0 example, including its assessment, is checked in as
   `tests/data/m0_web_shop.ir.json` and tested against the front end. The core
   can use it as input.
 
