@@ -543,3 +543,155 @@ def test_a_rule_target_must_be_an_element_type() -> None:
     rule = Rule(id="r", target=int, title="t")  # pyright: ignore[reportArgumentType, reportUnknownVariableType]
     found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))  # pyright: ignore[reportUnknownArgumentType]
     assert "not an element type" in found[0]
+
+
+def test_derived_values_are_only_available_on_their_own_element_type() -> None:
+    rule = Rule(id="r", target=Process, title="t", when=Flow.crosses_boundary)
+    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    assert found == ["rule 'r': 'crosses_boundary' of Flow is not available on Process"]
+
+
+# The core matches on these op names, so each operator must lower to its own.
+@pytest.mark.parametrize(
+    ("when", "op"),
+    [
+        (FlowProps.protocol != "http", "ne"),
+        (TaggedProps.count < 1, "lt"),
+        (TaggedProps.count <= 1, "le"),
+        (TaggedProps.count > 1, "gt"),
+        (TaggedProps.count >= 1, "ge"),
+        (TaggedProps.count == 1, "eq"),
+        (TaggedProps.count.is_(1), "eq"),
+        (TaggedProps.count.in_([1, 2]), "in"),
+        (TaggedProps.count.is_set(), "is_set"),
+        (~TaggedProps.count.is_set(), "not"),
+        (TaggedProps.count.is_set() & TaggedProps.ratio.is_set(), "and"),
+        (TaggedProps.count.is_set() | TaggedProps.ratio.is_set(), "or"),
+    ],
+)
+def test_every_operator_lowers_to_its_op(when: Any, op: str) -> None:
+    target = Flow if op == "ne" else TaggedProcess
+    rule = Rule(id="r", target=target, title="t", when=when)
+    assert lowered_when(rule)["op"] == op
+
+
+def test_all_lowers_like_any() -> None:
+    rule = Rule(
+        id="r",
+        target=Flow,
+        title="t",
+        when=Flow.data.all(DataAsset.confidentiality.is_set()),
+    )
+    when = lowered_when(rule)
+    assert when["op"] == "all"
+    assert when["predicate"] == {
+        "op": "is_set",
+        "args": [
+            {
+                "op": "prop",
+                "schema": "threatweaver.model.DataAsset",
+                "name": "confidentiality",
+            }
+        ],
+    }
+
+
+def test_a_literal_operand_on_the_left_is_reflected() -> None:
+    rule = Rule(id="r", target=TaggedProcess, title="t", when=3 <= TaggedProps.count)  # noqa: SIM300
+    when = lowered_when(rule)
+    assert when["op"] == "ge"
+    assert when["args"][0]["op"] == "prop"
+    assert when["args"][1] == {"op": "lit", "value": {"type": "int", "value": 3}}
+
+
+def test_unsupported_literals_are_reported() -> None:
+    rule = Rule(id="r", target=Flow, title="t", when=FlowProps.protocol == object())  # pyright: ignore[reportArgumentType]
+    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    assert len(found) == 1
+    assert found[0].startswith("rule 'r': unsupported literal <object")
+
+
+def test_a_model_without_a_profile_has_no_rules() -> None:
+    ir = lower(Model("m", "M", elements=[Process("p", "P")]))
+    assert ir["profile"] is None
+    assert ir["rules"] == []
+
+
+# -- reachability and determinism -------------------------------------------
+
+
+def test_the_counterpart_of_a_flow_is_collected() -> None:
+    model = Model("m", "M", flows=[m0_web_shop.f_order])
+    ids = {e["id"] for e in lower(model)["elements"]}
+    assert "f-confirm" in ids
+
+
+def test_the_ir_does_not_depend_on_the_order_of_the_model_inputs() -> None:
+    def build(reverse: bool) -> Model:
+        def order[T](items: list[T]) -> list[T]:
+            return items[::-1] if reverse else items
+
+        a, b, c = ExternalEntity("a", "A"), Process("b", "B"), DataStore("c", "C")
+        d1, d2 = DataAsset("d1", "D1"), DataAsset("d2", "D2")
+        flows = [
+            Flow("f1", "F1", a, b, data=order([d1, d2])),
+            Flow("f2", "F2", b, c, data=[d2]),
+        ]
+        boundaries = [Boundary("x", "X", [a]), Boundary("y", "Y", order([b, c]))]
+        return Model("m", "M", flows=order(flows), boundaries=order(boundaries))
+
+    assert lower(build(reverse=False)) == lower(build(reverse=True))
+
+
+# -- values -----------------------------------------------------------------
+
+
+def test_enum_variants_are_numbered_by_position_if_their_values_are_not_ints() -> None:
+    ir = lower(Model("m", "M", elements=[TaggedProcess("t", "T")]))
+    variants = by_id(ir["enums"])["test_lowering.Color"]["variants"]
+    assert variants == [{"name": "RED", "value": 0}, {"name": "BLUE", "value": 1}]
+    level = by_id(lower(m0_web_shop.model)["enums"])["threatweaver.props.Level"]
+    assert [v["value"] for v in level["variants"]] == [1, 2, 3]
+
+
+def test_a_missing_required_property_is_not_a_lowering_error() -> None:
+    # Reported by the lint missing-required-property in the core (ch. 8.2).
+    ir = lower(Model("m", "M", elements=[TaggedProcess("t", "T", TaggedProps())]))
+    assert by_id(ir["elements"])["t"]["props"] == {}
+
+
+def test_properties_set_after_construction_are_lowered() -> None:
+    flow = Flow("f", "F", ExternalEntity("a", "A"), Process("b", "B"))
+    flow.props.encrypted = True
+    values = by_id(lower(Model("m", "M", flows=[flow]))["elements"])["f"]["props"]
+    assert values == {"encrypted": {"type": "bool", "value": True}}
+
+
+def test_an_optional_with_a_value_encodes_the_value() -> None:
+    node = TaggedProcess("t", "T", TaggedProps(note="hi"))
+    values = by_id(lower(Model("m", "M", elements=[node]))["elements"])["t"]["props"]
+    assert values["note"] == {"type": "str", "value": "hi"}
+
+
+def test_wrong_list_items_and_enums_of_another_type_are_reported() -> None:
+    node = TaggedProcess(
+        "t",
+        "T",
+        TaggedProps(names=["a", 1], color=Level.HIGH),  # pyright: ignore[reportArgumentType]
+    )
+    found = problems(Model("m", "M", elements=[node]))
+    assert "'t' property 'color': expected Color, got <Level.HIGH: 3>" in found
+    assert "'t' property 'names': expected list[str], got ['a', 1]" in found
+
+
+def test_asset_problems_name_the_asset() -> None:
+    asset = DataAsset("d", "D", confidentiality="high")  # pyright: ignore[reportArgumentType]
+    flow = Flow("f", "F", ExternalEntity("a", "A"), Process("b", "B"), data=[asset])
+    found = problems(Model("m", "M", flows=[flow]))
+    assert found == ["asset 'd' property 'confidentiality': expected Level, got 'high'"]
+
+
+def test_the_error_message_lists_every_problem() -> None:
+    error = ModelError(["one", "two"])
+    assert str(error) == "2 problems in the model:\n  - one\n  - two"
+    assert str(ModelError(["one"])).startswith("1 problem in the model:")
