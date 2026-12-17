@@ -24,9 +24,16 @@ description templates are rendered in Rust as well.
 
 A property can be *unset*: it has no value and no default, e.g. an optional
 property the user left out, or a required one that's still missing in a draft.
-Comparisons with an unset property are false, whatever the operator, so a rule
-that needs a value doesn't match. Rules that don't use the property aren't
-affected, and conditions can test explicitly whether a property is set.
+Conditions are evaluated in three-valued logic. Anything that uses an unset
+property (a comparison, a bare boolean property, its negation) is *unknown*.
+`and`, `or` and `not` follow the usual rules: `false and unknown` is false,
+`true or unknown` is true, and every other combination with *unknown* stays
+unknown. A rule produces a threat unless its condition is false. So an unset
+property never hides a threat. A rule that asks whether a flow is encrypted
+matches a flow without a value for `encrypted`, as long as the rest of the
+condition holds. Rules that don't use the property aren't affected. Conditions
+can test explicitly whether a property is set. That test is always true or
+false, so it can exclude draft elements.
 
 Python callables in rules are not supported in v1. An escape hatch for them is
 on the roadmap.
@@ -37,10 +44,10 @@ on the roadmap.
 - Rules are type-checked when they're written and can be inspected, e.g. to
   list them in the report.
 - Built-in, profile and user rules all use one format and one language.
-- Models can be incomplete or leave properties out as long as no rule needs
-  them. A rule that silently doesn't match because of an unset property is
-  reported by the `missing-required-property` lint (ADR-0021) if the property
-  is required.
+- Models can be incomplete or leave properties out. A missing value leads to
+  more threats, not fewer, because the analysis can't rule the threat out.
+  The `missing-required-property` lint (ADR-0021) reports required properties
+  that are missing.
 - Conditions the expression vocabulary can't express can't be written as rules
   until the vocabulary is extended. Manual threats remain an option for such
   cases.

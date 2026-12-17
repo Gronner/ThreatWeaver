@@ -139,6 +139,9 @@ class KeyStore(DataStore[KeyStoreProps]):
 - Reading an unset property on an instance raises `AttributeError`. A schema
   instance tells with `is_set(name)` whether a property has a value or a
   default.
+- A mutable default (list, dict, set) is copied per instance on first read, so
+  changing it on one instance doesn't change the others. A property declared
+  outside a schema or asset class raises a `TypeError`.
 - Element types are generic over their schema, with the built-in schema as the
   default type argument (`Flow` means `Flow[FlowProps]`). The defaults (PEP 696)
   come from `typing_extensions`, which makes it a runtime dependency of the
@@ -159,9 +162,10 @@ class KeyStore(DataStore[KeyStoreProps]):
 - The core validates all values. A missing required property is reported by
   the lint `missing-required-property` (default level `deny`), so incomplete
   models can still be analyzed while being drafted.
-- A property without a value and without a default is *unset*. Rule
-  comparisons with an unset property are false, so rules that need the value
-  don't match, and rules that don't use it are unaffected. Conditions can test
+- A property without a value and without a default is *unset*. A rule
+  condition that uses it is *unknown* (three-valued logic), and a rule produces
+  a threat unless its condition is false. A missing value doesn't hide a threat,
+  and rules that don't use the property are unaffected. Conditions can test
   explicitly whether a property is set
   ([ADR-0005](../adr/0005-declarative-rules-without-python-callables.md)).
 
@@ -262,6 +266,10 @@ yields. Rules combine them like this:
   `== False`).
 - Collection predicates (`.any()`, `.all()`) take an `Expr[bool]` about the
   related objects.
+- Expressions over an unset property are *unknown*, and `~` keeps them
+  unknown. A rule produces a threat unless its condition is false (see 8.2).
+  `~FlowProps.encrypted` therefore matches a flow whose `encrypted` is unset.
+  `.is_set()` is the explicit test.
 - The type checker doesn't know which schema an expression belongs to. A
   property of another element type in a rule is found when the rule is lowered
   ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md)),
@@ -495,10 +503,13 @@ Lowering collects what the model reaches, builds the full IDs from the
 component instances, and reports as `ModelError` (all problems at once):
 
 - two different objects with the same ID in the same kind (element or
-  component, asset, boundary, rule);
-- flow endpoints that aren't exposed as ports;
+  component, asset, boundary, rule). Using the same object twice is fine;
+- two different classes with the same type ID, and IDs that aren't strings;
+- flow endpoints that aren't exposed as ports, or that are flows themselves;
 - an element in boundaries that don't contain each other, flows or boundaries
   in the wrong place, a boundary with two parents;
+- an element whose properties aren't exactly of the schema bound to its type
+  (a built-in type can't carry an extended schema);
 - values that don't match the declared type of their property;
 - a rule that uses a property, relation or derived value its target type
   doesn't have ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md)).
@@ -515,11 +526,21 @@ derivation of boundary crossings, is up to the core.
 | `components` | Component instances by full ID: `parent` and `ports` (name to element ID) |
 | `boundaries` | `id`, `name`, `parent` |
 | `assets` | Data assets: `id`, `types`, `schema`, `props` |
-| `elements` | DFD elements and flows: full `id`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`. Flows add `flow`: `source`, `destination`, `data` and `pair`. |
-| `rules` | `id`, `category`, `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `references` |
+| `elements` | DFD elements and flows: full `id`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`. Flows add `flow`: `source`, `destination`, `data` and `pair`. Data stores add `store`: `data`. |
+| `rules` | `id`, `category` (an enum value), `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `references` |
 
 - IDs of types and schemas are `module.QualName` of the Python class. Lists are
-  sorted by ID, so the IR is deterministic.
+  sorted by ID, so the IR is deterministic. A script run as `python model.py`
+  has the module name `__main__`. Its classes get the module name of the file
+  (`model`), or the module of `python -m`, so IDs don't depend on how the file
+  is started. Classes defined inside functions have `<locals>` in their ID. That
+  works if the names are unique, which lowering checks, but module-level classes
+  are the supported way. Annotations of schema classes are resolved by name, so
+  they must be defined at module level anyway.
+- The number of an enum variant (`value`) is what ordering comparisons (`>=`)
+  use. If every member value of the enum is an `int`, the values are the
+  numbers. Otherwise the numbers are the positions of the members in the
+  definition.
 - A value is a tagged object: `{"type": "bool", "value": true}`, and likewise
   for `int`, `float`, `str`, `none`, `ref` (an element or asset ID), `enum`
   (`id` and `variant`) and `list` (`items`). A field type is `{"type": "bool"}`,
