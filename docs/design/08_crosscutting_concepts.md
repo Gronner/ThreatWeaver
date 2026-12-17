@@ -110,12 +110,22 @@ type checkers.
 
 ```python
 class KeyStoreProps(DataStoreProps):
-    hsm_backed: bool = prop(default=False)
-    key_types: list[KeyType] = prop(required=True)
+    hsm_backed: Prop[bool] = prop(default=False)
+    key_types: Prop[list[KeyType]] = prop(required=True)
 
 class KeyStore(DataStore[KeyStoreProps]):
     """A data store holding cryptographic keys."""
 ```
+
+- Fields are annotated with `Prop[T]`, not with `T`. A field declared as `bool`
+  would be a `bool` for the type checker on the class too, and the class-level
+  expression would be lost. The schema base class makes the constructor
+  keyword-only and takes its parameter types from the descriptors
+  (`dataclass_transform`), so `KeyStoreProps(hsm_backed="yes")` is a type error.
+- Element types are generic over their schema, with the built-in schema as the
+  default type argument (`Flow` means `Flow[FlowProps]`). The defaults (PEP 696)
+  come from `typing_extensions`, which makes it a runtime dependency of the
+  Python package ([ADR-0015](../adr/0015-python-3-12-and-abi3-wheels.md)).
 
 - Built-in element types come with built-in schemas (e.g. `FlowProps` with
   `protocol`, `encrypted`, `authenticated`).
@@ -210,6 +220,37 @@ Evaluation:
   is written with the same Python syntax as user rules.
 - Rules over multi-hop paths are postponed indefinitely (see the
   [roadmap](../roadmap.md)).
+
+### Expression syntax
+
+An expression has the type `Expr[T]`, where `T` is the type of the value it
+yields. Rules combine them like this:
+
+```python
+(FlowProps.encrypted == False) & Flow.data.any(  # noqa: E712
+    DataAsset.confidentiality >= Level.HIGH
+)
+```
+
+- Use `&`, `|` and `~` for boolean logic. They are only available on
+  `Expr[bool]`. `and`, `or` and `not` raise a `TypeError`, because Python would
+  silently drop the expression otherwise. pyright rejects `if expr:`, but not
+  `and` and `or`. mypy isn't verified.
+- Comparisons (`>=`, `<`, ...), `.is_()`, `.in_()` and `.is_set()` check their
+  operand against `T`. `==` and `!=` build expressions as well and are the
+  natural spelling, but static checkers don't check their operand, so
+  `FlowProps.encrypted == "yes"` passes. We accept this trade-off of ergonomics
+  over correctness. `.is_()` is available for those who want the check.
+- Linters flag comparisons with `True` and `False` (ruff `E712`). For boolean
+  properties the expression itself and `~` do the same without a warning
+  (`FlowProps.encrypted`, `~FlowProps.encrypted`), or the check is disabled for
+  rule files.
+- Collection predicates (`.any()`, `.all()`) take an `Expr[bool]` about the
+  related objects.
+- The type checker doesn't know which schema an expression belongs to. A
+  property of another element type in a rule is found when the rule is lowered
+  ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md)),
+  not in the editor.
 
 ## 8.5 Assessment and Threat Lifecycle
 
@@ -467,10 +508,13 @@ request, so a broken audit or SBOM build shows up before merging.
   licenses only, since bundled third-party code must be Apache-2.0-compatible
   ([ADR-0016](../adr/0016-apache-2-0-license.md)).
 - `pip-audit` checks the pinned Python development dependencies in `uv.lock`,
-  so it needs no build of the native module. The wheel has no Python runtime
-  dependencies.
+  so it needs no build of the native module. The only Python runtime
+  dependency is `typing_extensions` (PSF-2.0, permissive and compatible with
+  Apache-2.0).
 - A single CycloneDX SBOM (`cargo cyclonedx`) lists the Rust dependencies that
-  end up in the wheel. Development tools aren't part of it.
+  end up in the wheel. Development tools aren't part of it. The Python runtime
+  dependency (`typing_extensions`) isn't in it yet. It has to be added once the
+  package declares it.
 - There are no scheduled audits. The SBOM is uploaded to a Dependency-Track
   server, which watches for newly published vulnerabilities. It tracks two
   things: the current `main` branch (one version per commit) and the latest
