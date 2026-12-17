@@ -68,19 +68,19 @@ class Analysis:
         if self._threats is None:
             self._threats = tuple(
                 Threat(
-                    id=t["id"],
-                    rule_id=t["rule_id"],
-                    element_id=t["element_id"],
+                    id=record["id"],
+                    rule_id=record["rule_id"],
+                    element_id=record["element_id"],
                     category=None
-                    if t["category"] is None
-                    else Category(**t["category"]),
-                    title=t["title"],
-                    description=t["description"],
-                    affected_assets=tuple(t["affected_assets"]),
-                    references=tuple(t["references"]),
-                    undecided=t["undecided"],
+                    if record["category"] is None
+                    else Category(**record["category"]),
+                    title=record["title"],
+                    description=record["description"],
+                    affected_assets=tuple(record["affected_assets"]),
+                    references=tuple(record["references"]),
+                    undecided=record["undecided"],
                 )
-                for t in json.loads(self._handle.threats_json())
+                for record in json.loads(self._handle.threats_json())
             )
         return self._threats
 
@@ -93,7 +93,7 @@ class Analysis:
 
     def text(self) -> str:
         """The threats as plain text, one per line."""
-        return "\n".join(str(t) for t in self.threats)
+        return "\n".join(str(threat) for threat in self.threats)
 
     def __repr__(self) -> str:
         return f"Analysis(threats={len(self.threats)})"

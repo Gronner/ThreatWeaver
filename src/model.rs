@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use crate::ids::index_by;
-use crate::ir::{AssetDef, ComponentDef, ElementDef, Ir};
+use crate::ir::{AssetDefinition, ComponentDefinition, ElementDefinition, Ir};
 use crate::schema::Schemas;
 
 /// Type ID of the built-in flow element type.
@@ -42,10 +42,10 @@ impl Relation {
     }
 
     /// The IDs of the related assets, if the element has the relation.
-    pub fn assets(self, element: &ElementDef) -> Option<&[String]> {
+    pub fn assets(self, element: &ElementDefinition) -> Option<&[String]> {
         match self {
-            Self::FlowData => element.flow.as_ref().map(|f| f.data.as_slice()),
-            Self::StoreData => element.store.as_ref().map(|s| s.data.as_slice()),
+            Self::FlowData => element.flow.as_ref().map(|flow| flow.data.as_slice()),
+            Self::StoreData => element.store.as_ref().map(|store| store.data.as_slice()),
         }
     }
 }
@@ -84,11 +84,21 @@ impl Model {
     /// definition wins, so later checks still have something to look at.
     pub fn index(ir: Ir, problems: &mut Vec<String>) -> Self {
         let schemas = Schemas::build(&ir, problems);
-        let elements = index_by("element", &ir.elements, |e| &e.id, problems);
-        let assets = index_by("asset", &ir.assets, |a| &a.id, problems);
-        let components = index_by("component", &ir.components, |c| &c.id, problems);
-        index_by("boundary", &ir.boundaries, |b| &b.id, problems);
-        index_by("rule", &ir.rules, |r| &r.id, problems);
+        let elements = index_by("element", &ir.elements, |element| &element.id, problems);
+        let assets = index_by("asset", &ir.assets, |asset| &asset.id, problems);
+        let components = index_by(
+            "component",
+            &ir.components,
+            |component| &component.id,
+            problems,
+        );
+        index_by(
+            "boundary",
+            &ir.boundaries,
+            |boundary| &boundary.id,
+            problems,
+        );
+        index_by("rule", &ir.rules, |rule| &rule.id, problems);
 
         let mut boundary_parents = HashMap::new();
         for boundary in &ir.boundaries {
@@ -106,16 +116,18 @@ impl Model {
         }
     }
 
-    pub fn element(&self, id: &str) -> Option<&ElementDef> {
-        self.elements.get(id).map(|&i| &self.ir.elements[i])
+    pub fn element(&self, id: &str) -> Option<&ElementDefinition> {
+        self.elements.get(id).map(|&index| &self.ir.elements[index])
     }
 
-    pub fn asset(&self, id: &str) -> Option<&AssetDef> {
-        self.assets.get(id).map(|&i| &self.ir.assets[i])
+    pub fn asset(&self, id: &str) -> Option<&AssetDefinition> {
+        self.assets.get(id).map(|&index| &self.ir.assets[index])
     }
 
-    pub fn component(&self, id: &str) -> Option<&ComponentDef> {
-        self.components.get(id).map(|&i| &self.ir.components[i])
+    pub fn component(&self, id: &str) -> Option<&ComponentDefinition> {
+        self.components
+            .get(id)
+            .map(|&index| &self.ir.components[index])
     }
 
     pub fn has_boundary(&self, id: &str) -> bool {
@@ -128,10 +140,10 @@ impl Model {
 
     /// Whether a flow leaves or enters a boundary: its endpoints don't share
     /// the same innermost boundary.
-    pub fn crosses_boundary(&self, flow: &ElementDef) -> Option<bool> {
-        let def = flow.flow.as_ref()?;
-        let source = self.element(&def.source)?;
-        let destination = self.element(&def.destination)?;
+    pub fn crosses_boundary(&self, flow: &ElementDefinition) -> Option<bool> {
+        let endpoints = flow.flow.as_ref()?;
+        let source = self.element(&endpoints.source)?;
+        let destination = self.element(&endpoints.destination)?;
         Some(source.boundary != destination.boundary)
     }
 }

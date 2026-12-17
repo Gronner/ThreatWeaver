@@ -14,7 +14,11 @@ fn run(ir: &Value) -> Result<Analysis, Vec<String>> {
 }
 
 fn ids(analysis: &Analysis) -> Vec<&str> {
-    analysis.threats.iter().map(|t| t.id.as_str()).collect()
+    analysis
+        .threats
+        .iter()
+        .map(|threat| threat.id.as_str())
+        .collect()
 }
 
 fn element<'a>(ir: &'a mut Value, id: &str) -> &'a mut Value {
@@ -22,7 +26,7 @@ fn element<'a>(ir: &'a mut Value, id: &str) -> &'a mut Value {
         .as_array_mut()
         .unwrap()
         .iter_mut()
-        .find(|e| e["id"] == id)
+        .find(|element| element["id"] == id)
         .unwrap_or_else(|| panic!("no element {id}"))
 }
 
@@ -47,7 +51,7 @@ fn the_example_yields_exactly_the_four_expected_threats() {
             format!("{REPUDIATION}@orders/api"),
         ]
     );
-    assert!(analysis.threats.iter().all(|t| !t.undecided));
+    assert!(analysis.threats.iter().all(|threat| !threat.undecided));
 }
 
 #[test]
@@ -108,7 +112,7 @@ fn an_unset_value_does_not_hide_a_threat() {
     let tampering = analysis
         .threats
         .iter()
-        .find(|t| t.id == format!("{TAMPERING}@f-confirm"))
+        .find(|threat| threat.id == format!("{TAMPERING}@f-confirm"))
         .expect("the threat is produced");
     assert!(tampering.undecided);
     // order-data is only MEDIUM, so `any(...)` is false and so is the rule.
@@ -126,7 +130,7 @@ fn unset_audit_logging_still_produces_the_threat() {
     let threat = analysis
         .threats
         .iter()
-        .find(|t| t.rule_id == REPUDIATION)
+        .find(|threat| threat.rule_id == REPUDIATION)
         .unwrap();
     assert!(threat.undecided);
 }
@@ -147,7 +151,7 @@ fn a_default_is_used_when_nothing_is_set() {
     let schemas = ir["schemas"].as_array_mut().unwrap();
     let web_app = schemas
         .iter_mut()
-        .find(|s| s["id"] == "m0_web_shop.WebAppProps")
+        .find(|schema| schema["id"] == "m0_web_shop.WebAppProps")
         .unwrap();
     web_app["fields"][0]["default"] = json!({"type": "bool", "value": true});
     element(&mut ir, "orders/api")["props"]
@@ -155,7 +159,12 @@ fn a_default_is_used_when_nothing_is_set() {
         .unwrap()
         .clear();
     let analysis = run(&ir).unwrap();
-    assert!(!analysis.threats.iter().any(|t| t.rule_id == REPUDIATION));
+    assert!(
+        !analysis
+            .threats
+            .iter()
+            .any(|threat| threat.rule_id == REPUDIATION)
+    );
 }
 
 #[test]
@@ -168,7 +177,7 @@ fn is_set_is_decided_even_when_the_value_is_missing() {
         .as_array_mut()
         .unwrap()
         .iter_mut()
-        .find(|r| r["id"] == REPUDIATION)
+        .find(|rule| rule["id"] == REPUDIATION)
         .unwrap();
     rule["when"] = json!({"op": "and", "args": [rule["when"].clone(), is_set]});
     element(&mut ir, "orders/api")["props"]
@@ -176,7 +185,12 @@ fn is_set_is_decided_even_when_the_value_is_missing() {
         .unwrap()
         .remove("audit_logging");
     let analysis = run(&ir).unwrap();
-    assert!(!analysis.threats.iter().any(|t| t.rule_id == REPUDIATION));
+    assert!(
+        !analysis
+            .threats
+            .iter()
+            .any(|threat| threat.rule_id == REPUDIATION)
+    );
 }
 
 #[test]
@@ -439,9 +453,9 @@ fn a_port_may_expose_an_element_of_a_nested_component() {
     ir["components"][0]["ports"]["api"] = json!("shop/orders/api");
     let text = ir.to_string().replace("\"orders/", "\"shop/orders/");
     let mut ir: Value = serde_json::from_str(&text).unwrap();
-    for e in ir["elements"].as_array_mut().unwrap() {
-        if e["component"] == "orders" {
-            e["component"] = json!("shop/orders");
+    for element in ir["elements"].as_array_mut().unwrap() {
+        if element["component"] == "orders" {
+            element["component"] = json!("shop/orders");
         }
     }
     assert!(run(&ir).is_ok(), "{:?}", run(&ir).err());
@@ -552,7 +566,7 @@ fn reference_values_must_point_to_the_declared_type() {
     let schemas = ir["schemas"].as_array_mut().unwrap();
     let web_app = schemas
         .iter_mut()
-        .find(|s| s["id"] == "m0_web_shop.WebAppProps")
+        .find(|schema| schema["id"] == "m0_web_shop.WebAppProps")
         .unwrap();
     web_app["fields"].as_array_mut().unwrap().push(json!(
         {"name": "db", "type": {"type": "ref", "target": "threatweaver.model.DataStore"},
@@ -585,22 +599,22 @@ fn boundaries_need_a_known_parent() {
 #[test]
 fn misplaced_relations_derived_values_and_is_set_are_rejected() {
     let mut ir = golden();
-    let rel = json!({"op": "rel", "owner": "threatweaver.model.Flow", "name": "data"});
+    let relation = json!({"op": "rel", "owner": "threatweaver.model.Flow", "name": "data"});
     let derived = json!({"op": "derived", "owner": "threatweaver.model.Flow",
                          "name": "crosses_boundary"});
-    let t = json!({"op": "lit", "value": {"type": "bool", "value": true}});
+    let true_literal = json!({"op": "lit", "value": {"type": "bool", "value": true}});
     ir["rules"][0]["category"] = json!({"type": "str", "value": "I"});
     ir["rules"][0]["when"] = json!({"op": "and", "args": [
         {"op": "or", "args": [
-            rel.clone(),
-            {"op": "any", "relation": rel.clone(),
-             "predicate": {"op": "all", "relation": rel.clone(), "predicate": t.clone()}}
+            relation.clone(),
+            {"op": "any", "relation": relation.clone(),
+             "predicate": {"op": "all", "relation": relation.clone(), "predicate": true_literal.clone()}}
         ]},
         {"op": "and", "args": [
-            {"op": "any", "relation": rel.clone(), "predicate": derived},
+            {"op": "any", "relation": relation.clone(), "predicate": derived},
             {"op": "and", "args": [
-                {"op": "is_set", "args": [t.clone()]},
-                {"op": "any", "relation": t.clone(), "predicate": t.clone()}
+                {"op": "is_set", "args": [true_literal.clone()]},
+                {"op": "any", "relation": true_literal.clone(), "predicate": true_literal.clone()}
             ]}
         ]}
     ]});
@@ -665,7 +679,7 @@ fn an_element_and_an_asset_may_share_an_id_and_a_reference_says_which() {
         .as_array_mut()
         .unwrap()
         .iter_mut()
-        .find(|s| s["id"] == "m0_web_shop.WebAppProps")
+        .find(|schema| schema["id"] == "m0_web_shop.WebAppProps")
         .unwrap();
     web_app["fields"].as_array_mut().unwrap().push(json!(
         {"name": "data", "type": {"type": "ref", "target": "threatweaver.model.DataAsset"},

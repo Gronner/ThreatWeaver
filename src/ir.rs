@@ -17,13 +17,13 @@ pub struct Ir {
     pub ir_version: u32,
     pub model: ModelInfo,
     pub profile: Option<ProfileInfo>,
-    pub enums: Vec<EnumDef>,
-    pub schemas: Vec<SchemaDef>,
-    pub components: Vec<ComponentDef>,
-    pub boundaries: Vec<BoundaryDef>,
-    pub assets: Vec<AssetDef>,
-    pub elements: Vec<ElementDef>,
-    pub rules: Vec<RuleDef>,
+    pub enums: Vec<EnumDefinition>,
+    pub schemas: Vec<SchemaDefinition>,
+    pub components: Vec<ComponentDefinition>,
+    pub boundaries: Vec<BoundaryDefinition>,
+    pub assets: Vec<AssetDefinition>,
+    pub elements: Vec<ElementDefinition>,
+    pub rules: Vec<RuleDefinition>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -42,14 +42,14 @@ pub struct ProfileInfo {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct EnumDef {
+pub struct EnumDefinition {
     pub id: String,
-    pub variants: Vec<VariantDef>,
+    pub variants: Vec<VariantDefinition>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct VariantDef {
+pub struct VariantDefinition {
     pub name: String,
     /// The number ordering comparisons use.
     pub value: i64,
@@ -57,21 +57,21 @@ pub struct VariantDef {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SchemaDef {
+pub struct SchemaDefinition {
     pub id: String,
     /// The schema and all its bases in method resolution order (Python's
     /// `__mro__`, without the root class), nearest first. Inherited fields
     /// are looked up in this order.
     pub mro: Vec<String>,
-    pub fields: Vec<FieldDef>,
+    pub fields: Vec<FieldDefinition>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FieldDef {
+pub struct FieldDefinition {
     pub name: String,
     #[serde(rename = "type")]
-    pub ty: FieldType,
+    pub field_type: FieldType,
     pub required: bool,
     #[serde(default)]
     pub default: Option<Value>,
@@ -100,8 +100,8 @@ pub enum RefKind {
 }
 
 impl std::fmt::Display for RefKind {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
             Self::Element => "element",
             Self::Asset => "asset",
         })
@@ -142,7 +142,7 @@ pub enum Value {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ComponentDef {
+pub struct ComponentDefinition {
     pub id: String,
     pub name: String,
     pub description: String,
@@ -152,7 +152,7 @@ pub struct ComponentDef {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct BoundaryDef {
+pub struct BoundaryDefinition {
     pub id: String,
     pub name: String,
     pub description: String,
@@ -161,7 +161,7 @@ pub struct BoundaryDef {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct AssetDef {
+pub struct AssetDefinition {
     pub id: String,
     pub name: String,
     pub description: String,
@@ -172,7 +172,7 @@ pub struct AssetDef {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ElementDef {
+pub struct ElementDefinition {
     pub id: String,
     pub name: String,
     pub description: String,
@@ -182,14 +182,14 @@ pub struct ElementDef {
     pub component: Option<String>,
     pub boundary: Option<String>,
     #[serde(default)]
-    pub flow: Option<FlowDef>,
+    pub flow: Option<FlowDefinition>,
     #[serde(default)]
-    pub store: Option<StoreDef>,
+    pub store: Option<StoreDefinition>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FlowDef {
+pub struct FlowDefinition {
     pub source: String,
     pub destination: String,
     pub data: Vec<String>,
@@ -198,13 +198,13 @@ pub struct FlowDef {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct StoreDef {
+pub struct StoreDefinition {
     pub data: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct RuleDef {
+pub struct RuleDefinition {
     pub id: String,
     pub category: Option<Value>,
     pub target: String,
@@ -309,8 +309,8 @@ impl Expr {
 /// Parse the IR. The version is checked first, so IR of another version is
 /// reported as such and not as a syntax error.
 pub fn parse(text: &str) -> Result<Ir, Vec<String>> {
-    let value: serde_json::Value =
-        serde_json::from_str(text).map_err(|e| vec![format!("the IR is not valid JSON: {e}")])?;
+    let value: serde_json::Value = serde_json::from_str(text)
+        .map_err(|error| vec![format!("the IR is not valid JSON: {error}")])?;
     match value.get("ir_version").and_then(serde_json::Value::as_u64) {
         Some(v) if v == u64::from(IR_VERSION) => {}
         Some(v) => {
@@ -320,5 +320,5 @@ pub fn parse(text: &str) -> Result<Ir, Vec<String>> {
         }
         None => return Err(vec!["the IR has no 'ir_version'".into()]),
     }
-    serde_json::from_value(value).map_err(|e| vec![format!("invalid IR: {e}")])
+    serde_json::from_value(value).map_err(|error| vec![format!("invalid IR: {error}")])
 }

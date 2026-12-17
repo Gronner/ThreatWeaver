@@ -264,7 +264,10 @@ class Component:
                 )
 
         own_flows: list[Flow[Any]] = []
-        for item in [*flows, *(e for e in elements if isinstance(e, Flow))]:
+        for item in [
+            *flows,
+            *(element for element in elements if isinstance(element, Flow)),
+        ]:
             if not any(item is other for other in own_flows):
                 own_flows.append(item)
         for flow in own_flows:
@@ -282,8 +285,14 @@ class Component:
                     f"component '{component.id}' already belongs to"
                     f" '{component._parent.id}'"
                 )
-        members = {object_id(e) for e in claimed if not isinstance(e, Flow)}
-        nested = {object_id(e) for c in components for e in c.all_elements()}
+        members = {
+            object_id(element) for element in claimed if not isinstance(element, Flow)
+        }
+        nested = {
+            object_id(element)
+            for component in components
+            for element in component.all_elements()
+        }
         for port_name, port in self._ports.items():
             if object_id(port) not in members and object_id(port) not in nested:
                 problems.append(

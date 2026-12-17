@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 
 use crate::ids::{is_full_id, is_rule_id};
-use crate::ir::{ElementDef, Expr, FieldType, Ir, RefKind, RuleDef, Value};
+use crate::ir::{ElementDefinition, Expr, FieldType, Ir, RefKind, RuleDefinition, Value};
 use crate::model::{DATA_ASSET, DATA_STORE, Derived, FLOW, Model, Relation};
 use crate::schema::kind;
 
@@ -37,23 +37,23 @@ fn quoted(id: Option<&str>) -> String {
 
 /// The static type of a condition node.
 #[derive(Debug, Clone, PartialEq)]
-enum Ty {
+enum ConditionType {
     Bool,
     Int,
     Float,
     Str,
     Enum(String),
     Ref(String),
-    List(Box<Ty>),
+    List(Box<ConditionType>),
     /// The literal `none`.
     None,
     /// Not known, e.g. the items of an empty list. Fits everything.
     Any,
 }
 
-impl Ty {
-    fn of_field(ty: &FieldType) -> Self {
-        match ty {
+impl ConditionType {
+    fn of_field(declared: &FieldType) -> Self {
+        match declared {
             FieldType::Bool => Self::Bool,
             FieldType::Int => Self::Int,
             FieldType::Float => Self::Float,
@@ -89,9 +89,9 @@ impl Ty {
     fn fits(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Any, _) | (_, Self::Any) => true,
-            (Self::List(a), Self::List(b)) => a.fits(b),
-            (a, b) if a.is_number() && b.is_number() => true,
-            (a, b) => a == b,
+            (Self::List(left_item), Self::List(right_item)) => left_item.fits(right_item),
+            (left, right) if left.is_number() && right.is_number() => true,
+            (left, right) => left == right,
         }
     }
 
@@ -100,9 +100,9 @@ impl Ty {
         match (self, other) {
             (Self::None, _) | (_, Self::None) => false,
             (Self::Any, _) | (_, Self::Any) => true,
-            (a, b) if a.is_number() && b.is_number() => true,
+            (left, right) if left.is_number() && right.is_number() => true,
             (Self::Str, Self::Str) => true,
-            (Self::Enum(a), Self::Enum(b)) => a == b,
+            (Self::Enum(left_id), Self::Enum(right_id)) => left_id == right_id,
             _ => false,
         }
     }
@@ -138,13 +138,13 @@ impl Checker<'_> {
     }
 
     fn enums(&mut self) {
-        for def in &self.model.ir.enums {
+        for definition in &self.model.ir.enums {
             let mut names: Vec<&str> = Vec::new();
-            for variant in &def.variants {
+            for variant in &definition.variants {
                 if names.contains(&variant.name.as_str()) {
                     self.problems.push(format!(
                         "enum '{}': duplicate variant '{}'",
-                        def.id, variant.name
+                        definition.id, variant.name
                     ));
                 }
                 names.push(&variant.name);
@@ -174,50 +174,51 @@ impl Checker<'_> {
                 }
             }
             for field in &schema.fields {
-                let where_ = format!("schema '{}', property '{}'", schema.id, field.name);
-                self.field_type(&where_, &field.ty);
+                let location = format!("schema '{}', property '{}'", schema.id, field.name);
+                self.field_type(&location, &field.field_type);
                 if let Some(default) = &field.default
-                    && let Err(why) = self.check_value(default, &field.ty)
+                    && let Err(why) = self.check_value(default, &field.field_type)
                 {
-                    self.problems.push(format!("{where_}: default {why}"));
+                    self.problems.push(format!("{location}: default {why}"));
                 }
             }
         }
     }
 
-    fn field_type(&mut self, where_: &str, ty: &FieldType) {
-        match ty {
+    fn field_type(&mut self, location: &str, declared: &FieldType) {
+        match declared {
             FieldType::Enum { id } if self.model.schemas.enum_variants(id).is_none() => {
-                self.problems.push(format!("{where_}: unknown enum '{id}'"));
+                self.problems
+                    .push(format!("{location}: unknown enum '{id}'"));
             }
             FieldType::List { item } | FieldType::Optional { item } => {
-                self.field_type(where_, item);
+                self.field_type(location, item);
             }
             _ => {}
         }
     }
 
     /// `Ok` if the value matches the type, else what is wrong.
-    fn check_value(&self, value: &Value, ty: &FieldType) -> Result<(), String> {
+    fn check_value(&self, value: &Value, declared: &FieldType) -> Result<(), String> {
         let model = self.model;
         model
             .schemas
-            .check_value(value, ty, &|kind, id| match kind {
-                RefKind::Element => model.element(id).map(|e| e.types.as_slice()),
-                RefKind::Asset => model.asset(id).map(|a| a.types.as_slice()),
+            .check_value(value, declared, &|kind, id| match kind {
+                RefKind::Element => model.element(id).map(|element| element.types.as_slice()),
+                RefKind::Asset => model.asset(id).map(|asset| asset.types.as_slice()),
             })
     }
 
-    fn props(&mut self, owner: &str, schema: &str, props: &BTreeMap<String, Value>) {
+    fn props(&mut self, subject: &str, schema: &str, props: &BTreeMap<String, Value>) {
         for (name, value) in props {
             match self.model.schemas.field(schema, name) {
                 None => self.problems.push(format!(
-                    "{owner}: schema '{schema}' has no property '{name}'"
+                    "{subject}: schema '{schema}' has no property '{name}'"
                 )),
                 Some(field) => {
-                    if let Err(why) = self.check_value(value, &field.ty) {
+                    if let Err(why) = self.check_value(value, &field.field_type) {
                         self.problems
-                            .push(format!("{owner}: property '{name}': {why}"));
+                            .push(format!("{subject}: property '{name}': {why}"));
                     }
                 }
             }
@@ -257,7 +258,7 @@ impl Checker<'_> {
                         let nested = element
                             .component
                             .as_deref()
-                            .is_some_and(|c| c.starts_with(&format!("{id}/")));
+                            .is_some_and(|candidate| candidate.starts_with(&format!("{id}/")));
                         if !nested {
                             self.problems.push(format!(
                                 "component '{id}': port '{port}' exposes '{target}', which \
@@ -296,7 +297,12 @@ impl Checker<'_> {
             }
             false
         };
-        if model.ir.boundaries.iter().any(|b| in_cycle(&b.id)) {
+        if model
+            .ir
+            .boundaries
+            .iter()
+            .any(|boundary| in_cycle(&boundary.id))
+        {
             self.problems
                 .push("boundaries are nested in a cycle".into());
         }
@@ -304,52 +310,52 @@ impl Checker<'_> {
 
     fn assets(&mut self) {
         for asset in &self.model.ir.assets {
-            let owner = format!("asset '{}'", asset.id);
+            let subject = format!("asset '{}'", asset.id);
             if asset.types.is_empty() {
-                self.problems.push(format!("{owner}: no types"));
+                self.problems.push(format!("{subject}: no types"));
             }
             if self.model.schemas.get(&asset.schema).is_none() {
                 self.problems
-                    .push(format!("{owner}: unknown schema '{}'", asset.schema));
+                    .push(format!("{subject}: unknown schema '{}'", asset.schema));
             } else {
-                self.props(&owner, &asset.schema, &asset.props);
+                self.props(&subject, &asset.schema, &asset.props);
             }
         }
     }
 
     fn elements(&mut self) {
         for element in &self.model.ir.elements {
-            let owner = format!("element '{}'", element.id);
-            self.element_id(&owner, element);
+            let subject = format!("element '{}'", element.id);
+            self.element_id(&subject, element);
             if let Some(boundary) = &element.boundary
                 && !self.model.has_boundary(boundary)
             {
                 self.problems
-                    .push(format!("{owner}: unknown boundary '{boundary}'"));
+                    .push(format!("{subject}: unknown boundary '{boundary}'"));
             }
             if self.model.schemas.get(&element.schema).is_none() {
                 self.problems
-                    .push(format!("{owner}: unknown schema '{}'", element.schema));
+                    .push(format!("{subject}: unknown schema '{}'", element.schema));
             } else {
-                self.props(&owner, &element.schema, &element.props);
+                self.props(&subject, &element.schema, &element.props);
             }
-            self.flow(&owner, element);
-            self.store(&owner, element);
+            self.flow(&subject, element);
+            self.store(&subject, element);
         }
     }
 
-    fn element_id(&mut self, owner: &str, element: &ElementDef) {
+    fn element_id(&mut self, subject: &str, element: &ElementDefinition) {
         let id = &element.id;
         if !is_full_id(id) {
             self.problems.push(format!(
-                "{owner}: IDs consist of lowercase letters, digits and '-', joined by '/'"
+                "{subject}: IDs consist of lowercase letters, digits and '-', joined by '/'"
             ));
         }
         let prefix = match &element.component {
             Some(component) => {
                 if self.model.component(component).is_none() {
                     self.problems
-                        .push(format!("{owner}: unknown component '{component}'"));
+                        .push(format!("{subject}: unknown component '{component}'"));
                 }
                 format!("{component}/")
             }
@@ -358,32 +364,32 @@ impl Checker<'_> {
         let local = id.strip_prefix(&prefix);
         if local.is_none_or(|local| local.contains('/')) {
             self.problems.push(format!(
-                "{owner}: the ID doesn't match its component {}",
+                "{subject}: the ID doesn't match its component {}",
                 quoted(element.component.as_deref())
             ));
         }
     }
 
-    fn flow(&mut self, owner: &str, element: &ElementDef) {
-        let is_flow = element.types.iter().any(|t| t == FLOW);
+    fn flow(&mut self, subject: &str, element: &ElementDefinition) {
+        let is_flow = element.types.iter().any(|type_id| type_id == FLOW);
         let Some(flow) = &element.flow else {
             if is_flow {
                 self.problems
-                    .push(format!("{owner}: a flow without endpoints"));
+                    .push(format!("{subject}: a flow without endpoints"));
             }
             return;
         };
         if !is_flow {
             self.problems
-                .push(format!("{owner}: has flow data, but isn't a flow"));
+                .push(format!("{subject}: has flow data, but isn't a flow"));
         }
         for (role, end) in [("source", &flow.source), ("destination", &flow.destination)] {
             match self.model.element(end) {
                 None => self
                     .problems
-                    .push(format!("{owner}: unknown {role} '{end}'")),
+                    .push(format!("{subject}: unknown {role} '{end}'")),
                 Some(other) if other.flow.is_some() => self.problems.push(format!(
-                    "{owner}: the {role} '{end}' is a flow, not a DFD element"
+                    "{subject}: the {role} '{end}' is a flow, not a DFD element"
                 )),
                 Some(_) => {}
             }
@@ -391,20 +397,24 @@ impl Checker<'_> {
         for asset in &flow.data {
             if self.model.asset(asset).is_none() {
                 self.problems
-                    .push(format!("{owner}: carries unknown asset '{asset}'"));
+                    .push(format!("{subject}: carries unknown asset '{asset}'"));
             }
         }
         if let Some(pair) = &flow.pair {
-            match self.model.element(pair).and_then(|p| p.flow.as_ref()) {
+            match self
+                .model
+                .element(pair)
+                .and_then(|paired| paired.flow.as_ref())
+            {
                 None => self
                     .problems
-                    .push(format!("{owner}: unknown paired flow '{pair}'")),
+                    .push(format!("{subject}: unknown paired flow '{pair}'")),
                 Some(_) if *pair == element.id => self
                     .problems
-                    .push(format!("{owner}: is paired with itself")),
+                    .push(format!("{subject}: is paired with itself")),
                 Some(other) if other.pair.as_deref() != Some(&element.id) => {
                     self.problems.push(format!(
-                        "{owner}: is paired with '{pair}', which isn't paired back"
+                        "{subject}: is paired with '{pair}', which isn't paired back"
                     ));
                 }
                 Some(_) => {}
@@ -412,50 +422,50 @@ impl Checker<'_> {
         }
     }
 
-    fn store(&mut self, owner: &str, element: &ElementDef) {
+    fn store(&mut self, subject: &str, element: &ElementDefinition) {
         let Some(store) = &element.store else {
             return;
         };
-        if !element.types.iter().any(|t| t == DATA_STORE) {
+        if !element.types.iter().any(|type_id| type_id == DATA_STORE) {
             self.problems
-                .push(format!("{owner}: has store data, but isn't a data store"));
+                .push(format!("{subject}: has store data, but isn't a data store"));
         }
         for asset in &store.data {
             if self.model.asset(asset).is_none() {
                 self.problems
-                    .push(format!("{owner}: stores unknown asset '{asset}'"));
+                    .push(format!("{subject}: stores unknown asset '{asset}'"));
             }
         }
     }
 
     fn rules(&mut self) {
         for rule in &self.model.ir.rules {
-            let owner = format!("rule '{}'", rule.id);
+            let subject = format!("rule '{}'", rule.id);
             if !is_rule_id(&rule.id) {
                 self.problems.push(format!(
-                    "{owner}: IDs consist of letters, digits, '.', '_' and '-'"
+                    "{subject}: IDs consist of letters, digits, '.', '_' and '-'"
                 ));
             }
-            self.rule(&owner, rule);
+            self.rule(&subject, rule);
         }
     }
 
-    fn rule(&mut self, owner: &str, rule: &RuleDef) {
+    fn rule(&mut self, subject: &str, rule: &RuleDefinition) {
         if self.model.schemas.get(&rule.schema).is_none() {
             self.problems
-                .push(format!("{owner}: unknown schema '{}'", rule.schema));
+                .push(format!("{subject}: unknown schema '{}'", rule.schema));
         }
         match &rule.category {
             None => {}
             Some(Value::Enum { id, variant }) => {
                 if self.model.schemas.enum_number(id, variant).is_none() {
                     self.problems.push(format!(
-                        "{owner}: the category {id}.{variant} doesn't exist"
+                        "{subject}: the category {id}.{variant} doesn't exist"
                     ));
                 }
             }
             Some(other) => self.problems.push(format!(
-                "{owner}: the category must be an enum value, got {}",
+                "{subject}: the category must be an enum value, got {}",
                 kind(other)
             )),
         }
@@ -464,34 +474,34 @@ impl Checker<'_> {
                 schema: rule.schema.clone(),
                 target: true,
             };
-            let ty = self.expr(owner, when, &scope);
-            if !matches!(ty, Ty::Bool | Ty::Any) {
+            let condition_type = self.expr(subject, when, &scope);
+            if !matches!(condition_type, ConditionType::Bool | ConditionType::Any) {
                 self.problems.push(format!(
-                    "{owner}: the condition must be a bool, got {}",
-                    ty.describe()
+                    "{subject}: the condition must be a bool, got {}",
+                    condition_type.describe()
                 ));
             }
         }
-        self.rule_on_elements(owner, rule);
+        self.rule_on_elements(subject, rule);
     }
 
     /// Check the rule against the elements it applies to, so evaluation can't
     /// fail on them. Each problem is reported once per rule, with the first
     /// element that has it.
-    fn rule_on_elements(&mut self, owner: &str, rule: &RuleDef) {
+    fn rule_on_elements(&mut self, subject: &str, rule: &RuleDefinition) {
         let model = self.model;
-        let matching: Vec<&ElementDef> = model
+        let matching: Vec<&ElementDefinition> = model
             .ir
             .elements
             .iter()
-            .filter(|e| e.types.contains(&rule.target))
+            .filter(|element| element.types.contains(&rule.target))
             .collect();
         // An unknown schema of the rule is reported already.
-        let wrong_schema: Vec<&&ElementDef> = matching
+        let wrong_schema: Vec<&&ElementDefinition> = matching
             .iter()
-            .filter(|e| {
+            .filter(|element| {
                 model.schemas.get(&rule.schema).is_some()
-                    && !model.schemas.is_schema(&e.schema, &rule.schema)
+                    && !model.schemas.is_schema(&element.schema, &rule.schema)
             })
             .collect();
         if let Some(first) = wrong_schema.first() {
@@ -500,18 +510,21 @@ impl Checker<'_> {
                 n => format!(" (and {} more)", n - 1),
             };
             self.problems.push(format!(
-                "{owner}: the schema '{}' of '{}' doesn't derive from '{}'{more}",
+                "{subject}: the schema '{}' of '{}' doesn't derive from '{}'{more}",
                 first.schema, first.id, rule.schema
             ));
         }
-        let mut owners = Vec::new();
+        let mut owner_types = Vec::new();
         if let Some(when) = &rule.when {
-            target_owners(when, &mut owners);
+            target_owner_types(when, &mut owner_types);
         }
-        for of in owners {
-            if let Some(element) = matching.iter().find(|e| !e.types.iter().any(|t| t == of)) {
+        for owner_type in owner_types {
+            if let Some(element) = matching
+                .iter()
+                .find(|element| !element.types.iter().any(|type_id| type_id == owner_type))
+            {
                 self.problems.push(format!(
-                    "{owner}: a value of {of} is used, but '{}' is not a {of}",
+                    "{subject}: a value of {owner_type} is used, but '{}' is not a {owner_type}",
                     element.id
                 ));
             }
@@ -520,30 +533,37 @@ impl Checker<'_> {
 
     /// Check a condition node and return its type. A node with problems is
     /// `Any`, so one mistake isn't reported again by its parents.
-    fn expr(&mut self, owner: &str, expr: &Expr, scope: &Scope) -> Ty {
+    fn expr(&mut self, subject: &str, expr: &Expr, scope: &Scope) -> ConditionType {
         match expr {
-            Expr::Lit { value } => self.literal(owner, value),
-            Expr::Prop { schema, name } => self.prop(owner, schema, name, scope),
-            Expr::Rel { owner: of, name } => {
+            Expr::Lit { value } => self.literal(subject, value),
+            Expr::Prop { schema, name } => self.prop(subject, schema, name, scope),
+            Expr::Rel {
+                owner: owner_type,
+                name,
+            } => {
                 self.problems.push(format!(
-                    "{owner}: the relation '{name}' of {of} can only be used with any or all"
+                    "{subject}: the relation '{name}' of {owner_type} can only be used with any or all"
                 ));
-                Ty::Any
+                ConditionType::Any
             }
-            Expr::Derived { owner: of, name } => {
+            Expr::Derived {
+                owner: owner_type,
+                name,
+            } => {
                 if !scope.target {
                     self.problems.push(format!(
-                        "{owner}: the derived value '{name}' of {of} is only available on \
+                        "{subject}: the derived value '{name}' of {owner_type} is only available on \
                          the target"
                     ));
-                    return Ty::Any;
+                    return ConditionType::Any;
                 }
-                match Derived::parse(of, name) {
-                    Some(Derived::CrossesBoundary) => Ty::Bool,
+                match Derived::parse(owner_type, name) {
+                    Some(Derived::CrossesBoundary) => ConditionType::Bool,
                     None => {
-                        self.problems
-                            .push(format!("{owner}: unknown derived value '{name}' of {of}"));
-                        Ty::Any
+                        self.problems.push(format!(
+                            "{subject}: unknown derived value '{name}' of {owner_type}"
+                        ));
+                        ConditionType::Any
                     }
                 }
             }
@@ -555,59 +575,61 @@ impl Checker<'_> {
                 relation,
                 predicate,
             } => {
-                let item_schema = self.relation(owner, expr, relation, scope);
+                let item_schema = self.relation(subject, expr, relation, scope);
                 let inner = Scope {
                     schema: item_schema.unwrap_or(DATA_ASSET).to_owned(),
                     target: false,
                 };
-                let ty = self.expr(owner, predicate, &inner);
-                self.expect_bool(owner, expr.op_name(), &ty);
-                Ty::Bool
+                let predicate_type = self.expr(subject, predicate, &inner);
+                self.expect_bool(subject, expr.op_name(), &predicate_type);
+                ConditionType::Bool
             }
             Expr::Eq { args } | Expr::Ne { args } => {
-                if let Some([a, b]) = self.args(owner, expr, args, scope)
-                    && !(a.fits(&b) || a == Ty::None || b == Ty::None)
+                if let Some([left, right]) = self.args(subject, expr, args, scope)
+                    && !(left.fits(&right)
+                        || left == ConditionType::None
+                        || right == ConditionType::None)
                 {
                     self.problems.push(format!(
-                        "{owner}: can't compare {} with {}",
-                        a.describe(),
-                        b.describe()
+                        "{subject}: can't compare {} with {}",
+                        left.describe(),
+                        right.describe()
                     ));
                 }
-                Ty::Bool
+                ConditionType::Bool
             }
             Expr::Lt { args } | Expr::Le { args } | Expr::Gt { args } | Expr::Ge { args } => {
-                if let Some([a, b]) = self.args(owner, expr, args, scope)
-                    && !a.orders_with(&b)
+                if let Some([left, right]) = self.args(subject, expr, args, scope)
+                    && !left.orders_with(&right)
                 {
                     self.problems.push(format!(
-                        "{owner}: can't order {} and {}",
-                        a.describe(),
-                        b.describe()
+                        "{subject}: can't order {} and {}",
+                        left.describe(),
+                        right.describe()
                     ));
                 }
-                Ty::Bool
+                ConditionType::Bool
             }
             Expr::In { args } => {
-                if let Some([needle, haystack]) = self.args(owner, expr, args, scope) {
+                if let Some([needle, haystack]) = self.args(subject, expr, args, scope) {
                     match haystack {
-                        Ty::List(item) => {
-                            if !(needle.fits(&item) || needle == Ty::None) {
+                        ConditionType::List(item) => {
+                            if !(needle.fits(&item) || needle == ConditionType::None) {
                                 self.problems.push(format!(
-                                    "{owner}: can't look for {} in a list of {}",
+                                    "{subject}: can't look for {} in a list of {}",
                                     needle.describe(),
                                     item.describe()
                                 ));
                             }
                         }
-                        Ty::Any => {}
+                        ConditionType::Any => {}
                         other => self.problems.push(format!(
-                            "{owner}: 'in' needs a list, got {}",
+                            "{subject}: 'in' needs a list, got {}",
                             other.describe()
                         )),
                     }
                 }
-                Ty::Bool
+                ConditionType::Bool
             }
             Expr::And { args } | Expr::Or { args } | Expr::Not { args } => {
                 let wanted = if matches!(expr, Expr::Not { .. }) {
@@ -615,23 +637,23 @@ impl Checker<'_> {
                 } else {
                     2
                 };
-                self.arity(owner, expr, args.len(), wanted);
-                for arg in args {
-                    let ty = self.expr(owner, arg, scope);
-                    self.expect_bool(owner, expr.op_name(), &ty);
+                self.arity(subject, expr, args.len(), wanted);
+                for argument in args {
+                    let argument_type = self.expr(subject, argument, scope);
+                    self.expect_bool(subject, expr.op_name(), &argument_type);
                 }
-                Ty::Bool
+                ConditionType::Bool
             }
             Expr::IsSet { args } => {
-                self.arity(owner, expr, args.len(), 1);
+                self.arity(subject, expr, args.len(), 1);
                 for arg in args {
                     if !matches!(arg, Expr::Prop { .. }) {
                         self.problems
-                            .push(format!("{owner}: is_set needs a property"));
+                            .push(format!("{subject}: is_set needs a property"));
                     }
-                    self.expr(owner, arg, scope);
+                    self.expr(subject, arg, scope);
                 }
-                Ty::Bool
+                ConditionType::Bool
             }
         }
     }
@@ -639,28 +661,32 @@ impl Checker<'_> {
     /// The schema of the items of the relation of an `any` or `all`.
     fn relation(
         &mut self,
-        owner: &str,
+        subject: &str,
         quantifier: &Expr,
         relation: &Expr,
         scope: &Scope,
     ) -> Option<&'static str> {
         match relation {
-            Expr::Rel { owner: of, name } if scope.target => {
-                let found = Relation::parse(of, name);
+            Expr::Rel {
+                owner: owner_type,
+                name,
+            } if scope.target => {
+                let found = Relation::parse(owner_type, name);
                 if found.is_none() {
-                    self.problems
-                        .push(format!("{owner}: unknown relation '{name}' of {of}"));
+                    self.problems.push(format!(
+                        "{subject}: unknown relation '{name}' of {owner_type}"
+                    ));
                 }
                 found.map(Relation::item_schema)
             }
             Expr::Rel { .. } => {
                 self.problems
-                    .push(format!("{owner}: relations can't be nested"));
+                    .push(format!("{subject}: relations can't be nested"));
                 None
             }
             _ => {
                 self.problems.push(format!(
-                    "{owner}: '{}' needs a relation",
+                    "{subject}: '{}' needs a relation",
                     quantifier.op_name()
                 ));
                 None
@@ -668,70 +694,70 @@ impl Checker<'_> {
         }
     }
 
-    fn prop(&mut self, owner: &str, schema: &str, name: &str, scope: &Scope) -> Ty {
+    fn prop(&mut self, subject: &str, schema: &str, name: &str, scope: &Scope) -> ConditionType {
         let schemas = &self.model.schemas;
         let Some(field) = schemas.field(schema, name) else {
             self.problems.push(format!(
-                "{owner}: schema '{schema}' has no property '{name}'"
+                "{subject}: schema '{schema}' has no property '{name}'"
             ));
-            return Ty::Any;
+            return ConditionType::Any;
         };
         if !schemas.is_schema(&scope.schema, schema) {
             self.problems.push(format!(
-                "{owner}: the property '{name}' of '{schema}' is not available on '{}'",
+                "{subject}: the property '{name}' of '{schema}' is not available on '{}'",
                 scope.schema
             ));
         }
-        Ty::of_field(&field.ty)
+        ConditionType::of_field(&field.field_type)
     }
 
-    fn literal(&mut self, owner: &str, value: &Value) -> Ty {
+    fn literal(&mut self, subject: &str, value: &Value) -> ConditionType {
         match value {
-            Value::Bool { .. } => Ty::Bool,
-            Value::Int { .. } => Ty::Int,
-            Value::Float { .. } => Ty::Float,
-            Value::Str { .. } => Ty::Str,
-            Value::None => Ty::None,
+            Value::Bool { .. } => ConditionType::Bool,
+            Value::Int { .. } => ConditionType::Int,
+            Value::Float { .. } => ConditionType::Float,
+            Value::Str { .. } => ConditionType::Str,
+            Value::None => ConditionType::None,
             Value::Ref { .. } => {
                 self.problems
-                    .push(format!("{owner}: references can't be used in conditions"));
-                Ty::Any
+                    .push(format!("{subject}: references can't be used in conditions"));
+                ConditionType::Any
             }
             Value::Enum { id, variant } => {
                 if self.model.schemas.enum_number(id, variant).is_none() {
                     self.problems.push(format!(
-                        "{owner}: the enum value {id}.{variant} doesn't exist"
+                        "{subject}: the enum value {id}.{variant} doesn't exist"
                     ));
                 }
-                Ty::Enum(id.clone())
+                ConditionType::Enum(id.clone())
             }
             Value::List { items } => {
-                let mut item = Ty::Any;
+                let mut item_type = ConditionType::Any;
                 for value in items {
-                    let ty = self.literal(owner, value);
+                    let value_type = self.literal(subject, value);
                     // `none` fits every item type, so it doesn't decide it.
-                    if ty == Ty::None {
+                    if value_type == ConditionType::None {
                         continue;
                     }
-                    if item == Ty::Any {
-                        item = ty;
-                    } else if !item.fits(&ty) {
+                    if item_type == ConditionType::Any {
+                        item_type = value_type;
+                    } else if !item_type.fits(&value_type) {
                         self.problems.push(format!(
-                            "{owner}: a list mixes {} and {}",
-                            item.describe(),
-                            ty.describe()
+                            "{subject}: a list mixes {} and {}",
+                            item_type.describe(),
+                            value_type.describe()
                         ));
                     }
                 }
-                Ty::List(Box::new(item))
+                ConditionType::List(Box::new(item_type))
             }
         }
     }
 
-    fn arity(&mut self, owner: &str, expr: &Expr, got: usize, wanted: usize) {
+    fn arity(&mut self, subject: &str, expr: &Expr, got: usize, wanted: usize) {
         if got != wanted {
             self.problems.push(format!(
-                "{owner}: '{}' takes {wanted} arguments, got {got}",
+                "{subject}: '{}' takes {wanted} arguments, got {got}",
                 expr.op_name()
             ));
         }
@@ -739,17 +765,26 @@ impl Checker<'_> {
 
     /// The types of the two arguments of a binary operation. `None` if the
     /// number of arguments is wrong.
-    fn args(&mut self, owner: &str, expr: &Expr, args: &[Expr], scope: &Scope) -> Option<[Ty; 2]> {
-        let types: Vec<Ty> = args.iter().map(|a| self.expr(owner, a, scope)).collect();
-        self.arity(owner, expr, args.len(), 2);
+    fn args(
+        &mut self,
+        subject: &str,
+        expr: &Expr,
+        args: &[Expr],
+        scope: &Scope,
+    ) -> Option<[ConditionType; 2]> {
+        let types: Vec<ConditionType> = args
+            .iter()
+            .map(|argument| self.expr(subject, argument, scope))
+            .collect();
+        self.arity(subject, expr, args.len(), 2);
         types.try_into().ok()
     }
 
-    fn expect_bool(&mut self, owner: &str, op: &str, ty: &Ty) {
-        if !matches!(ty, Ty::Bool | Ty::Any) {
+    fn expect_bool(&mut self, subject: &str, operation: &str, found: &ConditionType) {
+        if !matches!(found, ConditionType::Bool | ConditionType::Any) {
             self.problems.push(format!(
-                "{owner}: '{op}' needs a bool, got {}",
-                ty.describe()
+                "{subject}: '{operation}' needs a bool, got {}",
+                found.describe()
             ));
         }
     }
@@ -757,10 +792,10 @@ impl Checker<'_> {
 
 /// The types whose relations or derived values a condition uses on the
 /// target, each once.
-fn target_owners<'a>(expr: &'a Expr, out: &mut Vec<&'a str>) {
+fn target_owner_types<'a>(expr: &'a Expr, found: &mut Vec<&'a str>) {
     let mut add = |owner: &'a str| {
-        if !out.contains(&owner) {
-            out.push(owner);
+        if !found.contains(&owner) {
+            found.push(owner);
         }
     };
     match expr {
@@ -781,8 +816,8 @@ fn target_owners<'a>(expr: &'a Expr, out: &mut Vec<&'a str>) {
         | Expr::Not { args }
         | Expr::And { args }
         | Expr::Or { args } => {
-            for arg in args {
-                target_owners(arg, out);
+            for argument in args {
+                target_owner_types(argument, found);
             }
         }
         Expr::Lit { .. } | Expr::Prop { .. } | Expr::Rel { .. } => {}
