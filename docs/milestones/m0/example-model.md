@@ -315,12 +315,10 @@ an orphan with suggestions.
   amended accordingly.
 - List parameters stay typed `Sequence[str]`. Lowering rejects a plain string
   for them, in the assessment as well as in `Rule(references=...)`.
-
-### Open decisions
-
-- An entry that records nothing (`a.threat(...)` without any further call) is
-  a problem in this design. The alternative is to accept it as a placeholder
-  that leaves the threat *identified*.
+- An entry that records nothing (`a.threat(...)` without any further call) is a
+  problem, because it's almost always an unfinished edit. Threats still to be
+  assessed are found through their status *identified* and the lint
+  `unassessed-threat`.
 
 ## What M0 should settle
 
