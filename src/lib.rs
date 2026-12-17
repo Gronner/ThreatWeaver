@@ -10,6 +10,7 @@ pub mod engine;
 pub mod ids;
 pub mod ir;
 pub mod model;
+pub mod schema;
 pub mod validate;
 
 use pyo3::prelude::*;
