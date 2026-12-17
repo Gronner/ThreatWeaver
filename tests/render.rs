@@ -223,3 +223,115 @@ fn a_template_of_a_rule_without_elements_is_only_parsed() {
     assert_eq!(found.len(), 1, "{found:#?}");
     assert!(found[0].starts_with(&format!("rule '{TAMPERING}': description: ")));
 }
+
+#[test]
+fn the_golden_texts_are_exact() {
+    let ir = golden();
+    assert_eq!(
+        texts(&ir, &format!("{DISCLOSURE}@f-order")),
+        (
+            "Confidential data sent unencrypted over Place order".to_owned(),
+            "Card data, Order data is sent unencrypted.".to_owned()
+        )
+    );
+    assert_eq!(
+        texts(&ir, &format!("{REPUDIATION}@orders/api")).0,
+        "No audit logging in Orders API"
+    );
+}
+
+#[test]
+fn an_element_knows_its_component_and_boundary() {
+    let mut ir = golden();
+    set(
+        &mut ir,
+        REPUDIATION,
+        "{{ target.component }}/{{ target.boundary }}",
+        "",
+    );
+    assert_eq!(
+        texts(&ir, &format!("{REPUDIATION}@orders/api")).0,
+        "orders/cloud"
+    );
+}
+
+#[test]
+fn controls_have_a_name_and_a_description() {
+    let mut ir = golden();
+    set(
+        &mut ir,
+        TAMPERING,
+        "{% for control in controls %}{{ control.name }}{% endfor %}",
+        "{% for control in target.controls %}{{ control.description }}{% endfor %}",
+    );
+    assert_eq!(
+        texts(&ir, &format!("{TAMPERING}@f-order")),
+        (
+            "Signed orders".to_owned(),
+            "The client signs each order, and the API checks the signature.".to_owned()
+        )
+    );
+}
+
+#[test]
+fn a_nested_loop_runs_out_of_fuel() {
+    // `range` alone refuses more than 100000 items, so only nesting reaches
+    // the fuel limit.
+    let mut ir = golden();
+    set(
+        &mut ir,
+        TAMPERING,
+        "{% for i in range(1000) %}{% for j in range(1000) %}x{% endfor %}{% endfor %}",
+        "",
+    );
+    let found = problems(&ir);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(found[0].contains("ran out of fuel"), "{found:#?}");
+}
+
+#[test]
+fn an_include_of_an_existing_template_is_a_syntax_error() {
+    // Template names are `<rule index>.<part>`, so `0.title` always exists.
+    let mut ir = golden();
+    set(&mut ir, TAMPERING, "{% include '0.title' %}", "");
+    let found = problems(&ir);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(
+        found[0].contains("syntax error: unknown statement include"),
+        "{found:#?}"
+    );
+}
+
+#[test]
+fn title_and_description_name_their_own_first_failing_element() {
+    let mut ir = golden();
+    set(
+        &mut ir,
+        TAMPERING,
+        "{% if target.id == 'orders/f-store' %}{{ nope }}{% endif %}",
+        "{% if target.id == 'f-order' %}{{ nope }}{% endif %}",
+    );
+    let found = problems(&ir);
+    assert_eq!(found.len(), 2, "{found:#?}");
+    assert!(found[0].contains("title: ") && found[0].ends_with("(on 'orders/f-store')"));
+    assert!(found[1].contains("description: ") && found[1].ends_with("(on 'f-order')"));
+}
+
+#[test]
+fn templates_are_not_rendered_while_the_model_has_other_problems() {
+    let mut ir = golden();
+    set(&mut ir, TAMPERING, "{{ target.nmae }}", "");
+    let flow = ir["elements"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|element| element["id"] == "f-order")
+        .unwrap();
+    flow["flow"]["source"] = json!("nope");
+    let found = problems(&ir);
+    assert!(!found.is_empty());
+    assert!(
+        found.iter().all(|problem| !problem.contains("title:")),
+        "{found:#?}"
+    );
+}
