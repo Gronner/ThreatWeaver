@@ -9,6 +9,7 @@ from m0_web_shop import model as web_shop
 from threatweaver import (
     Analysis,
     DataAsset,
+    DataStore,
     Expr,
     ExternalEntity,
     Flow,
@@ -205,3 +206,113 @@ def _audit_rule() -> Rule[WebApp]:
         title="No audit logging in {{ target.name }}",
         when=~WebAppProps.audit_logging,
     )
+
+
+# -- known bugs (review of m0-core) ------------------------------------------
+# Each test fails today. Remove the marker with the fix.
+
+
+class SafeFlowProps(FlowProps):
+    encrypted: Prop[bool] = prop(default=True)
+
+
+class SafeFlow(Flow[SafeFlowProps]):
+    pass
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the core takes the default from the schema named in the expression, "
+    "not from the element's schema, so a redeclared default is ignored",
+)
+def test_a_redeclared_default_of_a_subclass_schema_is_used() -> None:
+    a, b = ExternalEntity("a", "A"), Process("b", "B")
+    flow = SafeFlow("f", "F", a, b, props=SafeFlowProps())
+    assert flow.props.encrypted is True
+    rule = Rule(id="X.t", target=Flow, title="", when=~FlowProps.encrypted)
+    model = Model("m", "M", flows=[flow], profile=Profile("p", rules=[rule]))
+    assert analyze(model).threats == ()
+
+
+class DiamondBase(ProcessProps):
+    tag: Prop[bool] = prop()
+
+
+class DiamondLeft(DiamondBase):
+    pass
+
+
+class DiamondRight(DiamondBase):
+    tag: Prop[str] = prop()  # pyright: ignore[reportIncompatibleVariableOverride]
+
+
+class Diamond(DiamondLeft, DiamondRight):
+    pass
+
+
+class DiamondProcess(Process[Diamond]):
+    pass
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the core resolves inherited fields depth first, Python by the MRO "
+    "(Diamond, Left, Right, Base), so it sees Base.tag instead of Right.tag",
+)
+def test_inherited_fields_follow_the_python_mro() -> None:
+    model = Model("m", "M", elements=[DiamondProcess("p", "P", Diamond(tag="yes"))])
+    analyze(model)  # lowering accepts the str, the core expects a bool
+
+
+class SecretRefProps(ProcessProps):
+    secret: Prop[DataAsset | None] = prop()
+
+
+class SecretRef(Process[SecretRefProps]):
+    pass
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="element and asset IDs are separate kinds, but a ref value is "
+    "resolved against elements first, so it finds the element 'x'",
+)
+def test_a_reference_to_an_asset_that_shares_its_id_with_an_element() -> None:
+    asset = DataAsset("x", "X", confidentiality=Level.HIGH)
+    store = DataStore("db", "DB", data=[asset])
+    holder = SecretRef("r", "R", SecretRefProps(secret=asset))
+    model = Model("m", "M", elements=[Process("x", "X"), holder, store])
+    analyze(model)
+
+
+class ScoredFloatProps(ProcessProps):
+    weight: Prop[float] = prop()
+
+
+class ScoredFloat(Process[ScoredFloatProps]):
+    pass
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="json.dumps writes Infinity, which isn't JSON, and the core reports "
+    "a JSON syntax error instead of the property",
+)
+def test_a_non_finite_float_is_reported_with_its_property() -> None:
+    element = ScoredFloat("p", "P", ScoredFloatProps(weight=float("inf")))
+    with pytest.raises(ModelError) as info:
+        analyze(Model("m", "M", elements=[element]))
+    (problem,) = info.value.problems
+    assert "weight" in problem
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="'in' returns unknown for an unknown needle before looking at the "
+    "list, but an empty list makes it false (like any() over nothing)",
+)
+def test_in_an_empty_list_is_false_even_for_an_unset_property() -> None:
+    rule = Rule(id="X.i", target=Scored, title="", when=ScoreProps.score.in_([]))
+    element = Scored("s", "S", ScoreProps())
+    model = Model("m", "M", elements=[element], profile=Profile("p", rules=[rule]))
+    assert analyze(model).threats == ()
