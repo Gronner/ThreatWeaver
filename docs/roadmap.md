@@ -47,6 +47,9 @@ A proposed order of implementation (to be refined):
 
 ### M0: vertical slice
 
+**Status: done.** The state of the repository at the M0 release is this
+milestone. What it implements and what it left out is listed below.
+
 The first implementation milestone is a thin slice through the whole pipeline
 that tests the riskiest design assumptions on a small model. It's not a subset
 of v1 to ship. The design may change based on what it shows, and chapter 8 and
