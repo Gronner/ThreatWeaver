@@ -517,7 +517,11 @@ component instances, and reports as `ModelError` (all problems at once):
   in the wrong place, a boundary with two parents;
 - an element whose properties aren't exactly of the schema bound to its type
   (a built-in type can't carry an extended schema);
-- values that don't match the declared type of their property;
+- an element type whose schema doesn't derive from the schema of its parent
+  type, e.g. `class OddFlow(Flow[Unrelated])`. Type checkers catch this, Python
+  doesn't;
+- values that don't match the declared type of their property, and floats that
+  aren't finite (`inf`, `nan` can't be written as JSON);
 - a rule that uses a property, relation or derived value its target type
   doesn't have ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md)).
 
@@ -534,18 +538,30 @@ together:
   target), properties a schema doesn't have, and defaults of the wrong type;
 - flows that end at flows, pairs that aren't mutual, boundary cycles;
 - rule conditions with unknown relations, derived values or properties, wrong
-  argument counts and categories that aren't enum values.
+  argument counts, categories that aren't enum values, and properties that
+  don't belong to the schema of the rule or, inside `any` and `all`, of the
+  related objects;
+- the types of conditions: every operand is checked against the types of the
+  properties and literals (`str == bool`, ordering enums of different types,
+  `and` over an `int` are problems). This depends neither on the data nor on
+  the elements a rule matches, so a rule that matches nothing is checked too;
+- the rules against the elements they apply to: the schema of each matching
+  element must derive from the schema of the rule, and a relation or derived
+  value (`Flow.data`, `Flow.crosses_boundary`) needs a target that has that
+  type. Each problem is reported once per rule, with the first element.
+
+Evaluation of a validated IR doesn't fail. The errors the engine still has are
+a safety net.
 
 Required properties are not checked here. That is the lint
-`missing-required-property`. Type errors that only show while evaluating a
-condition (comparing a `str` with a `bool`) are reported with rule and element.
+`missing-required-property`.
 
 | Key | Content |
 |-----|---------|
 | `ir_version` | The IR version, so the core can reject IR it doesn't understand |
 | `model`, `profile` | ID, name and description of the model, ID of the profile |
 | `enums` | Enums used by schemas or expressions: `id` and `variants` (`name`, numeric `value`) |
-| `schemas` | Property schemas: `id`, `bases` and own `fields` (`name`, `type`, `required`, optional `default`) |
+| `schemas` | Property schemas: `id`, `mro` (the schema and its bases in Python's method resolution order, nearest first) and own `fields` (`name`, `type`, `required`, optional `default`). Inherited fields are looked up in the `mro`, so the nearest declaration wins, including its default. |
 | `components` | Component instances by full ID: `parent` and `ports` (name to element ID) |
 | `boundaries` | `id`, `name`, `parent` |
 | `assets` | Data assets: `id`, `types`, `schema`, `props` |
@@ -565,8 +581,10 @@ condition (comparing a `str` with a `bool`) are reported with rule and element.
   numbers. Otherwise the numbers are the positions of the members in the
   definition.
 - A value is a tagged object: `{"type": "bool", "value": true}`, and likewise
-  for `int`, `float`, `str`, `none`, `ref` (an element or asset ID), `enum`
-  (`id` and `variant`) and `list` (`items`). A field type is `{"type": "bool"}`,
+  for `int`, `float`, `str`, `none`, `ref` (an element or asset ID, with the
+  `kind` `element` or `asset`, because the two have separate ID namespaces),
+  `enum` (`id` and `variant`) and `list` (`items`). References are only used
+  as property values, not in conditions. A field type is `{"type": "bool"}`,
   `enum` with an `id`, `list` and `optional` with an `item`, or `ref` with a
   `target` type ID.
 - An expression is `{"op": ..., "args": [...]}`. The leaves are `lit` (a
@@ -579,9 +597,12 @@ condition (comparing a `str` with a `bool`) are reported with rule and element.
   `Flow.data` and `DataStore.data` follows three-valued logic (8.2): unknown
   items only decide the result if nothing else does.
 - Threats are sorted by element ID, then rule ID. A threat carries `undecided`
-  if its condition was *unknown* because of an unset property, so reviewers can
-  find threats that exist only because data is missing. `is_set` is `true` for
-  a property that has a value or default, including `none` of an optional one.
+  if its condition was *unknown* because a value is missing: a property is
+  unset, or an optional one is `none` and the rule compares it by order (`>=`).
+  Reviewers can find threats that exist only because data is missing. Equality
+  with `none` is decided. `is_set` is `true` for a property that has a value or
+  default, including `none` of an optional one. `x in []` is `false` even if `x`
+  is unset.
   Titles and descriptions are the unrendered templates for now.
 - A golden file of the M0 example is checked in as
   `tests/data/m0_web_shop.ir.json` and tested against the front end. The core

@@ -283,7 +283,7 @@ fn an_element_id_must_match_its_component() {
     let found = problems(&ir);
     assert!(
         found.contains(
-            &"element 'shop/api': the ID doesn't match its component Some(\"orders\")".to_owned()
+            &"element 'shop/api': the ID doesn't match its component 'orders'".to_owned()
         ),
         "{found:?}"
     );
@@ -369,7 +369,7 @@ fn rules_are_validated() {
         [
             "rule 'STRIDE.I.unencrypted-confidential-flow': unknown schema 'threatweaver.props.Nothing'",
             "rule 'STRIDE.I.unencrypted-confidential-flow': the category threatweaver.rules.Stride.FUN doesn't exist",
-            "rule 'STRIDE.I.unencrypted-confidential-flow': 'binary operator' takes 2 arguments, got 3",
+            "rule 'STRIDE.I.unencrypted-confidential-flow': 'and' takes 2 arguments, got 3",
             "rule 'STRIDE.I.unencrypted-confidential-flow': schema 'threatweaver.props.FlowProps' has no property 'nope'",
             "rule 'STRIDE.I.unencrypted-confidential-flow': unknown relation 'ghosts' of threatweaver.model.Flow",
             "rule 'STRIDE.I.unencrypted-confidential-flow': unknown derived value 'colour' of threatweaver.model.Flow",
@@ -385,11 +385,11 @@ fn a_type_error_in_a_condition_is_reported_with_rule_and_element() {
         {"op": "lit", "value": {"type": "bool", "value": true}}
     ]});
     let found = problems(&ir);
-    // Reported for each element the rule is evaluated on (all three flows),
-    // in the order of the input.
-    assert!(
-        found[0].starts_with("rule 'STRIDE.T.flow-tampering' on 'f-confirm': can't compare str"),
-        "{found:?}"
+    // Found once by validation, not once per element at evaluation, and even
+    // if no element matches the rule.
+    assert_eq!(
+        found,
+        ["rule 'STRIDE.T.flow-tampering': can't compare str with bool"]
     );
 }
 
@@ -418,7 +418,7 @@ fn components_are_validated() {
             "component 'orders': port 'db' exposes 'customer', which isn't part of the component",
             "component 'orders': port 'ghost' exposes unknown element 'nobody'",
             "component 'orders/Sub': IDs consist of lowercase letters, digits and '-', joined by '/'",
-            "component 'x/y': the parent None doesn't match the ID",
+            "component 'x/y': the parent is none, but the ID says 'x'",
             "component 'a/b': unknown parent 'a'",
         ]
     );
@@ -455,13 +455,15 @@ fn schemas_and_enums_are_validated() {
         .unwrap()
         .push(json!({"name": "LOW", "value": 9}));
     let schemas = ir["schemas"].as_array_mut().unwrap();
-    schemas.push(json!({"id": "t.Orphan", "bases": ["t.Missing"], "fields": [
-        {"name": "level", "type": {"type": "list", "item": {"type": "enum", "id": "t.Nope"}},
-         "required": false},
-        {"name": "on", "type": {"type": "bool"}, "required": false,
-         "default": {"type": "int", "value": 1}}
-    ]}));
-    schemas.push(json!({"id": "t.Loop", "bases": ["t.Loop"], "fields": []}));
+    schemas.push(
+        json!({"id": "t.Orphan", "mro": ["t.Orphan", "t.Missing"], "fields": [
+            {"name": "level", "type": {"type": "list", "item": {"type": "enum", "id": "t.Nope"}},
+             "required": false},
+            {"name": "on", "type": {"type": "bool"}, "required": false,
+             "default": {"type": "int", "value": 1}}
+        ]}),
+    );
+    schemas.push(json!({"id": "t.Loop", "mro": ["t.Loop", "t.Loop"], "fields": []}));
     assert_eq!(
         problems(&ir),
         [
@@ -469,7 +471,7 @@ fn schemas_and_enums_are_validated() {
             "schema 't.Orphan': unknown base 't.Missing'",
             "schema 't.Orphan', property 'level': unknown enum 't.Nope'",
             "schema 't.Orphan', property 'on': default expected bool, got int",
-            "schema 't.Loop': inherits from itself through 't.Loop'",
+            "schema 't.Loop': 't.Loop' is twice in the MRO",
         ]
     );
 }
@@ -557,17 +559,19 @@ fn reference_values_must_point_to_the_declared_type() {
          "required": false}
     ));
     let props = &mut element(&mut ir, "orders/api")["props"];
-    props["db"] = json!({"type": "ref", "value": "orders/db"});
+    props["db"] = json!({"type": "ref", "kind": "element", "value": "orders/db"});
     assert!(run(&ir).is_ok());
-    element(&mut ir, "orders/api")["props"]["db"] = json!({"type": "ref", "value": "customer"});
+    element(&mut ir, "orders/api")["props"]["db"] =
+        json!({"type": "ref", "kind": "element", "value": "customer"});
     assert_eq!(
         problems(&ir),
         ["element 'orders/api': property 'db': 'customer' is not a threatweaver.model.DataStore"]
     );
-    element(&mut ir, "orders/api")["props"]["db"] = json!({"type": "ref", "value": "ghost"});
+    element(&mut ir, "orders/api")["props"]["db"] =
+        json!({"type": "ref", "kind": "element", "value": "ghost"});
     assert_eq!(
         problems(&ir),
-        ["element 'orders/api': property 'db': refers to 'ghost', which doesn't exist"]
+        ["element 'orders/api': property 'db': refers to element 'ghost', which doesn't exist"]
     );
 }
 
@@ -615,7 +619,7 @@ fn misplaced_relations_derived_values_and_is_set_are_rejected() {
                  only available on the target"
             ),
             format!("{rule}: is_set needs a property"),
-            format!("{rule}: any and all need a relation"),
+            format!("{rule}: 'any' needs a relation"),
         ]
     );
 }
@@ -646,4 +650,81 @@ fn renaming_an_element_changes_its_threat_ids() {
     let analysis = run(&ir).unwrap();
     assert!(ids(&analysis).contains(&format!("{REPUDIATION}@orders/web").as_str()));
     assert!(!ids(&analysis).iter().any(|id| id.contains("orders/api")));
+}
+
+// -- fixes from the review of the core ----------------------------------------
+
+#[test]
+fn an_element_and_an_asset_may_share_an_id_and_a_reference_says_which() {
+    let mut ir = golden();
+    // An asset `customer`, next to the element `customer`.
+    let mut asset = ir["assets"][0].clone();
+    asset["id"] = json!("customer");
+    ir["assets"].as_array_mut().unwrap().push(asset);
+    let web_app = ir["schemas"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|s| s["id"] == "m0_web_shop.WebAppProps")
+        .unwrap();
+    web_app["fields"].as_array_mut().unwrap().push(json!(
+        {"name": "data", "type": {"type": "ref", "target": "threatweaver.model.DataAsset"},
+         "required": false}
+    ));
+    element(&mut ir, "orders/api")["props"]["data"] =
+        json!({"type": "ref", "kind": "asset", "value": "customer"});
+    assert!(run(&ir).is_ok(), "{:?}", run(&ir).err());
+    element(&mut ir, "orders/api")["props"]["data"] =
+        json!({"type": "ref", "kind": "element", "value": "customer"});
+    assert_eq!(
+        problems(&ir),
+        ["element 'orders/api': property 'data': 'customer' is not a threatweaver.model.DataAsset"]
+    );
+}
+
+#[test]
+fn the_mro_of_a_schema_starts_with_the_schema() {
+    let mut ir = golden();
+    ir["schemas"].as_array_mut().unwrap().push(json!(
+        {"id": "t.Odd", "mro": ["threatweaver.props.Props"], "fields": []}
+    ));
+    assert_eq!(
+        problems(&ir),
+        ["schema 't.Odd': the MRO must start with the schema itself"]
+    );
+}
+
+#[test]
+fn a_rule_may_only_use_properties_of_its_own_schema() {
+    let mut ir = golden();
+    // The flow rule on a WebApp property, and a flow property on an asset.
+    ir["rules"][3]["when"] = json!({"op": "prop", "schema": "m0_web_shop.WebAppProps",
+                                    "name": "audit_logging"});
+    ir["rules"][0]["when"] = json!({"op": "any",
+        "relation": {"op": "rel", "owner": "threatweaver.model.Flow", "name": "data"},
+        "predicate": {"op": "prop", "schema": "threatweaver.props.FlowProps",
+                      "name": "encrypted"}});
+    assert_eq!(
+        problems(&ir),
+        [
+            "rule 'STRIDE.I.unencrypted-confidential-flow': the property 'encrypted' of \
+             'threatweaver.props.FlowProps' is not available on 'threatweaver.model.DataAsset'",
+            "rule 'STRIDE.T.flow-tampering': the property 'audit_logging' of \
+             'm0_web_shop.WebAppProps' is not available on 'threatweaver.props.FlowProps'",
+        ]
+    );
+}
+
+#[test]
+fn problems_in_messages_use_plain_words() {
+    let mut ir = golden();
+    element(&mut ir, "customer")["id"] = json!("orders/customer");
+    ir["elements"][0]["component"] = json!(null);
+    let found = problems(&ir);
+    assert!(
+        found.contains(
+            &"element 'orders/customer': the ID doesn't match its component none".to_owned()
+        ),
+        "{found:?}"
+    );
 }

@@ -59,8 +59,10 @@
   "schemas": [
     {
       "id": "m0_web_shop.WebAppProps",
-      "bases": [
-        "threatweaver.props.ProcessProps"
+      "mro": [
+        "m0_web_shop.WebAppProps",
+        "threatweaver.props.ProcessProps",
+        "threatweaver.props.Props"
       ],
       "fields": [
         {
@@ -74,12 +76,15 @@
     },
     {
       "id": "threatweaver.model.Asset",
-      "bases": [],
+      "mro": [
+        "threatweaver.model.Asset"
+      ],
       "fields": []
     },
     {
       "id": "threatweaver.model.DataAsset",
-      "bases": [
+      "mro": [
+        "threatweaver.model.DataAsset",
         "threatweaver.model.Asset"
       ],
       "fields": [
@@ -95,21 +100,24 @@
     },
     {
       "id": "threatweaver.props.DataStoreProps",
-      "bases": [
+      "mro": [
+        "threatweaver.props.DataStoreProps",
         "threatweaver.props.Props"
       ],
       "fields": []
     },
     {
       "id": "threatweaver.props.ExternalEntityProps",
-      "bases": [
+      "mro": [
+        "threatweaver.props.ExternalEntityProps",
         "threatweaver.props.Props"
       ],
       "fields": []
     },
     {
       "id": "threatweaver.props.FlowProps",
-      "bases": [
+      "mro": [
+        "threatweaver.props.FlowProps",
         "threatweaver.props.Props"
       ],
       "fields": [
@@ -138,14 +146,17 @@
     },
     {
       "id": "threatweaver.props.ProcessProps",
-      "bases": [
+      "mro": [
+        "threatweaver.props.ProcessProps",
         "threatweaver.props.Props"
       ],
       "fields": []
     },
     {
       "id": "threatweaver.props.Props",
-      "bases": [],
+      "mro": [
+        "threatweaver.props.Props"
+      ],
       "fields": []
     }
   ],

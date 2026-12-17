@@ -1,46 +1,81 @@
-//! The indexed model the engine works on.
+//! The indexed model the validation and the engine work on.
 
 use std::collections::HashMap;
 
-use crate::ir::{ElementDef, Ir};
+use crate::ids::index_by;
+use crate::ir::{AssetDef, ComponentDef, ElementDef, Ir};
 use crate::schema::Schemas;
 
 /// Type ID of the built-in flow element type.
 pub const FLOW: &str = "threatweaver.model.Flow";
 /// Type ID of the built-in data store element type.
 pub const DATA_STORE: &str = "threatweaver.model.DataStore";
+/// Schema ID of data assets.
+pub const DATA_ASSET: &str = "threatweaver.model.DataAsset";
 
-/// Relations the core resolves: `(owner type, name)`.
-pub const RELATIONS: [(&str, &str); 2] = [(FLOW, "data"), (DATA_STORE, "data")];
-/// Values the core derives: `(owner type, name)`.
-pub const DERIVED: [(&str, &str); 1] = [(FLOW, "crosses_boundary")];
-
-/// Map IDs to positions. The first item with an ID wins, later ones are
-/// reported as duplicates.
-pub(crate) fn index_by<'a, T>(
-    kind: &str,
-    items: &'a [T],
-    id: impl Fn(&'a T) -> &'a str,
-    problems: &mut Vec<String>,
-) -> HashMap<String, usize> {
-    let mut map = HashMap::new();
-    for (index, item) in items.iter().enumerate() {
-        if map.contains_key(id(item)) {
-            problems.push(format!("duplicate {kind} ID '{}'", id(item)));
-        } else {
-            map.insert(id(item).to_owned(), index);
-        }
-    }
-    map
+/// A relation of an element type that rules can navigate with `any` and
+/// `all`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Relation {
+    /// `Flow.data`: the assets a flow carries.
+    FlowData,
+    /// `DataStore.data`: the assets a data store holds.
+    StoreData,
 }
 
-/// An IR that passed validation, with lookup tables.
+impl Relation {
+    /// The relation `name` of the type `owner`.
+    pub fn parse(owner: &str, name: &str) -> Option<Self> {
+        match (owner, name) {
+            (FLOW, "data") => Some(Self::FlowData),
+            (DATA_STORE, "data") => Some(Self::StoreData),
+            _ => None,
+        }
+    }
+
+    /// The schema of the related objects, which the predicate's properties
+    /// belong to.
+    pub fn item_schema(self) -> &'static str {
+        match self {
+            Self::FlowData | Self::StoreData => DATA_ASSET,
+        }
+    }
+
+    /// The IDs of the related assets, if the element has the relation.
+    pub fn assets(self, element: &ElementDef) -> Option<&[String]> {
+        match self {
+            Self::FlowData => element.flow.as_ref().map(|f| f.data.as_slice()),
+            Self::StoreData => element.store.as_ref().map(|s| s.data.as_slice()),
+        }
+    }
+}
+
+/// A value the core derives from the model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Derived {
+    /// `Flow.crosses_boundary`
+    CrossesBoundary,
+}
+
+impl Derived {
+    /// The derived value `name` of the type `owner`.
+    pub fn parse(owner: &str, name: &str) -> Option<Self> {
+        match (owner, name) {
+            (FLOW, "crosses_boundary") => Some(Self::CrossesBoundary),
+            _ => None,
+        }
+    }
+}
+
+/// The IR with lookup tables. It is only known to be consistent after
+/// [`crate::validate::validate`] returned it.
 #[derive(Debug)]
 pub struct Model {
     pub ir: Ir,
     pub schemas: Schemas,
     elements: HashMap<String, usize>,
     assets: HashMap<String, usize>,
+    components: HashMap<String, usize>,
     boundary_parents: HashMap<String, Option<String>>,
 }
 
@@ -51,7 +86,7 @@ impl Model {
         let schemas = Schemas::build(&ir, problems);
         let elements = index_by("element", &ir.elements, |e| &e.id, problems);
         let assets = index_by("asset", &ir.assets, |a| &a.id, problems);
-        index_by("component", &ir.components, |c| &c.id, problems);
+        let components = index_by("component", &ir.components, |c| &c.id, problems);
         index_by("boundary", &ir.boundaries, |b| &b.id, problems);
         index_by("rule", &ir.rules, |r| &r.id, problems);
 
@@ -66,6 +101,7 @@ impl Model {
             schemas,
             elements,
             assets,
+            components,
             boundary_parents,
         }
     }
@@ -74,12 +110,12 @@ impl Model {
         self.elements.get(id).map(|&i| &self.ir.elements[i])
     }
 
-    pub fn has_asset(&self, id: &str) -> bool {
-        self.assets.contains_key(id)
+    pub fn asset(&self, id: &str) -> Option<&AssetDef> {
+        self.assets.get(id).map(|&i| &self.ir.assets[i])
     }
 
-    pub fn asset(&self, id: &str) -> Option<&crate::ir::AssetDef> {
-        self.assets.get(id).map(|&i| &self.ir.assets[i])
+    pub fn component(&self, id: &str) -> Option<&ComponentDef> {
+        self.components.get(id).map(|&i| &self.ir.components[i])
     }
 
     pub fn has_boundary(&self, id: &str) -> bool {

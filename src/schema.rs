@@ -2,8 +2,8 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use crate::ir::{FieldDef, FieldType, Ir, SchemaDef, Value};
-use crate::model::index_by;
+use crate::ids::index_by;
+use crate::ir::{FieldDef, FieldType, Ir, RefKind, SchemaDef, Value};
 
 /// A schema with everything it inherits, resolved once.
 #[derive(Debug)]
@@ -11,7 +11,8 @@ struct Resolved {
     def: SchemaDef,
     /// The schema and all its bases.
     ancestors: HashSet<String>,
-    /// Own and inherited fields. The nearest declaration wins.
+    /// Own and inherited fields. The nearest declaration in the method
+    /// resolution order wins.
     fields: HashMap<String, FieldDef>,
 }
 
@@ -24,16 +25,19 @@ pub struct Schemas {
 
 impl Schemas {
     /// Resolve schemas and enums. Duplicate IDs go to `problems`, and the first
-    /// definition wins. Unknown bases are skipped here and reported by
-    /// validation.
+    /// definition wins. Unknown entries of the MRO are skipped here and
+    /// reported by validation.
     pub fn build(ir: &Ir, problems: &mut Vec<String>) -> Self {
         let by_id = index_by("schema", &ir.schemas, |s| &s.id, problems);
         index_by("enum", &ir.enums, |e| &e.id, problems);
 
         let mut schemas = HashMap::new();
         for (id, &index) in &by_id {
-            let mut chain: Vec<&SchemaDef> = Vec::new();
-            collect(ir, &by_id, id, &mut chain);
+            let chain: Vec<&SchemaDef> = ir.schemas[index]
+                .mro
+                .iter()
+                .filter_map(|m| by_id.get(m).map(|&i| &ir.schemas[i]))
+                .collect();
             let mut fields = HashMap::new();
             for schema in &chain {
                 for field in &schema.fields {
@@ -104,12 +108,12 @@ impl Schemas {
     /// `Ok` if the value matches the type, else what is wrong.
     ///
     /// `ref_types` returns the types of the element or asset a reference
-    /// points to, or `None` if there is none.
+    /// points to, or `None` if there is none of that kind.
     pub fn check_value<'a>(
         &self,
         value: &Value,
         ty: &FieldType,
-        ref_types: &dyn Fn(&str) -> Option<&'a [String]>,
+        ref_types: &dyn Fn(RefKind, &str) -> Option<&'a [String]>,
     ) -> Result<(), String> {
         match (ty, value) {
             (FieldType::Bool, Value::Bool { .. })
@@ -130,28 +134,15 @@ impl Schemas {
             (FieldType::List { item }, Value::List { items }) => items
                 .iter()
                 .try_for_each(|v| self.check_value(v, item, ref_types)),
-            (FieldType::Ref { target }, Value::Ref { value: id }) => match ref_types(id) {
-                None => Err(format!("refers to '{id}', which doesn't exist")),
-                Some(types) if types.contains(target) => Ok(()),
-                Some(_) => Err(format!("'{id}' is not a {target}")),
-            },
+            (FieldType::Ref { target }, Value::Ref { kind, value: id }) => {
+                match ref_types(*kind, id) {
+                    None => Err(format!("refers to {kind} '{id}', which doesn't exist")),
+                    Some(types) if types.contains(target) => Ok(()),
+                    Some(_) => Err(format!("'{id}' is not a {target}")),
+                }
+            }
             _ => Err(format!("expected {}, got {}", describe(ty), kind(value))),
         }
-    }
-}
-
-/// `id` and its bases, depth first, each once. Unknown IDs are skipped.
-fn collect<'a>(ir: &'a Ir, by_id: &HashMap<String, usize>, id: &str, out: &mut Vec<&'a SchemaDef>) {
-    let Some(&index) = by_id.get(id) else {
-        return;
-    };
-    let schema = &ir.schemas[index];
-    if out.iter().any(|s| s.id == schema.id) {
-        return;
-    }
-    out.push(schema);
-    for base in &schema.bases {
-        collect(ir, by_id, base, out);
     }
 }
 
@@ -185,7 +176,7 @@ fn describe(ty: &FieldType) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analysis::parse;
+    use crate::ir::parse;
 
     fn schemas(ir: &str) -> Schemas {
         let ir = parse(ir).unwrap();
@@ -199,12 +190,12 @@ mod tests {
         "enums": [{"id": "e.Level", "variants": [
             {"name": "LOW", "value": 1}, {"name": "HIGH", "value": 3}]}],
         "schemas": [
-            {"id": "a.Base", "bases": [], "fields": [
+            {"id": "a.Base", "mro": ["a.Base"], "fields": [
                 {"name": "x", "type": {"type": "bool"}, "required": false,
                  "default": {"type": "bool", "value": true}}]},
-            {"id": "a.Mid", "bases": ["a.Base"], "fields": [
+            {"id": "a.Mid", "mro": ["a.Mid", "a.Base"], "fields": [
                 {"name": "y", "type": {"type": "int"}, "required": false}]},
-            {"id": "a.Leaf", "bases": ["a.Mid"], "fields": [
+            {"id": "a.Leaf", "mro": ["a.Leaf", "a.Mid", "a.Base"], "fields": [
                 {"name": "x", "type": {"type": "str"}, "required": false}]}
         ],
         "components": [], "boundaries": [], "assets": [], "elements": [], "rules": []
@@ -250,7 +241,7 @@ mod tests {
     #[test]
     fn values_are_checked_against_types() {
         let s = schemas(IR);
-        let no_refs = |_: &str| None;
+        let no_refs = |_: RefKind, _: &str| None;
         let level = FieldType::Enum {
             id: "e.Level".into(),
         };
@@ -284,17 +275,58 @@ mod tests {
             Err("expected int, got bool".into())
         );
         let types = ["t.A".to_owned()];
-        let refs = |id: &str| (id == "x").then_some(types.as_slice());
+        let refs = |kind: RefKind, id: &str| {
+            (kind == RefKind::Element && id == "x").then_some(types.as_slice())
+        };
         let target = FieldType::Ref {
             target: "t.A".into(),
         };
         assert!(
-            s.check_value(&Value::Ref { value: "x".into() }, &target, &refs)
-                .is_ok()
+            s.check_value(
+                &Value::Ref {
+                    kind: RefKind::Element,
+                    value: "x".into()
+                },
+                &target,
+                &refs
+            )
+            .is_ok()
+        );
+        let missing = |kind, value: &str| Value::Ref {
+            kind,
+            value: value.into(),
+        };
+        // An asset with the same ID is not the element.
+        assert_eq!(
+            s.check_value(&missing(RefKind::Asset, "x"), &target, &refs),
+            Err("refers to asset 'x', which doesn't exist".into())
         );
         assert_eq!(
-            s.check_value(&Value::Ref { value: "y".into() }, &target, &refs),
-            Err("refers to 'y', which doesn't exist".into())
+            s.check_value(&missing(RefKind::Element, "y"), &target, &refs),
+            Err("refers to element 'y', which doesn't exist".into())
         );
+    }
+
+    #[test]
+    fn fields_follow_the_given_mro_not_the_bases() {
+        // Diamond(Left, Right) with Right redeclaring `tag`. Python's MRO is
+        // Diamond, Left, Right, Base.
+        let ir = r#"{
+            "ir_version": 1,
+            "model": {"id": "m", "name": "M", "description": ""},
+            "profile": null, "enums": [],
+            "schemas": [
+                {"id": "Base", "mro": ["Base"], "fields": [
+                    {"name": "tag", "type": {"type": "bool"}, "required": false}]},
+                {"id": "Left", "mro": ["Left", "Base"], "fields": []},
+                {"id": "Right", "mro": ["Right", "Base"], "fields": [
+                    {"name": "tag", "type": {"type": "str"}, "required": false}]},
+                {"id": "Diamond", "mro": ["Diamond", "Left", "Right", "Base"], "fields": []}
+            ],
+            "components": [], "boundaries": [], "assets": [], "elements": [], "rules": []
+        }"#;
+        let s = schemas(ir);
+        assert_eq!(s.field("Diamond", "tag").unwrap().ty, FieldType::Str);
+        assert_eq!(s.field("Left", "tag").unwrap().ty, FieldType::Bool);
     }
 }
