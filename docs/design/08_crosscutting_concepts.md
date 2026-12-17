@@ -193,7 +193,7 @@ Rule(
     id="STRIDE.I.unencrypted-confidential-flow",
     category=Stride.INFORMATION_DISCLOSURE,
     target=Flow,
-    when=FlowProps.encrypted.is_(False)
+    when=(FlowProps.encrypted == False)  # noqa: E712
          & Flow.data.any(DataAsset.confidentiality >= Level.HIGH),
     title="Confidential data sent unencrypted over {{ target.name }}",
     description="{{ data | map(attribute='name') | join(', ') }} ...",
@@ -489,10 +489,10 @@ Each layer is tested where it lives:
 Linting is part of the same pipeline: `cargo fmt --check` and `clippy` with
 warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
 
-- Only pyright is checked for now. The descriptor typing (8.2) is designed for
-  static type checkers in general, but mypy isn't verified yet. It can be added
-  once the descriptor typing spike has shown what works
-  ([risk R3](11_risks_and_technical_debt.md)).
+- Only pyright is checked for now. A spike confirmed the descriptor typing (8.2)
+  with pyright in strict mode
+  ([ADR-0004](../adr/0004-typed-extensible-property-schemas.md)). Verifying it
+  with mypy is an open follow-up ([risk R3](11_risks_and_technical_debt.md)).
 - The recipes live in the `justfile`. CI calls the same recipes (see 7.2).
 - Test strategies for rules, assessment and reports are *not yet documented*.
   They will be added with the corresponding implementation.
