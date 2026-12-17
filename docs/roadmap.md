@@ -102,7 +102,9 @@ M0 is done when:
 
 - the example model yields exactly the four expected threats, in a
   deterministic order and with the expected non-matches;
-- the example assessment yields the expected statuses;
+- the example assessment yields the expected statuses, orphans and text
+  output, and every variation in the example document gives its expected
+  result;
 - the property API type-checks cleanly under pyright;
 - a Python wheel builds locally and the example runs from it;
 - the open questions in the example document are answered, and the findings
@@ -128,6 +130,7 @@ M0 is done when:
 | CLI wrapper | A command-line interface (e.g. `threatweaver check/report model.py`) on top of the Python API. | Python API only in v1 ([ADR-0020](adr/0020-python-api-as-sole-entry-point-for-v1.md)). |
 | Threat library import | Import threats or threat catalogs from external libraries (e.g. CAPEC, MITRE ATT&CK) as rules or manual threats. | Out of scope for now. Rules and manual threats are written in Python. |
 | OTM export | Export to the Open Threat Model format for interoperability with other tools. | Future goal. |
+| Rename detection for eliminations | Report why an `Eliminate` entry's threat is gone (unknown element, unknown rule, rule doesn't match) and suggest current threat IDs, as for orphans. After a rename, the old entry silently becomes *eliminated* while the renamed element's threat is *identified*. | Left out of the v1 design. Until then, the `unassessed-threat` lint and review are expected to catch it. |
 | Automatic element IDs | Revisit user-provided element IDs, e.g. generated or derived IDs, or assisted renaming that re-keys assessment entries. | User-provided IDs for now ([ADR-0006](adr/0006-user-provided-element-ids-with-component-namespaces.md)). |
 | Additional report formats | Formats other than PDF (e.g. HTML). | PDF only for now ([ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md)). |
 | Free-threaded Python wheels | Separate wheels for free-threaded CPython builds (3.13t and newer), which can't use abi3 wheels. | [ADR-0015](adr/0015-python-3-12-and-abi3-wheels.md). |

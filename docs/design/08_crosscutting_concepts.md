@@ -480,9 +480,11 @@ never re-keys entries itself.
   match anything and is a problem, not an orphan.
 - `Eliminate` entries are never orphaned, so a misspelled elimination can't be
   told apart from one whose element was removed. Catching that is left to
-  review. ThreatWeaver doesn't try. Eliminated threats are listed separately,
-  and the report shows what their entries recorded (ID, rationale, change
-  reference).
+  review. ThreatWeaver doesn't try. The same holds after a rename: the old
+  entry counts as eliminated, and the renamed element's threat is
+  *identified*. Reporting this is on the [roadmap](../roadmap.md). Eliminated
+  threats are listed separately, and the report shows what their entries
+  recorded (ID, rationale, change reference).
 - The content of an orphaned entry is checked like any other, except the target
   of `duplicate_of`.
 
@@ -735,7 +737,9 @@ scheme, lint defaults and report templates
   rules and the simple rating scheme.
 - Standard profiles (e.g. ISO/SAE 21434 with damage scenarios, IEC 62443) are
   Python packages that use the same extension points as users do.
-- A model uses exactly one profile. Profiles can't be combined.
+- A model uses at most one profile. Profiles can't be combined. A model without
+  a profile has no rules and no rating scheme, which keeps minimal models and
+  tests short.
 - Users can create their own profiles, or start from an existing profile and
   extend or override parts of it.
 
