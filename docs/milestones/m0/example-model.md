@@ -322,14 +322,13 @@ an orphan with suggestions.
   problem, because it's almost always an unfinished edit. Threats still to be
   assessed are found through their status *identified* and the lint
   `unassessed-threat`.
-
-### Open decisions
-
-- Whether `analysis.eliminated` reports why a threat is gone and suggests new
-  threat IDs, so that an elimination that only survived a rename is noticed.
-- Which of the variations above M0 requires, and which can wait for v1.
-- Whether `Model.profile` stays optional. ADR-0013 says a model uses exactly
-  one profile, and without one a model has no rules and no rating scheme.
+- Eliminations get no rename detection, in M0 or in the v1 design. After a
+  rename, the old `Eliminate` entry counts as eliminated. Reporting this is on
+  the roadmap.
+- M0 requires every variation above, not only the example's statuses. The
+  variations are the acceptance tests of this design.
+- `Model.profile` stays optional for ergonomic minimal models. ADR-0013 and
+  SR-PRF-04 say *at most one* profile.
 
 ## What M0 should settle
 

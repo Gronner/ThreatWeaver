@@ -146,7 +146,7 @@ architecture documentation in [`docs/design`](../design/README.md) and the
 | SR-PRF-01 | The library shall be usable without reference to any specific standard. | Must |
 | SR-PRF-02 | Profiles shall be able to bundle element types, property schemas, asset types, rules, a rating scheme, lint defaults and report templates to provide a tailored experience for a standard. | Must |
 | SR-PRF-03 | The user shall be able to create custom profiles without modifying the library. | Must |
-| SR-PRF-04 | A model shall use exactly one profile. Profiles cannot be combined. | Must |
+| SR-PRF-04 | A model shall use at most one profile. Profiles cannot be combined. | Must |
 
 ### Lints (CHK)
 
