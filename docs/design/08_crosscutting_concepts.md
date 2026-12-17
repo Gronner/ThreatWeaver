@@ -53,8 +53,9 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
 ### Building a model
 
 Elements are plain values. A `Model` is built from the flows and elements
-passed to it. Everything reachable from those (flow endpoints, assets,
-controls) is collected automatically. Boundaries, elements that no flow reaches,
+passed to it. Everything reachable from those (flow endpoints, carried data
+assets, controls, the complete component an element belongs to) is collected
+automatically. Boundaries, elements and components that no flow reaches,
 assumptions and manual threats are passed explicitly. A boundary brings its
 children along. There is no global
 registry ([ADR-0003](../adr/0003-explicit-model-without-global-registry.md)).
@@ -65,6 +66,7 @@ model = Model(
     profile=generic.profile,
     flows=[login, store_order],
     elements=[audit_log],          # not reached by any flow
+    components=[monitoring],       # not reached by any flow
     boundaries=[internet, cloud],  # list their children
     assumptions=[asm_vpn_only],
     threats=[supply_chain],        # manual threats
@@ -95,6 +97,16 @@ Flow("f-fetch-eu", "Fetch update", vehicle, eu.port("api"))
 Element IDs inside a component are prefixed with the component instance ID
 (`ota-eu/api`, `ota-us/api`). Components can be nested.
 
+- The elements of a component are the ones passed as `elements`, the flows
+  passed as `flows`, and the endpoints of those flows, unless an endpoint
+  already belongs to another component. An element belongs to one component.
+- Elements inside a component are only reachable from outside through its
+  ports. A flow outside that connects to an inner element that isn't exposed is
+  a validation error. A nested component's port must be exposed again by the
+  enclosing component.
+- Flows between an inner and an outer element are created outside the component,
+  through ports.
+
 ## 8.2 Typed Property System
 
 Property schemas are Python classes. Their fields are typed descriptors that
@@ -122,6 +134,11 @@ class KeyStore(DataStore[KeyStoreProps]):
   expression would be lost. The schema base class makes the constructor
   keyword-only and takes its parameter types from the descriptors
   (`dataclass_transform`), so `KeyStoreProps(hsm_backed="yes")` is a type error.
+  All parameters are optional, because a missing required property is a lint
+  finding, not a construction error.
+- Reading an unset property on an instance raises `AttributeError`. A schema
+  instance tells with `is_set(name)` whether a property has a value or a
+  default.
 - Element types are generic over their schema, with the built-in schema as the
   default type argument (`Flow` means `Flow[FlowProps]`). The defaults (PEP 696)
   come from `typing_extensions`, which makes it a runtime dependency of the
@@ -467,6 +484,54 @@ Reports are PDFs compiled by an embedded Typst compiler
   generation. Rule evaluation can be parallelized (e.g. with rayon).
 - The native module's API is small and has hand-written type stubs. The public
   API lives entirely in the typed Python front end.
+
+### Lowering and the IR
+
+`threatweaver._lower.lower(model)` converts a model and its profile into the IR
+(version 1), a JSON-compatible dict. Everything that needs Python object
+identity happens here, so the core only sees IDs.
+
+Lowering collects what the model reaches, builds the full IDs from the
+component instances, and reports as `ModelError` (all problems at once):
+
+- two different objects with the same ID in the same kind (element or
+  component, asset, boundary, rule);
+- flow endpoints that aren't exposed as ports;
+- an element in boundaries that don't contain each other, flows or boundaries
+  in the wrong place, a boundary with two parents;
+- values that don't match the declared type of their property;
+- a rule that uses a property, relation or derived value its target type
+  doesn't have ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md)).
+
+Everything else, e.g. schema validation, required properties, ID syntax and the
+derivation of boundary crossings, is up to the core.
+
+| Key | Content |
+|-----|---------|
+| `ir_version` | The IR version, so the core can reject IR it doesn't understand |
+| `model`, `profile` | ID, name and description of the model, ID of the profile |
+| `enums` | Enums used by schemas or expressions: `id` and `variants` (`name`, numeric `value`) |
+| `schemas` | Property schemas: `id`, `bases` and own `fields` (`name`, `type`, `required`, optional `default`) |
+| `components` | Component instances by full ID: `parent` and `ports` (name to element ID) |
+| `boundaries` | `id`, `name`, `parent` |
+| `assets` | Data assets: `id`, `types`, `schema`, `props` |
+| `elements` | DFD elements and flows: full `id`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`. Flows add `flow`: `source`, `destination`, `data` and `pair`. |
+| `rules` | `id`, `category`, `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `references` |
+
+- IDs of types and schemas are `module.QualName` of the Python class. Lists are
+  sorted by ID, so the IR is deterministic.
+- A value is a tagged object: `{"type": "bool", "value": true}`, and likewise
+  for `int`, `float`, `str`, `none`, `ref` (an element or asset ID), `enum`
+  (`id` and `variant`) and `list` (`items`). A field type is `{"type": "bool"}`,
+  `enum` with an `id`, `list` and `optional` with an `item`, or `ref` with a
+  `target` type ID.
+- An expression is `{"op": ..., "args": [...]}`. The leaves are `lit` (a
+  value), `prop` (`schema` and `name`), `rel` and `derived` (`owner` and
+  `name`). `any` and `all` have a `relation` and a `predicate` instead of
+  `args`.
+- A golden file of the M0 example is checked in as
+  `tests/data/m0_web_shop.ir.json` and tested against the front end. The core
+  can use it as input.
 
 ## 8.11 Error Handling and Diagnostics
 
