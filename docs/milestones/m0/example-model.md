@@ -341,9 +341,11 @@ an orphan with suggestions.
   read threats, statuses and ratings?
 - Does the chained assessment API with typed threat references read well and
   type-check under pyright, in particular the check of the element against the
-  rule's target type?
+  rule's target type? (Yes. It type-checks, and the maintainer chose the
+  chained API, alternative A, after trying it.)
 - Do orphan reasons and suggestions make renames and typos easy to fix before
-  lints exist?
+  lints exist? (Yes, for now. Every rename and typo variation gives the
+  expected reason and suggestion. The maintainer accepts orphans as they are.)
 - Do namespaced IDs and the component port mechanism behave as designed?
   (Settled in the front end, see the lowering tests.)
 - Does three-valued evaluation (ADR-0005) work as specified: an unset property
