@@ -493,8 +493,15 @@ never re-keys entries itself.
 
 ### Results
 
-The views on the `Analysis` handle are read-only Python objects. The class
-names below are not final.
+The views on the `Analysis` handle are read-only Python objects. They only
+look up and format what the core computed: enum IDs become members of the
+scales that were lowered, and date strings become `datetime.date`. They are
+frozen dataclasses in `threatweaver.analysis`: `Threat`, `EliminatedThreat`,
+`Orphan`, `ControlView`, `TriageView`, `RatingView` (with `FactorView`),
+`TreatmentView` and `VerificationView`, and the enums `Status`, `ControlState`
+and `OrphanReason`. `analysis.threat(id)` returns one threat and raises
+`KeyError` for an unknown ID. The core hands the results over as JSON
+(`threats_json`, `eliminated_json`, `orphans_json`), parsed on first access.
 
 - `analysis.threats`: each `Threat` adds `status` (a `Status` enum), `controls`
   (the controls on its element, each with its ID and its state, *planned* or
@@ -1027,8 +1034,21 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
   ([ADR-0004](../adr/0004-typed-extensible-property-schemas.md)). Verifying it
   with mypy is an open follow-up ([risk R3](11_risks_and_technical_debt.md)).
 - The recipes live in the `justfile`. CI calls the same recipes (see 7.2).
-- Test strategies for rules, assessment and reports are *not yet documented*.
-  They will be added with the corresponding implementation.
+- Rules and the assessment are tested on three levels:
+  - The core has unit tests per module and integration tests with
+    hand-written IR: `tests/rules.rs` per operator, `tests/m0.rs` for the
+    golden IR and validation, and `tests/assessment.rs` for the merge. The
+    merge tests start from the golden IR and edit it, one variation each.
+  - The front end has lowering tests, including the problems only it can find
+    (object identity, plain strings for lists). `tests/data/m0_web_shop.ir.json`
+    is the golden IR, rewritten with `UPDATE_GOLDEN=1 pytest`.
+  - `tests/python/test_assessment.py` runs every variation of the M0 example
+    end to end and compares the statuses, the views and the exact `text()`.
+    Static misuse is tested in `test_typing.py`, where a wrong call carries a
+    rule-specific `# pyright: ignore[...]`. An ignore that has no error to
+    suppress fails the check.
+- Test strategies for reports are *not yet documented*. They will be added with
+  the implementation.
 
 ## 8.13 Dependency Audit and SBOM
 

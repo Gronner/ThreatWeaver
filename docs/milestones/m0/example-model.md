@@ -333,12 +333,18 @@ an orphan with suggestions.
 
 ## What M0 should settle
 
-- Does the typed property API read well and type-check under pyright?
+- Does the typed property API read well and type-check under pyright? (Yes.
+  `test_typing.py` holds the checks and pyright runs in strict mode without
+  errors.)
 - Does the expression vocabulary cover these four rules without Python
-  callables?
-- How are boundary crossings and carried assets exposed to expressions?
+  callables? (Yes. The four rules use only the vocabulary of ch. 8.4.)
+- How are boundary crossings and carried assets exposed to expressions? (As
+  derived values of the target, such as `Flow.crosses_boundary`, computed by
+  the core from the model. Rules don't navigate the boundary tree.)
 - Is the IR plus one `analyze` call plus an opaque `Analysis` handle enough to
-  read threats, statuses and ratings?
+  read threats, statuses and ratings? (Yes. The core returns three JSON
+  documents, and the views map them to Python objects. The front end holds no
+  analysis logic.)
 - Does the chained assessment API with typed threat references read well and
   type-check under pyright, in particular the check of the element against the
   rule's target type? (Yes. It type-checks, and the maintainer chose the
@@ -352,3 +358,27 @@ an orphan with suggestions.
   is *unknown*, and a rule produces a threat unless its condition is false?
   (Yes. The core's tests cover the variations above. Threats that exist only
   because of an unset property are flagged as `undecided`.)
+
+## What M0 showed
+
+The design held and nothing had to be redesigned. What the implementation
+settled or added:
+
+- The assessment API needed no change. The element check against the rule's
+  target type works through the invariant `Rule[E]`.
+- A residual has its own input type, `Residual`, so that `rate()` can't be
+  given a residual by mistake. The core computes the residual of `Accept` and
+  `Eliminate`.
+- A duplicate counts only if the target's own entry is generated. Otherwise
+  the entry is an orphan with the reason `unknown_duplicate_target`.
+- The core validates what it can, and the front end only what needs object
+  identity. Both collect all problems. The messages that the tables in 8.5
+  didn't list are added there.
+- The result views and their class names are fixed in 8.5 (Results).
+- `analysis.text()` starts every threat line with its status, also for a
+  threat without an assessment (`id: identified`).
+- The wheel builds (`cp312-abi3`, with the `_core.pyi` stubs and `py.typed`)
+  and runs the example outside the source tree.
+
+What is left is listed under "Parts of v1 that M0 leaves out" in the
+[roadmap](../../roadmap.md).
