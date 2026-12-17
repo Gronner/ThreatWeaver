@@ -22,7 +22,9 @@ The scope of v1 is defined by the
 - Rating schemes: simple, likelihood × impact matrix and CVSS v3.1/4.0 (not the
   default, since CVSS scores vulnerabilities rather than threats), with scales
   as Python enums and a rationale per factor value
-- Configurable lints
+- Configurable lints, with the initial set in
+  [chapter 8.8](design/08_crosscutting_concepts.md), including
+  `residual-above-rating` and `mitigation-without-control`
 - PDF report with embedded Typst and diagraph; default template
 - abi3 wheels for Python ≥ 3.12 built in CI: Linux x86_64/aarch64 (glibc and
   musl), macOS arm64 and Windows x86_64; Windows arm64 and macOS x86_64 if CI

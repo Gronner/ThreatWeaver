@@ -41,12 +41,12 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
   flows and stored in data stores. Other assets (user safety, firmware IP,
   reputation) don't appear in the diagram, but elements can reference them as
   affected assets ([ADR-0017](../adr/0017-assets-as-separate-model-elements.md)).
-- **Controls** are security measures that already exist and are attached to
-  elements. They never suppress threats
-  ([ADR-0010](../adr/0010-controls-do-not-suppress-threats.md)). A control has
-  an ID, a name and a description, and is attached with `controls=[...]` on the
-  element (`Control("order-signing", "Signed orders")`). Treatments reference
-  controls (8.5).
+- **Controls** are security measures attached to elements. They describe what
+  exists, or what is planned as part of a mitigation (8.5). They never suppress
+  threats ([ADR-0010](../adr/0010-controls-do-not-suppress-threats.md)). A
+  control has an ID, a name and a description, and is attached with
+  `controls=[...]` on the element (`Control("order-signing", "Signed
+  orders")`). Treatments reference controls (8.5).
 - **Assumptions** are premises the model relies on. They have a status
   (*unvalidated*, *validated*, *invalid*), related elements and optional
   evidence references.
@@ -367,7 +367,9 @@ and return the entry, so calls can be chained:
   threat may be gone before anyone rated it. All treatments take optional
   `references` (ticket or requirement IDs as plain strings). `controls` are
   `Control` objects attached to elements of the model, and the list may be
-  empty.
+  empty. A control referenced by `Mitigate` entries counts as *planned* until
+  one of them is verified, and as *implemented* from then on. A control no
+  treatment references is *implemented*: it describes what already exists.
 - **Verification** confirms that a treatment has been implemented. It records
   evidence references (e.g. tests, reviews, audits), and optionally a date and
   who verified it. `Mitigate`, `Transfer` and `Eliminate` can be verified.
@@ -417,17 +419,22 @@ generated ──────────┴─ any other entry ─────�
   then its entry is orphaned. Either way, the entry isn't lost silently.
 - Only threats have a status. An orphaned entry has no threat, so it's
   reported separately.
-- Independent flags: *existing controls present* (the threat's element has
-  controls) and *relies on invalid assumption*.
+- A `duplicate_of` entry whose target isn't generated is orphaned as well (see
+  below). Its own threat then has no valid entry and is *identified*, so it
+  isn't closed by a triage that no longer points anywhere.
+- Independent flags: *existing controls present* (the threat's element has an
+  implemented control) and *relies on invalid assumption*.
 
 ### Orphans and eliminations
 
 An entry whose threat ID names no generated threat is *orphaned*, unless its
-treatment is `Eliminate`. Then the threat is *eliminated*. Orphans don't stop
-the analysis: after a rename, the user needs the analysis to see the new threat
-IDs. The core returns orphans on the `Analysis` and in its text. The lint
-`orphaned-assessment` (default `warn`) will report them and can be raised to
-`deny`.
+treatment is `Eliminate`. Then the threat is *eliminated*. A `duplicate_of`
+entry whose target names no generated threat is orphaned too, typically after
+the original's element was renamed and the duplicate wasn't re-keyed. Orphans
+don't stop the analysis: after a rename, the user needs the analysis to see the
+new threat IDs. The core returns orphans on the `Analysis` and in its text. The
+lint `orphaned-assessment` (default `warn`) will report them and can be raised
+to `deny`.
 
 Each orphan has one reason, checked in this order:
 
@@ -436,26 +443,31 @@ Each orphan has one reason, checked in this order:
 | `unknown_element` | No element has the element ID, typically after a rename or because of a typo | `there is no element 'orders/web'` |
 | `unknown_rule` | The profile has no rule with the rule ID | `there is no rule 'STRIDE.T.flow-tamper'` |
 | `no_match` | Rule and element exist, but the rule produces no threat on the element: the element doesn't have the target type, or the condition is false | `the condition of rule 'STRIDE.T.flow-tampering' is false for 'orders/f-store'`, `rule 'STRIDE.T.flow-tampering' targets Flow, but 'orders/db' is a DataStore` |
+| `unknown_duplicate_target` | The entry's threat is generated, but its `duplicate_of` target isn't. The rest of the message is one of the three reasons above, applied to the target | `duplicate of 'STRIDE.R.no-audit-logging@orders/api', which is not a threat of the model: there is no element 'orders/api'` |
 
 If both IDs are unknown, the reason is `unknown_element` and the message names
-both. The message explains the reason. The text output puts the threat ID in
-front of it.
+both. The message explains the reason. The text output puts the threat
+ID in front of it.
 
 To help with renames and typos, an orphan carries up to three suggestions:
 current threats of the same rule (for `unknown_element`) or on the same element
 (for `unknown_rule`), ranked by the edit distance (Levenshtein) between the old
-and the new element or rule ID, ties broken by the threat order (8.10).
-`no_match` has no suggestions. After renaming `orders/api` to `orders/web`, the
-entry `STRIDE.R.no-audit-logging@orders/api` is orphaned (`unknown_element`)
-with the suggestion `STRIDE.R.no-audit-logging@orders/web`. The user re-keys
-the entry. ThreatWeaver never re-keys entries itself.
+and the new element or rule ID, ties broken by the threat order (8.10). For
+`unknown_duplicate_target`, the suggestions are computed the same way for the
+target ID. `no_match` has no suggestions, and neither has
+`unknown_duplicate_target` if the target fails with `no_match`. After renaming
+`orders/api` to `orders/web`, the entry `STRIDE.R.no-audit-logging@orders/api`
+is orphaned (`unknown_element`) with the suggestion
+`STRIDE.R.no-audit-logging@orders/web`. The user re-keys the entry. ThreatWeaver
+never re-keys entries itself.
 
 - A string that isn't a threat ID (`<rule-id>@<full-element-id>`, 8.3) can never
   match anything and is a problem, not an orphan.
 - `Eliminate` entries are never orphaned, so a misspelled elimination can't be
-  told apart from one whose element was removed. Eliminated threats are listed
-  separately, and the report shows what their entries recorded (ID, rationale,
-  change reference).
+  told apart from one whose element was removed. Catching that is left to
+  review. ThreatWeaver doesn't try. Eliminated threats are listed separately,
+  and the report shows what their entries recorded (ID, rationale, change
+  reference).
 - The content of an orphaned entry is checked like any other, except the target
   of `duplicate_of`.
 
@@ -465,7 +477,8 @@ The views on the `Analysis` handle are read-only Python objects. The class
 names below are not final.
 
 - `analysis.threats`: each `Threat` adds `status` (a `Status` enum), `controls`
-  (IDs of the controls on its element), `triage`, `rating`, `treatment`,
+  (the controls on its element, each with its ID and its state, *planned* or
+  *implemented*), `triage`, `rating`, `treatment`,
   `residual` and `verification`. Each of the last five is `None` if not
   recorded. A rating view lists its factors (name, value as a member of the
   Python scale, rationale) and the risk level as a member of the level scale.
@@ -534,12 +547,11 @@ The core reports the rest. These come before rule evaluation:
 | An unknown control | `assessment entry 'X': unknown control 'tls'` |
 | A duplicate of itself | `assessment entry 'X': is a duplicate of itself` |
 
-These need the generated threats and are only checked for entries whose threat
-is generated:
+This one needs the generated threats and is only checked for entries whose
+threat and target are generated:
 
 | Problem | Message |
 |---------|---------|
-| A duplicate of something that isn't a threat | `assessment entry 'X': duplicate of 'Y', which is not a threat of the model` |
 | A duplicate of a duplicate | `assessment entry 'X': duplicate of 'Y', which is itself a duplicate of 'Z'` |
 
 As with the model, problems found before evaluation stop the analysis there.
@@ -657,10 +669,10 @@ a.threat(generic.flow_tampering, f_order).rate(
 ```
 
 - `RiskLevel` is the level scale of the simple scheme. Its lowest member is
-  `NONE`. Whether other schemes reuse it or bring their own level scales is
-  open. It's written in Python and lowered like a custom scale. It isn't
-  generated from the core, because the simple scheme is data, not a formula.
-  Generated enums are for formula-based schemes such as CVSS.
+  `NONE`. It's fixed for M0 and is expected to be reworked when the matrix and
+  CVSS schemes arrive. It's written in Python and lowered like a custom scale.
+  It isn't generated from the core, because the simple scheme is data, not a
+  formula. Generated enums are for formula-based schemes such as CVSS.
 - `Scale.because(rationale)` returns a `Rated` holding the member and its
   rationale. A factor accepts the member alone or a `Rated` of the same scale.
   The rationale is optional
@@ -719,6 +731,8 @@ a level: `allow`, `warn` or `deny`
 | `factor-without-rationale` | warn | Rated factor values (original or residual) without a rationale |
 | `unverified-treatment` | allow | Treatments in status *treated* that are not yet verified |
 | `untreated-risk-above` | allow | Untreated threats at or above a configured risk level |
+| `residual-above-rating` | warn | Residual risk above the original rating. It can be intended, e.g. when a treatment increases the attack surface, and is then explained in the rationale |
+| `mitigation-without-control` | warn | `Mitigate` treatments that reference no control |
 
 - Lint levels are configured in Python (on the model or per analysis call).
   Profiles provide defaults.
@@ -832,8 +846,8 @@ together:
 
 Evaluation of a validated IR doesn't fail. The errors the engine still has are
 a safety net. After evaluation, the core merges the assessment: statuses,
-residual risks, eliminations and orphans. The merge can only report the
-problems with `duplicate_of` targets (8.5).
+residual risks, control states, eliminations and orphans. The only problem the
+merge can report is a duplicate of a duplicate (8.5).
 
 Required properties are not checked here. That is the lint
 `missing-required-property`.
