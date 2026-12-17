@@ -13,6 +13,7 @@ from typing import assert_type
 
 from threatweaver import (
     Accept,
+    Analysis,
     Assessment,
     Boundary,
     Component,
@@ -30,13 +31,18 @@ from threatweaver import (
     ListExpr,
     Mitigate,
     Model,
+    Orphan,
+    OrphanReason,
     Process,
     ProcessProps,
     Prop,
     Rated,
+    RatingView,
     RiskLevel,
     Rule,
     SimpleRating,
+    Status,
+    Threat,
     Transfer,
     Verification,
     prop,
@@ -149,6 +155,20 @@ def check_assessment() -> None:
     assert_type(entry.not_applicable("no"), Entry)
     assert_type(entry.duplicate_of("STRIDE.T.flow-tampering@f-order", "same"), Entry)
     assert_type(entry.duplicate_of(generic.flow_tampering, f_order, "same"), Entry)
+
+
+def check_views(analysis: Analysis) -> None:
+    threat = analysis.threats[0]
+    assert_type(threat, Threat)
+    assert_type(threat.status, Status)
+    assert_type(threat.rating, RatingView | None)
+    if threat.rating is not None:
+        assert_type(threat.rating.level, RiskLevel)
+    if threat.residual is not None:
+        assert_type(threat.residual.level, RiskLevel)
+    assert_type(analysis.orphans, tuple[Orphan, ...])
+    assert_type(analysis.orphans[0].reason, OrphanReason)
+    assert_type(analysis.eliminated[0].status, Status)
 
 
 def check_misuse_is_rejected() -> None:

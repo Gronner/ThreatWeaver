@@ -2,7 +2,7 @@
 
 def version() -> str: ...
 def analyze(ir: str, /) -> Analysis:
-    """Validate the IR (a JSON document) and evaluate the rules.
+    """Validate the IR (a JSON document), evaluate the rules, merge the assessment.
 
     Raises `ValidationError` if the IR is invalid.
     """
@@ -12,6 +12,12 @@ class Analysis:
 
     def threats_json(self) -> str:
         """The threats as JSON, sorted by element ID and rule ID."""
+
+    def eliminated_json(self) -> str:
+        """The eliminated threats as JSON, sorted like threats."""
+
+    def orphans_json(self) -> str:
+        """The orphaned entries as JSON, sorted like threats."""
 
 class ValidationError(Exception):
     """The IR is invalid. `args[0]` is the list of problems."""

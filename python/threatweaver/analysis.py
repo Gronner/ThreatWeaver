@@ -1,21 +1,78 @@
 """Run an analysis and read its result.
 
-The model is lowered to the IR and handed to the native core in one call. The
-core keeps the result. The classes here are read-only views on it.
+The model and the assessment are lowered to the IR and handed to the native
+core in one call. The core keeps the result. The classes here are read-only
+views on it. They only look up and format what the core computed: enum IDs
+become members of the scales that were lowered, and dates become `date`s.
 """
 
 from __future__ import annotations
 
+import datetime
 import json
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from enum import Enum
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from threatweaver import _core
-from threatweaver._lower import lower
+from threatweaver._lower import lower_with_scales
 from threatweaver.errors import ModelError
+from threatweaver.rating import RiskLevel, Scale
 
 if TYPE_CHECKING:
+    from threatweaver.assessment import Assessment
     from threatweaver.model import Model
+
+Record = dict[str, Any]
+"""One JSON object of the core's result."""
+
+Scales = dict[str, type[Scale]]
+"""The scales of a lowered model by enum ID."""
+
+__all__ = [
+    "Analysis",
+    "Category",
+    "ControlState",
+    "ControlView",
+    "EliminatedThreat",
+    "FactorView",
+    "Orphan",
+    "OrphanReason",
+    "RatingView",
+    "Status",
+    "Threat",
+    "TreatmentView",
+    "TriageView",
+    "VerificationView",
+    "analyze",
+]
+
+
+class Status(Enum):
+    """How far a threat has come. The core derives it from the entry (8.5)."""
+
+    IDENTIFIED = "identified"
+    TRIAGED = "triaged"
+    RATED = "rated"
+    TREATED = "treated"
+    VERIFIED = "verified"
+    ELIMINATED = "eliminated"
+
+
+class ControlState(Enum):
+    """A control that a `Mitigate` references is planned until one is verified."""
+
+    PLANNED = "planned"
+    IMPLEMENTED = "implemented"
+
+
+class OrphanReason(Enum):
+    """Why an entry names no threat, checked in this order (8.5)."""
+
+    UNKNOWN_ELEMENT = "unknown_element"
+    UNKNOWN_RULE = "unknown_rule"
+    NO_MATCH = "no_match"
+    UNKNOWN_DUPLICATE_TARGET = "unknown_duplicate_target"
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,8 +87,142 @@ class Category:
 
 
 @dataclass(frozen=True, slots=True)
+class ControlView:
+    """A control with its state in this analysis."""
+
+    id: str
+    name: str
+    description: str
+    state: ControlState
+
+
+@dataclass(frozen=True, slots=True)
+class TriageView:
+    """The triage of a threat."""
+
+    kind: Literal["not_applicable", "duplicate"]
+    justification: str
+    of: str | None
+    """The ID of the other threat, for a duplicate."""
+
+
+@dataclass(frozen=True, slots=True)
+class FactorView:
+    """A factor of a rating."""
+
+    name: str
+    value: Scale
+    """The member of the scale the factor was given."""
+    rationale: str | None
+    changed: bool
+    """Whether a treatment changed the factor. Only set in a residual."""
+
+
+@dataclass(frozen=True, slots=True)
+class RatingView:
+    """A rating, or a residual, with the risk level the core computed."""
+
+    factors: tuple[FactorView, ...]
+    level: RiskLevel
+    """The risk level, a member of the level scale of the simple scheme."""
+
+
+@dataclass(frozen=True, slots=True)
+class TreatmentView:
+    """The treatment of a threat. Its residual is `Threat.residual`."""
+
+    kind: Literal["accept", "mitigate", "transfer", "eliminate"]
+    rationale: str
+    references: tuple[str, ...]
+    controls: tuple[ControlView, ...]
+    """The controls it references, wherever they are attached."""
+    change_reference: str | None
+    """For an elimination."""
+
+
+@dataclass(frozen=True, slots=True)
+class VerificationView:
+    """The verification of a treatment."""
+
+    evidence: tuple[str, ...]
+    date: datetime.date | None
+    by: str | None
+
+
+def _control(record: Record) -> ControlView:
+    return ControlView(
+        id=record["id"],
+        name=record["name"],
+        description=record["description"],
+        state=ControlState(record["state"]),
+    )
+
+
+def _triage(record: Record | None) -> TriageView | None:
+    if record is None:
+        return None
+    return TriageView(
+        kind=record["kind"],
+        justification=record["justification"],
+        of=record.get("of"),
+    )
+
+
+def _rating(record: Record | None, scales: Scales) -> RatingView | None:
+    if record is None:
+        return None
+    level = record["level"]
+    return RatingView(
+        factors=tuple(
+            FactorView(
+                name=name,
+                value=scales[factor["scale"]][factor["variant"]],
+                rationale=factor["rationale"],
+                changed=factor["changed"],
+            )
+            for name, factor in record["factors"].items()
+        ),
+        level=cast("RiskLevel", scales[level["scale"]][level["variant"]]),
+    )
+
+
+def _treatment(record: Record | None) -> TreatmentView | None:
+    if record is None:
+        return None
+    return TreatmentView(
+        kind=record["kind"],
+        rationale=record["rationale"],
+        references=tuple(record["references"]),
+        controls=tuple(_control(control) for control in record["controls"]),
+        change_reference=record["change_reference"],
+    )
+
+
+def _verification(record: Record | None) -> VerificationView | None:
+    if record is None:
+        return None
+    date = record["date"]
+    return VerificationView(
+        evidence=tuple(record["evidence"]),
+        date=None if date is None else datetime.date.fromisoformat(date),
+        by=record["by"],
+    )
+
+
+def _describe_levels(rating: RatingView | None, residual: RatingView | None) -> str:
+    """`risk HIGH -> LOW`, `risk HIGH`, `residual risk NONE` or nothing."""
+    if residual is None:
+        return "" if rating is None else f", risk {rating.level.name}"
+    if rating is None:
+        return f", residual risk {residual.level.name}"
+    if rating.level is residual.level:
+        return f", risk {rating.level.name}"
+    return f", risk {rating.level.name} -> {residual.level.name}"
+
+
+@dataclass(frozen=True, slots=True)
 class Threat:
-    """A threat a rule produced on an element."""
+    """A threat a rule produced on an element, with what the assessment says."""
 
     id: str
     """`<rule-id>@<full-element-id>`."""
@@ -49,23 +240,87 @@ class Threat:
     A property is missing if it is unset, or if an optional one is `None` and the
     rule compares it by order.
     """
+    status: Status
+    controls: tuple[ControlView, ...]
+    """The controls of the element of the threat, with their state."""
+    triage: TriageView | None
+    rating: RatingView | None
+    treatment: TreatmentView | None
+    residual: RatingView | None
+    """Computed by the core from the treatment. Set for every treatment."""
+    verification: VerificationView | None
 
     def __str__(self) -> str:
+        if self.triage is not None:
+            what = (
+                "not applicable"
+                if self.triage.kind == "not_applicable"
+                else f"duplicate of {self.triage.of}"
+            )
+            detail = f", {what}"
+        elif self.treatment is not None:
+            detail = f", {self.treatment.kind}" + _describe_levels(
+                self.rating, self.residual
+            )
+        else:
+            detail = _describe_levels(self.rating, None)
         note = " (undecided: a value is missing)" if self.undecided else ""
-        return f"{self.id}{note}"
+        return f"{self.id}: {self.status.value}{detail}{note}"
+
+
+@dataclass(frozen=True, slots=True)
+class EliminatedThreat:
+    """An `Eliminate` entry whose threat is no longer generated."""
+
+    id: str
+    rule_id: str
+    element_id: str
+    rating: RatingView | None
+    treatment: TreatmentView
+    residual: RatingView | None
+    verification: VerificationView | None
+
+    @property
+    def status(self) -> Status:
+        return Status.ELIMINATED
+
+    def __str__(self) -> str:
+        return f"eliminated {self.id}: {self.treatment.change_reference}"
+
+
+@dataclass(frozen=True, slots=True)
+class Orphan:
+    """An entry that names no threat, or whose duplicate target isn't one."""
+
+    threat_id: str
+    reason: OrphanReason
+    message: str
+    suggestions: tuple[str, ...]
+    """Up to three current threats the entry may have meant, nearest first."""
+
+    def __str__(self) -> str:
+        hint = ""
+        if self.suggestions:
+            options = ", ".join(f"'{suggestion}'" for suggestion in self.suggestions)
+            hint = f" (did you mean {options}?)"
+        return f"orphaned {self.threat_id}: {self.message}{hint}"
 
 
 class Analysis:
     """The result of analyzing a model."""
 
-    def __init__(self, handle: _core.Analysis) -> None:
+    def __init__(self, handle: _core.Analysis, scales: Scales) -> None:
         self._handle = handle
+        self._scales = scales
         self._threats: tuple[Threat, ...] | None = None
+        self._eliminated: tuple[EliminatedThreat, ...] | None = None
+        self._orphans: tuple[Orphan, ...] | None = None
 
     @property
     def threats(self) -> tuple[Threat, ...]:
         """All threats, sorted by element ID and then by rule ID."""
         if self._threats is None:
+            scales = self._scales
             self._threats = tuple(
                 Threat(
                     id=record["id"],
@@ -79,10 +334,51 @@ class Analysis:
                     affected_assets=tuple(record["affected_assets"]),
                     references=tuple(record["references"]),
                     undecided=record["undecided"],
+                    status=Status(record["status"]),
+                    controls=tuple(_control(control) for control in record["controls"]),
+                    triage=_triage(record["triage"]),
+                    rating=_rating(record["rating"], scales),
+                    treatment=_treatment(record["treatment"]),
+                    residual=_rating(record["residual"], scales),
+                    verification=_verification(record["verification"]),
                 )
                 for record in json.loads(self._handle.threats_json())
             )
         return self._threats
+
+    @property
+    def eliminated(self) -> tuple[EliminatedThreat, ...]:
+        """The `Eliminate` entries whose threat isn't generated, sorted like threats."""
+        if self._eliminated is None:
+            scales = self._scales
+            self._eliminated = tuple(
+                EliminatedThreat(
+                    id=record["id"],
+                    rule_id=record["rule_id"],
+                    element_id=record["element_id"],
+                    rating=_rating(record["rating"], scales),
+                    treatment=cast("TreatmentView", _treatment(record["treatment"])),
+                    residual=_rating(record["residual"], scales),
+                    verification=_verification(record["verification"]),
+                )
+                for record in json.loads(self._handle.eliminated_json())
+            )
+        return self._eliminated
+
+    @property
+    def orphans(self) -> tuple[Orphan, ...]:
+        """The entries that name no threat, sorted like threats."""
+        if self._orphans is None:
+            self._orphans = tuple(
+                Orphan(
+                    threat_id=record["threat_id"],
+                    reason=OrphanReason(record["reason"]),
+                    message=record["message"],
+                    suggestions=tuple(record["suggestions"]),
+                )
+                for record in json.loads(self._handle.orphans_json())
+            )
+        return self._orphans
 
     def threat(self, threat_id: str) -> Threat:
         """The threat with this ID. Raises `KeyError` if there is none."""
@@ -92,20 +388,26 @@ class Analysis:
         raise KeyError(threat_id)
 
     def text(self) -> str:
-        """The threats as plain text, one per line."""
-        return "\n".join(str(threat) for threat in self.threats)
+        """One line per threat, then per eliminated threat, then per orphan.
+
+        The format is meant for reading. It isn't a stable interface.
+        """
+        lines = [str(item) for item in (*self.threats, *self.eliminated, *self.orphans)]
+        return "\n".join(lines)
 
     def __repr__(self) -> str:
         return f"Analysis(threats={len(self.threats)})"
 
 
-def analyze(model: Model) -> Analysis:
-    """Analyze a model with the rules of its profile.
+def analyze(model: Model, assessment: Assessment | None = None) -> Analysis:
+    """Analyze a model with the rules of its profile and merge the assessment.
 
-    Raises `ModelError` listing all problems if the model is invalid.
+    Raises `ModelError` listing all problems if the model or the assessment is
+    invalid.
     """
-    ir = json.dumps(lower(model), allow_nan=False)
+    ir, scales = lower_with_scales(model, assessment)
+    text = json.dumps(ir, allow_nan=False)
     try:
-        return Analysis(_core.analyze(ir))
+        return Analysis(_core.analyze(text), scales)
     except _core.ValidationError as error:
         raise ModelError(error.args[0]) from None
