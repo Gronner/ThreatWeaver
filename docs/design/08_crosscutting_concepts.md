@@ -347,7 +347,7 @@ and return the entry, so calls can be chained:
 | `treat(treatment)` | One of the treatments below |
 | `verify(Verification(evidence=[...], date=..., by=...))` | That the treatment is implemented: evidence references (at least one), optionally a `datetime.date` and who verified it |
 | `not_applicable(justification)` | Triage: the threat doesn't apply |
-| `duplicate_of(threat, justification)` | Triage: another threat covers it. `threat` is an ID string, or a rule and an element as for `a.threat` |
+| `duplicate_of(threat, justification)` | Triage: another threat covers it. `threat` is an ID string, or a rule and an element as for `a.threat`, so the call is `duplicate_of("<rule-id>@<element-id>", justification)` or `duplicate_of(rule, element, justification)` |
 
 - **Triage** closes a threat without a rating.
 - **Treatments** ([ADR-0011](../adr/0011-treatment-decisions-and-documented-eliminations.md))
@@ -463,7 +463,8 @@ Each orphan has one reason, checked in this order:
 | `unknown_duplicate_target` | The entry's threat is generated, but its `duplicate_of` target isn't. The rest of the message is one of the three reasons above, applied to the target | `duplicate of 'STRIDE.R.no-audit-logging@orders/api', which is not a threat of the model: there is no element 'orders/api'` |
 
 If both IDs are unknown, the reason is `unknown_element` and the message names
-both. The message explains the reason. The text output puts the threat
+both (`there is no element 'orders/web' and no rule 'STRIDE.T.flow-tamper'`).
+The message explains the reason. The text output puts the threat
 ID in front of it.
 
 To help with renames and typos, an orphan carries up to three suggestions:
@@ -522,8 +523,9 @@ names below are not final.
   orphaned STRIDE.T.flow-tampering@orders/f-store: the condition of rule 'STRIDE.T.flow-tampering' is false for 'orders/f-store'
   ```
 
-  A treated or verified threat shows `risk <rating> -> <residual>` if the two
-  levels differ, and `risk <rating>` otherwise. An `Eliminate` without a rating
+  A duplicate shows `triaged, duplicate of <threat ID>`. A treated or verified
+  threat shows `risk <rating> -> <residual>` if the two levels differ, and
+  `risk <rating>` otherwise. An `Eliminate` without a rating
   shows `residual risk NONE`. An orphan with suggestions ends with
   `(did you mean '<id>', ...?)`. Undecided threats keep the suffix
   `(undecided: a value is missing)`.
@@ -549,6 +551,9 @@ always a mistake, while the same threat written as a string is an orphan:
 | A control no element of the model has | `assessment entry 'X': control 'tls' is not attached to any element of the model` |
 | A string where a list of strings is expected (`Sequence[str]` accepts a `str`, so pyright doesn't catch it) | `assessment entry 'X', verification: evidence must be a list of strings, got 'TEST-42'` |
 | A scale whose member values aren't integers | `scale 'module.Name': the member values must be integers, they are the weights` |
+| Something that isn't a `Control` in `controls`, or a treatment or rating of a type the front end doesn't know | `'tls' is not a control` (for an element: `'orders/api': 'tls' is not a control`), `assessment entry 'X': <object> is not a treatment` |
+| A rule object in a model without a profile | `assessment entry 'X': rule 'R' is not in a profile, the model has none` |
+| A verification date that is neither a `datetime.date` nor a string | `assessment entry 'X', verification: the date must be a datetime.date, got 3` |
 
 The core reports the rest. These come before rule evaluation:
 
@@ -570,9 +575,15 @@ The core reports the rest. These come before rule evaluation:
 | A factor value of the wrong scale or variant | `assessment entry 'X', rating, factor 'level': expected enum 'threatweaver.rating.RiskLevel', got 'threatweaver.props.Level'`, `... unknown variant 'HUGE'` |
 | An unknown control | `assessment entry 'X': unknown control 'tls'` |
 | A duplicate of itself | `assessment entry 'X': is a duplicate of itself` |
+| A duplicate target that isn't a threat ID | `assessment entry 'X': duplicate of 'Y', which is not a threat ID, expected '<rule-id>@<element-id>'` |
+| A residual without a rating scheme (a rating without one is reported above) | `assessment entry 'X': has a residual, but the model has no rating scheme` |
+| A rating scheme the core doesn't know | `rating scheme 'S': unknown kind 'matrix'`, `rating scheme 'S': unknown level scale 'E'`, `rating scheme 'S': the level scale 'E' has no variants` |
+| A control that an element lists but the model doesn't define, or a control ID with the wrong syntax | `element 'f-order': unknown control 'tls'`, `control 'Tls': IDs consist of lowercase letters, digits and '-'` |
 
 This one needs the generated threats and is only checked for entries whose
-threat and target are generated:
+threat and target are generated. The target counts as a duplicate if its own
+target is generated, too. Otherwise its entry is orphaned and its threat is
+*identified*:
 
 | Problem | Message |
 |---------|---------|
@@ -968,13 +979,22 @@ Required properties are not checked here. That is the lint
   default, including `none` of an optional one. `x in []` is `false` even if `x`
   is unset.
   Titles and descriptions are the unrendered templates for now.
-- A threat also carries its `status`, the `controls` of its element, and
-  `triage`, `rating`, `treatment`, `residual` and `verification` (8.5). In the
+- A threat also carries its `status`, the `controls` of its element (`id`,
+  `name`, `description`, `state`), and `triage`, `rating`, `treatment`,
+  `residual` and `verification` (8.5). The `treatment` has `kind`,
+  `rationale`, `references`, `controls` (the ones it references, with their
+  state) and `change_reference`, but not the residual, which is its own field.
+  The residual of an `Eliminate` without a residual of its own marks its
+  factors as changed, like any other residual. If a scale has several lowest
+  variants, the name of the variant breaks the tie. In the
   result, a rating lists each factor with `scale`, `variant`, `weight`,
   `rationale` and `changed` (always `false` outside a residual), and the risk
   `level` with `scale`, `variant` and `weight`. The front end turns enum IDs
   back into the Python scale members it lowered, which is a lookup, not
   analysis logic.
+- An eliminated threat has `id`, `rule_id`, `element_id`, `rating`,
+  `treatment`, `residual` and `verification`. An orphan has `threat_id`,
+  `reason`, `message` and `suggestions`.
 - Eliminated threats and orphans are sorted like threats, by element ID and
   then rule ID, both taken from the threat ID. Suggestions are sorted by edit
   distance, then in the same order. The handle has one read per list:
