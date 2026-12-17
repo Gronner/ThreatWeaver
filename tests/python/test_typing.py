@@ -11,14 +11,19 @@ from __future__ import annotations
 from typing import assert_type
 
 from threatweaver import (
+    Boundary,
+    Component,
     DataAsset,
     DataStore,
+    DataStoreProps,
     Expr,
     ExternalEntity,
+    ExternalEntityProps,
     Flow,
     FlowProps,
     Level,
     ListExpr,
+    Model,
     Process,
     ProcessProps,
     Prop,
@@ -66,7 +71,9 @@ def check_instances_hold_plain_values() -> None:
     assert_type(mine.props.retries, int)
     assert_type(mine.props.encrypted, bool)  # inherited field
 
-    assert_type(DataStore("db", "DB").props.__class__.__name__, str)
+    assert_type(DataStore("db", "DB").props, DataStoreProps)
+    assert_type(entity.props, ExternalEntityProps)
+    assert_type(Process("p", "P").props, ProcessProps)
 
 
 def check_classes_give_expressions() -> None:
@@ -119,6 +126,14 @@ def check_misuse_is_rejected() -> None:
     if FlowProps.encrypted:  # pyright: ignore
         pass
 
+    Process("p", "P", FlowProps())  # pyright: ignore
+    DataAsset("d", "D", confidentiality="high")  # pyright: ignore
+    Flow("f", "F", entity, api, data=[api])  # pyright: ignore
+    Component("c", "C", ports={"x": DataAsset("d", "D")})  # pyright: ignore
+    Boundary("b", "B", [DataAsset("d", "D")])  # pyright: ignore
+    Model("m", "M", flows=[api])  # pyright: ignore
+
+    Rule(id="r", target=Flow, title="t", when=Flow.data)  # pyright: ignore
     Rule(id="r", target=Flow, title="t", when=FlowProps.protocol)  # pyright: ignore
     Rule(id="r", target=int, title="t")  # pyright: ignore
     Rule(id="r", target=WebApp, title="t", when=True)  # pyright: ignore
