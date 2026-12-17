@@ -279,61 +279,267 @@ yields. Rules combine them like this:
 
 The assessment is a separate object that references threats by ID. Users may
 write it in the same file as the model
-([ADR-0009](../adr/0009-separate-model-and-assessment-layers.md)).
+([ADR-0009](../adr/0009-separate-model-and-assessment-layers.md)). It is
+created for one model and passed to `analyze` together with that model. The
+front end lowers it into the same IR document as the model, and the core merges
+it with the threats in the same call (see 8.10).
 
 ```python
 a = Assessment(model)
 
-a.threat("STRIDE.T.flow-tampering@f-store-order") \
-    .rate(MatrixRating(
+a.threat(generic.flow_tampering, f_store_order).rate(
+    MatrixRating(
         likelihood=Likelihood.POSSIBLE.because("Requires access to the service VLAN."),
         impact=Impact.MAJOR.because("Affects the order data of all customers."),
-    )) \
-    .treat(Mitigate(
-        rationale="Service-to-service traffic uses mutual TLS.",
+    )
+).treat(
+    Mitigate(
+        "Service-to-service traffic uses mutual TLS.",
         controls=[mtls],
         assumptions=[asm_pki_managed],
         residual=MatrixRating.residual(
             likelihood=Likelihood.RARE.because("Requires a valid client certificate."),
         ),
-        refs=[Ref("SEC-123")],
-    )) \
-    .verify(Verification(evidence=[Ref("TEST-42")], date="2027-02-01", by="QA"))
+        references=["SEC-123"],
+    )
+).verify(Verification(evidence=["TEST-42"], date=date(2027, 2, 1), by="QA"))
 
-a.threat("STRIDE.S.external-entity@sensor") \
-    .not_applicable("The sensor is hard-wired and has no identity to spoof.")
+a.threat("STRIDE.S.external-entity@sensor").not_applicable(
+    "The sensor is hard-wired and has no identity to spoof."
+)
+
+analysis = analyze(model, a)
 ```
 
-- **Triage**: `not_applicable(justification)` and `duplicate_of(threat_id, ...)`
-  close a threat without a rating.
-- **Treatments** ([ADR-0011](../adr/0011-treatment-decisions-and-documented-eliminations.md)):
+### Referencing threats
 
-  | Treatment | Meaning | Residual risk |
-  |-----------|---------|---------------|
-  | `Accept`    | Risk is retained, with justification | Equal to the original rating |
-  | `Mitigate`  | Controls reduce the risk; references controls | Factor modification, required |
-  | `Transfer`  | Risk is shared with or moved to another party (e.g. a supplier or insurance) | Factor modification, optional |
-  | `Eliminate` | The cause is removed, usually by a model change; records the change reference | Optional, defaults to none |
+An entry names its threat in one of two ways. Both give the same threat ID, so
+the IR doesn't depend on the form.
 
+- **By rule and element**: `a.threat(generic.flow_tampering, f_order)`. The ID
+  is built from the rule ID and the element's full ID, including its component
+  path. pyright checks that the element has the rule's target type
+  (`a.threat(generic.flow_tampering, customer)` is a type error), and a
+  misspelled name fails as an unknown name. This is the recommended form.
+- **By ID string**: `a.threat("STRIDE.T.flow-tampering@orders/f-store")`. It's
+  needed where no suitable Python object is at hand: elements inside a
+  component that aren't exposed as ports, ports (`Component.port()` returns
+  `Element[Any]`, which doesn't match a rule's target type), and threats of
+  elements that were removed. Only the syntax of the string is checked. A
+  string that names no threat is reported as an orphan, with suggestions (see
+  below).
+
+Neither form can check that the rule actually produces the threat. That's only
+known after evaluation, and it's what orphan detection reports.
+
+### Entries
+
+`a.threat(...)` returns the entry for one threat. Its methods record a decision
+and return the entry, so calls can be chained:
+
+| Method | Records |
+|--------|---------|
+| `rate(rating)` | The rating, an instance of the rating class of the model's scheme (8.6) |
+| `treat(treatment)` | One of the treatments below |
+| `verify(Verification(evidence=[...], date=..., by=...))` | That the treatment is implemented: evidence references (at least one), optionally a `datetime.date` and who verified it |
+| `not_applicable(justification)` | Triage: the threat doesn't apply |
+| `duplicate_of(threat, justification)` | Triage: another threat covers it. `threat` is an ID string, or a rule and an element as for `a.threat` |
+
+- **Triage** closes a threat without a rating.
+- **Treatments** ([ADR-0011](../adr/0011-treatment-decisions-and-documented-eliminations.md))
+  take a rationale as their first argument:
+
+  | Treatment | Meaning | Needs a rating | Residual risk |
+  |-----------|---------|----------------|---------------|
+  | `Accept(rationale)` | Risk is retained, with justification | Yes | Not given. Equal to the original rating |
+  | `Mitigate(rationale, residual=..., controls=[...])` | Controls reduce the risk; references controls | Yes | Factor modification, required |
+  | `Transfer(rationale, residual=...)` | Risk is shared with or moved to another party (e.g. a supplier or insurance) | Yes | Factor modification, optional. Defaults to the original rating |
+  | `Eliminate(rationale, change_reference=...)` | The cause is removed, usually by a model change; records the change reference (e.g. ADR, commit, ticket) | No | Factor modification, optional. Defaults to the lowest risk level (`none`) |
+
+  A residual risk is a modification of the original rating (8.6), so it can
+  only be computed if there is one. That's why `Accept`, `Mitigate` and
+  `Transfer` need a rating, and why an `Eliminate` without a rating can't have
+  a residual. An elimination can be recorded without a rating, because the
+  threat may be gone before anyone rated it. All treatments take optional
+  `references` (ticket or requirement IDs as plain strings). `controls` are
+  `Control` objects attached to elements of the model, and the list may be
+  empty.
 - **Verification** confirms that a treatment has been implemented. It records
   evidence references (e.g. tests, reviews, audits), and optionally a date and
   who verified it. `Mitigate`, `Transfer` and `Eliminate` can be verified.
   `Accept` has nothing to implement and is final once recorded
   ([ADR-0022](../adr/0022-verification-of-treatments.md)).
-- **Derived status** per threat:
+- Rationales, justifications, change references and evidence entries must not
+  be empty. A factor value may come without a rationale (8.6).
+- A valid entry holds exactly one of these: a triage; a rating; a rating and a
+  treatment, optionally verified (except `Accept`); an `Eliminate`, with or
+  without a rating, optionally verified. An entry that records nothing is a
+  problem, because it's almost always an unfinished edit.
+- Each method can be called once per entry, and each threat has at most one
+  entry. Two entries for the same threat, e.g. one by objects and one by
+  string, are a problem.
 
-  | Status | Condition |
-  |--------|-----------|
-  | identified | No assessment entry |
-  | triaged | Marked not applicable or duplicate |
-  | rated | Rating present, no treatment |
-  | treated | Treatment present, not verified |
-  | verified | Treatment confirmed as implemented, with evidence |
-  | eliminated | `Eliminate` entry whose threat is no longer generated |
+### Derived status
 
-  Independent flags: *relies on invalid assumption*, *existing controls
-  present*, *orphaned* (entry without a threat and not an
-  elimination).
+The core derives the status of every threat from its entry. Users never set
+it.
+
+```text
+                    ┌─ no entry ─────────────────▶ identified
+                    ├─ triage ───────────────────▶ triaged
+threat generated ───┼─ rating, no treatment ─────▶ rated
+                    ├─ treatment, not verified ──▶ treated
+                    └─ treatment, verified ──────▶ verified
+
+threat not          ┌─ Eliminate ────────────────▶ eliminated
+generated ──────────┴─ any other entry ──────────▶ orphaned entry
+```
+
+| Status | Condition |
+|--------|-----------|
+| identified | The threat is generated and has no entry |
+| triaged | Marked not applicable or duplicate |
+| rated | Rating present, no treatment |
+| treated | Treatment present, not verified. An accepted threat stays treated, because `Accept` can't be verified |
+| verified | `Mitigate`, `Transfer` or `Eliminate` confirmed as implemented, with evidence |
+| eliminated | `Eliminate` entry whose threat is no longer generated, verified or not |
+
+- An `Eliminate` entry whose threat is still generated is *treated* or
+  *verified* like any other treatment. The lint
+  `eliminated-threat-still-present` reports it.
+- Status and the `undecided` marker (8.10) are independent. An undecided threat
+  is assessed like any other and keeps its marker. Once the missing value is
+  set, the threat either stays (and is no longer undecided) or disappears, and
+  then its entry is orphaned. Either way, the entry isn't lost silently.
+- Only threats have a status. An orphaned entry has no threat, so it's
+  reported separately.
+- Independent flags: *existing controls present* (the threat's element has
+  controls) and *relies on invalid assumption*.
+
+### Orphans and eliminations
+
+An entry whose threat ID names no generated threat is *orphaned*, unless its
+treatment is `Eliminate`. Then the threat is *eliminated*. Orphans don't stop
+the analysis: after a rename, the user needs the analysis to see the new threat
+IDs. The core returns orphans on the `Analysis` and in its text. The lint
+`orphaned-assessment` (default `warn`) will report them and can be raised to
+`deny`.
+
+Each orphan has one reason, checked in this order:
+
+| Reason | Condition | Message, e.g. |
+|--------|-----------|---------------|
+| `unknown_element` | No element has the element ID, typically after a rename or because of a typo | `there is no element 'orders/web'` |
+| `unknown_rule` | The profile has no rule with the rule ID | `there is no rule 'STRIDE.T.flow-tamper'` |
+| `no_match` | Rule and element exist, but the rule produces no threat on the element: the element doesn't have the target type, or the condition is false | `the condition of rule 'STRIDE.T.flow-tampering' is false for 'orders/f-store'`, `rule 'STRIDE.T.flow-tampering' targets Flow, but 'orders/db' is a DataStore` |
+
+If both IDs are unknown, the reason is `unknown_element` and the message names
+both. The message explains the reason. The text output puts the threat ID in
+front of it.
+
+To help with renames and typos, an orphan carries up to three suggestions:
+current threats of the same rule (for `unknown_element`) or on the same element
+(for `unknown_rule`), ranked by the edit distance (Levenshtein) between the old
+and the new element or rule ID, ties broken by the threat order (8.10).
+`no_match` has no suggestions. After renaming `orders/api` to `orders/web`, the
+entry `STRIDE.R.no-audit-logging@orders/api` is orphaned (`unknown_element`)
+with the suggestion `STRIDE.R.no-audit-logging@orders/web`. The user re-keys
+the entry. ThreatWeaver never re-keys entries itself.
+
+- A string that isn't a threat ID (`<rule-id>@<full-element-id>`, 8.3) can never
+  match anything and is a problem, not an orphan.
+- `Eliminate` entries are never orphaned, so a misspelled elimination can't be
+  told apart from one whose element was removed. Eliminated threats are listed
+  separately, and the report shows what their entries recorded (ID, rationale,
+  change reference).
+- The content of an orphaned entry is checked like any other, except the target
+  of `duplicate_of`.
+
+### Results
+
+The views on the `Analysis` handle are read-only Python objects. The class
+names below are not final.
+
+- `analysis.threats`: each `Threat` adds `status` (a `Status` enum), `controls`
+  (IDs of the controls on its element), `triage`, `rating`, `treatment`,
+  `residual` and `verification`. Each of the last five is `None` if not
+  recorded. A rating view lists its factors (name, value as a member of the
+  Python scale, rationale) and the risk level as a member of the level scale.
+  `residual` is computed by the core and marks which factors the treatment
+  changed. It's set for every treatment, including `Accept` (equal to the
+  rating) and an `Eliminate` without rating (the lowest level).
+- `analysis.eliminated`: the `Eliminate` entries whose threat isn't generated,
+  with the same assessment fields and the IDs taken apart into rule and element
+  ID.
+- `analysis.orphans`: each `Orphan` has the threat ID, its reason (an
+  `OrphanReason` enum), the message and the suggestions.
+- `analysis.text()`: one line per threat, then one per eliminated threat, then
+  one per orphan. The format is meant for reading. Tests compare it, but it
+  isn't a stable interface:
+
+  ```text
+  STRIDE.S.external-entity@customer: triaged, not applicable
+  STRIDE.I.unencrypted-confidential-flow@f-order: rated, risk HIGH
+  STRIDE.T.flow-tampering@f-order: verified, mitigate, risk HIGH -> LOW
+  STRIDE.R.no-audit-logging@orders/api: identified
+  eliminated STRIDE.I.unencrypted-flow@f-debug-port: ADR-12
+  orphaned STRIDE.T.flow-tampering@orders/f-store: the condition of rule 'STRIDE.T.flow-tampering' is false for 'orders/f-store'
+  ```
+
+  A treated or verified threat shows `risk <rating> -> <residual>` if the two
+  levels differ, and `risk <rating>` otherwise. An `Eliminate` without a rating
+  shows `residual risk NONE`. An orphan with suggestions ends with
+  `(did you mean '<id>', ...?)`. Undecided threats keep the suffix
+  `(undecided: a value is missing)`.
+
+### Problems
+
+Problems in the assessment are collected with all other problems and raised
+together as `ModelError` (8.10). Messages name the entry by its threat ID.
+
+Lowering reports the problems that need the Python objects:
+
+| Problem | Message |
+|---------|---------|
+| The assessment was created for another model | `the assessment was created for model 'other', not for 'shop'` |
+| A method called twice on one entry | `assessment entry 'X': rated twice` (likewise `treated`, `verified`, `triaged`) |
+| A rating class that doesn't belong to the model's scheme | `assessment entry 'X': MatrixRating is not a rating of the scheme 'threatweaver.rating.simple'` |
+| A factor value from another scale (pyright reports this too) | `assessment entry 'X', rating, factor 'level': expected RiskLevel, got <Level.HIGH: 3>` |
+| A control no element of the model has | `assessment entry 'X': control 'tls' is not attached to any element of the model` |
+| A string where a list of strings is expected (`Sequence[str]` accepts a `str`, so pyright doesn't catch it) | `assessment entry 'X', verification: evidence must be a list of strings, got 'TEST-42'` |
+| A scale whose member values aren't distinct integers | `scale 'module.Name': the member values must be distinct integers, they are the weights` |
+
+The core reports the rest. These come before rule evaluation:
+
+| Problem | Message |
+|---------|---------|
+| Not a threat ID | `assessment entry 'X': not a threat ID, expected '<rule-id>@<element-id>'` |
+| Two entries for one threat | `duplicate assessment entry 'X'` |
+| An entry that records nothing | `assessment entry 'X': records nothing` |
+| Triage combined with anything else | `assessment entry 'X': triaged, so it can't also have a rating, treatment or verification` |
+| `Accept`, `Mitigate` or `Transfer` without a rating | `assessment entry 'X': 'mitigate' needs a rating` |
+| A residual without a rating | `assessment entry 'X': a residual needs a rating` |
+| Verification without treatment | `assessment entry 'X': verified, but not treated` |
+| Verification of `Accept` | `assessment entry 'X': 'accept' can't be verified, there is nothing to implement` |
+| Verification without evidence | `assessment entry 'X': the verification has no evidence` |
+| An invalid date | `assessment entry 'X': '2027-13-01' is not a date (YYYY-MM-DD)` |
+| Empty text | `assessment entry 'X': the rationale is empty` (likewise the justification, change reference, an evidence entry and `the rationale of factor 'level'`) |
+| A rating without a scheme | `assessment entry 'X': has a rating, but the model has no rating scheme` |
+| Factors that don't fit the scheme | `assessment entry 'X', rating: unknown factor 'impact' of scheme 'threatweaver.rating.simple'`, `... factor 'level' is missing` |
+| A factor value of the wrong scale or variant | `assessment entry 'X', rating, factor 'level': expected enum 'threatweaver.rating.RiskLevel', got 'threatweaver.props.Level'`, `... unknown variant 'HUGE'` |
+| An unknown control | `assessment entry 'X': unknown control 'tls'` |
+| A duplicate of itself | `assessment entry 'X': is a duplicate of itself` |
+
+These need the generated threats and are only checked for entries whose threat
+is generated:
+
+| Problem | Message |
+|---------|---------|
+| A duplicate of something that isn't a threat | `assessment entry 'X': duplicate of 'Y', which is not a threat of the model` |
+| A duplicate of a duplicate | `assessment entry 'X': duplicate of 'Y', which is itself a duplicate of 'Z'` |
+
+As with the model, problems found before evaluation stop the analysis there.
+The checks after evaluation only run if nothing was found before.
 
 - Bulk assessment via selectors and rule versioning with a "needs re-review"
   flag are postponed (see the [roadmap](../roadmap.md)).

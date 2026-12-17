@@ -5,7 +5,7 @@
 ## 6.1 Analyze a model and generate the report
 
 The main scenario: the user runs `python model.py`, and the script ends with
-`model.analyze(assessment).report("report.pdf")`.
+`analyze(model, assessment).report("report.pdf")`.
 
 ```text
 User script        Python front end             Native core
@@ -13,7 +13,7 @@ User script        Python front end             Native core
 build elements,
 model, assessment
       │
-      ├─ model.analyze(assessment) ─▶ collect reachable elements,
+      ├─ analyze(model, assessment)─▶ collect reachable elements,
       │                               resolve component namespaces,
       │                               lower model, profile, rules,
       │                               rating scheme, assessment to IR
@@ -53,7 +53,7 @@ Notes:
 
 1. The modeler decides to eliminate `STRIDE.I.unencrypted-flow@f-debug-port` by
    removing the debug interface, and records
-   `Eliminate(rationale=..., change_ref="ADR-12")`.
+   `Eliminate(rationale, change_reference="ADR-12")`.
 2. As long as the flow still exists, the threat is generated, and the lint
    `eliminated-threat-still-present` reports it.
 3. Once `f-debug-port` is removed from the model, the threat is no longer
