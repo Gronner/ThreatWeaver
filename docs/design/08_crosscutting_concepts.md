@@ -46,7 +46,10 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
   threats ([ADR-0010](../adr/0010-controls-do-not-suppress-threats.md)). A
   control has an ID, a name and a description, and is attached with
   `controls=[...]` on the element (`Control("order-signing", "Signed
-  orders")`). Treatments reference controls (8.5).
+  orders")`). Treatments reference controls (8.5). Control IDs aren't
+  namespaced by component yet, so a component function that creates its own
+  control can only be instantiated once per model. Create the control outside
+  and pass it in instead.
 - **Assumptions** are premises the model relies on. They have a status
   (*unvalidated*, *validated*, *invalid*), related elements and optional
   evidence references.
@@ -178,7 +181,7 @@ class KeyStore(DataStore[KeyStoreProps]):
 |------|--------|--------|
 | Element ID (local) | `[a-z0-9][a-z0-9-]*` | User-provided |
 | Element ID (full) | Local IDs of the enclosing component instances and the element, joined by `/`, e.g. `ota-eu/api` | Derived |
-| Control ID | Like a local element ID. Not namespaced by component yet | User-provided |
+| Control ID | Like a local element ID. Not namespaced by component yet, so it must be unique in the whole model | User-provided |
 | Rule ID | `[A-Za-z0-9][A-Za-z0-9._-]*`, e.g. `STRIDE.T.flow-tampering` | Rule author |
 | Manual threat ID | Same character set as rule IDs | User-provided |
 | Threat ID | `<rule-or-threat-id>@<full-element-id>`, e.g. `STRIDE.T.flow-tampering@ota-eu/f-sign` | Derived |
@@ -292,17 +295,14 @@ it with the threats in the same call (see 8.10).
 a = Assessment(model)
 
 a.threat(generic.flow_tampering, f_store_order).rate(
-    MatrixRating(
-        likelihood=Likelihood.POSSIBLE.because("Requires access to the service VLAN."),
-        impact=Impact.MAJOR.because("Affects the order data of all customers."),
-    )
+    SimpleRating(level=RiskLevel.HIGH.because("Anyone on the service VLAN can alter orders."))
 ).treat(
     Mitigate(
         "Service-to-service traffic uses mutual TLS.",
         controls=[mtls],
-        assumptions=[asm_pki_managed],
-        residual=MatrixRating.residual(
-            likelihood=Likelihood.RARE.because("Requires a valid client certificate."),
+        assumptions=[asm_pki_managed],  # after M0, see below
+        residual=SimpleRating.residual(
+            level=RiskLevel.LOW.because("Requires a valid client certificate."),
         ),
         references=["SEC-123"],
     )
@@ -370,6 +370,21 @@ and return the entry, so calls can be chained:
   empty. A control referenced by `Mitigate` entries counts as *planned* until
   one of them is verified, and as *implemented* from then on. A control no
   treatment references is *implemented*: it describes what already exists.
+  - Only entries that survive the merge count. An orphaned `Mitigate` entry
+    doesn't make a control planned.
+  - Without an assessment, every control is implemented. Which controls are
+    planned is recorded only in the assessment. The state is derived during
+    the analysis and never stored in the model, so the model stays free of
+    assessment data
+    ([ADR-0009](../adr/0009-separate-model-and-assessment-layers.md)).
+  - A `Mitigate` may reference a control attached to any element of the model,
+    since one control can address several threats (SR-ASM-07), e.g. input
+    validation in a process that mitigates a threat on a flow. The threat view
+    lists the controls of its own element (`Threat.controls`), and the
+    treatment view the controls it references, wherever they are attached.
+- Treatments will also reference the assumptions they rely on
+  (`assumptions=[...]`, SR-ASM-08). That comes after M0, together with
+  assumptions in the model. The M0 IR has no field for it.
 - **Verification** confirms that a treatment has been implemented. It records
   evidence references (e.g. tests, reviews, audits), and optionally a date and
   who verified it. `Mitigate`, `Transfer` and `Eliminate` can be verified.
@@ -406,7 +421,7 @@ generated ──────────┴─ any other entry ─────�
 | identified | The threat is generated and has no entry |
 | triaged | Marked not applicable or duplicate |
 | rated | Rating present, no treatment |
-| treated | Treatment present, not verified. An accepted threat stays treated, because `Accept` can't be verified |
+| treated | Treatment present, not verified. An accepted threat stays treated, because `Accept` can't be verified. For `Accept`, *treated* is final, and lints and reports count it as complete |
 | verified | `Mitigate`, `Transfer` or `Eliminate` confirmed as implemented, with evidence |
 | eliminated | `Eliminate` entry whose threat is no longer generated, verified or not |
 
@@ -514,17 +529,22 @@ names below are not final.
 Problems in the assessment are collected with all other problems and raised
 together as `ModelError` (8.10). Messages name the entry by its threat ID.
 
-Lowering reports the problems that need the Python objects:
+Lowering reports the problems that need the Python objects. A threat referenced
+by rule and element can't go stale through a rename, because the objects carry
+their current IDs. A rule or element object that doesn't resolve is therefore
+always a mistake, while the same threat written as a string is an orphan:
 
 | Problem | Message |
 |---------|---------|
 | The assessment was created for another model | `the assessment was created for model 'other', not for 'shop'` |
+| An element object that isn't part of the model | `assessment entry 'STRIDE.T.flow-tampering@f-old': element 'f-old' is not part of the model` |
+| A rule object that isn't in the model's profile | `assessment entry 'STRIDE.T.old-rule@f-order': rule 'STRIDE.T.old-rule' is not in the profile 'generic'` |
 | A method called twice on one entry | `assessment entry 'X': rated twice` (likewise `treated`, `verified`, `triaged`) |
 | A rating class that doesn't belong to the model's scheme | `assessment entry 'X': MatrixRating is not a rating of the scheme 'threatweaver.rating.simple'` |
 | A factor value from another scale (pyright reports this too) | `assessment entry 'X', rating, factor 'level': expected RiskLevel, got <Level.HIGH: 3>` |
 | A control no element of the model has | `assessment entry 'X': control 'tls' is not attached to any element of the model` |
 | A string where a list of strings is expected (`Sequence[str]` accepts a `str`, so pyright doesn't catch it) | `assessment entry 'X', verification: evidence must be a list of strings, got 'TEST-42'` |
-| A scale whose member values aren't distinct integers | `scale 'module.Name': the member values must be distinct integers, they are the weights` |
+| A scale whose member values aren't integers | `scale 'module.Name': the member values must be integers, they are the weights` |
 
 The core reports the rest. These come before rule evaluation:
 
@@ -690,6 +710,11 @@ a.threat(generic.flow_tampering, f_order).rate(
   gives: `SimpleRating.residual()` keeps the level, `residual(level=...)`
   replaces it. Levels are ordered by their weights (the member values), like
   enum values in rule conditions (8.10).
+- Weights are integers, because scales reuse the IR's enum format, whose
+  variant numbers are integers. ADR-0012 speaks of numeric weights. Fractional
+  weights would need the enum format extended, if a data-based scheme ever
+  needs them. Equal values need no check: Python makes the second member an
+  alias of the first.
 - The residual of `Accept`, and of a `Transfer` without a residual, is the
   original rating. The residual of an `Eliminate` without a residual is the
   lowest level. The core doesn't check that a residual is lower than the
@@ -724,14 +749,14 @@ a level: `allow`, `warn` or `deny`
 |-----------------------|---------|-------|
 | `missing-required-property` | deny | Required properties without a value |
 | `unassessed-threat` | warn | Threats in status *identified* |
-| `orphaned-assessment` | warn | Assessment entries without a threat (except eliminations) |
+| `orphaned-assessment` | warn | Assessment entries without a threat (except eliminations), and duplicates whose original isn't a threat |
 | `eliminated-threat-still-present` | warn | `Eliminate` entries whose threat is still generated |
 | `unvalidated-assumption` | warn | Assumptions with status *unvalidated* |
 | `treatment-relies-on-invalid-assumption` | deny | Treatments that reference an *invalid* assumption |
 | `disconnected-element` | warn | Elements without any flow |
 | `flow-without-data` | warn | Flows that carry no data asset |
 | `factor-without-rationale` | warn | Rated factor values (original or residual) without a rationale |
-| `unverified-treatment` | allow | Treatments in status *treated* that are not yet verified |
+| `unverified-treatment` | allow | `Mitigate`, `Transfer` and `Eliminate` treatments in status *treated*, i.e. not yet verified. `Accept` can't be verified and is never reported |
 | `untreated-risk-above` | allow | Untreated threats at or above a configured risk level |
 | `residual-above-rating` | warn | Residual risk above the original rating. It can be intended, e.g. when a treatment increases the attack surface, and is then explained in the rationale |
 | `mitigation-without-control` | warn | `Mitigate` treatments that reference no control |
@@ -762,7 +787,8 @@ Reports are PDFs compiled by an embedded Typst compiler
   scope and assumptions, system overview diagram, elements and assets, threats
   per element, threat details (rating, treatment, controls, residual risk),
   controls, mitigation status overview (counts by status including treated vs.
-  verified, initial vs. residual risk), eliminated threats, lint summary, rules used.
+  verified, with accepted threats counted as complete, initial vs. residual
+  risk), eliminated threats, lint summary, rules used.
 - Users select a custom template directory and optionally additional fonts.
 
 ## 8.10 Python/Rust Boundary
@@ -818,10 +844,11 @@ component instances, and reports as `ModelError` (all problems at once):
   which accepts a `str`, because a string is a sequence of one-character
   strings. pyright can't catch it, so lowering does;
 - the assessment problems that need the Python objects (8.5): an assessment of
-  another model, a method called twice on an entry, a rating class of another
+  another model, rule and element objects that aren't part of it, a method
+  called twice on an entry, a rating class of another
   scheme, a factor value from another scale, a control that isn't attached to
   any element, a string instead of a list of strings, and a scale whose member
-  values aren't distinct integers.
+  values aren't integers.
 
 Everything else is up to the core. It collects all problems and reports them
 together:
@@ -873,6 +900,10 @@ Required properties are not checked here. That is the lint
 | `rating_scheme` | `null`, or `id`, `kind` (`simple`) and `levels` (the enum ID of the level scale). The single factor of the simple scheme is `level`, on the level scale. |
 | `assessment` | Assessment entries: `threat` (the threat ID), `triage`, `rating`, `treatment`, `verification` |
 
+- `rating_scheme` names a built-in kind (`simple`) instead of describing the
+  scheme in the data vocabulary of 8.6 (factors, combination steps,
+  thresholds). That's enough for M0. The matrix scheme and custom schemes
+  bring that vocabulary into the IR, with the next version bump.
 - Version 2 added `controls`, `rating_scheme` and `assessment`. Like the other
   keys, they are always present (`[]` or `null`), so a model analyzed without
   an assessment has `"assessment": []`. Front end and core ship in one wheel,
