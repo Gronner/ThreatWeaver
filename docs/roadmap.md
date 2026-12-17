@@ -65,8 +65,11 @@ In scope:
 - lowering to a versioned IR and validation of IDs and references;
 - rules engine with the expression vocabulary needed for the four rules, the
   canonical threat IDs and parallel evaluation with the GIL released;
+- a minimal `Control` (ID, name, description, attached to elements), so that a
+  treatment can reference a control;
 - assessment merge with one simple rating scheme (`enum.Enum` scale with
-  rationale), treatments, derived status and orphan detection;
+  rationale), treatments, derived status and orphan detection, with threats
+  referenced by ID string or by rule and element objects;
 - results readable from the opaque `Analysis` handle as Python objects or plain
   text.
 
@@ -80,7 +83,13 @@ Parts of v1 that M0 leaves out and that still need to be done:
   navigation to the counterpart of a flow
   ([ADR-0019](adr/0019-one-way-flows-with-request-response-pairing.md));
 - a lint for pairs whose flows don't run in opposite directions;
-- controls, assumptions and manual threats in the model;
+- assumptions and manual threats in the model, and controls beyond the minimal
+  `Control` (e.g. control kinds for `addressed_by`, component namespaces for
+  control IDs);
+- `Profile`, `Model` and `Assessment` generic over the rating class, so that
+  pyright rejects a rating class of another scheme
+  ([ADR-0024](adr/0024-rating-scales-as-python-enums-with-rationale.md)). M0
+  checks this during lowering;
 - `addressed_by` and references on rules, and rule titles rendered from
   templates.
 
