@@ -40,6 +40,50 @@ A proposed order of implementation (to be refined):
 6. Report data model, DOT generation, default Typst template.
 7. CI wheel builds and release process.
 
+### M0: vertical slice
+
+The first implementation milestone is a thin slice through the whole pipeline
+that tests the riskiest design assumptions on a small model. It's not a subset
+of v1 to ship. The design may change based on what it shows, and chapter 8 and
+the affected ADRs get amended accordingly (accepted ADRs may be amended in
+place before 1.0).
+
+The reference model (a web shop with a component, two boundaries and four
+STRIDE rules), its expected threats and the assessment scenario are in
+[M0 example model](milestones/m0/example-model.md).
+
+In scope:
+
+- maturin/PyO3 abi3 build (`cp312-abi3`) with a `_core` module that exposes one
+  `analyze` call;
+- Python front end: elements, flows, one component, boundaries, data assets,
+  typed property descriptors including one extended schema, checked with
+  pyright and mypy;
+- lowering to a versioned IR and validation of IDs and references;
+- rules engine with the expression vocabulary needed for the four rules, the
+  canonical threat IDs and parallel evaluation with the GIL released;
+- assessment merge with one simple rating scheme (`enum.Enum` scale with
+  rationale), treatments, derived status and orphan detection;
+- results readable from the opaque `Analysis` handle as Python objects or plain
+  text.
+
+Out of scope: PDF report and Typst, CVSS and matrix rating schemes, lints,
+profiles beyond a minimal `generic` stub, controls beyond what the example
+needs, CI wheel builds.
+
+The Typst and diagraph spike runs separately in parallel. It can fail
+independently and doesn't block M0.
+
+M0 is done when:
+
+- the example model yields exactly the four expected threats, in a
+  deterministic order and with the expected non-matches;
+- the example assessment yields the expected statuses;
+- the property API type-checks cleanly under pyright and mypy;
+- a Python wheel builds locally and the example runs from it;
+- the open questions in the example document are answered, and the findings
+  are written back into the design documents.
+
 ## Planned after v1
 
 | Item | Description | Notes |
