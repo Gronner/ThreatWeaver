@@ -3,17 +3,17 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::ids::index_by;
-use crate::ir::{FieldDef, FieldType, Ir, RefKind, SchemaDef, Value};
+use crate::ir::{FieldDefinition, FieldType, Ir, RefKind, SchemaDefinition, Value};
 
 /// A schema with everything it inherits, resolved once.
 #[derive(Debug)]
 struct Resolved {
-    def: SchemaDef,
+    definition: SchemaDefinition,
     /// The schema and all its bases.
     ancestors: HashSet<String>,
     /// Own and inherited fields. The nearest declaration in the method
     /// resolution order wins.
-    fields: HashMap<String, FieldDef>,
+    fields: HashMap<String, FieldDefinition>,
 }
 
 /// All schemas and enums of a model.
@@ -28,15 +28,15 @@ impl Schemas {
     /// definition wins. Unknown entries of the MRO are skipped here and
     /// reported by validation.
     pub fn build(ir: &Ir, problems: &mut Vec<String>) -> Self {
-        let by_id = index_by("schema", &ir.schemas, |s| &s.id, problems);
-        index_by("enum", &ir.enums, |e| &e.id, problems);
+        let by_id = index_by("schema", &ir.schemas, |schema| &schema.id, problems);
+        index_by("enum", &ir.enums, |enumeration| &enumeration.id, problems);
 
         let mut schemas = HashMap::new();
         for (id, &index) in &by_id {
-            let chain: Vec<&SchemaDef> = ir.schemas[index]
+            let chain: Vec<&SchemaDefinition> = ir.schemas[index]
                 .mro
                 .iter()
-                .filter_map(|m| by_id.get(m).map(|&i| &ir.schemas[i]))
+                .filter_map(|member| by_id.get(member).map(|&index| &ir.schemas[index]))
                 .collect();
             let mut fields = HashMap::new();
             for schema in &chain {
@@ -49,38 +49,39 @@ impl Schemas {
             schemas.insert(
                 id.clone(),
                 Resolved {
-                    def: ir.schemas[index].clone(),
-                    ancestors: chain.iter().map(|s| s.id.clone()).collect(),
+                    definition: ir.schemas[index].clone(),
+                    ancestors: chain.iter().map(|schema| schema.id.clone()).collect(),
                     fields,
                 },
             );
         }
 
         let mut enums: HashMap<String, BTreeMap<String, i64>> = HashMap::new();
-        for def in &ir.enums {
-            enums.entry(def.id.clone()).or_insert_with(|| {
-                def.variants
+        for enumeration in &ir.enums {
+            enums.entry(enumeration.id.clone()).or_insert_with(|| {
+                enumeration
+                    .variants
                     .iter()
-                    .map(|v| (v.name.clone(), v.value))
+                    .map(|variant| (variant.name.clone(), variant.value))
                     .collect()
             });
         }
         Self { schemas, enums }
     }
 
-    pub fn get(&self, id: &str) -> Option<&SchemaDef> {
-        self.schemas.get(id).map(|r| &r.def)
+    pub fn get(&self, id: &str) -> Option<&SchemaDefinition> {
+        self.schemas.get(id).map(|resolved| &resolved.definition)
     }
 
     /// Whether `schema` is `of` or derives from it.
-    pub fn is_schema(&self, schema: &str, of: &str) -> bool {
+    pub fn is_schema(&self, schema: &str, ancestor: &str) -> bool {
         self.schemas
             .get(schema)
-            .is_some_and(|r| r.ancestors.contains(of))
+            .is_some_and(|resolved| resolved.ancestors.contains(ancestor))
     }
 
     /// The declaration of a property, looked up on a schema and its bases.
-    pub fn field(&self, schema: &str, name: &str) -> Option<&FieldDef> {
+    pub fn field(&self, schema: &str, name: &str) -> Option<&FieldDefinition> {
         self.schemas.get(schema)?.fields.get(name)
     }
 
@@ -112,10 +113,10 @@ impl Schemas {
     pub fn check_value<'a>(
         &self,
         value: &Value,
-        ty: &FieldType,
+        declared: &FieldType,
         ref_types: &dyn Fn(RefKind, &str) -> Option<&'a [String]>,
     ) -> Result<(), String> {
-        match (ty, value) {
+        match (declared, value) {
             (FieldType::Bool, Value::Bool { .. })
             | (FieldType::Int, Value::Int { .. })
             | (FieldType::Float, Value::Int { .. } | Value::Float { .. })
@@ -133,7 +134,7 @@ impl Schemas {
             }
             (FieldType::List { item }, Value::List { items }) => items
                 .iter()
-                .try_for_each(|v| self.check_value(v, item, ref_types)),
+                .try_for_each(|element| self.check_value(element, item, ref_types)),
             (FieldType::Ref { target }, Value::Ref { kind, value: id }) => {
                 match ref_types(*kind, id) {
                     None => Err(format!("refers to {kind} '{id}', which doesn't exist")),
@@ -141,7 +142,11 @@ impl Schemas {
                     Some(_) => Err(format!("'{id}' is not a {target}")),
                 }
             }
-            _ => Err(format!("expected {}, got {}", describe(ty), kind(value))),
+            _ => Err(format!(
+                "expected {}, got {}",
+                describe(declared),
+                kind(value)
+            )),
         }
     }
 }
@@ -160,8 +165,8 @@ pub fn kind(value: &Value) -> &'static str {
     }
 }
 
-fn describe(ty: &FieldType) -> String {
-    match ty {
+fn describe(declared: &FieldType) -> String {
+    match declared {
         FieldType::Bool => "bool".into(),
         FieldType::Int => "int".into(),
         FieldType::Float => "float".into(),
@@ -178,7 +183,7 @@ mod tests {
     use super::*;
     use crate::ir::parse;
 
-    fn schemas(ir: &str) -> Schemas {
+    fn parse_schemas(ir: &str) -> Schemas {
         let ir = parse(ir).unwrap();
         Schemas::build(&ir, &mut Vec::new())
     }
@@ -203,44 +208,53 @@ mod tests {
 
     #[test]
     fn inherited_fields_and_the_nearest_declaration() {
-        let s = schemas(IR);
-        assert!(s.is_schema("a.Leaf", "a.Base"));
-        assert!(s.is_schema("a.Leaf", "a.Leaf"));
-        assert!(!s.is_schema("a.Base", "a.Leaf"));
-        assert!(!s.is_schema("a.Nothing", "a.Base"));
-        assert_eq!(s.field("a.Mid", "x").unwrap().ty, FieldType::Bool);
-        assert_eq!(s.field("a.Leaf", "x").unwrap().ty, FieldType::Str);
-        assert_eq!(s.field("a.Leaf", "y").unwrap().ty, FieldType::Int);
-        assert!(s.field("a.Base", "y").is_none());
+        let schemas = parse_schemas(IR);
+        assert!(schemas.is_schema("a.Leaf", "a.Base"));
+        assert!(schemas.is_schema("a.Leaf", "a.Leaf"));
+        assert!(!schemas.is_schema("a.Base", "a.Leaf"));
+        assert!(!schemas.is_schema("a.Nothing", "a.Base"));
+        assert_eq!(
+            schemas.field("a.Mid", "x").unwrap().field_type,
+            FieldType::Bool
+        );
+        assert_eq!(
+            schemas.field("a.Leaf", "x").unwrap().field_type,
+            FieldType::Str
+        );
+        assert_eq!(
+            schemas.field("a.Leaf", "y").unwrap().field_type,
+            FieldType::Int
+        );
+        assert!(schemas.field("a.Base", "y").is_none());
     }
 
     #[test]
     fn defaults_are_found_through_bases() {
-        let s = schemas(IR);
+        let schemas = parse_schemas(IR);
         let none = BTreeMap::new();
         assert_eq!(
-            s.prop_value("a.Mid", &none, "x"),
+            schemas.prop_value("a.Mid", &none, "x"),
             Some(&Value::Bool { value: true })
         );
         let set = BTreeMap::from([("x".to_owned(), Value::Bool { value: false })]);
         assert_eq!(
-            s.prop_value("a.Mid", &set, "x"),
+            schemas.prop_value("a.Mid", &set, "x"),
             Some(&Value::Bool { value: false })
         );
-        assert_eq!(s.prop_value("a.Mid", &none, "y"), None);
+        assert_eq!(schemas.prop_value("a.Mid", &none, "y"), None);
     }
 
     #[test]
     fn enum_numbers() {
-        let s = schemas(IR);
-        assert_eq!(s.enum_number("e.Level", "HIGH"), Some(3));
-        assert_eq!(s.enum_number("e.Level", "EXTREME"), None);
-        assert_eq!(s.enum_number("e.Other", "HIGH"), None);
+        let schemas = parse_schemas(IR);
+        assert_eq!(schemas.enum_number("e.Level", "HIGH"), Some(3));
+        assert_eq!(schemas.enum_number("e.Level", "EXTREME"), None);
+        assert_eq!(schemas.enum_number("e.Other", "HIGH"), None);
     }
 
     #[test]
     fn values_are_checked_against_types() {
-        let s = schemas(IR);
+        let schemas = parse_schemas(IR);
         let no_refs = |_: RefKind, _: &str| None;
         let level = FieldType::Enum {
             id: "e.Level".into(),
@@ -249,7 +263,7 @@ mod tests {
             id: "e.Level".into(),
             variant: "HIGH".into(),
         };
-        assert!(s.check_value(&high, &level, &no_refs).is_ok());
+        assert!(schemas.check_value(&high, &level, &no_refs).is_ok());
         let list = FieldType::List {
             item: Box::new(level.clone()),
         };
@@ -263,15 +277,19 @@ mod tests {
             ],
         };
         assert_eq!(
-            s.check_value(&bad, &list, &no_refs),
+            schemas.check_value(&bad, &list, &no_refs),
             Err("enum e.Level has no variant 'NO'".into())
         );
         let optional = FieldType::Optional {
             item: Box::new(FieldType::Int),
         };
-        assert!(s.check_value(&Value::None, &optional, &no_refs).is_ok());
+        assert!(
+            schemas
+                .check_value(&Value::None, &optional, &no_refs)
+                .is_ok()
+        );
         assert_eq!(
-            s.check_value(&Value::Bool { value: true }, &optional, &no_refs),
+            schemas.check_value(&Value::Bool { value: true }, &optional, &no_refs),
             Err("expected int, got bool".into())
         );
         let types = ["t.A".to_owned()];
@@ -282,15 +300,16 @@ mod tests {
             target: "t.A".into(),
         };
         assert!(
-            s.check_value(
-                &Value::Ref {
-                    kind: RefKind::Element,
-                    value: "x".into()
-                },
-                &target,
-                &refs
-            )
-            .is_ok()
+            schemas
+                .check_value(
+                    &Value::Ref {
+                        kind: RefKind::Element,
+                        value: "x".into()
+                    },
+                    &target,
+                    &refs
+                )
+                .is_ok()
         );
         let missing = |kind, value: &str| Value::Ref {
             kind,
@@ -298,11 +317,11 @@ mod tests {
         };
         // An asset with the same ID is not the element.
         assert_eq!(
-            s.check_value(&missing(RefKind::Asset, "x"), &target, &refs),
+            schemas.check_value(&missing(RefKind::Asset, "x"), &target, &refs),
             Err("refers to asset 'x', which doesn't exist".into())
         );
         assert_eq!(
-            s.check_value(&missing(RefKind::Element, "y"), &target, &refs),
+            schemas.check_value(&missing(RefKind::Element, "y"), &target, &refs),
             Err("refers to element 'y', which doesn't exist".into())
         );
     }
@@ -325,8 +344,14 @@ mod tests {
             ],
             "components": [], "boundaries": [], "assets": [], "elements": [], "rules": []
         }"#;
-        let s = schemas(ir);
-        assert_eq!(s.field("Diamond", "tag").unwrap().ty, FieldType::Str);
-        assert_eq!(s.field("Left", "tag").unwrap().ty, FieldType::Bool);
+        let schemas = parse_schemas(ir);
+        assert_eq!(
+            schemas.field("Diamond", "tag").unwrap().field_type,
+            FieldType::Str
+        );
+        assert_eq!(
+            schemas.field("Left", "tag").unwrap().field_type,
+            FieldType::Bool
+        );
     }
 }

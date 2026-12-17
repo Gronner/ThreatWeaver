@@ -11,19 +11,19 @@ use std::collections::BTreeMap;
 use rayon::prelude::*;
 
 use crate::ids::threat_id;
-use crate::ir::{ElementDef, Expr, RefKind, RuleDef, Value};
+use crate::ir::{ElementDefinition, Expr, RefKind, RuleDefinition, Value};
 use crate::model::{Derived, Model, Relation};
 use crate::threat::{Category, Threat};
 
 /// A truth value that may be unknown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tri {
+pub enum Truth {
     True,
     False,
     Unknown,
 }
 
-impl std::ops::Not for Tri {
+impl std::ops::Not for Truth {
     type Output = Self;
 
     fn not(self) -> Self {
@@ -35,7 +35,7 @@ impl std::ops::Not for Tri {
     }
 }
 
-impl Tri {
+impl Truth {
     pub fn and(self, other: Self) -> Self {
         match (self, other) {
             (Self::False, _) | (_, Self::False) => Self::False,
@@ -49,7 +49,7 @@ impl Tri {
     }
 }
 
-impl From<bool> for Tri {
+impl From<bool> for Truth {
     fn from(value: bool) -> Self {
         if value { Self::True } else { Self::False }
     }
@@ -57,7 +57,7 @@ impl From<bool> for Tri {
 
 /// The result of evaluating a node.
 #[derive(Debug, Clone, PartialEq)]
-enum V {
+enum RuntimeValue {
     /// Depends on an unset property.
     Unknown,
     Bool(bool),
@@ -68,10 +68,10 @@ enum V {
     Ref(RefKind, String),
     /// The enum and the number of the variant.
     Enum(String, i64),
-    List(Vec<V>),
+    List(Vec<RuntimeValue>),
 }
 
-impl V {
+impl RuntimeValue {
     fn kind(&self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -94,18 +94,18 @@ struct Object<'a> {
     props: &'a BTreeMap<String, Value>,
 }
 
-struct Eval<'a> {
+struct Evaluator<'a> {
     model: &'a Model,
-    element: &'a ElementDef,
+    element: &'a ElementDefinition,
 }
 
-type Result<T> = std::result::Result<T, String>;
+type EvalResult<T> = Result<T, String>;
 
 /// Evaluate all rules on all elements. Threats come out sorted by element ID
 /// and rule ID, so the order doesn't depend on the order of the input or on
 /// the number of threads.
-pub fn run(model: &Model) -> std::result::Result<Vec<Threat>, Vec<String>> {
-    let pairs: Vec<(&RuleDef, &ElementDef)> = model
+pub fn run(model: &Model) -> Result<Vec<Threat>, Vec<String>> {
+    let pairs: Vec<(&RuleDefinition, &ElementDefinition)> = model
         .ir
         .rules
         .iter()
@@ -114,12 +114,12 @@ pub fn run(model: &Model) -> std::result::Result<Vec<Threat>, Vec<String>> {
                 .ir
                 .elements
                 .iter()
-                .filter(|e| e.types.contains(&rule.target))
-                .map(move |e| (rule, e))
+                .filter(|element| element.types.contains(&rule.target))
+                .map(move |element| (rule, element))
         })
         .collect();
 
-    let results: Vec<Result<Option<Threat>>> = pairs
+    let results: Vec<EvalResult<Option<Threat>>> = pairs
         .par_iter()
         .map(|(rule, element)| evaluate(model, rule, element))
         .collect();
@@ -136,11 +136,17 @@ pub fn run(model: &Model) -> std::result::Result<Vec<Threat>, Vec<String>> {
     if !problems.is_empty() {
         return Err(problems);
     }
-    threats.sort_by(|a, b| (&a.element_id, &a.rule_id).cmp(&(&b.element_id, &b.rule_id)));
+    threats.sort_by(|left, right| {
+        (&left.element_id, &left.rule_id).cmp(&(&right.element_id, &right.rule_id))
+    });
     Ok(threats)
 }
 
-fn evaluate(model: &Model, rule: &RuleDef, element: &ElementDef) -> Result<Option<Threat>> {
+fn evaluate(
+    model: &Model,
+    rule: &RuleDefinition,
+    element: &ElementDefinition,
+) -> EvalResult<Option<Threat>> {
     let context = |why: String| format!("rule '{}' on '{}': {why}", rule.id, element.id);
     if !model.schemas.is_schema(&element.schema, &rule.schema) {
         return Err(context(format!(
@@ -149,17 +155,17 @@ fn evaluate(model: &Model, rule: &RuleDef, element: &ElementDef) -> Result<Optio
         )));
     }
     let matches = match &rule.when {
-        None => Tri::True,
+        None => Truth::True,
         Some(when) => {
-            let eval = Eval { model, element };
+            let evaluator = Evaluator { model, element };
             let object = Object {
                 schema: &element.schema,
                 props: &element.props,
             };
-            eval.tri(when, object).map_err(context)?
+            evaluator.truth(when, object).map_err(context)?
         }
     };
-    if matches == Tri::False {
+    if matches == Truth::False {
         return Ok(None);
     }
     Ok(Some(Threat {
@@ -178,12 +184,12 @@ fn evaluate(model: &Model, rule: &RuleDef, element: &ElementDef) -> Result<Optio
         affected_assets: related_assets(element),
         references: rule.references.clone(),
         // Unknown means the data to decide is missing.
-        undecided: matches == Tri::Unknown,
+        undecided: matches == Truth::Unknown,
     }))
 }
 
 /// The assets a flow carries or a data store holds, sorted.
-fn related_assets(element: &ElementDef) -> Vec<String> {
+fn related_assets(element: &ElementDefinition) -> Vec<String> {
     let mut assets: Vec<String> = match (&element.flow, &element.store) {
         (Some(flow), _) => flow.data.clone(),
         (None, Some(store)) => store.data.clone(),
@@ -194,18 +200,18 @@ fn related_assets(element: &ElementDef) -> Vec<String> {
     assets
 }
 
-impl Eval<'_> {
-    fn tri(&self, expr: &Expr, object: Object<'_>) -> Result<Tri> {
+impl Evaluator<'_> {
+    fn truth(&self, expr: &Expr, object: Object<'_>) -> EvalResult<Truth> {
         match self.value(expr, object)? {
-            V::Unknown => Ok(Tri::Unknown),
-            V::Bool(b) => Ok(b.into()),
+            RuntimeValue::Unknown => Ok(Truth::Unknown),
+            RuntimeValue::Bool(b) => Ok(b.into()),
             other => Err(format!("expected a bool, got {}", other.kind())),
         }
     }
 
-    fn value(&self, expr: &Expr, object: Object<'_>) -> Result<V> {
+    fn value(&self, expr: &Expr, object: Object<'_>) -> EvalResult<RuntimeValue> {
         match expr {
-            Expr::Lit { value } => self.to_v(value),
+            Expr::Lit { value } => self.to_runtime_value(value),
             Expr::Prop { schema, name } => {
                 if !self.model.schemas.is_schema(object.schema, schema) {
                     return Err(format!(
@@ -218,8 +224,8 @@ impl Eval<'_> {
                     .schemas
                     .prop_value(object.schema, object.props, name)
                 {
-                    Some(value) => self.to_v(value),
-                    None => Ok(V::Unknown),
+                    Some(value) => self.to_runtime_value(value),
+                    None => Ok(RuntimeValue::Unknown),
                 }
             }
             Expr::Derived { owner, name } => self.derived(owner, name),
@@ -233,40 +239,40 @@ impl Eval<'_> {
                 predicate,
             } => self.quantify(relation, predicate, false),
             Expr::Eq { args } => {
-                let (a, b) = self.pair(args, object)?;
-                Ok(tri_value(equals(&a, &b)?))
+                let (left, right) = self.value_pair(args, object)?;
+                Ok(truth_value(equals(&left, &right)?))
             }
             Expr::Ne { args } => {
-                let (a, b) = self.pair(args, object)?;
-                Ok(tri_value(!equals(&a, &b)?))
+                let (left, right) = self.value_pair(args, object)?;
+                Ok(truth_value(!equals(&left, &right)?))
             }
-            Expr::Lt { args } => self.ordering(args, object, |o| o.is_lt()),
-            Expr::Le { args } => self.ordering(args, object, |o| o.is_le()),
-            Expr::Gt { args } => self.ordering(args, object, |o| o.is_gt()),
-            Expr::Ge { args } => self.ordering(args, object, |o| o.is_ge()),
+            Expr::Lt { args } => self.ordering(args, object, |ordering| ordering.is_lt()),
+            Expr::Le { args } => self.ordering(args, object, |ordering| ordering.is_le()),
+            Expr::Gt { args } => self.ordering(args, object, |ordering| ordering.is_gt()),
+            Expr::Ge { args } => self.ordering(args, object, |ordering| ordering.is_ge()),
             Expr::In { args } => {
-                let (needle, haystack) = self.pair(args, object)?;
-                if haystack == V::Unknown {
-                    return Ok(V::Unknown);
+                let (needle, haystack) = self.value_pair(args, object)?;
+                if haystack == RuntimeValue::Unknown {
+                    return Ok(RuntimeValue::Unknown);
                 }
-                let V::List(items) = haystack else {
+                let RuntimeValue::List(items) = haystack else {
                     return Err(format!("'in' needs a list, got {}", haystack.kind()));
                 };
                 // Nothing is in an empty list, whatever the needle is.
                 if items.is_empty() {
-                    return Ok(V::Bool(false));
+                    return Ok(RuntimeValue::Bool(false));
                 }
-                if needle == V::Unknown {
-                    return Ok(V::Unknown);
+                if needle == RuntimeValue::Unknown {
+                    return Ok(RuntimeValue::Unknown);
                 }
-                let mut result = Tri::False;
+                let mut result = Truth::False;
                 for item in &items {
                     result = result.or(equals(&needle, item)?);
                 }
-                Ok(tri_value(result))
+                Ok(truth_value(result))
             }
             Expr::IsSet { args } => match args.first() {
-                Some(Expr::Prop { schema, name }) => Ok(V::Bool(
+                Some(Expr::Prop { schema, name }) => Ok(RuntimeValue::Bool(
                     self.model.schemas.is_schema(object.schema, schema)
                         && self
                             .model
@@ -276,28 +282,32 @@ impl Eval<'_> {
                 )),
                 _ => Err("is_set needs a property".into()),
             },
-            Expr::Not { args } => Ok(tri_value(!self.tri(first(args)?, object)?)),
+            Expr::Not { args } => Ok(truth_value(!self.truth(first(args)?, object)?)),
             Expr::And { args } => {
-                let (a, b) = self.tri_pair(args, object)?;
-                Ok(tri_value(a.and(b)))
+                let (left, right) = self.truth_pair(args, object)?;
+                Ok(truth_value(left.and(right)))
             }
             Expr::Or { args } => {
-                let (a, b) = self.tri_pair(args, object)?;
-                Ok(tri_value(a.or(b)))
+                let (left, right) = self.truth_pair(args, object)?;
+                Ok(truth_value(left.or(right)))
             }
         }
     }
 
-    fn pair(&self, args: &[Expr], object: Object<'_>) -> Result<(V, V)> {
+    fn value_pair(
+        &self,
+        args: &[Expr],
+        object: Object<'_>,
+    ) -> EvalResult<(RuntimeValue, RuntimeValue)> {
         match args {
-            [a, b] => Ok((self.value(a, object)?, self.value(b, object)?)),
+            [left, right] => Ok((self.value(left, object)?, self.value(right, object)?)),
             _ => Err(format!("expected 2 arguments, got {}", args.len())),
         }
     }
 
-    fn tri_pair(&self, args: &[Expr], object: Object<'_>) -> Result<(Tri, Tri)> {
+    fn truth_pair(&self, args: &[Expr], object: Object<'_>) -> EvalResult<(Truth, Truth)> {
         match args {
-            [a, b] => Ok((self.tri(a, object)?, self.tri(b, object)?)),
+            [left, right] => Ok((self.truth(left, object)?, self.truth(right, object)?)),
             _ => Err(format!("expected 2 arguments, got {}", args.len())),
         }
     }
@@ -307,42 +317,42 @@ impl Eval<'_> {
         args: &[Expr],
         object: Object<'_>,
         test: impl Fn(std::cmp::Ordering) -> bool,
-    ) -> Result<V> {
-        let (a, b) = self.pair(args, object)?;
-        Ok(match compare(&a, &b)? {
-            None => V::Unknown,
-            Some(ordering) => V::Bool(test(ordering)),
+    ) -> EvalResult<RuntimeValue> {
+        let (left, right) = self.value_pair(args, object)?;
+        Ok(match compare(&left, &right)? {
+            None => RuntimeValue::Unknown,
+            Some(ordering) => RuntimeValue::Bool(test(ordering)),
         })
     }
 
-    fn to_v(&self, value: &Value) -> Result<V> {
+    fn to_runtime_value(&self, value: &Value) -> EvalResult<RuntimeValue> {
         Ok(match value {
-            Value::Bool { value } => V::Bool(*value),
-            Value::Int { value } => V::Int(*value),
-            Value::Float { value } => V::Float(*value),
-            Value::Str { value } => V::Str(value.clone()),
-            Value::None => V::None,
-            Value::Ref { kind, value } => V::Ref(*kind, value.clone()),
+            Value::Bool { value } => RuntimeValue::Bool(*value),
+            Value::Int { value } => RuntimeValue::Int(*value),
+            Value::Float { value } => RuntimeValue::Float(*value),
+            Value::Str { value } => RuntimeValue::Str(value.clone()),
+            Value::None => RuntimeValue::None,
+            Value::Ref { kind, value } => RuntimeValue::Ref(*kind, value.clone()),
             Value::Enum { id, variant } => {
                 let number = self
                     .model
                     .schemas
                     .enum_number(id, variant)
                     .ok_or_else(|| format!("enum {id} has no variant '{variant}'"))?;
-                V::Enum(id.clone(), number)
+                RuntimeValue::Enum(id.clone(), number)
             }
-            Value::List { items } => V::List(
+            Value::List { items } => RuntimeValue::List(
                 items
                     .iter()
-                    .map(|item| self.to_v(item))
-                    .collect::<Result<_>>()?,
+                    .map(|item| self.to_runtime_value(item))
+                    .collect::<EvalResult<_>>()?,
             ),
         })
     }
 
-    fn derived(&self, owner: &str, name: &str) -> Result<V> {
+    fn derived(&self, owner: &str, name: &str) -> EvalResult<RuntimeValue> {
         let element = self.element;
-        if !element.types.iter().any(|t| t == owner) {
+        if !element.types.iter().any(|type_id| type_id == owner) {
             return Err(format!(
                 "'{name}' of {owner} is not available on '{}'",
                 element.id
@@ -352,114 +362,129 @@ impl Eval<'_> {
             Some(Derived::CrossesBoundary) => self
                 .model
                 .crosses_boundary(element)
-                .map(V::Bool)
+                .map(RuntimeValue::Bool)
                 .ok_or_else(|| format!("'{}' has no endpoints", element.id)),
             None => Err(format!("unknown derived value '{name}' of {owner}")),
         }
     }
 
     /// `any` (`true`) or `all` (`false`) over a relation of the target.
-    fn quantify(&self, relation: &Expr, predicate: &Expr, any: bool) -> Result<V> {
+    fn quantify(&self, relation: &Expr, predicate: &Expr, any: bool) -> EvalResult<RuntimeValue> {
         let Expr::Rel { owner, name } = relation else {
             return Err("any and all need a relation".into());
         };
         let element = self.element;
-        if !element.types.iter().any(|t| t == owner) {
+        if !element.types.iter().any(|type_id| type_id == owner) {
             return Err(format!(
                 "'{name}' of {owner} is not available on '{}'",
                 element.id
             ));
         }
-        let ids = Relation::parse(owner, name)
+        let asset_ids = Relation::parse(owner, name)
             .ok_or_else(|| format!("unknown relation '{name}' of {owner}"))?
             .assets(element)
             .ok_or_else(|| format!("'{}' has no '{name}'", element.id))?;
 
         // `any` is an or over the items and `all` an and, so unknown items
         // only decide the result if nothing else does.
-        let mut result = if any { Tri::False } else { Tri::True };
-        for id in ids {
+        let mut result = if any { Truth::False } else { Truth::True };
+        for asset_id in asset_ids {
             let asset = self
                 .model
-                .asset(id)
-                .ok_or_else(|| format!("unknown asset '{id}'"))?;
+                .asset(asset_id)
+                .ok_or_else(|| format!("unknown asset '{asset_id}'"))?;
             let item = Object {
                 schema: &asset.schema,
                 props: &asset.props,
             };
-            let value = self.tri(predicate, item)?;
+            let value = self.truth(predicate, item)?;
             result = if any {
                 result.or(value)
             } else {
                 result.and(value)
             };
         }
-        Ok(tri_value(result))
+        Ok(truth_value(result))
     }
 }
 
-fn first(args: &[Expr]) -> Result<&Expr> {
+fn first(args: &[Expr]) -> EvalResult<&Expr> {
     match args {
         [only] => Ok(only),
         _ => Err(format!("expected 1 argument, got {}", args.len())),
     }
 }
 
-fn tri_value(tri: Tri) -> V {
-    match tri {
-        Tri::True => V::Bool(true),
-        Tri::False => V::Bool(false),
-        Tri::Unknown => V::Unknown,
+fn truth_value(truth: Truth) -> RuntimeValue {
+    match truth {
+        Truth::True => RuntimeValue::Bool(true),
+        Truth::False => RuntimeValue::Bool(false),
+        Truth::Unknown => RuntimeValue::Unknown,
     }
 }
 
-fn number(value: &V) -> Option<f64> {
+fn number(value: &RuntimeValue) -> Option<f64> {
     match value {
         #[allow(clippy::cast_precision_loss)]
-        V::Int(i) => Some(*i as f64),
-        V::Float(f) => Some(*f),
+        RuntimeValue::Int(integer) => Some(*integer as f64),
+        RuntimeValue::Float(float) => Some(*float),
         _ => None,
     }
 }
 
 /// Equality. `none` is equal to `none` only.
-fn equals(a: &V, b: &V) -> Result<Tri> {
-    Ok(match (a, b) {
-        (V::Unknown, _) | (_, V::Unknown) => Tri::Unknown,
-        (V::None, V::None) => Tri::True,
-        (V::None, _) | (_, V::None) => Tri::False,
-        (V::Bool(a), V::Bool(b)) => (a == b).into(),
-        (V::Int(a), V::Int(b)) => (a == b).into(),
-        (V::Str(a), V::Str(b)) => (a == b).into(),
-        (V::Ref(ka, a), V::Ref(kb, b)) => (ka == kb && a == b).into(),
-        (V::Enum(ea, a), V::Enum(eb, b)) if ea == eb => (a == b).into(),
-        (V::List(a), V::List(b)) => {
-            if a.len() != b.len() {
-                return Ok(Tri::False);
+fn equals(left: &RuntimeValue, right: &RuntimeValue) -> EvalResult<Truth> {
+    Ok(match (left, right) {
+        (RuntimeValue::Unknown, _) | (_, RuntimeValue::Unknown) => Truth::Unknown,
+        (RuntimeValue::None, RuntimeValue::None) => Truth::True,
+        (RuntimeValue::None, _) | (_, RuntimeValue::None) => Truth::False,
+        (RuntimeValue::Bool(left), RuntimeValue::Bool(right)) => (left == right).into(),
+        (RuntimeValue::Int(left), RuntimeValue::Int(right)) => (left == right).into(),
+        (RuntimeValue::Str(left), RuntimeValue::Str(right)) => (left == right).into(),
+        (RuntimeValue::Ref(left_kind, left_id), RuntimeValue::Ref(right_kind, right_id)) => {
+            (left_kind == right_kind && left_id == right_id).into()
+        }
+        (
+            RuntimeValue::Enum(left_enum, left_number),
+            RuntimeValue::Enum(right_enum, right_number),
+        ) if left_enum == right_enum => (left_number == right_number).into(),
+        (RuntimeValue::List(left_items), RuntimeValue::List(right_items)) => {
+            if left_items.len() != right_items.len() {
+                return Ok(Truth::False);
             }
-            let mut result = Tri::True;
-            for (x, y) in a.iter().zip(b) {
-                result = result.and(equals(x, y)?);
+            let mut result = Truth::True;
+            for (left_item, right_item) in left_items.iter().zip(right_items) {
+                result = result.and(equals(left_item, right_item)?);
             }
             result
         }
-        (a, b) => match (number(a), number(b)) {
-            (Some(a), Some(b)) => (a == b).into(),
-            _ => return Err(format!("can't compare {} with {}", a.kind(), b.kind())),
+        (left, right) => match (number(left), number(right)) {
+            (Some(left), Some(right)) => (left == right).into(),
+            _ => {
+                return Err(format!(
+                    "can't compare {} with {}",
+                    left.kind(),
+                    right.kind()
+                ));
+            }
         },
     })
 }
 
 /// Ordering. `None` if a side is unknown or `none`.
-fn compare(a: &V, b: &V) -> Result<Option<std::cmp::Ordering>> {
-    Ok(match (a, b) {
-        (V::Unknown | V::None, _) | (_, V::Unknown | V::None) => None,
-        (V::Int(a), V::Int(b)) => Some(a.cmp(b)),
-        (V::Str(a), V::Str(b)) => Some(a.cmp(b)),
-        (V::Enum(ea, a), V::Enum(eb, b)) if ea == eb => Some(a.cmp(b)),
-        (a, b) => match (number(a), number(b)) {
-            (Some(a), Some(b)) => a.partial_cmp(&b),
-            _ => return Err(format!("can't order {} and {}", a.kind(), b.kind())),
+fn compare(left: &RuntimeValue, right: &RuntimeValue) -> EvalResult<Option<std::cmp::Ordering>> {
+    Ok(match (left, right) {
+        (RuntimeValue::Unknown | RuntimeValue::None, _)
+        | (_, RuntimeValue::Unknown | RuntimeValue::None) => None,
+        (RuntimeValue::Int(left), RuntimeValue::Int(right)) => Some(left.cmp(right)),
+        (RuntimeValue::Str(left), RuntimeValue::Str(right)) => Some(left.cmp(right)),
+        (
+            RuntimeValue::Enum(left_enum, left_number),
+            RuntimeValue::Enum(right_enum, right_number),
+        ) if left_enum == right_enum => Some(left_number.cmp(right_number)),
+        (left, right) => match (number(left), number(right)) {
+            (Some(left), Some(right)) => left.partial_cmp(&right),
+            _ => return Err(format!("can't order {} and {}", left.kind(), right.kind())),
         },
     })
 }
@@ -470,7 +495,7 @@ mod tests {
 
     #[test]
     fn three_valued_logic() {
-        use Tri::{False, True, Unknown};
+        use Truth::{False, True, Unknown};
         assert_eq!(False.and(Unknown), False);
         assert_eq!(Unknown.and(False), False);
         assert_eq!(True.and(Unknown), Unknown);
@@ -482,15 +507,37 @@ mod tests {
 
     #[test]
     fn comparisons() {
-        assert_eq!(equals(&V::Int(1), &V::Float(1.0)).unwrap(), Tri::True);
-        assert_eq!(equals(&V::None, &V::Bool(true)).unwrap(), Tri::False);
-        assert_eq!(equals(&V::Unknown, &V::Bool(true)).unwrap(), Tri::Unknown);
-        assert!(equals(&V::Str("a".into()), &V::Bool(true)).is_err());
         assert_eq!(
-            compare(&V::Enum("e".into(), 3), &V::Enum("e".into(), 2)).unwrap(),
+            equals(&RuntimeValue::Int(1), &RuntimeValue::Float(1.0)).unwrap(),
+            Truth::True
+        );
+        assert_eq!(
+            equals(&RuntimeValue::None, &RuntimeValue::Bool(true)).unwrap(),
+            Truth::False
+        );
+        assert_eq!(
+            equals(&RuntimeValue::Unknown, &RuntimeValue::Bool(true)).unwrap(),
+            Truth::Unknown
+        );
+        assert!(equals(&RuntimeValue::Str("a".into()), &RuntimeValue::Bool(true)).is_err());
+        assert_eq!(
+            compare(
+                &RuntimeValue::Enum("e".into(), 3),
+                &RuntimeValue::Enum("e".into(), 2)
+            )
+            .unwrap(),
             Some(std::cmp::Ordering::Greater)
         );
-        assert_eq!(compare(&V::Unknown, &V::Int(1)).unwrap(), None);
-        assert!(compare(&V::Enum("a".into(), 1), &V::Enum("b".into(), 1)).is_err());
+        assert_eq!(
+            compare(&RuntimeValue::Unknown, &RuntimeValue::Int(1)).unwrap(),
+            None
+        );
+        assert!(
+            compare(
+                &RuntimeValue::Enum("a".into(), 1),
+                &RuntimeValue::Enum("b".into(), 1)
+            )
+            .is_err()
+        );
     }
 }

@@ -12,8 +12,12 @@ pub fn threat_id(rule_id: &str, element_id: &str) -> String {
 /// A local element or component ID: `[a-z0-9][a-z0-9-]*`.
 pub fn is_local_id(id: &str) -> bool {
     let mut chars = id.chars();
-    matches!(chars.next(), Some(c) if c.is_ascii_lowercase() || c.is_ascii_digit())
-        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    matches!(
+        chars.next(),
+        Some(first) if first.is_ascii_lowercase() || first.is_ascii_digit()
+    ) && chars.all(|character| {
+        character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-'
+    })
 }
 
 /// A full element or component ID: local IDs joined by `/`.
@@ -24,8 +28,10 @@ pub fn is_full_id(id: &str) -> bool {
 /// A rule ID: `[A-Za-z0-9][A-Za-z0-9._-]*`.
 pub fn is_rule_id(id: &str) -> bool {
     let mut chars = id.chars();
-    matches!(chars.next(), Some(c) if c.is_ascii_alphanumeric())
-        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    matches!(chars.next(), Some(first) if first.is_ascii_alphanumeric())
+        && chars.all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-')
+        })
 }
 
 /// Map IDs to positions. The first item with an ID wins, later ones are

@@ -11,23 +11,23 @@ const DATA_STORE: &str = "threatweaver.model.DataStore";
 
 // -- building blocks ----------------------------------------------------------
 
-fn prop(name: &str) -> Value {
+fn property(name: &str) -> Value {
     json!({"op": "prop", "schema": "t.P", "name": name})
 }
 
-fn conf() -> Value {
+fn confidentiality() -> Value {
     json!({"op": "prop", "schema": "threatweaver.model.DataAsset", "name": "conf"})
 }
 
-fn op(name: &str, args: &[Value]) -> Value {
+fn operation(name: &str, args: &[Value]) -> Value {
     json!({"op": name, "args": args})
 }
 
-fn lit(value: Value) -> Value {
+fn literal(value: Value) -> Value {
     json!({"op": "lit", "value": value})
 }
 
-fn int(n: i64) -> Value {
+fn integer(n: i64) -> Value {
     json!({"type": "int", "value": n})
 }
 
@@ -52,16 +52,16 @@ fn base(props: Value, levels: &[Option<&str>]) -> Value {
     let assets: Vec<Value> = levels
         .iter()
         .enumerate()
-        .map(|(i, level_)| {
-            let props = match level_ {
+        .map(|(index, confidentiality_level)| {
+            let props = match confidentiality_level {
                 Some(v) => json!({"conf": level(v)}),
                 None => json!({}),
             };
-            json!({"id": format!("d{i}"), "name": "D", "description": "",
+            json!({"id": format!("d{index}"), "name": "D", "description": "",
                    "types": ["threatweaver.model.DataAsset"], "schema": "threatweaver.model.DataAsset", "props": props})
         })
         .collect();
-    let data: Vec<String> = (0..levels.len()).map(|i| format!("d{i}")).collect();
+    let data: Vec<String> = (0..levels.len()).map(|index| format!("d{index}")).collect();
     let element = |id: &str, ty: &str, schema: &str, props: Value| {
         json!({"id": id, "name": id, "description": "",
                "types": ["threatweaver.model.Element", ty], "schema": schema,
@@ -129,8 +129,12 @@ enum Outcome {
 }
 
 fn outcome(ir: &Value, element: &str) -> Outcome {
-    let analysis = run(ir).unwrap_or_else(|p| panic!("unexpected problems: {p:?}"));
-    match analysis.threats.iter().find(|t| t.element_id == element) {
+    let analysis = run(ir).unwrap_or_else(|problems| panic!("unexpected problems: {problems:?}"));
+    match analysis
+        .threats
+        .iter()
+        .find(|threat| threat.element_id == element)
+    {
         None => Outcome::None,
         Some(t) if t.undecided => Outcome::Undecided,
         Some(_) => Outcome::Threat,
@@ -156,12 +160,24 @@ fn on_data(owner: &str, levels: &[Option<&str>], when: Value) -> Outcome {
 #[test]
 fn a_bare_boolean_property_and_its_negation() {
     use Outcome::*;
-    assert_eq!(on_process(json!({"b": boolean(true)}), prop("b")), Threat);
-    assert_eq!(on_process(json!({"b": boolean(false)}), prop("b")), None);
-    assert_eq!(on_process(json!({}), prop("b")), Undecided);
-    assert_eq!(on_process(json!({}), op("not", &[prop("b")])), Undecided);
     assert_eq!(
-        on_process(json!({"b": boolean(false)}), op("not", &[prop("b")])),
+        on_process(json!({"b": boolean(true)}), property("b")),
+        Threat
+    );
+    assert_eq!(
+        on_process(json!({"b": boolean(false)}), property("b")),
+        None
+    );
+    assert_eq!(on_process(json!({}), property("b")), Undecided);
+    assert_eq!(
+        on_process(json!({}), operation("not", &[property("b")])),
+        Undecided
+    );
+    assert_eq!(
+        on_process(
+            json!({"b": boolean(false)}),
+            operation("not", &[property("b")])
+        ),
         Threat
     );
 }
@@ -170,22 +186,47 @@ fn a_bare_boolean_property_and_its_negation() {
 fn and_and_or_decide_around_an_unknown_side() {
     use Outcome::*;
     let unset = || json!({});
-    let t = || lit(boolean(true));
-    let f = || lit(boolean(false));
-    assert_eq!(on_process(unset(), op("and", &[prop("b"), f()])), None);
-    assert_eq!(on_process(unset(), op("and", &[f(), prop("b")])), None);
-    assert_eq!(on_process(unset(), op("and", &[prop("b"), t()])), Undecided);
-    assert_eq!(on_process(unset(), op("or", &[prop("b"), t()])), Threat);
-    assert_eq!(on_process(unset(), op("or", &[t(), prop("b")])), Threat);
-    assert_eq!(on_process(unset(), op("or", &[prop("b"), f()])), Undecided);
-    assert_eq!(on_process(unset(), op("or", &[f(), f()])), None);
+    let always = || literal(boolean(true));
+    let never = || literal(boolean(false));
+    assert_eq!(
+        on_process(unset(), operation("and", &[property("b"), never()])),
+        None
+    );
+    assert_eq!(
+        on_process(unset(), operation("and", &[never(), property("b")])),
+        None
+    );
+    assert_eq!(
+        on_process(unset(), operation("and", &[property("b"), always()])),
+        Undecided
+    );
+    assert_eq!(
+        on_process(unset(), operation("or", &[property("b"), always()])),
+        Threat
+    );
+    assert_eq!(
+        on_process(unset(), operation("or", &[always(), property("b")])),
+        Threat
+    );
+    assert_eq!(
+        on_process(unset(), operation("or", &[property("b"), never()])),
+        Undecided
+    );
+    assert_eq!(
+        on_process(unset(), operation("or", &[never(), never()])),
+        None
+    );
 }
 
 #[test]
 fn a_rule_without_condition_matches_every_element_of_its_type() {
     let ir = with_rule(base(json!({}), &[]), EXTERNAL, "t.Empty", Value::Null);
     let analysis = run(&ir).unwrap();
-    let ids: Vec<&str> = analysis.threats.iter().map(|t| t.id.as_str()).collect();
+    let ids: Vec<&str> = analysis
+        .threats
+        .iter()
+        .map(|threat| threat.id.as_str())
+        .collect();
     assert_eq!(ids, ["r@a", "r@b"]);
 }
 
@@ -208,8 +249,9 @@ fn a_rule_matches_subtypes_of_its_target_but_not_parents() {
 #[test]
 fn every_comparison_operator() {
     use Outcome::*;
-    let n = |v| json!({"n": int(v)});
-    let cmp = |name: &str, rhs: i64| op(name, &[prop("n"), lit(int(rhs))]);
+    let with_n = |value| json!({"n": integer(value)});
+    let compare_n =
+        |name: &str, right: i64| operation(name, &[property("n"), literal(integer(right))]);
     for (name, below, equal, above) in [
         ("eq", None, Threat, None),
         ("ne", Threat, None, Threat),
@@ -218,11 +260,23 @@ fn every_comparison_operator() {
         ("gt", None, None, Threat),
         ("ge", None, Threat, Threat),
     ] {
-        assert_eq!(on_process(n(1), cmp(name, 2)), below, "1 {name} 2");
-        assert_eq!(on_process(n(2), cmp(name, 2)), equal, "2 {name} 2");
-        assert_eq!(on_process(n(3), cmp(name, 2)), above, "3 {name} 2");
         assert_eq!(
-            on_process(json!({}), cmp(name, 2)),
+            on_process(with_n(1), compare_n(name, 2)),
+            below,
+            "1 {name} 2"
+        );
+        assert_eq!(
+            on_process(with_n(2), compare_n(name, 2)),
+            equal,
+            "2 {name} 2"
+        );
+        assert_eq!(
+            on_process(with_n(3), compare_n(name, 2)),
+            above,
+            "3 {name} 2"
+        );
+        assert_eq!(
+            on_process(json!({}), compare_n(name, 2)),
             Undecided,
             "unset {name} 2"
         );
@@ -232,31 +286,55 @@ fn every_comparison_operator() {
 #[test]
 fn ints_and_floats_compare_by_value() {
     use Outcome::*;
-    let x = json!({"x": {"type": "float", "value": 2.5}});
+    let float_props = json!({"x": {"type": "float", "value": 2.5}});
     assert_eq!(
-        on_process(x.clone(), op("gt", &[prop("x"), lit(int(2))])),
+        on_process(
+            float_props.clone(),
+            operation("gt", &[property("x"), literal(integer(2))])
+        ),
         Threat
     );
-    assert_eq!(on_process(x, op("lt", &[prop("x"), lit(int(2))])), None);
-    let one = json!({"n": int(1)});
-    let float_one = lit(json!({"type": "float", "value": 1.0}));
-    assert_eq!(on_process(one, op("eq", &[prop("n"), float_one])), Threat);
+    assert_eq!(
+        on_process(
+            float_props,
+            operation("lt", &[property("x"), literal(integer(2))])
+        ),
+        None
+    );
+    let one = json!({"n": integer(1)});
+    let float_one = literal(json!({"type": "float", "value": 1.0}));
+    assert_eq!(
+        on_process(one, operation("eq", &[property("n"), float_one])),
+        Threat
+    );
 }
 
 #[test]
 fn strings_compare_and_order_lexically() {
     use Outcome::*;
-    let s = json!({"s": {"type": "str", "value": "https"}});
-    let lit_s = |v: &str| lit(json!({"type": "str", "value": v}));
+    let str_props = json!({"s": {"type": "str", "value": "https"}});
+    let literal_str = |text: &str| literal(json!({"type": "str", "value": text}));
     assert_eq!(
-        on_process(s.clone(), op("eq", &[prop("s"), lit_s("https")])),
+        on_process(
+            str_props.clone(),
+            operation("eq", &[property("s"), literal_str("https")])
+        ),
         Threat
     );
     assert_eq!(
-        on_process(s.clone(), op("eq", &[prop("s"), lit_s("http")])),
+        on_process(
+            str_props.clone(),
+            operation("eq", &[property("s"), literal_str("http")])
+        ),
         None
     );
-    assert_eq!(on_process(s, op("gt", &[prop("s"), lit_s("http")])), Threat);
+    assert_eq!(
+        on_process(
+            str_props,
+            operation("gt", &[property("s"), literal_str("http")])
+        ),
+        Threat
+    );
 }
 
 #[test]
@@ -265,11 +343,17 @@ fn enums_order_by_their_number_not_their_name() {
     // By name, "HIGH" < "LOW". By number, 3 > 1.
     let high = json!({"lvl": level("HIGH")});
     assert_eq!(
-        on_process(high.clone(), op("gt", &[prop("lvl"), lit(level("LOW"))])),
+        on_process(
+            high.clone(),
+            operation("gt", &[property("lvl"), literal(level("LOW"))])
+        ),
         Threat
     );
     assert_eq!(
-        on_process(high, op("eq", &[prop("lvl"), lit(level("LOW"))])),
+        on_process(
+            high,
+            operation("eq", &[property("lvl"), literal(level("LOW"))])
+        ),
         None
     );
 }
@@ -278,21 +362,27 @@ fn enums_order_by_their_number_not_their_name() {
 fn none_equals_only_none() {
     use Outcome::*;
     let none = || json!({"o": {"type": "none"}});
-    let lit_none = || lit(json!({"type": "none"}));
+    let lit_none = || literal(json!({"type": "none"}));
     assert_eq!(
-        on_process(none(), op("eq", &[prop("o"), lit_none()])),
+        on_process(none(), operation("eq", &[property("o"), lit_none()])),
         Threat
     );
     assert_eq!(
-        on_process(none(), op("eq", &[prop("o"), lit(int(1))])),
+        on_process(
+            none(),
+            operation("eq", &[property("o"), literal(integer(1))])
+        ),
         None
     );
     assert_eq!(
-        on_process(json!({"o": int(1)}), op("eq", &[prop("o"), lit_none()])),
+        on_process(
+            json!({"o": integer(1)}),
+            operation("eq", &[property("o"), lit_none()])
+        ),
         None
     );
     assert_eq!(
-        on_process(json!({}), op("eq", &[prop("o"), lit_none()])),
+        on_process(json!({}), operation("eq", &[property("o"), lit_none()])),
         Undecided
     );
 }
@@ -300,19 +390,19 @@ fn none_equals_only_none() {
 #[test]
 fn in_a_list() {
     use Outcome::*;
-    let list = lit(json!({"type": "list", "items": [int(1), int(2)]}));
-    let is_in = || op("in", &[prop("n"), list.clone()]);
-    assert_eq!(on_process(json!({"n": int(2)}), is_in()), Threat);
-    assert_eq!(on_process(json!({"n": int(3)}), is_in()), None);
+    let list = literal(json!({"type": "list", "items": [integer(1), integer(2)]}));
+    let is_in = || operation("in", &[property("n"), list.clone()]);
+    assert_eq!(on_process(json!({"n": integer(2)}), is_in()), Threat);
+    assert_eq!(on_process(json!({"n": integer(3)}), is_in()), None);
     assert_eq!(on_process(json!({}), is_in()), Undecided);
 }
 
 #[test]
 fn is_set_is_never_unknown() {
     use Outcome::*;
-    let is_set = |name: &str| op("is_set", &[prop(name)]);
+    let is_set = |name: &str| operation("is_set", &[property(name)]);
     assert_eq!(on_process(json!({}), is_set("n")), None);
-    assert_eq!(on_process(json!({"n": int(0)}), is_set("n")), Threat);
+    assert_eq!(on_process(json!({"n": integer(0)}), is_set("n")), Threat);
     // A default counts as set, and so does `none` of an optional property.
     assert_eq!(on_process(json!({}), is_set("dflt")), Threat);
     assert_eq!(
@@ -320,14 +410,14 @@ fn is_set_is_never_unknown() {
         Threat
     );
     // So it can exclude elements whose data is missing.
-    let guarded = op("and", &[is_set("b"), op("not", &[prop("b")])]);
+    let guarded = operation("and", &[is_set("b"), operation("not", &[property("b")])]);
     assert_eq!(on_process(json!({}), guarded), None);
 }
 
 #[test]
 fn a_default_is_used_and_a_set_value_wins_over_it() {
     use Outcome::*;
-    let not_dflt = || op("not", &[prop("dflt")]);
+    let not_dflt = || operation("not", &[property("dflt")]);
     assert_eq!(on_process(json!({}), not_dflt()), None);
     assert_eq!(
         on_process(json!({"dflt": boolean(false)}), not_dflt()),
@@ -338,7 +428,7 @@ fn a_default_is_used_and_a_set_value_wins_over_it() {
 // -- relations ----------------------------------------------------------------
 
 fn high_conf() -> Value {
-    op("ge", &[conf(), lit(level("HIGH"))])
+    operation("ge", &[confidentiality(), literal(level("HIGH"))])
 }
 
 #[test]
@@ -410,7 +500,7 @@ fn a_flow_between_elements_outside_any_boundary_does_not_cross() {
 
 #[test]
 fn a_condition_that_is_not_a_bool_is_a_validation_error() {
-    let ir = with_rule(base(json!({}), &[]), PROCESS, "t.P", lit(int(1)));
+    let ir = with_rule(base(json!({}), &[]), PROCESS, "t.P", literal(integer(1)));
     let problems = run(&ir).unwrap_err();
     assert_eq!(
         problems,
@@ -425,8 +515,13 @@ fn enums_of_different_types_cannot_be_ordered() {
         .as_array_mut()
         .unwrap()
         .push(json!({"id": "t.Other", "variants": [{"name": "HIGH", "value": 3}]}));
-    let other = lit(json!({"type": "enum", "id": "t.Other", "variant": "HIGH"}));
-    let ir = with_rule(ir, PROCESS, "t.P", op("ge", &[prop("lvl"), other]));
+    let other = literal(json!({"type": "enum", "id": "t.Other", "variant": "HIGH"}));
+    let ir = with_rule(
+        ir,
+        PROCESS,
+        "t.P",
+        operation("ge", &[property("lvl"), other]),
+    );
     let problems = run(&ir).unwrap_err();
     assert_eq!(
         problems,
@@ -439,13 +534,16 @@ fn enums_of_different_types_cannot_be_ordered() {
 #[test]
 fn nothing_is_in_an_empty_list_even_for_an_unset_needle() {
     use Outcome::*;
-    let empty = lit(json!({"type": "list", "items": []}));
+    let empty = literal(json!({"type": "list", "items": []}));
     assert_eq!(
-        on_process(json!({}), op("in", &[prop("n"), empty.clone()])),
+        on_process(json!({}), operation("in", &[property("n"), empty.clone()])),
         None
     );
     assert_eq!(
-        on_process(json!({}), op("not", &[op("in", &[prop("n"), empty])])),
+        on_process(
+            json!({}),
+            operation("not", &[operation("in", &[property("n"), empty])])
+        ),
         Threat
     );
 }
@@ -462,9 +560,9 @@ fn a_subclass_can_redeclare_a_default() {
     ir["elements"][2]["schema"] = json!("t.Safe");
     // `b` is declared by t.P without a default, t.Safe makes it true. The
     // expression names t.P, the value comes from the schema of the element.
-    let ir = with_rule(ir, PROCESS, "t.Safe", op("not", &[prop("b")]));
+    let ir = with_rule(ir, PROCESS, "t.Safe", operation("not", &[property("b")]));
     assert_eq!(outcome(&ir, "p"), None);
-    let is_set = op("is_set", &[prop("b")]);
+    let is_set = operation("is_set", &[property("b")]);
     let mut ir = ir;
     ir["rules"][0]["when"] = is_set;
     assert_eq!(outcome(&ir, "p"), Threat);
@@ -474,22 +572,25 @@ fn a_subclass_can_redeclare_a_default() {
 fn ordering_an_optional_that_is_none_is_undecided_but_it_is_set() {
     use Outcome::*;
     let none = json!({"o": {"type": "none"}});
-    let ge = || op("ge", &[prop("o"), lit(int(3))]);
+    let ge = || operation("ge", &[property("o"), literal(integer(3))]);
     assert_eq!(on_process(none.clone(), ge()), Undecided);
-    assert_eq!(on_process(none.clone(), op("is_set", &[prop("o")])), Threat);
-    assert_eq!(on_process(json!({"o": int(5)}), ge()), Threat);
-    assert_eq!(on_process(json!({"o": int(1)}), ge()), None);
+    assert_eq!(
+        on_process(none.clone(), operation("is_set", &[property("o")])),
+        Threat
+    );
+    assert_eq!(on_process(json!({"o": integer(5)}), ge()), Threat);
+    assert_eq!(on_process(json!({"o": integer(1)}), ge()), None);
     // Equality with none is decided.
-    let is_none = op("eq", &[prop("o"), lit(json!({"type": "none"}))]);
+    let is_none = operation("eq", &[property("o"), literal(json!({"type": "none"}))]);
     assert_eq!(on_process(none, is_none.clone()), Threat);
-    assert_eq!(on_process(json!({"o": int(5)}), is_none), None);
+    assert_eq!(on_process(json!({"o": integer(5)}), is_none), None);
 }
 
 #[test]
 fn a_type_error_is_found_even_if_no_element_matches_the_rule() {
-    let when = op(
+    let when = operation(
         "eq",
-        &[prop("n"), lit(json!({"type": "str", "value": "x"}))],
+        &[property("n"), literal(json!({"type": "str", "value": "x"}))],
     );
     let ir = with_rule(base(json!({}), &[]), "t.NoSuchType", "t.P", when);
     assert_eq!(
@@ -500,11 +601,11 @@ fn a_type_error_is_found_even_if_no_element_matches_the_rule() {
 
 #[test]
 fn a_type_error_does_not_depend_on_the_data() {
-    let when = op(
+    let when = operation(
         "eq",
-        &[prop("n"), lit(json!({"type": "str", "value": "x"}))],
+        &[property("n"), literal(json!({"type": "str", "value": "x"}))],
     );
-    for props in [json!({}), json!({"n": int(3)})] {
+    for props in [json!({}), json!({"n": integer(3)})] {
         let ir = with_rule(base(props, &[]), PROCESS, "t.P", when.clone());
         assert_eq!(
             run(&ir).unwrap_err(),
@@ -515,32 +616,38 @@ fn a_type_error_does_not_depend_on_the_data() {
 
 #[test]
 fn types_of_conditions_are_checked() {
-    let b = || prop("b");
-    let n = || prop("n");
+    let bool_property = || property("b");
+    let int_property = || property("n");
     let cases: [(Value, &str); 6] = [
         (
-            op("and", &[b(), n()]),
+            operation("and", &[bool_property(), int_property()]),
             "rule 'r': 'and' needs a bool, got int",
         ),
-        (op("not", &[n()]), "rule 'r': 'not' needs a bool, got int"),
-        (op("lt", &[b(), b()]), "rule 'r': can't order bool and bool"),
         (
-            op("in", &[n(), n()]),
+            operation("not", &[int_property()]),
+            "rule 'r': 'not' needs a bool, got int",
+        ),
+        (
+            operation("lt", &[bool_property(), bool_property()]),
+            "rule 'r': can't order bool and bool",
+        ),
+        (
+            operation("in", &[int_property(), int_property()]),
             "rule 'r': 'in' needs a list, got int",
         ),
         (
-            op(
+            operation(
                 "in",
                 &[
-                    n(),
-                    lit(json!({"type": "list", "items": [
+                    int_property(),
+                    literal(json!({"type": "list", "items": [
                 {"type": "str", "value": "a"}]})),
                 ],
             ),
             "rule 'r': can't look for int in a list of str",
         ),
         (
-            op("ge", &[n(), lit(json!({"type": "none"}))]),
+            operation("ge", &[int_property(), literal(json!({"type": "none"}))]),
             "rule 'r': can't order int and none",
         ),
     ];
@@ -554,9 +661,15 @@ fn types_of_conditions_are_checked() {
 fn numbers_and_none_fit_in_comparisons() {
     // int with float, anything with none.
     let ir = |when| with_rule(base(json!({}), &[]), PROCESS, "t.P", when);
-    let float = lit(json!({"type": "float", "value": 1.5}));
-    assert!(run(&ir(op("lt", &[prop("n"), float]))).is_ok());
-    assert!(run(&ir(op("eq", &[prop("s"), lit(json!({"type": "none"}))]))).is_ok());
+    let float = literal(json!({"type": "float", "value": 1.5}));
+    assert!(run(&ir(operation("lt", &[property("n"), float]))).is_ok());
+    assert!(
+        run(&ir(operation(
+            "eq",
+            &[property("s"), literal(json!({"type": "none"}))]
+        )))
+        .is_ok()
+    );
 }
 
 // -- rules are checked against the elements they apply to ----------------------
@@ -564,21 +677,21 @@ fn numbers_and_none_fit_in_comparisons() {
 #[test]
 fn a_list_literal_may_start_with_none() {
     use Outcome::*;
-    let list = |items: Value| lit(json!({"type": "list", "items": items}));
-    let first_none = json!([{"type": "none"}, int(1)]);
-    let last_none = json!([int(1), {"type": "none"}]);
+    let list = |items: Value| literal(json!({"type": "list", "items": items}));
+    let first_none = json!([{"type": "none"}, integer(1)]);
+    let last_none = json!([integer(1), {"type": "none"}]);
     for items in [first_none, last_none] {
-        let is_in = || op("in", &[prop("o"), list(items.clone())]);
-        assert_eq!(on_process(json!({"o": int(1)}), is_in()), Threat);
+        let is_in = || operation("in", &[property("o"), list(items.clone())]);
+        assert_eq!(on_process(json!({"o": integer(1)}), is_in()), Threat);
         assert_eq!(on_process(json!({"o": {"type": "none"}}), is_in()), Threat);
-        assert_eq!(on_process(json!({"o": int(2)}), is_in()), None);
+        assert_eq!(on_process(json!({"o": integer(2)}), is_in()), None);
     }
     // A list of nothing but none has no item type.
     let only_none = list(json!([{"type": "none"}]));
     assert_eq!(
         on_process(
             json!({"o": {"type": "none"}}),
-            op("in", &[prop("o"), only_none])
+            operation("in", &[property("o"), only_none])
         ),
         Threat
     );
@@ -599,7 +712,7 @@ fn a_derived_value_of_a_type_the_target_does_not_have_is_reported_once() {
 
 #[test]
 fn a_relation_of_a_type_the_target_does_not_have_is_reported() {
-    let any = quantifier("any", FLOW, lit(boolean(true)));
+    let any = quantifier("any", FLOW, literal(boolean(true)));
     let ir = with_rule(base(json!({}), &[]), PROCESS, "t.P", any);
     assert_eq!(
         run(&ir).unwrap_err(),
@@ -614,7 +727,12 @@ fn a_relation_of_a_type_the_target_does_not_have_is_reported() {
 fn the_schema_of_the_matched_elements_must_derive_from_the_schema_of_the_rule() {
     // `a` and `b` are external entities with schema t.Empty. Two elements
     // are wrong, one is reported, and the other is counted.
-    let ir = with_rule(base(json!({}), &[]), EXTERNAL, "t.P", lit(boolean(true)));
+    let ir = with_rule(
+        base(json!({}), &[]),
+        EXTERNAL,
+        "t.P",
+        literal(boolean(true)),
+    );
     assert_eq!(
         run(&ir).unwrap_err(),
         ["rule 'r': the schema 't.Empty' of 'a' doesn't derive from 't.P' (and 1 more)"]
@@ -623,7 +741,7 @@ fn the_schema_of_the_matched_elements_must_derive_from_the_schema_of_the_rule() 
 
 #[test]
 fn a_reference_is_not_a_condition() {
-    let reference = lit(json!({"type": "ref", "kind": "element", "value": "p"}));
+    let reference = literal(json!({"type": "ref", "kind": "element", "value": "p"}));
     let ir = with_rule(base(json!({}), &[]), PROCESS, "t.P", reference);
     assert_eq!(
         run(&ir).unwrap_err(),

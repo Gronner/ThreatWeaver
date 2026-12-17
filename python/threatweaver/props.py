@@ -46,7 +46,7 @@ class Props(Schema):
         return name in self.__dict__ or field.has_default
 
     def __repr__(self) -> str:
-        values = ", ".join(f"{k}={v!r}" for k, v in self.__dict__.items())
+        values = ", ".join(f"{name}={value!r}" for name, value in self.__dict__.items())
         return f"{type(self).__name__}({values})"
 
 
