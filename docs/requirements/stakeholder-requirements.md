@@ -113,6 +113,7 @@ architecture documentation in [`docs/design`](../design/README.md) and the
 | SR-ASM-08.2 | If an assumption is marked invalid, the treatments that rely on it shall be flagged. | Must |
 | SR-ASM-09 | The library shall derive each threat's status (identified, triaged, rated, treated, verified or eliminated) from the assessment. | Must |
 | SR-ASM-11 | Assessment entries that don't match any current threat shall be reported, unless they document an elimination. | Must |
+| SR-ASM-11.1 | Duplicate triages whose referenced threat doesn't match any current threat shall be reported the same way. | Must |
 | SR-ASM-12 | The user shall be able to attach references to external artifacts (e.g. tickets, requirements, decision records) to treatments and assumptions. | Should |
 | SR-ASM-13 | The user shall be able to mark a treatment as verified, i.e. confirmed as implemented, with evidence references, so that implementation progress can be tracked. | Must |
 

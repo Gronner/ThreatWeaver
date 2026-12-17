@@ -14,6 +14,7 @@
 | R6 | Free-threaded Python builds (3.13t and newer) can't use abi3 wheels. | No parallel engine benefit for free-threaded users. | Build separate wheels later if needed (see the [roadmap](../roadmap.md)). |
 | R7 | Restricting rules to declarative expressions may turn out too limiting for real-world rules. | Users can't express needed rules. | Extend the expression vocabulary based on real models. A Python callable escape hatch is on the roadmap. |
 | R8 | User-provided IDs put naming discipline on the user. Renames orphan assessment entries. | Extra effort, risk of lost assessments. | Orphan lint. Possibly assisted renaming or automatic IDs later (see the [roadmap](../roadmap.md)). |
+| R9 | Rejecting a rating class of another scheme statically needs `Profile`, `Model` and `Assessment` generic over the rating class. This is unproven under pyright, and M0 only checks it during lowering. | Type checkers miss ratings of the wrong scheme (SR-RAT-12). | Prototype the generics with the matrix scheme. The runtime check stays as a fallback ([ADR-0024](../adr/0024-rating-scales-as-python-enums-with-rationale.md)). |
 
 ## 11.2 Technical Debt
 

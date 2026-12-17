@@ -255,16 +255,18 @@ an orphan with suggestions.
   rewrites it). The hand-written IR in `tests/m0.rs`, `tests/rules.rs` and the
   schema unit tests gains the new keys.
 - **Rust unit tests**: threat ID parsing in `ids` (valid, no `@`, invalid rule
-  or element part, component paths). The simple scheme in `rating` (the level
-  is the factor, a residual replaces only the factors it gives and marks them
-  changed, `Accept` and `Transfer` default to the rating, `Eliminate` to the
-  lowest level by weight, not by name or position). Status derivation in
-  `assessment`, table-driven over every valid entry shape with the threat
-  generated or not, including a duplicate whose target isn't generated. Control
-  states (no treatment, only unverified, one verified). Orphan reasons and
-  their order, suggestions (ranking, ties, at most three, none for `no_match`,
-  computed on the target for `unknown_duplicate_target`) and the edit
-  distance. Every core problem listed in chapter 8.5 in `validate`.
+  or element part, component paths). The simple scheme in `rating` (the level is
+  the factor, a residual replaces only the factors it gives and marks them
+  changed, tested on factor maps with two factors as well, since the simple
+  scheme has only one, `Accept` and `Transfer` default to the rating,
+  `Eliminate` to the lowest level by weight, not by name or position). Status
+  derivation in `assessment`, table-driven over every valid entry shape with the
+  threat generated or not, including a duplicate whose target isn't generated.
+  Control states (no treatment, only unverified, one verified, only orphaned, no
+  assessment, referenced from another element). Orphan reasons and their order,
+  suggestions (ranking, ties, at most three, none for `no_match`, computed on
+  the target for `unknown_duplicate_target`) and the edit distance. Every core
+  problem listed in chapter 8.5 in `validate`.
 - **Rust integration tests** (`tests/m0.rs`): the golden IR gives the expected
   statuses, residual and orphan. Shuffled entries give the same JSON. IR
   version 1 is rejected. The variations above as edited IR. Assessment
@@ -276,8 +278,9 @@ an orphan with suggestions.
   residual, the verification date as `datetime.date`, `controls`. The
   variations above. Every lowering problem listed in chapter 8.5, including a
   hand-written `Rating` subclass that isn't the scheme's class, a wrong enum
-  passed at runtime, a scale with non-integer values, and a plain string for
-  `evidence` and for `Rule(references=...)`. One core problem to show that it
+  passed at runtime, a scale with non-integer values, a plain string for
+  `evidence` and for `Rule(references=...)`, and rule and element objects that
+  aren't part of the model. One core problem to show that it
   arrives as `ModelError`.
 - **pyright** (`tests/python/test_typing.py`): `assert_type` for
   `a.threat(generic.flow_tampering, f_order)` and each chained call,
@@ -319,6 +322,14 @@ an orphan with suggestions.
   problem, because it's almost always an unfinished edit. Threats still to be
   assessed are found through their status *identified* and the lint
   `unassessed-threat`.
+
+### Open decisions
+
+- Whether `analysis.eliminated` reports why a threat is gone and suggests new
+  threat IDs, so that an elimination that only survived a rename is noticed.
+- Which of the variations above M0 requires, and which can wait for v1.
+- Whether `Model.profile` stays optional. ADR-0013 says a model uses exactly
+  one profile, and without one a model has no rules and no rating scheme.
 
 ## What M0 should settle
 
