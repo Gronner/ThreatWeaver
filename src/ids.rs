@@ -9,6 +9,14 @@ pub fn threat_id(rule_id: &str, element_id: &str) -> String {
     format!("{rule_id}@{element_id}")
 }
 
+/// Split a threat ID into its rule ID and its full element ID, if it has the
+/// syntax `<rule-id>@<full-element-id>`. Whether a rule or an element with
+/// these IDs exists is not checked.
+pub fn parse_threat_id(id: &str) -> Option<(&str, &str)> {
+    let (rule_id, element_id) = id.split_once('@')?;
+    (is_rule_id(rule_id) && is_full_id(element_id)).then_some((rule_id, element_id))
+}
+
 /// A local element or component ID: `[a-z0-9][a-z0-9-]*`.
 pub fn is_local_id(id: &str) -> bool {
     let mut chars = id.chars();
@@ -78,6 +86,28 @@ mod tests {
         assert!(!is_full_id("ota-eu//api"));
         assert!(!is_full_id("/api"));
         assert!(!is_full_id("api/"));
+    }
+
+    #[test]
+    fn threat_ids_are_parsed_into_rule_and_element() {
+        assert_eq!(
+            parse_threat_id("STRIDE.T.flow-tampering@f-order"),
+            Some(("STRIDE.T.flow-tampering", "f-order"))
+        );
+        // Component paths are part of the element ID.
+        assert_eq!(
+            parse_threat_id("STRIDE.T.flow-tampering@ota-eu/f-sign"),
+            Some(("STRIDE.T.flow-tampering", "ota-eu/f-sign"))
+        );
+        assert_eq!(parse_threat_id("STRIDE.T.flow-tampering"), None);
+        assert_eq!(parse_threat_id(""), None);
+        assert_eq!(parse_threat_id("@f-order"), None);
+        assert_eq!(parse_threat_id("rule@"), None);
+        // Invalid rule part, invalid element part, a second '@'.
+        assert_eq!(parse_threat_id("-rule@f-order"), None);
+        assert_eq!(parse_threat_id("rule@F-order"), None);
+        assert_eq!(parse_threat_id("rule@a//b"), None);
+        assert_eq!(parse_threat_id("rule@a@b"), None);
     }
 
     #[test]

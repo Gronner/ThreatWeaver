@@ -9,10 +9,12 @@
 
 use std::collections::BTreeMap;
 
-use crate::ids::{is_full_id, is_rule_id};
+use crate::ids::{is_full_id, is_local_id, is_rule_id};
 use crate::ir::{ElementDefinition, Expr, FieldType, Ir, RefKind, RuleDefinition, Value};
 use crate::model::{DATA_ASSET, DATA_STORE, Derived, FLOW, Model, Relation};
 use crate::schema::kind;
+
+mod assessment;
 
 /// Validate the IR and index it. Returns all problems if there are any.
 pub fn validate(ir: Ir) -> Result<Model, Vec<String>> {
@@ -133,8 +135,11 @@ impl Checker<'_> {
         self.components();
         self.boundaries();
         self.assets();
+        self.controls();
         self.elements();
         self.rules();
+        self.rating_scheme();
+        self.assessment();
     }
 
     fn enums(&mut self) {
@@ -323,6 +328,17 @@ impl Checker<'_> {
         }
     }
 
+    fn controls(&mut self) {
+        for control in &self.model.ir.controls {
+            if !is_local_id(&control.id) {
+                self.problems.push(format!(
+                    "control '{}': IDs consist of lowercase letters, digits and '-'",
+                    control.id
+                ));
+            }
+        }
+    }
+
     fn elements(&mut self) {
         for element in &self.model.ir.elements {
             let subject = format!("element '{}'", element.id);
@@ -338,6 +354,12 @@ impl Checker<'_> {
                     .push(format!("{subject}: unknown schema '{}'", element.schema));
             } else {
                 self.props(&subject, &element.schema, &element.props);
+            }
+            for control in &element.controls {
+                if self.model.control(control).is_none() {
+                    self.problems
+                        .push(format!("{subject}: unknown control '{control}'"));
+                }
             }
             self.flow(&subject, element);
             self.store(&subject, element);
