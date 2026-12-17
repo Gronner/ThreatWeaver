@@ -65,14 +65,15 @@ fn base(props: Value, levels: &[Option<&str>]) -> Value {
     let element = |id: &str, ty: &str, schema: &str, props: Value| {
         json!({"id": id, "name": id, "description": "",
                "types": ["threatweaver.model.Element", ty], "schema": schema,
-               "props": props, "component": null, "boundary": null})
+               "props": props, "component": null, "boundary": null,
+               "controls": []})
     };
     let mut flow = element("f", FLOW, "t.Empty", json!({}));
     flow["flow"] = json!({"source": "a", "destination": "b", "data": data, "pair": null});
     let mut store = element("db", DATA_STORE, "t.Empty", json!({}));
     store["store"] = json!({"data": data});
     json!({
-        "ir_version": 1,
+        "ir_version": 2,
         "model": {"id": "m", "name": "M", "description": ""},
         "profile": null,
         "enums": [{"id": "t.Level", "variants": [
@@ -96,6 +97,7 @@ fn base(props: Value, levels: &[Option<&str>]) -> Value {
         "components": [],
         "boundaries": [],
         "assets": assets,
+        "controls": [],
         "elements": [
             element("a", EXTERNAL, "t.Empty", json!({})),
             element("b", EXTERNAL, "t.Empty", json!({})),
@@ -104,6 +106,8 @@ fn base(props: Value, levels: &[Option<&str>]) -> Value {
             store,
         ],
         "rules": [],
+        "rating_scheme": null,
+        "assessment": [],
     })
 }
 

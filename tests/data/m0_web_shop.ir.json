@@ -1,5 +1,5 @@
 {
-  "ir_version": 1,
+  "ir_version": 2,
   "model": {
     "id": "shop",
     "name": "Web shop",
@@ -23,6 +23,31 @@
         {
           "name": "HIGH",
           "value": 3
+        }
+      ]
+    },
+    {
+      "id": "threatweaver.rating.RiskLevel",
+      "variants": [
+        {
+          "name": "NONE",
+          "value": 0
+        },
+        {
+          "name": "LOW",
+          "value": 1
+        },
+        {
+          "name": "MEDIUM",
+          "value": 2
+        },
+        {
+          "name": "HIGH",
+          "value": 3
+        },
+        {
+          "name": "CRITICAL",
+          "value": 4
         }
       ]
     },
@@ -221,6 +246,13 @@
       }
     }
   ],
+  "controls": [
+    {
+      "id": "order-signing",
+      "name": "Signed orders",
+      "description": "The client signs each order, and the API checks the signature."
+    }
+  ],
   "elements": [
     {
       "id": "customer",
@@ -233,7 +265,8 @@
       "schema": "threatweaver.props.ExternalEntityProps",
       "props": {},
       "component": null,
-      "boundary": "internet"
+      "boundary": "internet",
+      "controls": []
     },
     {
       "id": "f-confirm",
@@ -256,6 +289,7 @@
       },
       "component": null,
       "boundary": null,
+      "controls": [],
       "flow": {
         "source": "orders/api",
         "destination": "customer",
@@ -286,6 +320,9 @@
       },
       "component": null,
       "boundary": null,
+      "controls": [
+        "order-signing"
+      ],
       "flow": {
         "source": "customer",
         "destination": "orders/api",
@@ -313,7 +350,8 @@
         }
       },
       "component": "orders",
-      "boundary": "cloud"
+      "boundary": "cloud",
+      "controls": []
     },
     {
       "id": "orders/db",
@@ -327,6 +365,7 @@
       "props": {},
       "component": "orders",
       "boundary": "cloud",
+      "controls": [],
       "store": {
         "data": [
           "order-data"
@@ -350,6 +389,7 @@
       },
       "component": "orders",
       "boundary": null,
+      "controls": [],
       "flow": {
         "source": "orders/api",
         "destination": "orders/db",
@@ -484,6 +524,102 @@
       "title": "Data on {{ target.name }} can be tampered with",
       "description": "{{ target.name }} crosses a trust boundary without encryption.",
       "references": []
+    }
+  ],
+  "rating_scheme": {
+    "id": "threatweaver.rating.simple",
+    "kind": "simple",
+    "levels": "threatweaver.rating.RiskLevel"
+  },
+  "assessment": [
+    {
+      "threat": "STRIDE.I.unencrypted-confidential-flow@f-order",
+      "triage": null,
+      "rating": {
+        "factors": {
+          "level": {
+            "value": {
+              "type": "enum",
+              "id": "threatweaver.rating.RiskLevel",
+              "variant": "HIGH"
+            },
+            "rationale": "Card data is readable on the way."
+          }
+        }
+      },
+      "treatment": null,
+      "verification": null
+    },
+    {
+      "threat": "STRIDE.S.external-entity@customer",
+      "triage": {
+        "kind": "not_applicable",
+        "justification": "The shop has no customer accounts. Posing as a customer gains nothing."
+      },
+      "rating": null,
+      "treatment": null,
+      "verification": null
+    },
+    {
+      "threat": "STRIDE.T.flow-tampering@f-order",
+      "triage": null,
+      "rating": {
+        "factors": {
+          "level": {
+            "value": {
+              "type": "enum",
+              "id": "threatweaver.rating.RiskLevel",
+              "variant": "HIGH"
+            },
+            "rationale": "Orders cross the internet unencrypted."
+          }
+        }
+      },
+      "treatment": {
+        "kind": "mitigate",
+        "rationale": "The client signs every order. The API rejects orders with a bad signature.",
+        "residual": {
+          "factors": {
+            "level": {
+              "value": {
+                "type": "enum",
+                "id": "threatweaver.rating.RiskLevel",
+                "variant": "LOW"
+              },
+              "rationale": "Changing an order needs the signing key."
+            }
+          }
+        },
+        "controls": [
+          "order-signing"
+        ],
+        "references": []
+      },
+      "verification": {
+        "evidence": [
+          "TEST-117"
+        ],
+        "date": "2027-01-15",
+        "by": "QA"
+      }
+    },
+    {
+      "threat": "STRIDE.T.flow-tampering@orders/f-store",
+      "triage": null,
+      "rating": {
+        "factors": {
+          "level": {
+            "value": {
+              "type": "enum",
+              "id": "threatweaver.rating.RiskLevel",
+              "variant": "MEDIUM"
+            },
+            "rationale": "The database link is unencrypted."
+          }
+        }
+      },
+      "treatment": null,
+      "verification": null
     }
   ]
 }

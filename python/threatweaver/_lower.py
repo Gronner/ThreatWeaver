@@ -15,6 +15,9 @@ The format is documented in chapter 8.10 of the design documentation.
 
 from __future__ import annotations
 
+import contextlib
+import datetime
+import json
 import math
 import sys
 import types
@@ -34,11 +37,23 @@ from threatweaver._fields import (
     object_id,
     own_fields,
 )
+from threatweaver.assessment import (
+    Accept,
+    Assessment,
+    Eliminate,
+    Entry,
+    Mitigate,
+    ThreatReference,
+    Transfer,
+    Triage,
+    Verification,
+)
 from threatweaver.errors import ModelError
 from threatweaver.model import (
     Asset,
     Boundary,
     Component,
+    Control,
     DataAsset,
     DataStore,
     Element,
@@ -46,9 +61,10 @@ from threatweaver.model import (
     Model,
     element_schema,
 )
+from threatweaver.rating import Rated, Rating, RatingScheme, Residual, Scale
 from threatweaver.rules import Rule
 
-IR_VERSION = 1
+IR_VERSION = 2
 
 IR = dict[str, Any]
 
@@ -79,9 +95,29 @@ def type_id(cls: type[Any]) -> str:
     return f"{module_name(cls)}.{cls.__qualname__}"
 
 
-def lower(model: Model) -> IR:
-    """Lower `model` to the IR. Raises `ModelError` listing all problems."""
-    return _Lowering(model).run()
+def lower(model: Model, assessment: Assessment | None = None) -> IR:
+    """Lower `model` and its assessment to the IR.
+
+    Raises `ModelError` listing all problems.
+    """
+    return lower_with_scales(model, assessment)[0]
+
+
+def lower_with_scales(
+    model: Model, assessment: Assessment | None = None
+) -> tuple[IR, dict[str, type[Scale]]]:
+    """Like `lower`, and the rating scales the IR refers to by enum ID.
+
+    The front end needs them to turn the enum IDs of a result back into the
+    members it lowered.
+    """
+    lowering = _Lowering(model, assessment)
+    ir = lowering.run()
+    return ir, {
+        enum["id"]: cls
+        for cls, enum in lowering.enums.items()
+        if issubclass(cls, Scale)
+    }
 
 
 @dataclass(frozen=True)
@@ -98,11 +134,13 @@ class _Collected:
     components: dict[int, Component] = field(default_factory=lambda: {})
     boundaries: dict[int, Boundary] = field(default_factory=lambda: {})
     assets: dict[int, DataAsset] = field(default_factory=lambda: {})
+    controls: dict[int, Control] = field(default_factory=lambda: {})
 
 
 class _Lowering:
-    def __init__(self, model: Model) -> None:
+    def __init__(self, model: Model, assessment: Assessment | None) -> None:
         self.model = model
+        self.assessment = assessment
         self.problems: list[str] = []
         self.collected = _Collected()
         # object id -> full ID
@@ -110,6 +148,7 @@ class _Lowering:
         self.component_ids: dict[int, str] = {}
         self.asset_ids: dict[int, str] = {}
         self.boundary_ids: dict[int, str] = {}
+        self.control_ids: dict[int, str] = {}
         self.schemas: dict[type[Any], IR | None] = {}
         self.enums: dict[type[Enum], IR] = {}
         self._hints: dict[type[Any], dict[str, Any]] = {}
@@ -150,7 +189,12 @@ class _Lowering:
             self._boundary(boundary, boundary_parent)
             for boundary in self.collected.boundaries.values()
         ]
+        controls = [
+            self._control(control) for control in self.collected.controls.values()
+        ]
         rules = self._rules()
+        scheme = self._rating_scheme()
+        entries = self._assessment()
         if self.problems:
             raise ModelError(self.problems)
         profile = self.model.profile
@@ -170,8 +214,11 @@ class _Lowering:
             "components": sorted(components, key=lambda component: component["id"]),
             "boundaries": sorted(boundaries, key=lambda boundary: boundary["id"]),
             "assets": sorted(assets, key=lambda asset: asset["id"]),
+            "controls": sorted(controls, key=lambda control: control["id"]),
             "elements": sorted(elements, key=lambda element: element["id"]),
             "rules": rules,
+            "rating_scheme": scheme,
+            "assessment": entries,
         }
 
     # -------------------------------------------------------------- collect
@@ -261,6 +308,17 @@ class _Lowering:
             ]
             full = "/".join([*path, self._local_id(element)])
             register("element", full, element, self.element_ids)
+        for element in self.collected.elements.values():
+            for control in element.controls:
+                if isinstance(control, Control):
+                    self.collected.controls[object_id(control)] = control
+                else:
+                    self.problems.append(
+                        f"'{self.element_ids[object_id(element)]}': {control!r}"
+                        " is not a control"
+                    )
+        for control in self.collected.controls.values():
+            register("control", self._local_id(control), control, self.control_ids)
         for asset in self.collected.assets.values():
             register("asset", self._local_id(asset), asset, self.asset_ids)
         for boundary in self.collected.boundaries.values():
@@ -441,6 +499,13 @@ class _Lowering:
             if component is None
             else self.component_ids[object_id(component)],
             "boundary": None if boundary is None else self.boundary_ids[boundary],
+            "controls": sorted(
+                {
+                    self.control_ids[object_id(control)]
+                    for control in element.controls
+                    if isinstance(control, Control)
+                }
+            ),
         }
         if isinstance(element, Flow):
             flow: Flow[Any] = element
@@ -488,6 +553,13 @@ class _Lowering:
             ],
             "schema": self._type_id_of(type(asset)),
             "props": self._values(asset, f"asset '{asset_id}'"),
+        }
+
+    def _control(self, control: Control) -> IR:
+        return {
+            "id": self.control_ids[object_id(control)],
+            "name": control.name,
+            "description": control.description,
         }
 
     def _component(self, component: Component) -> IR:
@@ -599,6 +671,11 @@ class _Lowering:
             isinstance(member.value, int) and not isinstance(member.value, bool)
             for member in members
         )
+        if issubclass(cls, Scale) and not by_value:
+            self.problems.append(
+                f"scale '{self._type_id_of(cls)}': the member values must be"
+                " integers, they are the weights"
+            )
         variants: list[IR] = [
             {"name": member.name, "value": member.value if by_value else index}
             for index, member in enumerate(members)
@@ -767,8 +844,231 @@ class _Lowering:
             else self._expr(rule.when.node, _Scope(target, schema), where),
             "title": rule.title,
             "description": rule.description,
-            "references": list(rule.references),
+            "references": self._strings(rule.references, where, "references"),
         }
+
+    # ------------------------------------------------------- rating scheme
+
+    def _scheme(self) -> RatingScheme | None:
+        profile = self.model.profile
+        return None if profile is None else profile.rating_scheme
+
+    def _rating_scheme(self) -> IR | None:
+        scheme = self._scheme()
+        if scheme is None:
+            return None
+        self._enum(scheme.levels)
+        for scale in scheme.factors.values():
+            self._enum(scale)
+        return {
+            "id": scheme.id,
+            "kind": scheme.kind,
+            "levels": self._type_id_of(scheme.levels),
+        }
+
+    # ----------------------------------------------------------- assessment
+
+    def _strings(self, value: Any, where: str, name: str) -> list[str]:
+        """A list of strings. A plain `str` is a problem, though it is a `Sequence`."""
+        items: list[Any] | None = None
+        if not isinstance(value, str):
+            with contextlib.suppress(TypeError):
+                items = list(value)
+        if items is None or not all(isinstance(item, str) for item in items):
+            self.problems.append(
+                f"{where}: {name} must be a list of strings, got {value!r}"
+            )
+            return []
+        return items
+
+    def _element_path_id(self, element: Element[Any]) -> str:
+        """The full ID of an element, also one that isn't part of the model."""
+        if object_id(element) in self.element_ids:
+            return self.element_ids[object_id(element)]
+        path = [
+            self._local_id(part) for part in self._component_path(element.component)
+        ]
+        return "/".join([*path, self._local_id(element)])
+
+    def _threat_id(self, reference: ThreatReference, subject: str) -> str:
+        """The threat ID of a reference. `subject` starts the problem messages."""
+        if reference.id is not None:
+            return reference.id
+        rule, element = reference.rule, reference.element
+        assert rule is not None and element is not None
+        element_id = self._element_path_id(element)
+        threat_id = f"{rule.id}@{element_id}"
+        # Messages name the entry by the ID it would have.
+        if subject == "":
+            subject = f"assessment entry '{threat_id}'"
+        profile = self.model.profile
+        if object_id(element) not in self.element_ids:
+            self.problems.append(
+                f"{subject}: element '{element_id}' is not part of the model"
+            )
+        if profile is None:
+            self.problems.append(
+                f"{subject}: rule '{rule.id}' is not in a profile, the model has none"
+            )
+        elif not any(rule is other for other in profile.rules):
+            self.problems.append(
+                f"{subject}: rule '{rule.id}' is not in the profile '{profile.id}'"
+            )
+        return threat_id
+
+    def _assessment(self) -> list[IR]:
+        assessment = self.assessment
+        if assessment is None:
+            return []
+        if assessment.model is not self.model:
+            self.problems.append(
+                f"the assessment was created for model '{assessment.model.id}',"
+                f" not for '{self.model.id}'"
+            )
+            return []
+        entries = [self._entry(entry) for entry in assessment.entries]
+        # Sorted, so the IR doesn't depend on the order of the calls.
+        return sorted(
+            entries,
+            key=lambda entry: (entry["threat"], json.dumps(entry, sort_keys=True)),
+        )
+
+    def _entry(self, entry: Entry) -> IR:
+        threat_id = self._threat_id(entry.threat, "")
+        subject = f"assessment entry '{threat_id}'"
+        for name, calls in (
+            ("rated", entry.ratings),
+            ("treated", entry.treatments),
+            ("verified", entry.verifications),
+            ("triaged", entry.triages),
+        ):
+            if len(calls) > 1:
+                self.problems.append(f"{subject}: {name} twice")
+        return {
+            "threat": threat_id,
+            "triage": self._triage(entry.triages[0], subject)
+            if entry.triages
+            else None,
+            "rating": self._rating(entry.ratings[0], subject, "rating")
+            if entry.ratings
+            else None,
+            "treatment": self._treatment(entry.treatments[0], subject)
+            if entry.treatments
+            else None,
+            "verification": self._verification(entry.verifications[0], subject)
+            if entry.verifications
+            else None,
+        }
+
+    def _triage(self, triage: Triage, subject: str) -> IR:
+        result: IR = {"kind": triage.kind}
+        if triage.kind == "duplicate":
+            assert triage.of is not None
+            result["of"] = self._threat_id(triage.of, f"{subject}, duplicate target")
+        result["justification"] = triage.justification
+        return result
+
+    def _rating(self, value: Any, subject: str, role: str) -> IR | None:
+        """A rating or a residual. `role` is `rating` or `residual`."""
+        scheme = self._scheme()
+        base = Rating if role == "rating" else Residual
+        label = "a rating" if role == "rating" else "a residual"
+        if not isinstance(value, base):
+            self.problems.append(
+                f"{subject}: {type(value).__name__} is not {label} of the"
+                f" scheme '{scheme.id if scheme else None}'"
+            )
+            return None
+        if scheme is not None:
+            expected = scheme.rating if role == "rating" else scheme.residual
+            if type(value) is not expected:
+                self.problems.append(
+                    f"{subject}: {type(value).__name__} is not {label} of the"
+                    f" scheme '{scheme.id}'"
+                )
+                return None
+        factors: IR = {}
+        for name, given in sorted(value.factors().items()):
+            rationale: str | None = None
+            member = given
+            if isinstance(given, Rated):
+                member, rationale = given.value, given.rationale
+            scale = None if scheme is None else scheme.factors.get(name)
+            if scale is None:
+                valid = isinstance(member, Scale)
+                wanted = "a member of a Scale"
+            else:
+                valid = isinstance(member, scale)
+                wanted = scale.__name__
+            if not valid:
+                self.problems.append(
+                    f"{subject}, {role}, factor '{name}': expected {wanted}, got"
+                    f" {member!r}"
+                )
+                continue
+            factors[name] = {
+                "value": self._literal(member, subject),
+                "rationale": rationale,
+            }
+        return {"factors": factors}
+
+    def _treatment(self, treatment: object, subject: str) -> IR | None:
+        if not isinstance(treatment, (Accept, Mitigate, Transfer, Eliminate)):
+            self.problems.append(f"{subject}: {treatment!r} is not a treatment")
+            return None
+        result: IR = {"kind": treatment.kind, "rationale": treatment.rationale}
+        if isinstance(treatment, Mitigate):
+            result["residual"] = self._rating(treatment.residual, subject, "residual")
+            result["controls"] = self._controls(treatment.controls, subject)
+        elif isinstance(treatment, (Transfer, Eliminate)):
+            if isinstance(treatment, Eliminate):
+                result["change_reference"] = treatment.change_reference
+            result["residual"] = (
+                None
+                if treatment.residual is None
+                else self._rating(treatment.residual, subject, "residual")
+            )
+        result["references"] = self._strings(
+            treatment.references, f"{subject}, treatment", "references"
+        )
+        return result
+
+    def _controls(self, controls: Any, subject: str) -> list[str]:
+        """The IDs of controls attached to elements of the model, sorted."""
+        found: list[str] = []
+        for control in controls:
+            if not isinstance(control, Control):
+                self.problems.append(f"{subject}: {control!r} is not a control")
+            elif object_id(control) not in self.control_ids:
+                self.problems.append(
+                    f"{subject}: control '{control.id}' is not attached to any"
+                    " element of the model"
+                )
+            else:
+                found.append(self.control_ids[object_id(control)])
+        return sorted(found)
+
+    def _verification(self, verification: Verification, subject: str) -> IR:
+        where = f"{subject}, verification"
+        given = verification.date
+        date: str | None
+        if given is None or isinstance(given, str):
+            # A string is left to the core, which checks the format.
+            date = given
+        elif isinstance(given, datetime.date):
+            date = datetime.date.isoformat(given)
+        else:
+            self.problems.append(
+                f"{where}: the date must be a datetime.date, got {given!r}"
+            )
+            date = None
+        return {
+            "evidence": self._strings(verification.evidence, where, "evidence"),
+            "date": date,
+            "by": verification.by,
+        }
+
+    # ---------------------------------------------------------------- exprs
 
     def _expr(self, node: Node, scope: _Scope, where: str) -> IR:
         operation = node.op
@@ -834,4 +1134,4 @@ def _describe(declared_type: Any) -> str:
     )
 
 
-__all__ = ["IR", "IR_VERSION", "lower", "type_id"]
+__all__ = ["IR", "IR_VERSION", "lower", "lower_with_scales", "type_id"]

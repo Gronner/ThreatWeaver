@@ -213,10 +213,10 @@ fn nested_boundaries_count_as_crossings() {
 #[test]
 fn the_version_is_checked_first() {
     let mut ir = golden();
-    ir["ir_version"] = json!(2);
+    ir["ir_version"] = json!(1);
     assert_eq!(
         problems(&ir),
-        ["unsupported IR version 2, this core understands version 1"]
+        ["unsupported IR version 1, this core understands version 2"]
     );
     let err = analyze("{}").unwrap_err();
     assert_eq!(err, ["the IR has no 'ir_version'"]);

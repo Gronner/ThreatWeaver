@@ -189,7 +189,7 @@ mod tests {
     }
 
     const IR: &str = r#"{
-        "ir_version": 1,
+        "ir_version": 2,
         "model": {"id": "m", "name": "M", "description": ""},
         "profile": null,
         "enums": [{"id": "e.Level", "variants": [
@@ -203,7 +203,8 @@ mod tests {
             {"id": "a.Leaf", "mro": ["a.Leaf", "a.Mid", "a.Base"], "fields": [
                 {"name": "x", "type": {"type": "str"}, "required": false}]}
         ],
-        "components": [], "boundaries": [], "assets": [], "elements": [], "rules": []
+        "components": [], "boundaries": [], "assets": [], "controls": [],
+        "elements": [], "rules": [], "rating_scheme": null, "assessment": []
     }"#;
 
     #[test]
@@ -331,7 +332,7 @@ mod tests {
         // Diamond(Left, Right) with Right redeclaring `tag`. Python's MRO is
         // Diamond, Left, Right, Base.
         let ir = r#"{
-            "ir_version": 1,
+            "ir_version": 2,
             "model": {"id": "m", "name": "M", "description": ""},
             "profile": null, "enums": [],
             "schemas": [
@@ -342,7 +343,8 @@ mod tests {
                     {"name": "tag", "type": {"type": "str"}, "required": false}]},
                 {"id": "Diamond", "mro": ["Diamond", "Left", "Right", "Base"], "fields": []}
             ],
-            "components": [], "boundaries": [], "assets": [], "elements": [], "rules": []
+            "components": [], "boundaries": [], "assets": [], "controls": [],
+        "elements": [], "rules": [], "rating_scheme": null, "assessment": []
         }"#;
         let schemas = parse_schemas(ir);
         assert_eq!(

@@ -2,21 +2,29 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from threatweaver import (
+    Assessment,
     Boundary,
     Component,
+    Control,
     DataAsset,
     DataStore,
     ExternalEntity,
     Flow,
     FlowProps,
     Level,
+    Mitigate,
     Model,
     Process,
     ProcessProps,
     Prop,
+    RiskLevel,
     Rule,
+    SimpleRating,
     Stride,
+    Verification,
     prop,
 )
 from threatweaver.profiles import generic
@@ -56,6 +64,12 @@ def orders(id: str) -> Component:
     return Component(id, "Orders", flows=[store], ports={"api": api})
 
 
+order_signing = Control(
+    "order-signing",
+    "Signed orders",
+    description="The client signs each order, and the API checks the signature.",
+)
+
 customer = ExternalEntity("customer", "Customer")
 shop = orders("orders")
 
@@ -66,6 +80,7 @@ f_order = Flow(
     shop.port("api"),
     data=[card_data, order_data],
     props=FlowProps(protocol="https", encrypted=False),
+    controls=[order_signing],
 )
 f_confirm = Flow(
     "f-confirm",
@@ -86,4 +101,31 @@ model = Model(
     profile=generic.profile.extended("shop", no_audit_logging),
     flows=[f_order, f_confirm],
     boundaries=[internet, cloud],
+)
+
+assessment = Assessment(model)
+
+assessment.threat(generic.flow_tampering, f_order).rate(
+    SimpleRating(level=RiskLevel.HIGH.because("Orders cross the internet unencrypted."))
+).treat(
+    Mitigate(
+        "The client signs every order. The API rejects orders with a bad signature.",
+        controls=[order_signing],
+        residual=SimpleRating.residual(
+            level=RiskLevel.LOW.because("Changing an order needs the signing key."),
+        ),
+    )
+).verify(Verification(evidence=["TEST-117"], date=date(2027, 1, 15), by="QA"))
+
+assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+    SimpleRating(level=RiskLevel.HIGH.because("Card data is readable on the way."))
+)
+
+assessment.threat(generic.spoofing, customer).not_applicable(
+    "The shop has no customer accounts. Posing as a customer gains nothing."
+)
+
+# No threat: orders/f-store doesn't cross a boundary.
+assessment.threat("STRIDE.T.flow-tampering@orders/f-store").rate(
+    SimpleRating(level=RiskLevel.MEDIUM.because("The database link is unencrypted."))
 )
