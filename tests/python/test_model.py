@@ -128,3 +128,23 @@ def test_boundary_keeps_its_children() -> None:
     outer = Boundary("outer", "Outer", [inner])
     assert outer.children == [inner]
     assert inner.children == [a]
+
+
+# -- known bugs (review of m0-front-end) ------------------------------------
+# strict=True: a fix makes these pass, and the marker must then be removed.
+
+
+@pytest.mark.xfail(strict=True, reason="adoption happens before validation")
+def test_a_failed_component_leaves_its_elements_free() -> None:
+    taken, free = Process("taken", "Taken"), Process("free", "Free")
+    Component("one", "One", elements=[taken])
+    with pytest.raises(ModelError):
+        Component("two", "Two", elements=[free, taken])
+    Component("three", "Three", elements=[free])  # `free` must still be free
+
+
+@pytest.mark.xfail(strict=True, reason="pair_with doesn't check its argument")
+def test_a_flow_cannot_be_paired_with_itself() -> None:
+    flow = Flow("f", "F", ExternalEntity("a", "A"), Process("b", "B"))
+    with pytest.raises(ModelError):
+        flow.pair_with(flow)
