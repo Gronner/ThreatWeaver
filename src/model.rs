@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 
 use crate::ids::index_by;
-use crate::ir::{AssetDefinition, ComponentDefinition, ElementDefinition, Ir};
+use crate::ir::{AssetDefinition, ComponentDefinition, ControlDefinition, ElementDefinition, Ir};
+use crate::rating::Scheme;
 use crate::schema::Schemas;
 
 /// Type ID of the built-in flow element type.
@@ -73,8 +74,11 @@ impl Derived {
 pub struct Model {
     pub ir: Ir,
     pub schemas: Schemas,
+    /// The rating scheme, if the model has one and it is valid.
+    pub scheme: Option<Scheme>,
     elements: HashMap<String, usize>,
     assets: HashMap<String, usize>,
+    controls: HashMap<String, usize>,
     components: HashMap<String, usize>,
     boundary_parents: HashMap<String, Option<String>>,
 }
@@ -99,6 +103,12 @@ impl Model {
             problems,
         );
         index_by("rule", &ir.rules, |rule| &rule.id, problems);
+        let controls = index_by("control", &ir.controls, |control| &control.id, problems);
+        // Problems of the scheme are reported by validation.
+        let scheme = ir
+            .rating_scheme
+            .as_ref()
+            .and_then(|definition| Scheme::resolve(definition, &schemas).ok());
 
         let mut boundary_parents = HashMap::new();
         for boundary in &ir.boundaries {
@@ -109,8 +119,10 @@ impl Model {
         Self {
             ir,
             schemas,
+            scheme,
             elements,
             assets,
+            controls,
             components,
             boundary_parents,
         }
@@ -122,6 +134,10 @@ impl Model {
 
     pub fn asset(&self, id: &str) -> Option<&AssetDefinition> {
         self.assets.get(id).map(|&index| &self.ir.assets[index])
+    }
+
+    pub fn control(&self, id: &str) -> Option<&ControlDefinition> {
+        self.controls.get(id).map(|&index| &self.ir.controls[index])
     }
 
     pub fn component(&self, id: &str) -> Option<&ComponentDefinition> {
