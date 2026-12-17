@@ -58,7 +58,7 @@ In scope:
   `analyze` call;
 - Python front end: elements, flows, one component, boundaries, data assets,
   typed property descriptors including one extended schema, checked with
-  pyright and mypy;
+  pyright;
 - lowering to a versioned IR and validation of IDs and references;
 - rules engine with the expression vocabulary needed for the four rules, the
   canonical threat IDs and parallel evaluation with the GIL released;
@@ -79,7 +79,7 @@ M0 is done when:
 - the example model yields exactly the four expected threats, in a
   deterministic order and with the expected non-matches;
 - the example assessment yields the expected statuses;
-- the property API type-checks cleanly under pyright and mypy;
+- the property API type-checks cleanly under pyright;
 - a Python wheel builds locally and the example runs from it;
 - the open questions in the example document are answered, and the findings
   are written back into the design documents.

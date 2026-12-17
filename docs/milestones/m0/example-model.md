@@ -127,7 +127,7 @@ recomputed by the core.
 
 ## What M0 should settle
 
-- Does the typed property API read well and type-check under pyright and mypy?
+- Does the typed property API read well and type-check under pyright?
 - Does the expression vocabulary cover these four rules without Python
   callables?
 - How are boundary crossings and carried assets exposed to expressions?
