@@ -32,7 +32,7 @@ Quality
 | U2 | A user models two identical backend regions. | A single component function is instantiated twice. Element IDs are namespaced automatically and don't collide. |
 | U3 | A model has three duplicate IDs and one dangling reference. | One analysis run reports all four problems with their IDs. |
 | T1 | A rule's wording or condition is revised. The model is unchanged. | The IDs of all threats the rule still produces stay the same, and their assessment entries remain attached. |
-| T2 | An element is renamed (new ID). | The old threats' assessment entries are reported as orphaned. None are silently discarded. |
+| T2 | An element is renamed (new ID). | The old threats' assessment entries are reported as orphaned, with suggestions for the new threat IDs. None are silently discarded. `Eliminate` entries are the exception: they aren't orphaned and are listed as eliminated (see the [roadmap](../roadmap.md)). |
 | E1 | A user needs a `KeyStore` element with HSM-related properties. | The user subclasses `DataStore` and a property schema in their own code. No change to the library is needed. Existing `DataStore` rules match the new type. |
 | E2 | An organization uses its own 4×4 risk matrix and a corporate report layout. | The matrix is defined as data in Python. The layout is a custom Typst template. No change to the library is needed. |
 | A1 | An auditor asks why a threat has residual risk *low*. | The report shows the original factors with their rationales, the factor changes made by the treatment with their rationales, and the recomputed result. |
