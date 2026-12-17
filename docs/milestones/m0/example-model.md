@@ -267,7 +267,8 @@ an orphan with suggestions.
   suggestions (ranking, ties, at most three, none for `no_match`, computed on
   the target for `unknown_duplicate_target`) and the edit distance. Every core
   problem listed in chapter 8.5 in `validate`.
-- **Rust integration tests** (`tests/m0.rs`): the golden IR gives the expected
+- **Rust integration tests** (`tests/m0.rs` for the IR version,
+  `tests/assessment.rs` for the rest): the golden IR gives the expected
   statuses, residual and orphan. Shuffled entries give the same JSON. IR
   version 1 is rejected. The variations above as edited IR. Assessment
   problems are collected together with model problems, and a duplicate of a

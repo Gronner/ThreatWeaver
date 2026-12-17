@@ -27,6 +27,10 @@ pub(crate) fn is_date(text: &str) -> bool {
     }
     let number = |range: std::ops::Range<usize>| text[range].parse::<u32>().unwrap_or(0);
     let (year, month, day) = (number(0..4), number(5..7), number(8..10));
+    // Python's `date` starts at year 1, and the front end reads the result.
+    if year == 0 {
+        return false;
+    }
     let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
     let days = match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
@@ -111,7 +115,12 @@ impl Checker<'_> {
             self.treatment(&subject, entry.rating.is_some(), treatment);
         }
         if let Some(verification) = &entry.verification {
-            self.verification(&subject, entry.treatment.as_ref(), verification);
+            self.verification(
+                &subject,
+                entry.treatment.as_ref(),
+                entry.triage.is_some(),
+                verification,
+            );
         }
     }
 
@@ -188,8 +197,10 @@ impl Checker<'_> {
                 )),
             }
             if factor.rationale.as_deref().is_some_and(is_blank) {
+                // A rating and a residual of one entry are told apart.
+                let place = if role == "rating" { "" } else { ", residual" };
                 self.problems.push(format!(
-                    "{subject}: the rationale of factor '{name}' is empty"
+                    "{subject}{place}: the rationale of factor '{name}' is empty"
                 ));
             }
         }
@@ -249,9 +260,12 @@ impl Checker<'_> {
         &mut self,
         subject: &str,
         treatment: Option<&TreatmentDefinition>,
+        triaged: bool,
         verification: &VerificationDefinition,
     ) {
         match treatment {
+            // A triaged entry is reported as such already.
+            None if triaged => {}
             None => self
                 .problems
                 .push(format!("{subject}: verified, but not treated")),
@@ -331,6 +345,7 @@ mod tests {
             assert!(is_date(valid), "{valid}");
         }
         for invalid in [
+            "0000-01-01",
             "2027-13-01",
             "2027-00-10",
             "2027-02-29",
@@ -680,6 +695,60 @@ mod tests {
                 "element 'customer': unknown control 'ghost'".to_owned(),
                 "element 'f-order': unknown control 'order-signing'".to_owned(),
                 format!("assessment entry '{T_ORDER}': unknown control 'order-signing'"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_residual_needs_a_scheme_too() {
+        let mut ir = golden();
+        ir["rating_scheme"] = Value::Null;
+        // Only the residual is there: a mitigation without a rating.
+        let target = entry(&mut ir, T_ORDER);
+        target["rating"] = Value::Null;
+        target["verification"] = Value::Null;
+        ir["assessment"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|entry| entry["threat"] == T_ORDER || entry["threat"] == S_CUSTOMER);
+        assert_eq!(
+            problems(&ir),
+            [
+                format!(
+                    "assessment entry '{T_ORDER}': has a residual, but the model has no rating scheme"
+                ),
+                format!("assessment entry '{T_ORDER}': 'mitigate' needs a rating"),
+            ]
+        );
+    }
+
+    #[test]
+    fn triage_plus_verification_is_one_problem() {
+        let mut ir = golden();
+        entry(&mut ir, S_CUSTOMER)["verification"] =
+            json!({"evidence": ["TEST-1"], "date": null, "by": null});
+        assert_eq!(
+            problems(&ir),
+            [format!(
+                "assessment entry '{S_CUSTOMER}': triaged, so it can't also have a rating, \
+                 treatment or verification"
+            )]
+        );
+    }
+
+    #[test]
+    fn the_same_empty_rationale_in_rating_and_residual_is_told_apart() {
+        let mut ir = golden();
+        let target = entry(&mut ir, T_ORDER);
+        target["rating"]["factors"]["level"]["rationale"] = json!("");
+        target["treatment"]["residual"]["factors"]["level"]["rationale"] = json!("");
+        assert_eq!(
+            problems(&ir),
+            [
+                format!("assessment entry '{T_ORDER}': the rationale of factor 'level' is empty"),
+                format!(
+                    "assessment entry '{T_ORDER}', residual: the rationale of factor 'level' is empty"
+                ),
             ]
         );
     }
