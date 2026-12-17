@@ -1,0 +1,77 @@
+name: sbom
+
+# Pushes to main and releases upload the SBOM to Dependency-Track. Pull requests
+# only generate it, so a broken SBOM build is noticed before merging.
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches:
+      - main
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  gen:
+    name: Generate and Upload SBOM
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          if [[ "${EVENT_NAME}" == "release" ]]; then
+            echo "VERSION=${TAG_NAME}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          fi
+      - name: Setup toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          # Nothing is built here, cargo-cyclonedx has its own cache below.
+          cache: false
+      - name: Setup cyclonedx
+        uses: taiki-e/cache-cargo-install-action@9ee83daaa7b96a6fab930949ecf1122bba04a389 # v3.0.8
+        with:
+          tool: cargo-cyclonedx@0.5.9
+      - name: Setup just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+      - name: Generate SBOM
+        run: just sbom "sbom-${VERSION}"
+      - name: Archive SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ env.VERSION }}
+          path: sbom-${{ env.VERSION }}.json
+      # Tracks the current main branch. Project: ThreatWeaver (main).
+      - name: Upload Dev SBOM
+        uses: DependencyTrack/gh-upload-sbom@331f980a6eba119842052f447c54b09e4888b4c6 # v4.3.0
+        # A manual run on another branch must not replace the main version.
+        if: >-
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && github.ref == 'refs/heads/main'
+        with:
+          server-hostname: 'back.vulns.gronner.dev'
+          api-key: ${{ secrets.DEPENDENCYTRACK_APIKEY }}
+          project: ${{ vars.DEPENDENCYTRACK_PROJECT }}
+          project-version: ${{ env.VERSION }}
+          bom-filename: sbom-${{ env.VERSION }}.json
+      # Tracks the latest release as a new version below the parent project.
+      - name: Upload Release SBOM
+        uses: DependencyTrack/gh-upload-sbom@331f980a6eba119842052f447c54b09e4888b4c6 # v4.3.0
+        if: github.event_name == 'release'
+        with:
+          server-hostname: 'back.vulns.gronner.dev'
+          api-key: ${{ secrets.DEPENDENCYTRACK_APIKEY }}
+          parent: ${{ vars.DEPENDENCYTRACK_PARENT }}
+          project-name: ThreatWeaver
+          project-version: ${{ env.VERSION }}
+          auto-create: true
+          is-latest: true
+          bom-filename: sbom-${{ env.VERSION }}.json
