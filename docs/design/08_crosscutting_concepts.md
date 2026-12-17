@@ -209,9 +209,9 @@ A rule consists of:
   boundary crossings, carried data assets, affected assets and the counterpart of
   a paired flow;
 - a **category** (e.g. STRIDE category or a profile-defined taxonomy);
-- a **title** and **description** template (minijinja syntax, rendered in Rust)
-  with access to the target, its endpoints (for flows), its assets and its
-  controls;
+- a **title** and **description** template (minijinja syntax, rendered in Rust,
+  see below) with access to the target, its endpoints (for flows), its assets
+  and its controls. A plain string is a template without placeholders;
 - optionally, the **control kinds** that typically address the threat, used to
   show relevant existing controls next to the threat;
 - optional **references** (e.g. CAPEC, CWE).
@@ -228,6 +228,32 @@ Rule(
     addressed_by=[ControlKind.ENCRYPTION_IN_TRANSIT],
 )
 ```
+
+Templates:
+
+- A template can use `target` (with `id`, `name`, `description`, `props`,
+  `controls`, `boundary` and `component`; flows also have `source`,
+  `destination` and `data`, data stores `data`) and the shortcuts `source`,
+  `destination`, `data` and `controls`. `data` is a list of assets with `id`,
+  `name`, `description` and `props`, sorted by ID. `props` holds every
+  property of the element's schema: the value that is set, else the default,
+  else `None`. An enum renders as the name of its variant, a reference as its
+  ID. Booleans and `None` render as in Python (`True`, `None`).
+- The environment is restricted. Expressions, filters and `if` and `for`
+  blocks work. Includes, inheritance and macros don't, and a render has a fuel
+  budget, so a loop like `range(100000000)` fails.
+- Undefined names are errors, so `{{ target.nmae }}` is a problem and not an
+  empty string. An unset property is `None`, not undefined, so a threat that
+  exists only because of a missing value still renders.
+- Syntax errors are reported when the model is indexed. Then, if the model has
+  no other problems, each template is rendered for every element its rule
+  targets. Each problem is reported once per rule and part, with the first
+  element that has it, e.g.
+  `rule 'X': title: undefined value (on 'f-order')`. The message doesn't name
+  the undefined attribute. A rule without matching elements is only parsed.
+  Rendering a threat can't fail afterwards, its errors are a safety net.
+- Auto-escaping is off, since the output isn't HTML. The report must escape
+  the text for Typst.
 
 Evaluation:
 
@@ -985,7 +1011,7 @@ Required properties are not checked here. That is the lint
   with `none` is decided. `is_set` is `true` for a property that has a value or
   default, including `none` of an optional one. `x in []` is `false` even if `x`
   is unset.
-  Titles and descriptions are the unrendered templates for now.
+  The title and the description are rendered for the element.
 - A threat also carries its `status`, the `controls` of its element (`id`,
   `name`, `description`, `state`), and `triage`, `rating`, `treatment`,
   `residual` and `verification` (8.5). The `treatment` has `kind`,
