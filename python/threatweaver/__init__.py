@@ -3,6 +3,7 @@
 from threatweaver._core import version
 from threatweaver._expr import Expr, ListExpr
 from threatweaver._fields import Prop, prop
+from threatweaver.analysis import Analysis, Category, Threat, analyze
 from threatweaver.errors import ModelError
 from threatweaver.model import (
     Asset,
@@ -30,8 +31,10 @@ from threatweaver.rules import Rule, Stride
 __version__ = version()
 
 __all__ = [
+    "Analysis",
     "Asset",
     "Boundary",
+    "Category",
     "Component",
     "DataAsset",
     "DataStore",
@@ -53,6 +56,8 @@ __all__ = [
     "Props",
     "Rule",
     "Stride",
+    "Threat",
     "__version__",
+    "analyze",
     "prop",
 ]

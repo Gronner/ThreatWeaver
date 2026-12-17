@@ -492,6 +492,13 @@ Reports are PDFs compiled by an embedded Typst compiler
   generation. Rule evaluation can be parallelized (e.g. with rayon).
 - The native module's API is small and has hand-written type stubs. The public
   API lives entirely in the typed Python front end.
+- `threatweaver.analyze(model)` lowers the model, passes the IR as a JSON string
+  to `_core.analyze` and wraps the returned handle. The core parses and
+  validates the IR, evaluates the rules and keeps the result. Python reads it
+  through read-only views (`Analysis.threats`). The GIL is released during
+  parsing, validation and evaluation, and the handle reads release it as well.
+- If the core finds problems, `_core.analyze` raises `ValidationError` with the
+  list of problems as `args[0]`, and `analyze` raises them as `ModelError`.
 
 ### Lowering and the IR
 
@@ -514,8 +521,24 @@ component instances, and reports as `ModelError` (all problems at once):
 - a rule that uses a property, relation or derived value its target type
   doesn't have ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md)).
 
-Everything else, e.g. schema validation, required properties, ID syntax and the
-derivation of boundary crossings, is up to the core.
+Everything else is up to the core. It collects all problems and reports them
+together:
+
+- an IR version it doesn't understand (checked first), unknown keys, a document
+  that isn't valid JSON;
+- the syntax of element, component and rule IDs, and elements whose ID doesn't
+  match their component;
+- duplicate IDs per kind, and references to unknown elements, assets,
+  boundaries, components, schemas and enums;
+- property values that don't match their schema (type, enum variant, reference
+  target), properties a schema doesn't have, and defaults of the wrong type;
+- flows that end at flows, pairs that aren't mutual, boundary cycles;
+- rule conditions with unknown relations, derived values or properties, wrong
+  argument counts and categories that aren't enum values.
+
+Required properties are not checked here. That is the lint
+`missing-required-property`. Type errors that only show while evaluating a
+condition (comparing a `str` with a `bool`) are reported with rule and element.
 
 | Key | Content |
 |-----|---------|
@@ -550,6 +573,16 @@ derivation of boundary crossings, is up to the core.
   value), `prop` (`schema` and `name`), `rel` and `derived` (`owner` and
   `name`). `any` and `all` have a `relation` and a `predicate` instead of
   `args`.
+- The core derives `Flow.crosses_boundary` from the innermost boundaries of the
+  flow's endpoints: a flow crosses if they differ. A flow between a boundary and
+  a boundary nested in it crosses, too. Evaluation of `any` and `all` over
+  `Flow.data` and `DataStore.data` follows three-valued logic (8.2): unknown
+  items only decide the result if nothing else does.
+- Threats are sorted by element ID, then rule ID. A threat carries `undecided`
+  if its condition was *unknown* because of an unset property, so reviewers can
+  find threats that exist only because data is missing. `is_set` is `true` for
+  a property that has a value or default, including `none` of an optional one.
+  Titles and descriptions are the unrendered templates for now.
 - A golden file of the M0 example is checked in as
   `tests/data/m0_web_shop.ir.json` and tested against the front end. The core
   can use it as input.

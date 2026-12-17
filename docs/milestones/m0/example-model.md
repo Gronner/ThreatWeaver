@@ -141,3 +141,5 @@ recomputed by the core.
   (Settled in the front end, see the lowering tests.)
 - Does three-valued evaluation (ADR-0005) work as specified: an unset property
   is *unknown*, and a rule produces a threat unless its condition is false?
+  (Yes. The core's tests cover the variations above. Threats that exist only
+  because of an unset property are flagged as `undecided`.)
