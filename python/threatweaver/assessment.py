@@ -1,0 +1,210 @@
+"""The assessment: the decisions about the threats of a model (chapter 8.5).
+
+An assessment is a separate object that references threats by ID
+(ADR-0009). It only records. Lowering turns it into IR entries, and the core
+checks the entries, derives the status of every threat and finds orphans.
+"""
+
+from __future__ import annotations
+
+import datetime
+from collections.abc import Sequence
+from dataclasses import KW_ONLY, dataclass
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, overload
+
+from threatweaver.model import Control, Element
+from threatweaver.rating import Rating, Residual
+from threatweaver.rules import Rule
+
+if TYPE_CHECKING:
+    from threatweaver.model import Model
+
+__all__ = [
+    "Accept",
+    "Assessment",
+    "Eliminate",
+    "Entry",
+    "Mitigate",
+    "ThreatReference",
+    "Transfer",
+    "Treatment",
+    "Triage",
+    "Verification",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class Treatment:
+    """Base of the treatments. The rationale comes first (ADR-0011).
+
+    `references` are ticket or requirement IDs, plain strings. `Sequence[str]`
+    accepts a `str`, which lowering rejects.
+    """
+
+    rationale: str
+    kind: ClassVar[str]
+
+
+@dataclass(frozen=True, slots=True)
+class Accept(Treatment):
+    """The risk is retained, with a justification. Its residual is the rating."""
+
+    _: KW_ONLY
+    references: Sequence[str] = ()
+    kind: ClassVar[str] = "accept"
+
+
+@dataclass(frozen=True, slots=True)
+class Mitigate(Treatment):
+    """Controls reduce the risk. The residual is required."""
+
+    _: KW_ONLY
+    residual: Residual
+    controls: Sequence[Control] = ()
+    references: Sequence[str] = ()
+    kind: ClassVar[str] = "mitigate"
+
+
+@dataclass(frozen=True, slots=True)
+class Transfer(Treatment):
+    """The risk is shared with or moved to another party, e.g. a supplier.
+
+    Without a residual, it is the original rating. The party is named in the
+    rationale.
+    """
+
+    _: KW_ONLY
+    residual: Residual | None = None
+    references: Sequence[str] = ()
+    kind: ClassVar[str] = "transfer"
+
+
+@dataclass(frozen=True, slots=True)
+class Eliminate(Treatment):
+    """The cause is removed, usually by a model change.
+
+    `change_reference` names the change (an ADR, a commit, a ticket). Without a
+    residual, it is the lowest risk level. A rating is optional.
+    """
+
+    _: KW_ONLY
+    change_reference: str
+    residual: Residual | None = None
+    references: Sequence[str] = ()
+    kind: ClassVar[str] = "eliminate"
+
+
+@dataclass(frozen=True, slots=True)
+class Verification:
+    """Confirms that a treatment is implemented (ADR-0022)."""
+
+    evidence: Sequence[str]
+    date: datetime.date | None = None
+    by: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ThreatReference:
+    """A threat named by a rule and an element, or by its ID string."""
+
+    rule: Rule[Any] | None = None
+    element: Element[Any] | None = None
+    id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Triage:
+    """A triage decision: not applicable, or a duplicate of another threat."""
+
+    kind: Literal["not_applicable", "duplicate"]
+    justification: str
+    of: ThreatReference | None = None
+
+
+def _reference(arguments: Sequence[object]) -> ThreatReference:
+    """The threat named by `(threat_id)` or `(rule, element)`."""
+    match arguments:
+        case [str() as threat_id]:
+            return ThreatReference(id=threat_id)
+        case [Rule() as rule, Element() as element]:
+            return ThreatReference(rule=rule, element=element)
+        case _:
+            raise TypeError("expected a threat ID string, or a rule and an element")
+
+
+class Entry:
+    """The decisions about one threat. Methods record and return the entry.
+
+    The lists hold every call in call order. A method called twice is reported
+    by lowering, so a mistake isn't swallowed silently.
+    """
+
+    def __init__(self, threat: ThreatReference) -> None:
+        self.threat = threat
+        self.ratings: list[Rating] = []
+        self.treatments: list[Treatment] = []
+        self.verifications: list[Verification] = []
+        self.triages: list[Triage] = []
+
+    def rate(self, rating: Rating) -> Self:
+        """Record the rating, an instance of the rating class of the scheme."""
+        self.ratings.append(rating)
+        return self
+
+    def treat(self, treatment: Treatment) -> Self:
+        """Record the treatment."""
+        self.treatments.append(treatment)
+        return self
+
+    def verify(self, verification: Verification) -> Self:
+        """Record that the treatment is implemented."""
+        self.verifications.append(verification)
+        return self
+
+    def not_applicable(self, justification: str) -> Self:
+        """Triage: the threat doesn't apply."""
+        self.triages.append(Triage("not_applicable", justification))
+        return self
+
+    @overload
+    def duplicate_of[E: Element[Any]](
+        self, rule: Rule[E], element: E, justification: str, /
+    ) -> Self: ...
+    @overload
+    def duplicate_of(self, threat_id: str, justification: str, /) -> Self: ...
+    def duplicate_of(self, *arguments: Any) -> Self:
+        """Triage: another threat covers this one.
+
+        The other threat is an ID string, or a rule and an element as for
+        `Assessment.threat`.
+        """
+        *target, justification = arguments
+        self.triages.append(Triage("duplicate", justification, _reference(target)))
+        return self
+
+    def __repr__(self) -> str:
+        return f"Entry({self.threat.id or self.threat!r})"
+
+
+class Assessment:
+    """The assessment of one model. Pass it to `analyze` with that model."""
+
+    def __init__(self, model: Model) -> None:
+        self.model = model
+        self.entries: list[Entry] = []
+
+    @overload
+    def threat[E: Element[Any]](self, rule: Rule[E], element: E, /) -> Entry: ...
+    @overload
+    def threat(self, threat_id: str, /) -> Entry: ...
+    def threat(self, *arguments: Any) -> Entry:
+        """The entry for a threat, named by a rule and an element or by its ID.
+
+        pyright checks that the element has the target type of the rule. An ID
+        string `<rule-id>@<element-id>` is for ports, elements inside
+        components and removed elements. A string that names no threat is
+        reported as an orphan.
+        """
+        entry = Entry(_reference(arguments))
+        self.entries.append(entry)
+        return entry
