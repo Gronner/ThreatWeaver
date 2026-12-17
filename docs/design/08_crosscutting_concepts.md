@@ -193,7 +193,7 @@ Rule(
     id="STRIDE.I.unencrypted-confidential-flow",
     category=Stride.INFORMATION_DISCLOSURE,
     target=Flow,
-    when=(FlowProps.encrypted == False)  # noqa: E712
+    when=~FlowProps.encrypted
          & Flow.data.any(DataAsset.confidentiality >= Level.HIGH),
     title="Confidential data sent unencrypted over {{ target.name }}",
     description="{{ data | map(attribute='name') | join(', ') }} ...",
@@ -227,9 +227,7 @@ An expression has the type `Expr[T]`, where `T` is the type of the value it
 yields. Rules combine them like this:
 
 ```python
-(FlowProps.encrypted == False) & Flow.data.any(  # noqa: E712
-    DataAsset.confidentiality >= Level.HIGH
-)
+~FlowProps.encrypted & Flow.data.any(DataAsset.confidentiality >= Level.HIGH)
 ```
 
 - Use `&`, `|` and `~` for boolean logic. They are only available on
@@ -241,10 +239,10 @@ yields. Rules combine them like this:
   natural spelling, but static checkers don't check their operand, so
   `FlowProps.encrypted == "yes"` passes. We accept this trade-off of ergonomics
   over correctness. `.is_()` is available for those who want the check.
-- Linters flag comparisons with `True` and `False` (ruff `E712`). For boolean
-  properties the expression itself and `~` do the same without a warning
-  (`FlowProps.encrypted`, `~FlowProps.encrypted`), or the check is disabled for
-  rule files.
+- For boolean properties, use the expression itself and `~` instead of comparing
+  with `True` or `False` (`FlowProps.encrypted`, `~FlowProps.encrypted`). Both
+  are type-checked, and linters don't flag them (ruff `E712` flags
+  `== False`).
 - Collection predicates (`.any()`, `.all()`) take an `Expr[bool]` about the
   related objects.
 - The type checker doesn't know which schema an expression belongs to. A
