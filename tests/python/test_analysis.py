@@ -1,5 +1,7 @@
 """The Python front end against the native core, through `analyze`."""
 
+from typing import Any
+
 import pytest
 
 from m0_web_shop import WebApp, WebAppProps
@@ -7,6 +9,7 @@ from m0_web_shop import model as web_shop
 from threatweaver import (
     Analysis,
     DataAsset,
+    Expr,
     ExternalEntity,
     Flow,
     FlowProps,
@@ -14,11 +17,14 @@ from threatweaver import (
     Model,
     ModelError,
     Process,
+    ProcessProps,
     Profile,
+    Prop,
     Rule,
     Stride,
     _core,
     analyze,
+    prop,
 )
 
 STRIDE_S = "STRIDE.S.external-entity"
@@ -91,10 +97,75 @@ def test_problems_in_the_core_become_a_model_error() -> None:
     assert problem.startswith("element 'Bad_ID': IDs consist of lowercase")
 
 
-def test_lowering_problems_come_first() -> None:
+def test_lowering_problems_come_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    def not_called(ir: str) -> _core.Analysis:
+        raise AssertionError("the core must not see a model that failed lowering")
+
+    monkeypatch.setattr(_core, "analyze", not_called)
     model = Model("m", "M", elements=[Process("a", "A"), Process("a", "B")])
-    with pytest.raises(ModelError):
+    with pytest.raises(ModelError) as info:
         analyze(model)
+    assert info.value.problems == ["duplicate element ID 'a'"]
+
+
+class ScoreProps(ProcessProps):
+    score: Prop[int] = prop()
+    tier: Prop[Level] = prop()
+    note: Prop[str | None] = prop()
+
+
+class Scored(Process[ScoreProps]):
+    pass
+
+
+def test_every_operator_of_the_rule_language_reaches_the_core() -> None:
+    # The op names of the front end and the core must agree. A mismatch only
+    # shows when the core parses the IR.
+    props = ScoreProps(score=5, tier=Level.MEDIUM, note=None)
+    element = Scored("s", "S", props)
+    secret = DataAsset("secret", "Secret", confidentiality=Level.HIGH)
+    a, b = ExternalEntity("a", "A"), Process("b", "B")
+    flow = Flow("f", "F", a, b, data=[secret], props=FlowProps(encrypted=False))
+    s = ScoreProps
+    true_on_s: list[Expr[bool]] = [
+        s.score == 5,
+        s.score != 4,
+        s.score < 6,
+        s.score <= 5,
+        s.score > 4,
+        s.score >= 5,
+        s.score.is_(5),
+        s.score.in_([1, 5]),
+        s.tier > Level.LOW,
+        s.note.is_set(),
+        s.note == None,  # noqa: E711
+        (s.score == 4) | (s.score == 5),
+        ~(s.score == 4) & (s.score == 5),
+    ]
+    true_on_f: list[Expr[bool]] = [
+        Flow.data.all(DataAsset.confidentiality == Level.HIGH),
+        Flow.data.any(DataAsset.confidentiality == Level.HIGH),
+        ~FlowProps.encrypted & ~Flow.crosses_boundary,
+    ]
+    rules: list[Rule[Any]] = [
+        Rule(id=f"S.{i}", target=Scored, title="", when=when)
+        for i, when in enumerate(true_on_s)
+    ] + [
+        Rule(id=f"F.{i}", target=Flow, title="", when=when)
+        for i, when in enumerate(true_on_f)
+    ]
+    model = Model(
+        "m", "M", elements=[element], flows=[flow], profile=Profile("p", rules=rules)
+    )
+    threats = analyze(model).threats
+    assert len(threats) == len(rules)
+    assert not any(t.undecided for t in threats)
+
+
+def test_the_text_marks_undecided_threats() -> None:
+    api = WebApp("api", "API", WebAppProps())
+    model = Model("m", "M", elements=[api], profile=Profile("p", rules=[_audit_rule()]))
+    assert analyze(model).text() == (f"{STRIDE_R}@api (undecided: a property is unset)")
 
 
 def test_the_core_rejects_other_ir_versions_and_garbage() -> None:
