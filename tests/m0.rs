@@ -385,9 +385,265 @@ fn a_type_error_in_a_condition_is_reported_with_rule_and_element() {
         {"op": "lit", "value": {"type": "bool", "value": true}}
     ]});
     let found = problems(&ir);
-    // The condition isn't a bool, so evaluation stops with the first failure.
+    // Reported for each element the rule is evaluated on (all three flows),
+    // in the order of the input.
     assert!(
         found[0].starts_with("rule 'STRIDE.T.flow-tampering' on 'f-confirm': can't compare str"),
         "{found:?}"
     );
+}
+
+#[test]
+fn the_model_needs_an_id() {
+    let mut ir = golden();
+    ir["model"]["id"] = json!("");
+    assert_eq!(problems(&ir), ["the model has no ID"]);
+}
+
+#[test]
+fn components_are_validated() {
+    let mut ir = golden();
+    let components = ir["components"].as_array_mut().unwrap();
+    components[0]["ports"]["db"] = json!("customer");
+    components[0]["ports"]["ghost"] = json!("nobody");
+    components.push(json!({"id": "orders/Sub", "name": "", "description": "",
+                           "parent": "orders", "ports": {}}));
+    components.push(json!({"id": "x/y", "name": "", "description": "",
+                           "parent": null, "ports": {}}));
+    components.push(json!({"id": "a/b", "name": "", "description": "",
+                           "parent": "a", "ports": {}}));
+    assert_eq!(
+        problems(&ir),
+        [
+            "component 'orders': port 'db' exposes 'customer', which isn't part of the component",
+            "component 'orders': port 'ghost' exposes unknown element 'nobody'",
+            "component 'orders/Sub': IDs consist of lowercase letters, digits and '-', joined by '/'",
+            "component 'x/y': the parent None doesn't match the ID",
+            "component 'a/b': unknown parent 'a'",
+        ]
+    );
+}
+
+#[test]
+fn a_port_may_expose_an_element_of_a_nested_component() {
+    let mut ir = golden();
+    ir["components"].as_array_mut().unwrap().insert(
+        0,
+        json!({"id": "shop", "name": "", "description": "", "parent": null,
+               "ports": {"api": "orders/api"}}),
+    );
+    // Move `orders` into `shop`: rename the component and its elements.
+    ir["components"][1]["id"] = json!("shop/orders");
+    ir["components"][1]["parent"] = json!("shop");
+    ir["components"][1]["ports"]["api"] = json!("shop/orders/api");
+    ir["components"][0]["ports"]["api"] = json!("shop/orders/api");
+    let text = ir.to_string().replace("\"orders/", "\"shop/orders/");
+    let mut ir: Value = serde_json::from_str(&text).unwrap();
+    for e in ir["elements"].as_array_mut().unwrap() {
+        if e["component"] == "orders" {
+            e["component"] = json!("shop/orders");
+        }
+    }
+    assert!(run(&ir).is_ok(), "{:?}", run(&ir).err());
+}
+
+#[test]
+fn schemas_and_enums_are_validated() {
+    let mut ir = golden();
+    ir["enums"][0]["variants"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"name": "LOW", "value": 9}));
+    let schemas = ir["schemas"].as_array_mut().unwrap();
+    schemas.push(json!({"id": "t.Orphan", "bases": ["t.Missing"], "fields": [
+        {"name": "level", "type": {"type": "list", "item": {"type": "enum", "id": "t.Nope"}},
+         "required": false},
+        {"name": "on", "type": {"type": "bool"}, "required": false,
+         "default": {"type": "int", "value": 1}}
+    ]}));
+    schemas.push(json!({"id": "t.Loop", "bases": ["t.Loop"], "fields": []}));
+    assert_eq!(
+        problems(&ir),
+        [
+            "enum 'threatweaver.props.Level': duplicate variant 'LOW'",
+            "schema 't.Orphan': unknown base 't.Missing'",
+            "schema 't.Orphan', property 'level': unknown enum 't.Nope'",
+            "schema 't.Orphan', property 'on': default expected bool, got int",
+            "schema 't.Loop': inherits from itself through 't.Loop'",
+        ]
+    );
+}
+
+#[test]
+fn duplicate_schemas_enums_components_and_boundaries_are_reported() {
+    let mut ir = golden();
+    for kind in ["schemas", "enums", "components", "boundaries"] {
+        let first = ir[kind][0].clone();
+        ir[kind].as_array_mut().unwrap().push(first);
+    }
+    assert_eq!(
+        problems(&ir),
+        [
+            "duplicate schema ID 'm0_web_shop.WebAppProps'",
+            "duplicate enum ID 'threatweaver.props.Level'",
+            "duplicate component ID 'orders'",
+            "duplicate boundary ID 'cloud'",
+        ]
+    );
+}
+
+#[test]
+fn flow_and_store_data_must_match_the_element_type() {
+    let mut ir = golden();
+    element(&mut ir, "f-confirm")["flow"] = Value::Null;
+    element(&mut ir, "customer")["store"] = json!({"data": []});
+    element(&mut ir, "orders/db")["flow"] =
+        json!({"source": "customer", "destination": "orders/api", "data": [], "pair": null});
+    assert_eq!(
+        problems(&ir),
+        [
+            "element 'customer': has store data, but isn't a data store",
+            "element 'f-confirm': a flow without endpoints",
+            "element 'f-order': unknown paired flow 'f-confirm'",
+            "element 'orders/db': has flow data, but isn't a flow",
+            "element 'orders/f-store': the destination 'orders/db' is a flow, not a DFD element",
+        ]
+    );
+}
+
+#[test]
+fn a_pair_must_be_a_flow() {
+    let mut ir = golden();
+    element(&mut ir, "f-confirm")["flow"]["pair"] = json!("customer");
+    element(&mut ir, "f-order")["flow"]["pair"] = Value::Null;
+    assert_eq!(
+        problems(&ir),
+        ["element 'f-confirm': unknown paired flow 'customer'"]
+    );
+}
+
+#[test]
+fn an_element_in_an_unknown_component_and_assets_without_types() {
+    let mut ir = golden();
+    let api = element(&mut ir, "orders/api");
+    api["component"] = json!("billing");
+    api["id"] = json!("billing/api");
+    ir["components"][0]["ports"] = json!({});
+    element(&mut ir, "f-order")["flow"]["destination"] = json!("billing/api");
+    element(&mut ir, "f-confirm")["flow"]["source"] = json!("billing/api");
+    element(&mut ir, "orders/f-store")["flow"]["source"] = json!("billing/api");
+    ir["assets"][0]["types"] = json!([]);
+    ir["assets"][1]["schema"] = json!("t.Missing");
+    assert_eq!(
+        problems(&ir),
+        [
+            "asset 'card-data': no types",
+            "asset 'order-data': unknown schema 't.Missing'",
+            "element 'billing/api': unknown component 'billing'",
+        ]
+    );
+}
+
+#[test]
+fn reference_values_must_point_to_the_declared_type() {
+    let mut ir = golden();
+    let schemas = ir["schemas"].as_array_mut().unwrap();
+    let web_app = schemas
+        .iter_mut()
+        .find(|s| s["id"] == "m0_web_shop.WebAppProps")
+        .unwrap();
+    web_app["fields"].as_array_mut().unwrap().push(json!(
+        {"name": "db", "type": {"type": "ref", "target": "threatweaver.model.DataStore"},
+         "required": false}
+    ));
+    let props = &mut element(&mut ir, "orders/api")["props"];
+    props["db"] = json!({"type": "ref", "value": "orders/db"});
+    assert!(run(&ir).is_ok());
+    element(&mut ir, "orders/api")["props"]["db"] = json!({"type": "ref", "value": "customer"});
+    assert_eq!(
+        problems(&ir),
+        ["element 'orders/api': property 'db': 'customer' is not a threatweaver.model.DataStore"]
+    );
+    element(&mut ir, "orders/api")["props"]["db"] = json!({"type": "ref", "value": "ghost"});
+    assert_eq!(
+        problems(&ir),
+        ["element 'orders/api': property 'db': refers to 'ghost', which doesn't exist"]
+    );
+}
+
+#[test]
+fn boundaries_need_a_known_parent() {
+    let mut ir = golden();
+    ir["boundaries"][0]["parent"] = json!("sky");
+    assert_eq!(problems(&ir), ["boundary 'cloud': unknown parent 'sky'"]);
+}
+
+#[test]
+fn misplaced_relations_derived_values_and_is_set_are_rejected() {
+    let mut ir = golden();
+    let rel = json!({"op": "rel", "owner": "threatweaver.model.Flow", "name": "data"});
+    let derived = json!({"op": "derived", "owner": "threatweaver.model.Flow",
+                         "name": "crosses_boundary"});
+    let t = json!({"op": "lit", "value": {"type": "bool", "value": true}});
+    ir["rules"][0]["category"] = json!({"type": "str", "value": "I"});
+    ir["rules"][0]["when"] = json!({"op": "and", "args": [
+        {"op": "or", "args": [
+            rel.clone(),
+            {"op": "any", "relation": rel.clone(),
+             "predicate": {"op": "all", "relation": rel.clone(), "predicate": t.clone()}}
+        ]},
+        {"op": "and", "args": [
+            {"op": "any", "relation": rel.clone(), "predicate": derived},
+            {"op": "and", "args": [
+                {"op": "is_set", "args": [t.clone()]},
+                {"op": "any", "relation": t.clone(), "predicate": t.clone()}
+            ]}
+        ]}
+    ]});
+    let rule = "rule 'STRIDE.I.unencrypted-confidential-flow'";
+    assert_eq!(
+        problems(&ir),
+        [
+            format!("{rule}: the category must be an enum value, got str"),
+            format!(
+                "{rule}: the relation 'data' of threatweaver.model.Flow can only be used with \
+                 any or all"
+            ),
+            format!("{rule}: relations can't be nested"),
+            format!(
+                "{rule}: the derived value 'crosses_boundary' of threatweaver.model.Flow is \
+                 only available on the target"
+            ),
+            format!("{rule}: is_set needs a property"),
+            format!("{rule}: any and all need a relation"),
+        ]
+    );
+}
+
+#[test]
+fn not_and_is_set_take_one_argument() {
+    let mut ir = golden();
+    let prop = json!({"op": "prop", "schema": "m0_web_shop.WebAppProps",
+                      "name": "audit_logging"});
+    ir["rules"][1]["when"] = json!({"op": "and", "args": [
+        {"op": "not", "args": [prop.clone(), prop.clone()]},
+        {"op": "is_set", "args": []}
+    ]});
+    assert_eq!(
+        problems(&ir),
+        [
+            "rule 'STRIDE.R.no-audit-logging': 'not' takes 1 arguments, got 2",
+            "rule 'STRIDE.R.no-audit-logging': 'is_set' takes 1 arguments, got 0",
+        ]
+    );
+}
+
+#[test]
+fn renaming_an_element_changes_its_threat_ids() {
+    // A variation of docs/milestones/m0/example-model.md.
+    let text = golden().to_string().replace("orders/api", "orders/web");
+    let ir: Value = serde_json::from_str(&text).unwrap();
+    let analysis = run(&ir).unwrap();
+    assert!(ids(&analysis).contains(&format!("{REPUDIATION}@orders/web").as_str()));
+    assert!(!ids(&analysis).iter().any(|id| id.contains("orders/api")));
 }
