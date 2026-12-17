@@ -2,12 +2,14 @@
 
 This is the reference model for milestone M0 of the
 [roadmap](../../roadmap.md). It is deliberately small: six DFD elements, two
-data assets and four rules, chosen so that each part of the pipeline has
-something to prove. Each rule matches at least one element, and most also have
-an element they must not match.
+data assets, one control, four rules and an assessment with four entries,
+chosen so that each part of the pipeline has something to prove. Each rule
+matches at least one element, and most also have an element they must not
+match.
 
-> The model is written in Python in `tests/python/m0_web_shop.py`, and its
-> lowered form is checked in as `tests/data/m0_web_shop.ir.json`
+> The model and its assessment are written in Python in
+> `tests/python/m0_web_shop.py`, and their lowered form is checked in as
+> `tests/data/m0_web_shop.ir.json`
 > ([lowering and the IR](../../design/08_crosscutting_concepts.md)). Boundary
 > crossings are exposed as the derived value `Flow.crosses_boundary`. The code
 > is not a final API.
@@ -27,6 +29,8 @@ an element they must not match.
             │ https, unencrypted    │ https, encrypted
             │ carries: card-data,   │ carries: order-data
             │   order-data          │
+            │ control:              │
+            │   order-signing       │
 ┌───────────▼───────────────────────┼───────────┐
 │ boundary: cloud                               │
 │                                               │
@@ -60,15 +64,17 @@ and `orders/db` into the boundary.
 | `customer` | `ExternalEntity` | In boundary `internet` |
 | `orders/api` | `WebApp` (specialized `Process`) | Extended schema with `audit_logging: bool`, set to `False` |
 | `orders/db` | `DataStore` | Stores `order-data` |
-| `f-order` | `Flow` customer → `orders/api` | `https`, `encrypted=False`, carries `card-data` and `order-data`, crosses `internet` → `cloud` |
+| `f-order` | `Flow` customer → `orders/api` | `https`, `encrypted=False`, carries `card-data` and `order-data`, crosses `internet` → `cloud`, has the control `order-signing` |
 | `f-confirm` | `Flow` `orders/api` → customer | `https`, `encrypted=True`, carries `order-data`, paired with `f-order` |
 | `orders/f-store` | `Flow` `orders/api` → `orders/db` | `encrypted=False`, carries `order-data`, stays inside `cloud` |
 | `card-data`, `order-data` | `DataAsset` | Confidentiality `HIGH` and `MEDIUM` |
+| `order-signing` | `Control` | The client signs each order, and the API checks the signature |
 
 What this covers: element types and a type chain (`WebApp` → `Process`), a
 component with namespaced IDs, two boundaries, a flow pair, data assets carried
-by flows and stored in a data store, and an extended property schema (ADR-0004,
-ADR-0023). Nested boundaries are covered by the lowering unit tests.
+by flows and stored in a data store, an extended property schema (ADR-0004,
+ADR-0023) and a control that a treatment references. Nested boundaries are
+covered by the lowering unit tests.
 
 ## Rules
 
@@ -114,20 +120,200 @@ Variations for the tests:
 
 ## Assessment
 
-One small assessment produces four of the six derived statuses and the orphaned
-flag. (`treated` and `eliminated` are left to later tests.)
+The assessment is written next to the model in `tests/python/m0_web_shop.py`
+and lowered into the same golden IR. It uses the simple rating scheme of the
+`generic` profile
+([assessment and rating schemes](../../design/08_crosscutting_concepts.md)).
+The code is a sketch of the API designed there.
 
-| Entry | Expected status |
-|-------|-----------------|
-| `STRIDE.T.flow-tampering@f-order`: rated, `Mitigate` with a control, verified | verified |
-| `STRIDE.I.unencrypted-confidential-flow@f-order`: rated only | rated |
-| `STRIDE.S.external-entity@customer`: `not_applicable` | triaged |
-| `STRIDE.R.no-audit-logging@orders/api`: no entry | identified |
-| `STRIDE.T.flow-tampering@orders/f-store`: entry for a threat that isn't generated | orphaned |
+```python
+assessment = Assessment(model)
 
-Ratings use one simple scheme with an `enum.Enum` scale and a rationale per
-value (ADR-0024). The Mitigate entry also checks that the residual rating is
-recomputed by the core.
+assessment.threat(generic.flow_tampering, f_order).rate(
+    SimpleRating(level=RiskLevel.HIGH.because("Orders cross the internet unencrypted."))
+).treat(
+    Mitigate(
+        "The client signs every order. The API rejects orders with a bad signature.",
+        controls=[order_signing],
+        residual=SimpleRating.residual(
+            level=RiskLevel.LOW.because("Changing an order needs the signing key."),
+        ),
+    )
+).verify(Verification(evidence=["TEST-117"], date=date(2027, 1, 15), by="QA"))
+
+assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+    SimpleRating(level=RiskLevel.HIGH.because("Card data is readable on the way."))
+)
+
+assessment.threat(generic.spoofing, customer).not_applicable(
+    "The shop has no customer accounts. Posing as a customer gains nothing."
+)
+
+# No threat: orders/f-store doesn't cross a boundary.
+assessment.threat("STRIDE.T.flow-tampering@orders/f-store").rate(
+    SimpleRating(level=RiskLevel.MEDIUM.because("The database link is unencrypted."))
+)
+
+analysis = analyze(model, assessment)
+```
+
+The first three entries use rule and element objects. The last one needs the
+ID string, because `orders/f-store` is inside the component and isn't a port.
+`STRIDE.R.no-audit-logging@orders/api` has no entry. An entry for it would
+need the string as well, since `shop.port("api")` is typed `Element[Any]`, not
+`WebApp`.
+
+### Expected statuses
+
+| Threat ID | Entry | Status | Risk |
+|-----------|-------|--------|------|
+| `STRIDE.S.external-entity@customer` | Not applicable | triaged | No rating |
+| `STRIDE.I.unencrypted-confidential-flow@f-order` | Rated `HIGH` | rated | `HIGH` |
+| `STRIDE.T.flow-tampering@f-order` | Rated `HIGH`, `Mitigate` with `order-signing` and residual `LOW`, verified | verified | `HIGH`, residual `LOW` |
+| `STRIDE.R.no-audit-logging@orders/api` | None | identified | No rating |
+
+- The threats keep their order. Statuses don't change it.
+- The residual `LOW` is computed by the core from the factor change, and its
+  factor `level` is marked as changed. The verification keeps its evidence,
+  date and author.
+- Both threats on `f-order` list the control `order-signing`. The information
+  disclosure threat is still only *rated*: a control on the element doesn't
+  treat it (ADR-0010).
+- No threat is undecided, and nothing is eliminated.
+
+### Expected orphans
+
+| Entry | Reason | Message | Suggestions |
+|-------|--------|---------|-------------|
+| `STRIDE.T.flow-tampering@orders/f-store` | `no_match` | `the condition of rule 'STRIDE.T.flow-tampering' is false for 'orders/f-store'` | None |
+
+The orphan doesn't stop the analysis, and there are no problems.
+
+### Expected text output
+
+```text
+STRIDE.S.external-entity@customer: triaged, not applicable
+STRIDE.I.unencrypted-confidential-flow@f-order: rated, risk HIGH
+STRIDE.T.flow-tampering@f-order: verified, mitigate, risk HIGH -> LOW
+STRIDE.R.no-audit-logging@orders/api: identified
+orphaned STRIDE.T.flow-tampering@orders/f-store: the condition of rule 'STRIDE.T.flow-tampering' is false for 'orders/f-store'
+```
+
+### Variations
+
+Each variation changes the example above and is expected to give exactly this:
+
+| Variation | Expected |
+|-----------|----------|
+| `analyze(model)` without an assessment | All four threats *identified*, no orphans, `"assessment": []` in the IR |
+| Entries written in another order, or by string instead of objects | The same IR and the same result |
+| Rate `STRIDE.R.no-audit-logging@orders/api` `MEDIUM`, then rename `orders/api` to `orders/web` | The entry is orphaned (`unknown_element`, `there is no element 'orders/api'`) with the suggestion `STRIDE.R.no-audit-logging@orders/web`, which is *identified* |
+| Add an entry for `STRIDE.T.flow-tampering@f-ordr` | Orphaned (`unknown_element`), suggestion `STRIDE.T.flow-tampering@f-order` |
+| Add an entry for `STRIDE.T.flow-tamper@f-order` | Orphaned (`unknown_rule`), suggestions `STRIDE.T.flow-tampering@f-order`, then `STRIDE.I.unencrypted-confidential-flow@f-order` |
+| Add an entry for `STRIDE.T.flow-tampering@orders/db` | Orphaned (`no_match`): `rule 'STRIDE.T.flow-tampering' targets Flow, but 'orders/db' is a DataStore` |
+| Add `.treat(Accept("..."))` to a `MEDIUM` rating of `STRIDE.R.no-audit-logging@orders/api` | *treated*, residual `MEDIUM`. Adding `.verify(...)` is a problem |
+| Add `.treat(Eliminate("Orders go over TLS.", change_reference="ADR-12"))` to the information disclosure entry | *treated* (the threat is still generated), residual `NONE` |
+| As before, and set `encrypted=True` on `f-order` | `STRIDE.I.unencrypted-confidential-flow@f-order` is *eliminated* and listed in `analysis.eliminated`. The verified `Mitigate` entry of `STRIDE.T.flow-tampering@f-order` is orphaned (`no_match`), because only eliminations survive their threat |
+| Remove `encrypted` from `f-confirm` and rate `STRIDE.T.flow-tampering@f-confirm` | *rated* and still undecided. With `encrypted=True` again, the entry is orphaned (`no_match`) |
+| `SimpleRating(level=Level.HIGH)` | pyright rejects it. At runtime: `ModelError` with `assessment entry 'STRIDE.T.flow-tampering@f-order', rating, factor 'level': expected RiskLevel, got <Level.HIGH: 3>` |
+| `assessment.threat("STRIDE.T.flow-tampering")` with a rating | `ModelError` with `assessment entry 'STRIDE.T.flow-tampering': not a threat ID, expected '<rule-id>@<element-id>'` |
+
+### API alternatives
+
+Three ways to write the assessment were compared:
+
+| | A: chained entries | B: entry values | C: mapping by threat ID |
+|-|--------------------|-----------------|-------------------------|
+| Example | `a.threat(rule, element).rate(...).treat(...)` | `Assessment(model, [Entry(rule, element, rating=..., treatment=...)])` | `Assessment(model, {"rule@element": Rated(...)})` |
+| Reads like | The decisions, in the order they are made | One record per threat | A lookup table |
+| Typed threat reference | Overloads of `threat` | Overloads of `Entry` | Keys are strings. Tuple keys `(rule, element)` can't type-check the pair |
+| Typed content | Each method checks its argument | Keyword arguments check their values. Invalid combinations can be ruled out by separate classes (`Triaged`, `Rated`) | Like B |
+| Two entries for one threat | Reported as a problem | Reported as a problem | A dict literal keeps the last value silently. ruff (F601) only catches literal duplicate keys |
+| Existing documents | The sketch in chapter 8.5, ADR-0009 | Like `Model(...)` | None |
+
+A is the recommendation. It matches chapter 8.5 and ADR-0009, reads naturally,
+and keeps the typed threat reference in one place. Its weakness: invalid
+sequences such as verifying an `Accept` are problems at analysis time, not type
+errors. Overloads that make `treat(Accept(...))` return an entry without
+`verify` could catch that one, but add API surface for little gain. B is the
+fallback if chaining turns out awkward under pyright or ruff format.
+
+Threat IDs as strings or as objects: objects turn typos into unknown names and
+let pyright check the element against the rule's target type, so they are the
+recommended form. Strings stay necessary for ports, elements inside components
+and removed elements. A typo in a string isn't silent: the entry is reported as
+an orphan with suggestions.
+
+### Tests
+
+- **Golden IR**: `tests/data/m0_web_shop.ir.json` moves to `ir_version` 2 with
+  `controls`, `rating_scheme` and `assessment` (`UPDATE_GOLDEN=1 pytest`
+  rewrites it). The hand-written IR in `tests/m0.rs`, `tests/rules.rs` and the
+  schema unit tests gains the new keys.
+- **Rust unit tests**: threat ID parsing in `ids` (valid, no `@`, invalid rule
+  or element part, component paths). The simple scheme in `rating` (the level
+  is the factor, a residual replaces only the factors it gives and marks them
+  changed, `Accept` and `Transfer` default to the rating, `Eliminate` to the
+  lowest level by weight, not by name or position). Status derivation in
+  `assessment`, table-driven over every valid entry shape with the threat
+  generated or not. Orphan reasons and their order, suggestions (ranking,
+  ties, at most three, none for `no_match`) and the edit distance. Every core
+  problem listed in chapter 8.5 in `validate`.
+- **Rust integration tests** (`tests/m0.rs`): the golden IR gives the expected
+  statuses, residual and orphan. Shuffled entries give the same JSON. IR
+  version 1 is rejected. The variations above as edited IR. Assessment
+  problems are collected together with model problems, and the `duplicate_of`
+  problems only appear when everything else is valid.
+- **Python end-to-end tests** (`tests/python/test_assessment.py`): the
+  expected statuses, orphans and exact `text()` of the example. The views:
+  `rating.level is RiskLevel.HIGH`, factor rationales, `changed` in the
+  residual, the verification date as `datetime.date`, `controls`. The
+  variations above. Every lowering problem listed in chapter 8.5, including a
+  hand-written `Rating` subclass that isn't the scheme's class, a wrong enum
+  passed at runtime, and a scale with non-integer values. One core problem to
+  show that it arrives as `ModelError`.
+- **pyright** (`tests/python/test_typing.py`): `assert_type` for
+  `a.threat(generic.flow_tampering, f_order)` and each chained call,
+  `RiskLevel.HIGH.because("...")` as `Rated[RiskLevel]`, `Threat.status` as
+  `Status` and `Threat.rating.level` as `RiskLevel`. Misuse marked with
+  `# pyright: ignore[...]` (the exact rules are found when implementing):
+  `SimpleRating(level=Level.HIGH)`, `because(3)`,
+  `a.threat(generic.flow_tampering, customer)` (wrong element type),
+  `a.threat(generic.flow_tampering)`, `Mitigate("...")` without residual,
+  `Accept("...", residual=...)`, `rate(RiskLevel.HIGH)` (a scale member, not a
+  rating), and a `str` as verification date.
+
+### Open decisions
+
+- `duplicate_of` a threat that isn't generated is a problem in this design,
+  like any dangling reference. The alternative is to report it like an orphan.
+  As designed, renaming the original's element stops the analysis until the
+  duplicate is re-keyed as well.
+- An entry that records nothing is a problem. The alternative is to treat it as
+  *identified*, as a placeholder.
+- Misspelled `Eliminate` entries can't be detected, because eliminations are
+  never orphaned.
+- M0 has one fixed level scale (`RiskLevel`, `NONE` to `CRITICAL`). Whether
+  other schemes reuse it is open.
+- A residual above the rating isn't checked. A lint could report it later.
+- `Mitigate` may name no control (SR-ASM-07 says treatments are *able* to
+  reference controls). A lint could report it later.
+- Suggestions include threats that already have an entry. Restricting them to
+  *identified* threats would hide the right suggestion when a typo duplicates
+  an entry.
+- References, change references and evidence are plain strings. The `Ref`
+  type of the earlier sketch is dropped for now.
+- ADR-0024 says scales of *built-in* schemes are generated from the core.
+  Chapter 8.6 limits that to formula-based schemes, and this design follows
+  8.6: `RiskLevel` is written in Python. ADR-0024 should say the same.
+- The glossary calls controls measures that *already exist*, but a `Mitigate`
+  can be treated and not yet verified. Is the referenced control planned until
+  the treatment is verified?
+- `Transfer` has no field for the party the risk goes to. It belongs in the
+  rationale.
+- `Sequence[str]` accepts a `str`, and pyright doesn't flag it. Lowering
+  rejects a string for the assessment's lists. `Rule(references="CWE-319")`
+  has the same gap today.
 
 ## What M0 should settle
 
@@ -137,6 +323,11 @@ recomputed by the core.
 - How are boundary crossings and carried assets exposed to expressions?
 - Is the IR plus one `analyze` call plus an opaque `Analysis` handle enough to
   read threats, statuses and ratings?
+- Does the chained assessment API with typed threat references read well and
+  type-check under pyright, in particular the check of the element against the
+  rule's target type?
+- Do orphan reasons and suggestions make renames and typos easy to fix before
+  lints exist?
 - Do namespaced IDs and the component port mechanism behave as designed?
   (Settled in the front end, see the lowering tests.)
 - Does three-valued evaluation (ADR-0005) work as specified: an unset property
