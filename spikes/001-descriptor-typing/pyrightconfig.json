@@ -1,7 +1,0 @@
-{
-  "include": ["."],
-  "pythonVersion": "3.12",
-  "typeCheckingMode": "strict",
-  "reportUnnecessaryTypeIgnoreComment": "error",
-  "reportImplicitOverride": "none"
-}
