@@ -1,5 +1,6 @@
 """The Python front end against the native core, through `analyze`."""
 
+from enum import Enum
 from typing import Any
 
 import pytest
@@ -8,6 +9,7 @@ from m0_web_shop import WebApp, WebAppProps
 from m0_web_shop import model as web_shop
 from threatweaver import (
     Analysis,
+    Boundary,
     DataAsset,
     DataStore,
     Expr,
@@ -227,6 +229,66 @@ def test_an_unknown_placeholder_is_a_problem() -> None:
     with pytest.raises(ModelError) as info:
         analyze(model)
     assert info.value.problems == ["rule 'X.typo': title: undefined value (on 'p')"]
+
+
+class Shade(Enum):
+    LIGHT = "light"
+    DARK = "dark"
+
+
+class RenderedProps(ProcessProps):
+    shade: Prop[Shade] = prop(default=Shade.DARK)
+    names: Prop[list[str]] = prop()
+    ratio: Prop[float] = prop()
+    count: Prop[int] = prop()
+    peer: Prop[Process[Any]] = prop()
+    note: Prop[str | None] = prop()
+
+
+class RenderedProcess(Process[RenderedProps]):
+    pass
+
+
+def test_properties_render_with_defaults_and_in_their_natural_form() -> None:
+    peer = Process("peer", "Peer")
+    node = RenderedProcess(
+        "n",
+        "N",
+        RenderedProps(names=["b", "a"], ratio=2.0, count=3, peer=peer),
+    )
+    fields = ("shade", "names", "ratio", "count", "peer", "note")
+    rule = Rule(
+        id="X.props",
+        target=RenderedProcess,
+        title="|".join(f"{{{{ target.props.{name} }}}}" for name in fields),
+    )
+    model = Model("m", "M", elements=[node, peer], profile=Profile("p", rules=[rule]))
+    (threat,) = analyze(model).threats
+    assert threat.title == "DARK|['b', 'a']|2.0|3|peer|None"
+
+
+def test_a_data_store_has_its_data_sorted_and_once() -> None:
+    low = DataAsset("b-low", "Low", confidentiality=Level.LOW)
+    high = DataAsset("a-high", "High", confidentiality=Level.HIGH)
+    store = DataStore("db", "DB", data=[low, high, low])
+    rule = Rule(
+        id="X.store",
+        target=DataStore,
+        title="{{ data | map(attribute='id') | join(',') }}",
+        description=(
+            "{{ target.data | map(attribute='props') "
+            "| map(attribute='confidentiality') | join(',') }} in {{ target.boundary }}"
+        ),
+    )
+    model = Model(
+        "m",
+        "M",
+        elements=[store],
+        boundaries=[Boundary("zone", "Zone", [store])],
+        profile=Profile("p", rules=[rule]),
+    )
+    (threat,) = analyze(model).threats
+    assert (threat.title, threat.description) == ("a-high,b-low", "HIGH,LOW in zone")
 
 
 def _audit_rule() -> Rule[WebApp]:
