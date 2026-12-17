@@ -1,3 +1,19 @@
 """Type stubs for the native module `threatweaver._core`."""
 
 def version() -> str: ...
+def analyze(ir: str, /) -> Analysis:
+    """Validate the IR (a JSON document) and evaluate the rules.
+
+    Raises `ValidationError` if the IR is invalid.
+    """
+
+class Analysis:
+    """Opaque handle to the result of an analysis. It lives in the core."""
+
+    def threats_json(self) -> str:
+        """The threats as JSON, sorted by element ID and rule ID."""
+
+class ValidationError(Exception):
+    """The IR is invalid. `args[0]` is the list of problems."""
+
+    args: tuple[list[str]]

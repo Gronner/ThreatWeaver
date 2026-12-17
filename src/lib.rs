@@ -1,4 +1,16 @@
 //! Native core of ThreatWeaver, exposed to Python as `threatweaver._core`.
+//!
+//! The Python front end lowers a model to the IR ([`ir`]). The core validates
+//! it ([`validate`]), evaluates the rules ([`engine`]) and keeps the result
+//! ([`analysis`]). [`bindings`] is the Python API.
+
+pub mod analysis;
+mod bindings;
+pub mod engine;
+pub mod ids;
+pub mod ir;
+pub mod model;
+pub mod validate;
 
 use pyo3::prelude::*;
 
@@ -11,6 +23,12 @@ fn version() -> &'static str {
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
+    m.add_function(wrap_pyfunction!(bindings::analyze, m)?)?;
+    m.add_class::<bindings::PyAnalysis>()?;
+    m.add(
+        "ValidationError",
+        m.py().get_type::<bindings::ValidationError>(),
+    )?;
     Ok(())
 }
 
