@@ -276,8 +276,9 @@ an orphan with suggestions.
   residual, the verification date as `datetime.date`, `controls`. The
   variations above. Every lowering problem listed in chapter 8.5, including a
   hand-written `Rating` subclass that isn't the scheme's class, a wrong enum
-  passed at runtime, and a scale with non-integer values. One core problem to
-  show that it arrives as `ModelError`.
+  passed at runtime, a scale with non-integer values, and a plain string for
+  `evidence` and for `Rule(references=...)`. One core problem to show that it
+  arrives as `ModelError`.
 - **pyright** (`tests/python/test_typing.py`): `assert_type` for
   `a.threat(generic.flow_tampering, f_order)` and each chained call,
   `RiskLevel.HIGH.because("...")` as `Rated[RiskLevel]`, `Threat.status` as
@@ -309,20 +310,17 @@ an orphan with suggestions.
   verified, then *implemented*.
 - `Transfer` has no field for the party taking the risk. The transfer happens
   outside the threat model, and the rationale names the party.
+- Scales of data-based schemes such as `RiskLevel` are written in Python. Only
+  formula-based schemes (CVSS) generate their enums from the core. ADR-0024 is
+  amended accordingly.
+- List parameters stay typed `Sequence[str]`. Lowering rejects a plain string
+  for them, in the assessment as well as in `Rule(references=...)`.
 
 ### Open decisions
 
 - An entry that records nothing (`a.threat(...)` without any further call) is
   a problem in this design. The alternative is to accept it as a placeholder
   that leaves the threat *identified*.
-- ADR-0024 says scales of all built-in schemes are generated from core
-  definitions. Chapter 8.6 limits generation to formula-based schemes such as
-  CVSS, and this design writes `RiskLevel` in Python. One of the two needs to
-  be adjusted.
-- `Sequence[str]` accepts a `str`, because a string is a sequence of
-  one-character strings, so pyright doesn't flag `evidence="TEST-42"`.
-  Lowering rejects a string for the assessment's lists.
-  `Rule(references="CWE-319")` has the same gap today.
 
 ## What M0 should settle
 
