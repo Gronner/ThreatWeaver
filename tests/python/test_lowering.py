@@ -695,3 +695,98 @@ def test_the_error_message_lists_every_problem() -> None:
     error = ModelError(["one", "two"])
     assert str(error) == "2 problems in the model:\n  - one\n  - two"
     assert str(ModelError(["one"])).startswith("1 problem in the model:")
+
+
+# -- known bugs (review of m0-front-end) ------------------------------------
+# strict=True: a fix makes these pass, and the marker must then be removed.
+
+
+@pytest.mark.xfail(strict=True, reason="isinstance accepts extended schemas")
+def test_a_built_in_element_cannot_carry_an_extended_schema() -> None:
+    # Ch. 8.2: no rule could target the additional properties. pyright can't
+    # reject it (the schema type variable is inferred), so lowering must.
+    node = Process("p", "P", m0_web_shop.WebAppProps(audit_logging=False))
+    found = problems(Model("m", "M", elements=[node]))
+    assert any("WebAppProps" in p for p in found)
+
+
+@pytest.mark.xfail(strict=True, reason="rule duplicates are checked by ID only")
+def test_reusing_the_same_rule_object_is_fine() -> None:
+    # Ch. 8.3 and 8.10: only two *different* objects with one ID are an error.
+    from threatweaver.profiles import generic
+
+    profile = generic.profile.extended("x", generic.spoofing)
+    assert len(lower(Model("m", "M", profile=profile))["rules"]) == 3
+
+
+def _local_schema() -> type[Process[Any]]:
+    class LocalProps(ProcessProps):
+        x: Prop[int] = prop()
+
+    class LocalProcess(Process[LocalProps]):
+        pass
+
+    return LocalProcess
+
+
+@pytest.mark.xfail(strict=True, reason="type IDs from __qualname__ can collide")
+def test_two_schema_classes_with_the_same_type_id_are_an_error() -> None:
+    one, two = _local_schema(), _local_schema()
+    model = Model("m", "M", elements=[one("a", "A"), two("b", "B")])
+    found = problems(model)
+    assert any("_local_schema.<locals>.LocalProps" in p for p in found)
+
+
+class Mixed(Enum):
+    A = 1
+    B = "b"
+    C = 0
+
+
+class MixedProps(ProcessProps):
+    value: Prop[Mixed] = prop()
+
+
+class MixedProcess(Process[MixedProps]):
+    pass
+
+
+@pytest.mark.xfail(strict=True, reason="int values and positions are mixed")
+def test_enum_variant_numbers_are_unique() -> None:
+    ir = lower(Model("m", "M", elements=[MixedProcess("p", "P")]))
+    variants = by_id(ir["enums"])["test_lowering.Mixed"]["variants"]
+    numbers = [v["value"] for v in variants]
+    assert len(set(numbers)) == len(numbers)
+
+
+@pytest.mark.xfail(strict=True, reason="cycles are only found via elements")
+def test_a_boundary_cycle_is_reported_once_even_without_elements() -> None:
+    a = Boundary("a", "A")
+    b = Boundary("b", "B", [a])
+    a.children.append(b)
+    assert problems(Model("m", "M", boundaries=[a])) == [
+        "boundaries are nested in a cycle"
+    ]
+
+
+@pytest.mark.xfail(strict=True, reason="a flow in elements= is silently dropped")
+def test_a_flow_passed_as_a_component_element_is_not_lost() -> None:
+    a, b = Process("a", "A"), Process("b", "B")
+    component = Component("c", "C", elements=[Flow("f", "F", a, b)])
+    try:
+        ids = {
+            e["id"] for e in lower(Model("m", "M", components=[component]))["elements"]
+        }
+    except ModelError:
+        return  # rejecting it is fine too
+    assert ids == {"c/a", "c/b", "c/f"}
+
+
+@pytest.mark.xfail(strict=True, reason="Prop outside a Schema is ignored")
+def test_a_property_declared_on_an_element_type_is_rejected() -> None:
+    with pytest.raises((TypeError, RuntimeError, ModelError)):
+
+        class Odd(Process):
+            secret: Prop[bool] = prop()
+
+        lower(Model("m", "M", elements=[Odd("o", "O")]))

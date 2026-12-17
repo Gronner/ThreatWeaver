@@ -120,3 +120,14 @@ def test_derived_value_is_not_readable_on_an_instance() -> None:
     flow = Flow("f", "F", entity, entity)
     with pytest.raises(AttributeError, match="derived by the core"):
         _ = flow.crosses_boundary
+
+
+class ListDefaultProps(Props):
+    tags: Prop[list[str]] = prop(default=[])
+
+
+@pytest.mark.xfail(strict=True, reason="the default object is shared")
+def test_a_mutable_default_is_not_shared_between_instances() -> None:
+    one, two = ListDefaultProps(), ListDefaultProps()
+    one.tags.append("changed")
+    assert two.tags == []
