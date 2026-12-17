@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use crate::ids::{is_full_id, is_local_id, is_rule_id};
 use crate::ir::{ElementDefinition, Expr, FieldType, Ir, RefKind, RuleDefinition, Value};
 use crate::model::{DATA_ASSET, DATA_STORE, Derived, FLOW, Model, Relation};
+use crate::render::Part;
 use crate::schema::kind;
 
 mod assessment;
@@ -138,6 +139,11 @@ impl Checker<'_> {
         self.controls();
         self.elements();
         self.rules();
+        // Rendering needs a model without broken references, or the problems
+        // would only repeat what is reported already.
+        if self.problems.is_empty() {
+            self.templates();
+        }
         self.rating_scheme();
         self.assessment();
     }
@@ -505,6 +511,37 @@ impl Checker<'_> {
             }
         }
         self.rule_on_elements(subject, rule);
+    }
+
+    /// Render the title and the description of every rule for every element it
+    /// targets, so rendering a threat can't fail. Each problem is reported once
+    /// per part, with the first element that has it. Syntax errors are
+    /// reported when the model is indexed.
+    fn templates(&mut self) {
+        let model = self.model;
+        for (rule_index, rule) in model.ir.rules.iter().enumerate() {
+            for part in [Part::Title, Part::Description] {
+                let failure = model
+                    .ir
+                    .elements
+                    .iter()
+                    .filter(|element| element.types.contains(&rule.target))
+                    .find_map(|element| {
+                        let result = model
+                            .templates
+                            .render_part(model, rule_index, part, element)?;
+                        result.err().map(|error| (element, error))
+                    });
+                if let Some((element, error)) = failure {
+                    self.problems.push(format!(
+                        "rule '{}': {}: {error} (on '{}')",
+                        rule.id,
+                        part.name(),
+                        element.id
+                    ));
+                }
+            }
+        }
     }
 
     /// Check the rule against the elements it applies to, so evaluation can't

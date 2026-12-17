@@ -85,6 +85,17 @@ impl Schemas {
         self.schemas.get(schema)?.fields.get(name)
     }
 
+    /// The names of the properties of a schema, own and inherited, sorted.
+    pub fn field_names(&self, schema: &str) -> Vec<&str> {
+        let mut names: Vec<&str> = self
+            .schemas
+            .get(schema)
+            .map(|resolved| resolved.fields.keys().map(String::as_str).collect())
+            .unwrap_or_default();
+        names.sort_unstable();
+        names
+    }
+
     /// The value of a property: the one that is set, else the default.
     pub fn prop_value<'a>(
         &'a self,

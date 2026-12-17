@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use crate::ids::index_by;
 use crate::ir::{AssetDefinition, ComponentDefinition, ControlDefinition, ElementDefinition, Ir};
 use crate::rating::Scheme;
+use crate::render::Templates;
 use crate::schema::Schemas;
 
 /// Type ID of the built-in flow element type.
@@ -76,6 +77,8 @@ pub struct Model {
     pub schemas: Schemas,
     /// The rating scheme, if the model has one and it is valid.
     pub scheme: Option<Scheme>,
+    /// The titles and descriptions of the rules, by rule index.
+    pub templates: Templates,
     elements: HashMap<String, usize>,
     assets: HashMap<String, usize>,
     controls: HashMap<String, usize>,
@@ -110,6 +113,8 @@ impl Model {
             .as_ref()
             .and_then(|definition| Scheme::resolve(definition, &schemas).ok());
 
+        let templates = Templates::compile(&ir.rules, problems);
+
         let mut boundary_parents = HashMap::new();
         for boundary in &ir.boundaries {
             boundary_parents
@@ -120,6 +125,7 @@ impl Model {
             ir,
             schemas,
             scheme,
+            templates,
             elements,
             assets,
             controls,
