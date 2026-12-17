@@ -166,7 +166,9 @@ def test_every_operator_of_the_rule_language_reaches_the_core() -> None:
 def test_the_text_marks_undecided_threats() -> None:
     api = WebApp("api", "API", WebAppProps())
     model = Model("m", "M", elements=[api], profile=Profile("p", rules=[_audit_rule()]))
-    assert analyze(model).text() == (f"{STRIDE_R}@api (undecided: a value is missing)")
+    assert analyze(model).text() == (
+        f"{STRIDE_R}@api: identified (undecided: a value is missing)"
+    )
 
 
 def test_the_core_rejects_other_ir_versions_and_garbage() -> None:
