@@ -596,9 +596,11 @@ itself
 ### Scales, rating classes and rationale
 
 Factor scales are real Python enums (subclasses of `enum.Enum`) defined in the
-Python front end, for built-in and custom schemes alike. Enums of built-in
-schemes are generated from the core's definitions. Each member carries its
-numeric weight. The core receives only data: scale ID, member name and weight
+Python front end, for built-in and custom schemes alike. Scales of data-based
+schemes (simple, matrix and custom) are written in Python. Only formula-based
+schemes such as CVSS define their scales in the core and generate the Python
+enums from these definitions. Each member carries its numeric weight. The core
+receives only data: scale ID, member name and weight
 ([ADR-0024](../adr/0024-rating-scales-as-python-enums-with-rationale.md)).
 
 ```python
@@ -811,6 +813,10 @@ component instances, and reports as `ModelError` (all problems at once):
   aren't finite (`inf`, `nan` can't be written as JSON);
 - a rule that uses a property, relation or derived value its target type
   doesn't have ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md));
+- a string where a list of strings is expected, e.g.
+  `Rule(references="CWE-319")`. Such parameters stay typed `Sequence[str]`,
+  which accepts a `str`, because a string is a sequence of one-character
+  strings. pyright can't catch it, so lowering does;
 - the assessment problems that need the Python objects (8.5): an assessment of
   another model, a method called twice on an entry, a rating class of another
   scheme, a factor value from another scale, a control that isn't attached to

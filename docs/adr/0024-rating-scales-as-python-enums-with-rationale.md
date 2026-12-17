@@ -24,11 +24,13 @@ type checkers without hand-written stubs. Third-party crates that produce real
 
 We will define all factor scales as Python enums (subclasses of a `Scale` base,
 itself an `enum.Enum`) in the Python front end, for built-in and custom schemes
-alike. Scales of built-in schemes are defined once in the core, and their Python
-enums are generated from these definitions, so both sides can't drift apart.
-Custom scales are written as Python enums by hand. Each member carries its
-numeric weight. The core receives only data:
-scale ID, member name and weight.
+alike. Scales of data-based schemes (the built-in simple and matrix schemes as
+well as custom schemes) are written as Python enums by hand, and the core
+receives them as data. Only formula-based schemes implemented in Rust (e.g.
+CVSS) define their scales once in the core, and their Python enums are
+generated from these definitions, so both sides can't drift apart. Each member
+carries its numeric weight. The core receives only data: scale ID, member name
+and weight.
 
 Each rating scheme provides a typed rating class with one field per factor, and
 a `residual(...)` constructor with the same fields, all optional. Factor values
