@@ -92,8 +92,8 @@ Parts of v1 that M0 leaves out and that still need to be done:
   pyright rejects a rating class of another scheme
   ([ADR-0024](adr/0024-rating-scales-as-python-enums-with-rationale.md)). M0
   checks this during lowering;
-- `addressed_by` and references on rules, and rule titles rendered from
-  templates.
+- `addressed_by` and references on rules. (Rule titles and descriptions are
+  rendered from templates, as specified in chapter 8.4.)
 
 The Typst and diagraph spike runs separately in parallel. It can fail
 independently and doesn't block M0.
