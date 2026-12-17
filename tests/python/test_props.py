@@ -126,8 +126,28 @@ class ListDefaultProps(Props):
     tags: Prop[list[str]] = prop(default=[])
 
 
-@pytest.mark.xfail(strict=True, reason="the default object is shared")
 def test_a_mutable_default_is_not_shared_between_instances() -> None:
     one, two = ListDefaultProps(), ListDefaultProps()
     one.tags.append("changed")
     assert two.tags == []
+
+
+class NotASchema:
+    pass
+
+
+def test_a_prop_outside_a_schema_is_rejected() -> None:
+    with pytest.raises(TypeError, match="not a property schema"):
+
+        class Odd(NotASchema):  # pyright: ignore[reportUnusedClass]
+            secret: Prop[bool] = prop()
+
+
+def test_a_mutable_default_is_copied_and_then_belongs_to_the_instance() -> None:
+    class Tagged(Props):
+        tags: Prop[list[str]] = prop(default=[])
+
+    one = Tagged()
+    one.tags.append("x")
+    assert one.tags == ["x"]  # the same copy again
+    assert Tagged().tags == []

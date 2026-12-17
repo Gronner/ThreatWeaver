@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import builtins
 import typing
 from collections.abc import Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Generic, cast
@@ -10,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Generic, cast
 import typing_extensions
 from typing_extensions import TypeVar
 
-from threatweaver._fields import Derived, Prop, Rel, Schema, prop
+from threatweaver._fields import Derived, Prop, Rel, Schema, object_id, prop
 from threatweaver.errors import ModelError
 from threatweaver.props import (
     DataStoreProps,
@@ -40,9 +39,6 @@ DataStorePropsT = TypeVar(
 FlowPropsT = TypeVar("FlowPropsT", bound=FlowProps, covariant=True, default=FlowProps)
 
 _TYPE_VARS = (typing.TypeVar, typing_extensions.TypeVar)
-
-# Constructors take a parameter named `id`, which shadows the builtin.
-_oid = builtins.id
 
 
 # --------------------------------------------------------------------------
@@ -108,6 +104,15 @@ class Element(Generic[PropsT]):
             self._props = cast("PropsT", element_schema(type(self))())
         return self._props
 
+    def explicit_props(self) -> PropsT | None:
+        """The properties if any were given or read, without creating them."""
+        return self._props
+
+    @property
+    def component(self) -> Component | None:
+        """The component this element belongs to."""
+        return self._component
+
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.id!r})"
 
@@ -122,6 +127,20 @@ class Process(Element[ProcessPropsT]):
 
 class DataStore(Element[DataStorePropsT]):
     """Something that holds data at rest."""
+
+    data: Rel[DataAsset] = Rel(DataAsset)
+
+    def __init__(
+        self,
+        id: str,
+        name: str,
+        props: DataStorePropsT | None = None,
+        *,
+        data: Sequence[DataAsset] = (),
+        description: str = "",
+    ) -> None:
+        super().__init__(id, name, props, description=description)
+        self.data = data
 
 
 class Flow(Element[FlowPropsT]):
@@ -157,6 +176,8 @@ class Flow(Element[FlowPropsT]):
 
     def pair_with(self, other: Flow[Any]) -> None:
         """Link this flow and `other` as request and response."""
+        if other is self:
+            raise ModelError([f"flow '{self.id}' can't be paired with itself"])
         for flow, counterpart in ((self, other), (other, self)):
             if flow._pair is not None and flow._pair is not counterpart:
                 raise ModelError(
@@ -197,9 +218,13 @@ class Component:
     """A namespaced, reusable group of elements and flows.
 
     Element IDs inside a component are prefixed with the component's ID
-    (`ota-eu/api`). An element that is a flow endpoint of the component belongs
-    to it, unless it already belongs to another component. Connections to
-    elements outside are made by flows outside, through ports.
+    (`ota-eu/api`). The elements of a component are the ones passed as
+    `elements`, the flows passed as `flows`, and the endpoints of those flows,
+    unless an endpoint already belongs to another component. An element belongs
+    to one component. Connections to elements outside are made by flows outside,
+    through ports.
+
+    Nothing is assigned if the constructor raises, so the elements stay free.
     """
 
     def __init__(
@@ -221,29 +246,46 @@ class Component:
         self._flows: list[Flow[Any]] = []
         self._components: list[Component] = []
         self._ports: dict[str, Element[Any]] = dict(ports or {})
+
+        # First pass: decide what belongs to this component, assign nothing.
         problems: list[str] = []
-        for flow in flows:
-            self._adopt(flow, problems)
-            self._flows.append(flow)
+        claimed: list[Element[Any]] = []
+
+        def claim(element: Element[Any], explicit: bool) -> None:
+            if any(element is other for other in claimed):
+                return
+            owner = element.component
+            if owner is None:
+                claimed.append(element)
+            elif explicit:
+                problems.append(
+                    f"'{element.id}' already belongs to component '{owner.id}'"
+                    f" and can't also belong to '{id}'"
+                )
+
+        own_flows: list[Flow[Any]] = []
+        for item in [*flows, *(e for e in elements if isinstance(e, Flow))]:
+            if not any(item is other for other in own_flows):
+                own_flows.append(item)
+        for flow in own_flows:
+            claim(flow, explicit=True)
         for element in elements:
-            self._adopt(element, problems)
-        for flow in flows:
+            if not isinstance(element, Flow):
+                claim(element, explicit=True)
+        for flow in own_flows:
             for endpoint in (flow.source, flow.destination):
-                if endpoint._component is None:  # pyright: ignore[reportPrivateUsage]
-                    self._adopt(endpoint, problems)
+                if not isinstance(endpoint, Flow):
+                    claim(endpoint, explicit=False)
         for component in components:
-            if component._parent is not None and component._parent is not self:
+            if component._parent is not None:
                 problems.append(
                     f"component '{component.id}' already belongs to"
                     f" '{component._parent.id}'"
                 )
-            else:
-                component._parent = self
-                self._components.append(component)
-        members = {_oid(e) for e in self._elements}
-        nested = {_oid(e) for c in self._components for e in c.all_elements()}
+        members = {object_id(e) for e in claimed if not isinstance(e, Flow)}
+        nested = {object_id(e) for c in components for e in c.all_elements()}
         for port_name, port in self._ports.items():
-            if _oid(port) not in members and _oid(port) not in nested:
+            if object_id(port) not in members and object_id(port) not in nested:
                 problems.append(
                     f"port '{port_name}' of component '{id}' exposes '{port.id}',"
                     " which isn't part of the component"
@@ -251,17 +293,40 @@ class Component:
         if problems:
             raise ModelError(problems)
 
-    def _adopt(self, element: Element[Any], problems: list[str]) -> None:
-        owner = element._component  # pyright: ignore[reportPrivateUsage]
-        if owner is not None and owner is not self:
-            problems.append(
-                f"'{element.id}' already belongs to component '{owner.id}'"
-                f" and can't also belong to '{self.id}'"
-            )
-            return
-        element._component = self  # pyright: ignore[reportPrivateUsage]
-        if not isinstance(element, Flow) and element not in self._elements:
-            self._elements.append(element)
+        # Second pass: assign.
+        for element in claimed:
+            element._component = self  # pyright: ignore[reportPrivateUsage]
+            if not isinstance(element, Flow):
+                self._elements.append(element)
+        self._flows = own_flows
+        for component in components:
+            component._parent = self
+            self._components.append(component)
+
+    @property
+    def parent(self) -> Component | None:
+        """The enclosing component."""
+        return self._parent
+
+    @property
+    def elements(self) -> tuple[Element[Any], ...]:
+        """The DFD elements (without flows) that belong directly to this one."""
+        return tuple(self._elements)
+
+    @property
+    def flows(self) -> tuple[Flow[Any], ...]:
+        """The flows that belong directly to this component."""
+        return tuple(self._flows)
+
+    @property
+    def components(self) -> tuple[Component, ...]:
+        """The nested components."""
+        return tuple(self._components)
+
+    @property
+    def ports(self) -> dict[str, Element[Any]]:
+        """The exposed elements by port name."""
+        return dict(self._ports)
 
     def port(self, name: str) -> Element[Any]:
         """The element exposed under `name`, to connect outer flows to it."""
