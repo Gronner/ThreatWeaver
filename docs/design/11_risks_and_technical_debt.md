@@ -8,7 +8,7 @@
 |---|------|--------|------------|
 | R1 | Typst's Rust library API is not stable, and diagraph releases target specific Typst versions. | Upgrades can break report generation. | Pin Typst and diagraph together. Vendor diagraph. Test PDF generation in CI. |
 | R2 | Typst runs plugins in a WebAssembly interpreter (wasmi). Graphviz layout of large graphs may be slow. | Slow report generation for large models. | Run a spike with a few hundred elements early. Fallbacks: split diagrams per boundary or component, or precompute layouts. |
-| R3 | Typing the expression syntax (descriptor overloads, generic element and property types) may hit type checker limitations. | Weaker IDE support, the main quality goal. | Prototype the typing approach early against pyright first, mypy later. |
+| R3 | Typing the expression syntax (descriptor overloads, generic element and property types) may hit type checker limitations. | Weaker IDE support, the main quality goal. | Prototyped with pyright (strict): works, see ADR-0004 for the limits. mypy is not verified yet. |
 | R4 | Bundling Typst, fonts and Graphviz (WebAssembly) makes the wheels large. | Slower installation. | Measure, subset fonts, and only bundle what's needed. |
 | R5 | Bundled third-party licenses (e.g. Graphviz under the EPL) must be honored. | Legal compliance. | Maintain third-party notices. Check every bundled component. |
 | R6 | Free-threaded Python builds (3.13t and newer) can't use abi3 wheels. | No parallel engine benefit for free-threaded users. | Build separate wheels later if needed (see the [roadmap](../roadmap.md)). |

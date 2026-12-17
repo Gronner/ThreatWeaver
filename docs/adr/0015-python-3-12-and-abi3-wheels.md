@@ -27,7 +27,10 @@ platform with maturin in CI.
 - Users on Python 3.11 and older can't use ThreatWeaver.
 - The front end can use the typing features up to Python 3.12 without
   compatibility shims. Features of later versions, e.g. deferred evaluation of
-  annotations (Python 3.14), can't be relied on.
+  annotations (Python 3.14), can't be relied on. The exception is type variable
+  defaults (Python 3.13), which the element types need
+  ([ADR-0004](0004-typed-extensible-property-schemas.md)). They come from the
+  `typing_extensions` package, the only Python runtime dependency.
 - Free-threaded builds (3.13t and newer) can't use abi3 wheels and would need
   separate wheels (roadmap).
 - The minimum version is raised when Python 3.12 reaches its end of life.
