@@ -16,7 +16,7 @@ fn prop(name: &str) -> Value {
 }
 
 fn conf() -> Value {
-    json!({"op": "prop", "schema": "t.Data", "name": "conf"})
+    json!({"op": "prop", "schema": "threatweaver.model.DataAsset", "name": "conf"})
 }
 
 fn op(name: &str, args: &[Value]) -> Value {
@@ -58,7 +58,7 @@ fn base(props: Value, levels: &[Option<&str>]) -> Value {
                 None => json!({}),
             };
             json!({"id": format!("d{i}"), "name": "D", "description": "",
-                   "types": ["t.Data"], "schema": "t.Data", "props": props})
+                   "types": ["threatweaver.model.DataAsset"], "schema": "threatweaver.model.DataAsset", "props": props})
         })
         .collect();
     let data: Vec<String> = (0..levels.len()).map(|i| format!("d{i}")).collect();
@@ -78,10 +78,10 @@ fn base(props: Value, levels: &[Option<&str>]) -> Value {
         "enums": [{"id": "t.Level", "variants": [
             {"name": "LOW", "value": 1}, {"name": "HIGH", "value": 3}]}],
         "schemas": [
-            {"id": "t.Empty", "bases": [], "fields": []},
-            {"id": "t.Data", "bases": [], "fields": [
+            {"id": "t.Empty", "mro": ["t.Empty"], "fields": []},
+            {"id": "threatweaver.model.DataAsset", "mro": ["threatweaver.model.DataAsset"], "fields": [
                 {"name": "conf", "type": {"type": "enum", "id": "t.Level"}, "required": false}]},
-            {"id": "t.P", "bases": [], "fields": [
+            {"id": "t.P", "mro": ["t.P"], "fields": [
                 {"name": "b", "type": {"type": "bool"}, "required": false},
                 {"name": "n", "type": {"type": "int"}, "required": false},
                 {"name": "x", "type": {"type": "float"}, "required": false},
@@ -404,13 +404,18 @@ fn a_flow_between_elements_outside_any_boundary_does_not_cross() {
     assert_eq!(outcome(&ir, "f"), Outcome::Threat);
 }
 
-// -- evaluation errors --------------------------------------------------------
+// -- type errors in conditions ------------------------------------------------
+// They are found by validation, so they don't depend on the data or on the
+// elements a rule matches.
 
 #[test]
-fn a_condition_that_is_not_a_bool_is_an_error() {
+fn a_condition_that_is_not_a_bool_is_a_validation_error() {
     let ir = with_rule(base(json!({}), &[]), PROCESS, "t.P", lit(int(1)));
     let problems = run(&ir).unwrap_err();
-    assert_eq!(problems, ["rule 'r' on 'p': expected a bool, got int"]);
+    assert_eq!(
+        problems,
+        ["rule 'r': the condition must be a bool, got int"]
+    );
 }
 
 #[test]
@@ -423,5 +428,213 @@ fn enums_of_different_types_cannot_be_ordered() {
     let other = lit(json!({"type": "enum", "id": "t.Other", "variant": "HIGH"}));
     let ir = with_rule(ir, PROCESS, "t.P", op("ge", &[prop("lvl"), other]));
     let problems = run(&ir).unwrap_err();
-    assert_eq!(problems, ["rule 'r' on 'p': can't order enum and enum"]);
+    assert_eq!(
+        problems,
+        ["rule 'r': can't order enum t.Level and enum t.Other"]
+    );
+}
+
+// -- fixes from the review of the core ----------------------------------------
+
+#[test]
+fn nothing_is_in_an_empty_list_even_for_an_unset_needle() {
+    use Outcome::*;
+    let empty = lit(json!({"type": "list", "items": []}));
+    assert_eq!(
+        on_process(json!({}), op("in", &[prop("n"), empty.clone()])),
+        None
+    );
+    assert_eq!(
+        on_process(json!({}), op("not", &[op("in", &[prop("n"), empty])])),
+        Threat
+    );
+}
+
+#[test]
+fn a_subclass_can_redeclare_a_default() {
+    use Outcome::*;
+    let mut ir = base(json!({}), &[]);
+    ir["schemas"].as_array_mut().unwrap().push(json!(
+        {"id": "t.Safe", "mro": ["t.Safe", "t.P"], "fields": [
+            {"name": "b", "type": {"type": "bool"}, "required": false,
+             "default": {"type": "bool", "value": true}}]}
+    ));
+    ir["elements"][2]["schema"] = json!("t.Safe");
+    // `b` is declared by t.P without a default, t.Safe makes it true. The
+    // expression names t.P, the value comes from the schema of the element.
+    let ir = with_rule(ir, PROCESS, "t.Safe", op("not", &[prop("b")]));
+    assert_eq!(outcome(&ir, "p"), None);
+    let is_set = op("is_set", &[prop("b")]);
+    let mut ir = ir;
+    ir["rules"][0]["when"] = is_set;
+    assert_eq!(outcome(&ir, "p"), Threat);
+}
+
+#[test]
+fn ordering_an_optional_that_is_none_is_undecided_but_it_is_set() {
+    use Outcome::*;
+    let none = json!({"o": {"type": "none"}});
+    let ge = || op("ge", &[prop("o"), lit(int(3))]);
+    assert_eq!(on_process(none.clone(), ge()), Undecided);
+    assert_eq!(on_process(none.clone(), op("is_set", &[prop("o")])), Threat);
+    assert_eq!(on_process(json!({"o": int(5)}), ge()), Threat);
+    assert_eq!(on_process(json!({"o": int(1)}), ge()), None);
+    // Equality with none is decided.
+    let is_none = op("eq", &[prop("o"), lit(json!({"type": "none"}))]);
+    assert_eq!(on_process(none, is_none.clone()), Threat);
+    assert_eq!(on_process(json!({"o": int(5)}), is_none), None);
+}
+
+#[test]
+fn a_type_error_is_found_even_if_no_element_matches_the_rule() {
+    let when = op(
+        "eq",
+        &[prop("n"), lit(json!({"type": "str", "value": "x"}))],
+    );
+    let ir = with_rule(base(json!({}), &[]), "t.NoSuchType", "t.P", when);
+    assert_eq!(
+        run(&ir).unwrap_err(),
+        ["rule 'r': can't compare int with str"]
+    );
+}
+
+#[test]
+fn a_type_error_does_not_depend_on_the_data() {
+    let when = op(
+        "eq",
+        &[prop("n"), lit(json!({"type": "str", "value": "x"}))],
+    );
+    for props in [json!({}), json!({"n": int(3)})] {
+        let ir = with_rule(base(props, &[]), PROCESS, "t.P", when.clone());
+        assert_eq!(
+            run(&ir).unwrap_err(),
+            ["rule 'r': can't compare int with str"]
+        );
+    }
+}
+
+#[test]
+fn types_of_conditions_are_checked() {
+    let b = || prop("b");
+    let n = || prop("n");
+    let cases: [(Value, &str); 6] = [
+        (
+            op("and", &[b(), n()]),
+            "rule 'r': 'and' needs a bool, got int",
+        ),
+        (op("not", &[n()]), "rule 'r': 'not' needs a bool, got int"),
+        (op("lt", &[b(), b()]), "rule 'r': can't order bool and bool"),
+        (
+            op("in", &[n(), n()]),
+            "rule 'r': 'in' needs a list, got int",
+        ),
+        (
+            op(
+                "in",
+                &[
+                    n(),
+                    lit(json!({"type": "list", "items": [
+                {"type": "str", "value": "a"}]})),
+                ],
+            ),
+            "rule 'r': can't look for int in a list of str",
+        ),
+        (
+            op("ge", &[n(), lit(json!({"type": "none"}))]),
+            "rule 'r': can't order int and none",
+        ),
+    ];
+    for (when, expected) in cases {
+        let ir = with_rule(base(json!({}), &[]), PROCESS, "t.P", when);
+        assert_eq!(run(&ir).unwrap_err(), [expected]);
+    }
+}
+
+#[test]
+fn numbers_and_none_fit_in_comparisons() {
+    // int with float, anything with none.
+    let ir = |when| with_rule(base(json!({}), &[]), PROCESS, "t.P", when);
+    let float = lit(json!({"type": "float", "value": 1.5}));
+    assert!(run(&ir(op("lt", &[prop("n"), float]))).is_ok());
+    assert!(run(&ir(op("eq", &[prop("s"), lit(json!({"type": "none"}))]))).is_ok());
+}
+
+// -- rules are checked against the elements they apply to ----------------------
+
+#[test]
+fn a_list_literal_may_start_with_none() {
+    use Outcome::*;
+    let list = |items: Value| lit(json!({"type": "list", "items": items}));
+    let first_none = json!([{"type": "none"}, int(1)]);
+    let last_none = json!([int(1), {"type": "none"}]);
+    for items in [first_none, last_none] {
+        let is_in = || op("in", &[prop("o"), list(items.clone())]);
+        assert_eq!(on_process(json!({"o": int(1)}), is_in()), Threat);
+        assert_eq!(on_process(json!({"o": {"type": "none"}}), is_in()), Threat);
+        assert_eq!(on_process(json!({"o": int(2)}), is_in()), None);
+    }
+    // A list of nothing but none has no item type.
+    let only_none = list(json!([{"type": "none"}]));
+    assert_eq!(
+        on_process(
+            json!({"o": {"type": "none"}}),
+            op("in", &[prop("o"), only_none])
+        ),
+        Threat
+    );
+}
+
+#[test]
+fn a_derived_value_of_a_type_the_target_does_not_have_is_reported_once() {
+    let crosses = json!({"op": "derived", "owner": FLOW, "name": "crosses_boundary"});
+    let ir = with_rule(base(json!({}), &[]), PROCESS, "t.P", crosses);
+    assert_eq!(
+        run(&ir).unwrap_err(),
+        [
+            "rule 'r': a value of threatweaver.model.Flow is used, but 'p' is not a \
+          threatweaver.model.Flow"
+        ]
+    );
+}
+
+#[test]
+fn a_relation_of_a_type_the_target_does_not_have_is_reported() {
+    let any = quantifier("any", FLOW, lit(boolean(true)));
+    let ir = with_rule(base(json!({}), &[]), PROCESS, "t.P", any);
+    assert_eq!(
+        run(&ir).unwrap_err(),
+        [
+            "rule 'r': a value of threatweaver.model.Flow is used, but 'p' is not a \
+          threatweaver.model.Flow"
+        ]
+    );
+}
+
+#[test]
+fn the_schema_of_the_matched_elements_must_derive_from_the_schema_of_the_rule() {
+    // `a` and `b` are external entities with schema t.Empty. Two elements
+    // are wrong, one is reported, and the other is counted.
+    let ir = with_rule(base(json!({}), &[]), EXTERNAL, "t.P", lit(boolean(true)));
+    assert_eq!(
+        run(&ir).unwrap_err(),
+        ["rule 'r': the schema 't.Empty' of 'a' doesn't derive from 't.P' (and 1 more)"]
+    );
+}
+
+#[test]
+fn a_reference_is_not_a_condition() {
+    let reference = lit(json!({"type": "ref", "kind": "element", "value": "p"}));
+    let ir = with_rule(base(json!({}), &[]), PROCESS, "t.P", reference);
+    assert_eq!(
+        run(&ir).unwrap_err(),
+        ["rule 'r': references can't be used in conditions"]
+    );
+}
+
+#[test]
+fn a_rule_that_matches_no_element_has_nothing_to_evaluate() {
+    // The checks against elements need elements. Types are still checked.
+    let crosses = json!({"op": "derived", "owner": FLOW, "name": "crosses_boundary"});
+    let ir = with_rule(base(json!({}), &[]), "t.NoSuchType", "t.P", crosses);
+    assert!(run(&ir).unwrap().threats.is_empty());
 }

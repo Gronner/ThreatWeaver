@@ -10,10 +10,10 @@ use std::collections::BTreeMap;
 
 use rayon::prelude::*;
 
-use crate::analysis::{Category, Threat};
 use crate::ids::threat_id;
-use crate::ir::{ElementDef, Expr, RuleDef, Value};
-use crate::model::{DATA_STORE, FLOW, Model};
+use crate::ir::{ElementDef, Expr, RefKind, RuleDef, Value};
+use crate::model::{Derived, Model, Relation};
+use crate::threat::{Category, Threat};
 
 /// A truth value that may be unknown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,7 +65,7 @@ enum V {
     Float(f64),
     Str(String),
     None,
-    Ref(String),
+    Ref(RefKind, String),
     /// The enum and the number of the variant.
     Enum(String, i64),
     List(Vec<V>),
@@ -80,7 +80,7 @@ impl V {
             Self::Float(_) => "float",
             Self::Str(_) => "str",
             Self::None => "none",
-            Self::Ref(_) => "ref",
+            Self::Ref(..) => "ref",
             Self::Enum(..) => "enum",
             Self::List(_) => "list",
         }
@@ -213,7 +213,11 @@ impl Eval<'_> {
                         object.schema
                     ));
                 }
-                match self.model.schemas.prop_value(schema, object.props, name) {
+                match self
+                    .model
+                    .schemas
+                    .prop_value(object.schema, object.props, name)
+                {
                     Some(value) => self.to_v(value),
                     None => Ok(V::Unknown),
                 }
@@ -242,12 +246,19 @@ impl Eval<'_> {
             Expr::Ge { args } => self.ordering(args, object, |o| o.is_ge()),
             Expr::In { args } => {
                 let (needle, haystack) = self.pair(args, object)?;
-                if needle == V::Unknown || haystack == V::Unknown {
+                if haystack == V::Unknown {
                     return Ok(V::Unknown);
                 }
                 let V::List(items) = haystack else {
                     return Err(format!("'in' needs a list, got {}", haystack.kind()));
                 };
+                // Nothing is in an empty list, whatever the needle is.
+                if items.is_empty() {
+                    return Ok(V::Bool(false));
+                }
+                if needle == V::Unknown {
+                    return Ok(V::Unknown);
+                }
                 let mut result = Tri::False;
                 for item in &items {
                     result = result.or(equals(&needle, item)?);
@@ -260,7 +271,7 @@ impl Eval<'_> {
                         && self
                             .model
                             .schemas
-                            .prop_value(schema, object.props, name)
+                            .prop_value(object.schema, object.props, name)
                             .is_some(),
                 )),
                 _ => Err("is_set needs a property".into()),
@@ -311,7 +322,7 @@ impl Eval<'_> {
             Value::Float { value } => V::Float(*value),
             Value::Str { value } => V::Str(value.clone()),
             Value::None => V::None,
-            Value::Ref { value } => V::Ref(value.clone()),
+            Value::Ref { kind, value } => V::Ref(*kind, value.clone()),
             Value::Enum { id, variant } => {
                 let number = self
                     .model
@@ -337,13 +348,13 @@ impl Eval<'_> {
                 element.id
             ));
         }
-        match (owner, name) {
-            (FLOW, "crosses_boundary") => self
+        match Derived::parse(owner, name) {
+            Some(Derived::CrossesBoundary) => self
                 .model
                 .crosses_boundary(element)
                 .map(V::Bool)
                 .ok_or_else(|| format!("'{}' has no endpoints", element.id)),
-            _ => Err(format!("unknown derived value '{name}' of {owner}")),
+            None => Err(format!("unknown derived value '{name}' of {owner}")),
         }
     }
 
@@ -359,12 +370,10 @@ impl Eval<'_> {
                 element.id
             ));
         }
-        let ids = match (owner.as_str(), name.as_str()) {
-            (FLOW, "data") => element.flow.as_ref().map(|f| &f.data),
-            (DATA_STORE, "data") => element.store.as_ref().map(|s| &s.data),
-            _ => return Err(format!("unknown relation '{name}' of {owner}")),
-        }
-        .ok_or_else(|| format!("'{}' has no '{name}'", element.id))?;
+        let ids = Relation::parse(owner, name)
+            .ok_or_else(|| format!("unknown relation '{name}' of {owner}"))?
+            .assets(element)
+            .ok_or_else(|| format!("'{}' has no '{name}'", element.id))?;
 
         // `any` is an or over the items and `all` an and, so unknown items
         // only decide the result if nothing else does.
@@ -422,7 +431,7 @@ fn equals(a: &V, b: &V) -> Result<Tri> {
         (V::Bool(a), V::Bool(b)) => (a == b).into(),
         (V::Int(a), V::Int(b)) => (a == b).into(),
         (V::Str(a), V::Str(b)) => (a == b).into(),
-        (V::Ref(a), V::Ref(b)) => (a == b).into(),
+        (V::Ref(ka, a), V::Ref(kb, b)) => (ka == kb && a == b).into(),
         (V::Enum(ea, a), V::Enum(eb, b)) if ea == eb => (a == b).into(),
         (V::List(a), V::List(b)) => {
             if a.len() != b.len() {

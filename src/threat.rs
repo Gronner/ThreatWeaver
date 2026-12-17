@@ -1,0 +1,31 @@
+//! The threats rules produce.
+
+use serde::Serialize;
+
+/// The enum value a rule put its threats in, e.g. a STRIDE category.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Category {
+    pub enum_id: String,
+    pub variant: String,
+}
+
+/// A threat a rule produced on an element.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Threat {
+    /// `<rule-id>@<full-element-id>`
+    pub id: String,
+    pub rule_id: String,
+    pub element_id: String,
+    pub category: Option<Category>,
+    /// The title template of the rule. Rendering is not implemented yet.
+    pub title: String,
+    /// The description template of the rule. Rendering is not implemented yet.
+    pub description: String,
+    /// The assets a flow carries or a data store holds, sorted.
+    pub affected_assets: Vec<String>,
+    pub references: Vec<String>,
+    /// The condition depends on a value that is missing: a property that is
+    /// unset, or an optional one that is `none` and compared by order. The
+    /// threat is produced because it can't be ruled out.
+    pub undecided: bool,
+}

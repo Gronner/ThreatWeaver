@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 /// The IR version this core understands.
 pub const IR_VERSION: u32 = 1;
@@ -59,7 +59,10 @@ pub struct VariantDef {
 #[serde(deny_unknown_fields)]
 pub struct SchemaDef {
     pub id: String,
-    pub bases: Vec<String>,
+    /// The schema and all its bases in method resolution order (Python's
+    /// `__mro__`, without the root class), nearest first. Inherited fields
+    /// are looked up in this order.
+    pub mro: Vec<String>,
     pub fields: Vec<FieldDef>,
 }
 
@@ -88,8 +91,25 @@ pub enum FieldType {
     Ref { target: String },
 }
 
+/// What a reference points to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RefKind {
+    Element,
+    Asset,
+}
+
+impl std::fmt::Display for RefKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Element => "element",
+            Self::Asset => "asset",
+        })
+    }
+}
+
 /// A property value or literal.
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Value {
     Bool {
@@ -105,8 +125,10 @@ pub enum Value {
         value: String,
     },
     None,
-    /// The full ID of an element or an asset.
+    /// The full ID of an element or an asset. Elements and assets have
+    /// separate ID namespaces, so the kind says which one.
     Ref {
+        kind: RefKind,
         value: String,
     },
     Enum {
@@ -257,4 +279,46 @@ pub enum Expr {
     Or {
         args: Vec<Expr>,
     },
+}
+
+impl Expr {
+    /// The name of the operation, for messages.
+    pub fn op_name(&self) -> &'static str {
+        match self {
+            Self::Lit { .. } => "lit",
+            Self::Prop { .. } => "prop",
+            Self::Rel { .. } => "rel",
+            Self::Derived { .. } => "derived",
+            Self::Any { .. } => "any",
+            Self::All { .. } => "all",
+            Self::Eq { .. } => "eq",
+            Self::Ne { .. } => "ne",
+            Self::Lt { .. } => "lt",
+            Self::Le { .. } => "le",
+            Self::Gt { .. } => "gt",
+            Self::Ge { .. } => "ge",
+            Self::In { .. } => "in",
+            Self::IsSet { .. } => "is_set",
+            Self::Not { .. } => "not",
+            Self::And { .. } => "and",
+            Self::Or { .. } => "or",
+        }
+    }
+}
+
+/// Parse the IR. The version is checked first, so IR of another version is
+/// reported as such and not as a syntax error.
+pub fn parse(text: &str) -> Result<Ir, Vec<String>> {
+    let value: serde_json::Value =
+        serde_json::from_str(text).map_err(|e| vec![format!("the IR is not valid JSON: {e}")])?;
+    match value.get("ir_version").and_then(serde_json::Value::as_u64) {
+        Some(v) if v == u64::from(IR_VERSION) => {}
+        Some(v) => {
+            return Err(vec![format!(
+                "unsupported IR version {v}, this core understands version {IR_VERSION}"
+            )]);
+        }
+        None => return Err(vec!["the IR has no 'ir_version'".into()]),
+    }
+    serde_json::from_value(value).map_err(|e| vec![format!("invalid IR: {e}")])
 }

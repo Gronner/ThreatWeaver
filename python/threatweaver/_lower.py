@@ -15,6 +15,7 @@ The format is documented in chapter 8.10 of the design documentation.
 
 from __future__ import annotations
 
+import math
 import sys
 import types
 import typing
@@ -114,6 +115,7 @@ class _Lowering:
         self._hints: dict[type[Any], dict[str, Any]] = {}
         self._type_ids: dict[str, type[Any]] = {}
         self._clashes: set[str] = set()
+        self._chain_checked: set[type[Any]] = set()
 
     def _tid(self, cls: type[Any]) -> str:
         """`type_id`, and a problem if another class has the same ID."""
@@ -365,7 +367,29 @@ class _Lowering:
     # ------------------------------------------------------------- elements
 
     def _element_types(self, cls: type[Any]) -> list[str]:
+        self._check_schema_chain(cls)
         return [self._tid(c) for c in reversed(cls.__mro__) if issubclass(c, Element)]
+
+    def _check_schema_chain(self, cls: type[Any]) -> None:
+        """The schema of an element type must derive from its parent's schema.
+
+        A rule on the parent type reads properties of the parent's schema from
+        elements of the subtype. pyright checks this with the bound of the type
+        variable, but Python doesn't.
+        """
+        if cls in self._chain_checked:
+            return
+        self._chain_checked.add(cls)
+        schema = element_schema(cls)
+        for parent in cls.__mro__[1:]:
+            if not (issubclass(parent, Element) and parent is not Element):
+                continue
+            parent_schema = element_schema(parent)
+            if not issubclass(schema, parent_schema):
+                self.problems.append(
+                    f"{cls.__name__}: its schema {schema.__name__} doesn't derive"
+                    f" from {parent_schema.__name__}, the schema of {parent.__name__}"
+                )
 
     def _element(self, element: Element[Any], boundary_of: dict[int, int]) -> IR:
         eid = self.element_ids[object_id(element)]
@@ -482,8 +506,8 @@ class _Lowering:
         if cls in self.schemas:
             return
         self.schemas[cls] = None  # guards against cycles
-        bases = [b for b in cls.__bases__ if issubclass(b, Schema) and b is not Schema]
-        for base in bases:
+        mro = [c for c in cls.__mro__ if issubclass(c, Schema) and c is not Schema]
+        for base in mro[1:]:
             self._schema(base)
         fields: list[IR] = []
         for name, prop in own_fields(cls).items():
@@ -501,7 +525,7 @@ class _Lowering:
             fields.append(entry)
         self.schemas[cls] = {
             "id": self._tid(cls),
-            "bases": [self._tid(b) for b in bases],
+            "mro": [self._tid(c) for c in mro],
             "fields": fields,
         }
 
@@ -586,6 +610,9 @@ class _Lowering:
             return bad
         if tp is float:
             if isinstance(value, (int, float)) and not isinstance(value, bool):
+                if not math.isfinite(value):
+                    self.problems.append(f"{where}: {value!r} is not a finite number")
+                    return True, {"type": "invalid"}
                 return True, {"type": "float", "value": float(value)}
             return bad
         if tp is str:
@@ -627,7 +654,8 @@ class _Lowering:
             if object_id(value) not in ids:
                 self.problems.append(f"{where}: {value!r} is not part of the model")
                 return True, {"type": "invalid"}
-            return True, {"type": "ref", "value": ids[object_id(value)]}
+            kind = "element" if isinstance(value, Element) else "asset"
+            return True, {"type": "ref", "kind": kind, "value": ids[object_id(value)]}
         return bad
 
     def _literal(self, value: Any, where: str) -> IR:
@@ -639,6 +667,9 @@ class _Lowering:
         if isinstance(value, int):
             return {"type": "int", "value": value}
         if isinstance(value, float):
+            if not math.isfinite(value):
+                self.problems.append(f"{where}: {value!r} is not a finite number")
+                return {"type": "invalid"}
             return {"type": "float", "value": value}
         if isinstance(value, str):
             return {"type": "str", "value": value}
@@ -678,6 +709,7 @@ class _Lowering:
                 f"{where}: the target {target!r} is not an element type"
             )
             return {"id": rule.id}
+        self._check_schema_chain(target)
         schema = element_schema(target)
         self._schema(schema)
         category = rule.category

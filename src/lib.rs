@@ -11,6 +11,7 @@ pub mod ids;
 pub mod ir;
 pub mod model;
 pub mod schema;
+pub mod threat;
 pub mod validate;
 
 use pyo3::prelude::*;

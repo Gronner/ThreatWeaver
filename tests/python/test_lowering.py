@@ -27,6 +27,7 @@ from threatweaver import (
     ProcessProps,
     Profile,
     Prop,
+    Props,
     Rule,
     prop,
 )
@@ -324,7 +325,11 @@ def test_schema_ir_describes_types_defaults_and_required() -> None:
     node = TaggedProcess("t", "T")
     ir = lower(Model("m", "M", elements=[node]))
     schema = by_id(ir["schemas"])["test_lowering.TaggedProps"]
-    assert schema["bases"] == ["threatweaver.props.ProcessProps"]
+    assert schema["mro"] == [
+        "test_lowering.TaggedProps",
+        "threatweaver.props.ProcessProps",
+        "threatweaver.props.Props",
+    ]
     fields = {f["name"]: f for f in schema["fields"]}
     assert fields["color"]["type"] == {"type": "enum", "id": "test_lowering.Color"}
     assert fields["color"]["default"] == {
@@ -367,7 +372,7 @@ def test_property_values_are_encoded_by_declared_type() -> None:
     }
     assert values["note"] == {"type": "none"}
     assert values["ratio"] == {"type": "float", "value": 2.0}
-    assert values["peer"] == {"type": "ref", "value": "peer"}
+    assert values["peer"] == {"type": "ref", "kind": "element", "value": "peer"}
     assert values["count"] == {"type": "int", "value": 7}
 
 
@@ -887,3 +892,80 @@ def test_an_enum_with_int_values_is_ordered_by_value_not_position() -> None:
     ir = lower(Model("m", "M", elements=[BackwardsProcess("p", "P")]))
     variants = by_id(ir["enums"])["test_lowering.Backwards"]["variants"]
     assert variants == [{"name": "HIGH", "value": 3}, {"name": "LOW", "value": 1}]
+
+
+# -- fixes from the review of the core ---------------------------------------
+
+
+class FloatProps(ProcessProps):
+    ratio: Prop[float] = prop()
+
+
+class FloatProcess(Process[FloatProps]):
+    pass
+
+
+def test_a_non_finite_float_names_the_property() -> None:
+    node = FloatProcess("t", "T", FloatProps(ratio=float("inf")))
+    found = problems(Model("m", "M", elements=[node]))
+    assert found == ["'t' property 'ratio': inf is not a finite number"]
+
+
+def test_a_non_finite_literal_in_a_rule_names_the_rule() -> None:
+    rule = Rule(
+        id="r",
+        target=FloatProcess,
+        title="t",
+        when=FloatProps.ratio < float("nan"),
+    )
+    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    assert found == ["rule 'r': nan is not a finite number"]
+
+
+class OtherProps(Props):
+    pass
+
+
+class OddFlow(Flow[OtherProps]):  # pyright: ignore[reportInvalidTypeArguments]
+    pass
+
+
+def test_an_element_schema_must_derive_from_the_schema_of_its_parent_type() -> None:
+    odd = OddFlow("f", "F", Process("a", "A"), Process("b", "B"))
+    found = problems(Model("m", "M", flows=[odd]))
+    assert found == [
+        "OddFlow: its schema OtherProps doesn't derive from FlowProps,"
+        " the schema of Flow"
+    ]
+
+
+def test_a_rule_on_such_a_type_is_reported_without_elements() -> None:
+    rule = Rule(id="r", target=OddFlow, title="t")
+    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    assert len(found) == 1
+    assert found[0].startswith("OddFlow: its schema OtherProps")
+
+
+def test_schemas_list_their_mro_in_the_order_of_python() -> None:
+    ir = lower(Model("m", "M", elements=[TaggedProcess("t", "T")]))
+    assert by_id(ir["schemas"])["test_lowering.TaggedProps"]["mro"][0] == (
+        "test_lowering.TaggedProps"
+    )
+
+
+class HoldsAssetProps(ProcessProps):
+    held: Prop[DataAsset | None] = prop()
+
+
+class HoldsAsset(Process[HoldsAssetProps]):
+    pass
+
+
+def test_a_reference_says_whether_it_points_to_an_element_or_an_asset() -> None:
+    asset = DataAsset("shared", "Shared")
+    same_id = Process("shared", "Same ID as the asset")
+    holder = HoldsAsset("t", "T", HoldsAssetProps(held=asset))
+    store = DataStore("db", "DB", data=[asset])
+    ir = lower(Model("m", "M", elements=[holder, same_id, store]))
+    held = by_id(ir["elements"])["t"]["props"]["held"]
+    assert held == {"type": "ref", "kind": "asset", "value": "shared"}

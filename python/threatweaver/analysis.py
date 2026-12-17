@@ -44,10 +44,14 @@ class Threat:
     affected_assets: tuple[str, ...]
     references: tuple[str, ...]
     undecided: bool
-    """The condition depends on an unset property, so the threat can't be ruled out."""
+    """The condition depends on a missing value, so the threat can't be ruled out.
+
+    A property is missing if it is unset, or if an optional one is `None` and the
+    rule compares it by order.
+    """
 
     def __str__(self) -> str:
-        note = " (undecided: a property is unset)" if self.undecided else ""
+        note = " (undecided: a value is missing)" if self.undecided else ""
         return f"{self.id}{note}"
 
 
@@ -100,7 +104,7 @@ def analyze(model: Model) -> Analysis:
 
     Raises `ModelError` listing all problems if the model is invalid.
     """
-    ir = json.dumps(lower(model))
+    ir = json.dumps(lower(model), allow_nan=False)
     try:
         return Analysis(_core.analyze(ir))
     except _core.ValidationError as error:

@@ -42,7 +42,7 @@ Important interfaces:
 |------------------|----------------|
 | `threatweaver.model` | `Model`, the element base classes (`ExternalEntity`, `Process`, `DataStore`, `Flow`, `Boundary`), `Asset`, `DataAsset`, `Control`, `Assumption`, `Component`. |
 | `threatweaver.props` | The property schema base class, typed field descriptors, built-in property schemas and enums. |
-| `threatweaver.rules` | `Rule`, the expression builders (comparison, boolean logic, collection predicates, type tests), manual `Threat` definitions. |
+| `threatweaver.rules` | `Rule`, the expression builders (comparison, boolean logic, collection predicates, type tests), manual threat definitions (`ManualThreat`, to keep them apart from the generated `threatweaver.analysis.Threat`). |
 | `threatweaver.assessment` | `Assessment`, triage, ratings, treatments (`Accept`, `Mitigate`, `Eliminate`, `Transfer`), residual factor modifications, verifications, references. |
 | `threatweaver.rating` | Rating scheme definitions as data: factor scales (Python enums), typed rating classes, combination steps, matrices, thresholds. Built-in schemes. |
 | `threatweaver.lints` | Lint IDs and level configuration. |
@@ -55,11 +55,14 @@ Important interfaces:
 | Crate module (planned) | Responsibility |
 |------------------------|----------------|
 | `bindings` | PyO3 entry points. Converts the lowered IR into Rust types and exposes results to Python. Releases the Python interpreter lock during analysis. |
-| `ir` | The intermediate representation: elements with type chains, typed property values, flows, boundaries, assets, controls, assumptions, rules, rating scheme, assessment. |
-| `schema` | Property schemas and validation (types, enums, required fields, defaults). |
-| `validate` | Structural model validation: unique IDs, references, boundary nesting, flow endpoints. |
-| `engine` | Rule expression evaluation over elements (parallel), threat instantiation, description templating. |
-| `ids` | Canonical ID construction and parsing (`<threat-id>@<element-id>`, component namespaces). |
+| `ir` | The intermediate representation: elements with type chains, typed property values, flows, boundaries, assets, controls, assumptions, rules, rating scheme, assessment. Parsing and the version check. |
+| `schema` | Property schemas and enums: resolved fields in method resolution order, defaults, value checks against types. |
+| `model` | The indexed IR: elements, assets, components, boundaries. Relations and derived values the core resolves (`Flow.data`, `Flow.crosses_boundary`). |
+| `validate` | Model validation: ID syntax, unique IDs, references, boundary nesting, flow endpoints, values against schemas, the rules including the types of their conditions. |
+| `engine` | Rule expression evaluation over elements (parallel, three-valued), threat instantiation. Description templating is planned. |
+| `threat` | The generated threats, with category, affected assets and the `undecided` marker. |
+| `ids` | ID syntax, construction and indexing (`<threat-id>@<element-id>`, component namespaces). |
+| `analysis` | The `Analysis` result: runs parse, validate and evaluate in order and keeps the result. |
 | `assessment` | Merges the assessment with the threats: status derivation, orphan detection, assumption propagation. |
 | `rating` | Generic engine for data-defined schemes. Built-in formula schemes (e.g. CVSS). Residual computation. |
 | `lint` | The lint registry, level configuration and findings. |
