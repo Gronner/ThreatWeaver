@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 /// The IR version this core understands.
-pub const IR_VERSION: u32 = 1;
+pub const IR_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,8 +22,11 @@ pub struct Ir {
     pub components: Vec<ComponentDefinition>,
     pub boundaries: Vec<BoundaryDefinition>,
     pub assets: Vec<AssetDefinition>,
+    pub controls: Vec<ControlDefinition>,
     pub elements: Vec<ElementDefinition>,
     pub rules: Vec<RuleDefinition>,
+    pub rating_scheme: Option<RatingSchemeDefinition>,
+    pub assessment: Vec<EntryDefinition>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -172,6 +175,14 @@ pub struct AssetDefinition {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct ControlDefinition {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ElementDefinition {
     pub id: String,
     pub name: String,
@@ -181,6 +192,8 @@ pub struct ElementDefinition {
     pub props: BTreeMap<String, Value>,
     pub component: Option<String>,
     pub boundary: Option<String>,
+    /// The IDs of the controls attached to the element.
+    pub controls: Vec<String>,
     #[serde(default)]
     pub flow: Option<FlowDefinition>,
     #[serde(default)]
@@ -213,6 +226,108 @@ pub struct RuleDefinition {
     pub title: String,
     pub description: String,
     pub references: Vec<String>,
+}
+
+/// The rating scheme of the model. M0 knows the kind `simple` only. Its single
+/// factor, `level`, is on the level scale.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RatingSchemeDefinition {
+    pub id: String,
+    /// Checked by validation, so an unknown kind is a problem and not a syntax
+    /// error.
+    pub kind: String,
+    /// The ID of the enum of the risk levels.
+    pub levels: String,
+}
+
+/// What is decided about one threat. Which combinations are valid is up to
+/// validation.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EntryDefinition {
+    /// The threat ID, `<rule-id>@<element-id>`.
+    pub threat: String,
+    pub triage: Option<TriageDefinition>,
+    pub rating: Option<RatingDefinition>,
+    pub treatment: Option<TreatmentDefinition>,
+    pub verification: Option<VerificationDefinition>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum TriageDefinition {
+    NotApplicable {
+        justification: String,
+    },
+    Duplicate {
+        /// The threat ID of the other threat.
+        of: String,
+        justification: String,
+    },
+}
+
+/// A rating, or a residual: the factors by name. A residual only has the
+/// factors it changes.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RatingDefinition {
+    pub factors: BTreeMap<String, FactorDefinition>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FactorDefinition {
+    /// An enum value of the scale of the factor.
+    pub value: Value,
+    pub rationale: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum TreatmentDefinition {
+    Accept {
+        rationale: String,
+        references: Vec<String>,
+    },
+    Mitigate {
+        rationale: String,
+        residual: RatingDefinition,
+        controls: Vec<String>,
+        references: Vec<String>,
+    },
+    Transfer {
+        rationale: String,
+        residual: Option<RatingDefinition>,
+        references: Vec<String>,
+    },
+    Eliminate {
+        rationale: String,
+        change_reference: String,
+        residual: Option<RatingDefinition>,
+        references: Vec<String>,
+    },
+}
+
+impl TreatmentDefinition {
+    /// The kind as written in the IR, for messages.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Accept { .. } => "accept",
+            Self::Mitigate { .. } => "mitigate",
+            Self::Transfer { .. } => "transfer",
+            Self::Eliminate { .. } => "eliminate",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VerificationDefinition {
+    pub evidence: Vec<String>,
+    /// `YYYY-MM-DD`, checked by validation.
+    pub date: Option<String>,
+    pub by: Option<String>,
 }
 
 /// A node of a rule condition.

@@ -15,6 +15,7 @@ import m0_web_shop
 from threatweaver import (
     Boundary,
     Component,
+    Control,
     DataAsset,
     DataStore,
     ExternalEntity,
@@ -28,10 +29,13 @@ from threatweaver import (
     Profile,
     Prop,
     Props,
+    RiskLevel,
     Rule,
     prop,
 )
-from threatweaver._lower import IR_VERSION, lower, type_id
+from threatweaver._lower import IR_VERSION, lower, lower_with_scales, type_id
+from threatweaver.profiles import generic
+from threatweaver.rating import Scale
 
 GOLDEN = Path(__file__).parent.parent / "data" / "m0_web_shop.ir.json"
 
@@ -50,7 +54,7 @@ def problems(model: Model) -> list[str]:
 
 
 def test_m0_example_matches_the_golden_ir() -> None:
-    ir = lower(m0_web_shop.model)
+    ir = lower(m0_web_shop.model, m0_web_shop.assessment)
     text = json.dumps(ir, indent=2) + "\n"
     if os.environ.get("UPDATE_GOLDEN"):
         GOLDEN.write_text(text)
@@ -969,3 +973,130 @@ def test_a_reference_says_whether_it_points_to_an_element_or_an_asset() -> None:
     ir = lower(Model("m", "M", elements=[holder, same_id, store]))
     held = by_id(ir["elements"])["t"]["props"]["held"]
     assert held == {"type": "ref", "kind": "asset", "value": "shared"}
+
+
+# -- controls, the rating scheme, references (IR version 2) -------------------
+
+
+def test_controls_are_lowered_by_id_and_attached_by_id() -> None:
+    ir = lower(m0_web_shop.model)
+    assert ir["controls"] == [
+        {
+            "id": "order-signing",
+            "name": "Signed orders",
+            "description": (
+                "The client signs each order, and the API checks the signature."
+            ),
+        }
+    ]
+    elements = by_id(ir["elements"])
+    assert elements["f-order"]["controls"] == ["order-signing"]
+    assert elements["f-confirm"]["controls"] == []
+
+
+def test_one_control_on_several_elements_is_one_control() -> None:
+    shared = Control("tls", "TLS")
+    first = Process("a", "A", controls=[shared, shared])
+    second = Process("b", "B", controls=[shared])
+    ir = lower(Model("m", "M", elements=[first, second]))
+    assert [c["id"] for c in ir["controls"]] == ["tls"]
+    assert by_id(ir["elements"])["a"]["controls"] == ["tls"]
+    assert by_id(ir["elements"])["b"]["controls"] == ["tls"]
+
+
+def test_controls_are_sorted_by_id() -> None:
+    process = Process("a", "A", controls=[Control("zeta", "Z"), Control("alpha", "A")])
+    ir = lower(Model("m", "M", elements=[process]))
+    assert [c["id"] for c in ir["controls"]] == ["alpha", "zeta"]
+    assert ir["elements"][0]["controls"] == ["alpha", "zeta"]
+
+
+def test_two_controls_with_the_same_id_are_a_problem() -> None:
+    first = Process("a", "A", controls=[Control("tls", "One")])
+    second = Process("b", "B", controls=[Control("tls", "Two")])
+    assert problems(Model("m", "M", elements=[first, second])) == [
+        "duplicate control ID 'tls'"
+    ]
+
+
+def test_something_that_is_not_a_control_is_a_problem() -> None:
+    process = Process("a", "A", controls=["tls"])  # pyright: ignore[reportArgumentType]
+    assert problems(Model("m", "M", elements=[process])) == [
+        "'a': 'tls' is not a control"
+    ]
+
+
+def test_without_an_assessment_the_ir_has_the_new_keys_empty() -> None:
+    ir = lower(Model("m", "M"))
+    assert ir["controls"] == []
+    assert ir["rating_scheme"] is None
+    assert ir["assessment"] == []
+
+
+def test_the_rating_scheme_of_the_profile_is_lowered() -> None:
+    ir = lower(Model("m", "M", profile=generic.profile))
+    assert ir["rating_scheme"] == {
+        "id": "threatweaver.rating.simple",
+        "kind": "simple",
+        "levels": "threatweaver.rating.RiskLevel",
+    }
+    levels = by_id(ir["enums"])["threatweaver.rating.RiskLevel"]
+    assert [(v["name"], v["value"]) for v in levels["variants"]] == [
+        ("NONE", 0),
+        ("LOW", 1),
+        ("MEDIUM", 2),
+        ("HIGH", 3),
+        ("CRITICAL", 4),
+    ]
+
+
+def test_scales_are_found_again_by_enum_id() -> None:
+    _ir, scales = lower_with_scales(Model("m", "M", profile=generic.profile))
+    assert scales == {"threatweaver.rating.RiskLevel": RiskLevel}
+
+
+class Fractions(Scale):
+    HALF = 0.5
+    ONE = 1
+
+
+class Names(Scale):
+    LOW = "low"
+
+
+class FractionProps(ProcessProps):
+    level: Prop[Fractions] = prop()
+
+
+class FractionProcess(Process[FractionProps]):
+    pass
+
+
+def test_a_scale_needs_integer_weights() -> None:
+    process = FractionProcess("a", "A", FractionProps(level=Fractions.HALF))
+    assert problems(Model("m", "M", elements=[process])) == [
+        "scale 'test_lowering.Fractions': the member values must be integers,"
+        " they are the weights"
+    ]
+
+
+def test_a_scale_with_names_as_values_is_a_problem_too() -> None:
+    class NamesProps(ProcessProps):
+        level: Prop[Names] = prop()
+
+    rule = Rule(id="r", target=Process, title="t", when=NamesProps.level == Names.LOW)
+    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    assert any("the member values must be integers" in problem for problem in found)
+
+
+def test_a_plain_string_for_references_is_a_problem() -> None:
+    rule = Rule(id="r", target=Process, title="t", references="CWE-319")
+    assert problems(Model("m", "M", profile=Profile("p", rules=[rule]))) == [
+        "rule 'r': references must be a list of strings, got 'CWE-319'"
+    ]
+
+
+def test_rule_references_are_lowered_as_given() -> None:
+    rule = Rule(id="r", target=Process, title="t", references=("CWE-1", "CWE-2"))
+    ir = lower(Model("m", "M", profile=Profile("p", rules=[rule])))
+    assert ir["rules"][0]["references"] == ["CWE-1", "CWE-2"]

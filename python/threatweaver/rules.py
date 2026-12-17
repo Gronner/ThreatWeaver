@@ -48,7 +48,10 @@ class Rule[E: Element[Any]]:
         self.when = when
         self.category = category
         self.description = description
-        self.references = list(references)
+        # A plain string is kept as given, so lowering can report it.
+        self.references: Sequence[str] = (
+            references if isinstance(references, str) else list(references)
+        )
 
     def __repr__(self) -> str:
         return f"Rule({self.id!r})"
