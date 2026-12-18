@@ -49,6 +49,7 @@ from threatweaver.assessment import (
     Verification,
 )
 from threatweaver.errors import ModelError
+from threatweaver.lints import LintConfig, LintLevel
 from threatweaver.model import (
     Asset,
     Boundary,
@@ -95,23 +96,30 @@ def type_id(cls: type[Any]) -> str:
     return f"{module_name(cls)}.{cls.__qualname__}"
 
 
-def lower(model: Model, assessment: Assessment | None = None) -> IR:
-    """Lower `model` and its assessment to the IR.
+def lower(
+    model: Model,
+    assessment: Assessment | None = None,
+    lints: LintConfig | None = None,
+) -> IR:
+    """Lower `model`, its assessment and the lint levels to the IR.
 
-    Raises `ModelError` listing all problems.
+    `lints` is layered over the lint configuration of the profile and the
+    model. Raises `ModelError` listing all problems.
     """
-    return lower_with_scales(model, assessment)[0]
+    return lower_with_scales(model, assessment, lints)[0]
 
 
 def lower_with_scales(
-    model: Model, assessment: Assessment | None = None
+    model: Model,
+    assessment: Assessment | None = None,
+    lints: LintConfig | None = None,
 ) -> tuple[IR, dict[str, type[Scale]]]:
     """Like `lower`, and the rating scales the IR refers to by enum ID.
 
     The front end needs them to turn the enum IDs of a result back into the
     members it lowered.
     """
-    lowering = _Lowering(model, assessment)
+    lowering = _Lowering(model, assessment, lints)
     ir = lowering.run()
     return ir, {
         enum["id"]: cls
@@ -138,9 +146,15 @@ class _Collected:
 
 
 class _Lowering:
-    def __init__(self, model: Model, assessment: Assessment | None) -> None:
+    def __init__(
+        self,
+        model: Model,
+        assessment: Assessment | None,
+        lints: LintConfig | None = None,
+    ) -> None:
         self.model = model
         self.assessment = assessment
+        self.lint_config = lints
         self.problems: list[str] = []
         self.collected = _Collected()
         # object id -> full ID
@@ -195,6 +209,7 @@ class _Lowering:
         rules = self._rules()
         scheme = self._rating_scheme()
         entries = self._assessment()
+        lints = self._lints()
         if self.problems:
             raise ModelError(self.problems)
         profile = self.model.profile
@@ -219,7 +234,7 @@ class _Lowering:
             "rules": rules,
             "rating_scheme": scheme,
             "assessment": entries,
-            "lints": {"levels": {}, "untreated_risk_above": None},
+            "lints": lints,
         }
 
     # -------------------------------------------------------------- collect
@@ -866,6 +881,44 @@ class _Lowering:
             "kind": scheme.kind,
             "levels": self._type_id_of(scheme.levels),
         }
+
+    # ---------------------------------------------------------------- lints
+
+    def _lints(self) -> IR:
+        """The lint levels: profile, then model, then the analysis call."""
+        profile = self.model.profile
+        layers = [
+            None if profile is None else profile.lints,
+            self.model.lints,
+            self.lint_config,
+        ]
+        config = LintConfig()
+        for layer in layers:
+            if layer is not None:
+                config = layer.over(config)
+        levels: dict[str, str] = {}
+        for lint, level in sorted(config.levels.items(), key=lambda item: str(item[0])):
+            if not isinstance(level, LintLevel):
+                self.problems.append(
+                    f"lint '{lint}': expected a LintLevel, got {level!r}"
+                )
+                continue
+            levels[str(lint)] = level.value
+        threshold: IR | None = None
+        member = config.untreated_risk_above
+        if member is not None:
+            if isinstance(member, Scale):
+                self._enum(type(member))
+                threshold = {
+                    "id": self._type_id_of(type(member)),
+                    "variant": member.name,
+                }
+            else:
+                self.problems.append(
+                    "lint 'untreated-risk-above': expected a member of a Scale,"
+                    f" got {member!r}"
+                )
+        return {"levels": levels, "untreated_risk_above": threshold}
 
     # ----------------------------------------------------------- assessment
 

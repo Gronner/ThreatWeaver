@@ -1,0 +1,547 @@
+"""Lints end to end: levels, findings, deny and the configuration layers."""
+
+from __future__ import annotations
+
+import datetime
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import pytest
+
+from m0_web_shop import assessment as web_shop_assessment
+from m0_web_shop import (
+    customer,
+    f_confirm,
+    f_order,
+    order_data,
+    order_signing,
+)
+from m0_web_shop import model as web_shop
+from threatweaver import (
+    Analysis,
+    Assessment,
+    Eliminate,
+    Flow,
+    Lint,
+    LintConfig,
+    LintError,
+    LintFinding,
+    LintLevel,
+    Mitigate,
+    Model,
+    ModelError,
+    Process,
+    ProcessProps,
+    Profile,
+    Prop,
+    RiskLevel,
+    Scale,
+    SimpleRating,
+    Transfer,
+    analyze,
+    prop,
+)
+from threatweaver._lower import lower
+from threatweaver.profiles import generic
+
+REPUDIATION = "STRIDE.R.no-audit-logging@orders/api"
+DISCLOSURE = "STRIDE.I.unencrypted-confidential-flow@f-order"
+TAMPERING = "STRIDE.T.flow-tampering@f-order"
+STORE = "STRIDE.T.flow-tampering@orders/f-store"
+
+
+class OwnedProps(ProcessProps):
+    owner: Prop[str] = prop(required=True)
+
+
+class OwnedProcess(Process[OwnedProps]):
+    """A process whose owner must be named."""
+
+
+class OtherScale(Scale):
+    LOW = 1
+    HIGH = 2
+
+
+type Built = tuple[Model, Assessment | None]
+
+
+@dataclass
+class Case:
+    lint: Lint
+    default: LintLevel
+    build: Callable[[], Built]
+    threats: tuple[str, ...]
+    elements: tuple[str, ...]
+    config: LintConfig | None = None
+    """What turns the lint on, if it is off by default."""
+
+
+def fresh() -> Assessment:
+    return Assessment(web_shop)
+
+
+def rated_high(rationale: str | None = "Because.") -> SimpleRating:
+    return SimpleRating(
+        level=RiskLevel.HIGH.because(rationale) if rationale else RiskLevel.HIGH
+    )
+
+
+def missing_required() -> Built:
+    service = OwnedProcess("svc", "Service", OwnedProps())
+    flow = Flow("f", "Flow", service, Process("db", "DB"), data=[order_data])
+    return Model("m", "M", flows=[flow]), None
+
+
+def disconnected() -> Built:
+    flow = Flow("f", "Flow", Process("a", "A"), Process("b", "B"), data=[order_data])
+    return Model("m", "M", flows=[flow], elements=[Process("lonely", "Lonely")]), None
+
+
+def no_data() -> Built:
+    flow = Flow("f", "Flow", Process("a", "A"), Process("b", "B"))
+    return Model("m", "M", flows=[flow]), None
+
+
+def eliminated() -> Built:
+    assessment = fresh()
+    assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+        rated_high()
+    ).treat(Eliminate("Use TLS.", change_reference="ADR-12"))
+    return web_shop, assessment
+
+
+def no_rationale() -> Built:
+    assessment = fresh()
+    assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+        rated_high(None)
+    )
+    return web_shop, assessment
+
+
+def unverified() -> Built:
+    assessment = fresh()
+    assessment.threat(generic.flow_tampering, f_order).rate(rated_high()).treat(
+        Mitigate(
+            "Sign orders.",
+            controls=[order_signing],
+            residual=SimpleRating.residual(level=RiskLevel.LOW.because("Needs a key.")),
+        )
+    )
+    return web_shop, assessment
+
+
+def no_control() -> Built:
+    assessment = fresh()
+    assessment.threat(generic.flow_tampering, f_order).rate(rated_high()).treat(
+        Mitigate(
+            "Sign orders.",
+            residual=SimpleRating.residual(level=RiskLevel.LOW.because("Needs a key.")),
+        )
+    )
+    return web_shop, assessment
+
+
+def residual_above() -> Built:
+    assessment = fresh()
+    assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+        rated_high()
+    ).treat(
+        Transfer(
+            "The supplier takes it.",
+            residual=SimpleRating.residual(
+                level=RiskLevel.CRITICAL.because("The supplier is exposed.")
+            ),
+        )
+    )
+    return web_shop, assessment
+
+
+def shop() -> Built:
+    return web_shop, web_shop_assessment
+
+
+CASES = [
+    Case(
+        Lint.MISSING_REQUIRED_PROPERTY,
+        LintLevel.DENY,
+        missing_required,
+        (),
+        ("svc",),
+    ),
+    Case(Lint.UNASSESSED_THREAT, LintLevel.WARN, shop, (REPUDIATION,), ("orders/api",)),
+    Case(Lint.ORPHANED_ASSESSMENT, LintLevel.WARN, shop, (STORE,), ()),
+    Case(
+        Lint.ELIMINATED_THREAT_STILL_PRESENT,
+        LintLevel.WARN,
+        eliminated,
+        (DISCLOSURE,),
+        ("f-order",),
+    ),
+    Case(Lint.DISCONNECTED_ELEMENT, LintLevel.WARN, disconnected, (), ("lonely",)),
+    Case(Lint.FLOW_WITHOUT_DATA, LintLevel.WARN, no_data, (), ("f",)),
+    Case(
+        Lint.FACTOR_WITHOUT_RATIONALE,
+        LintLevel.WARN,
+        no_rationale,
+        (DISCLOSURE,),
+        ("f-order",),
+    ),
+    Case(
+        Lint.UNVERIFIED_TREATMENT,
+        LintLevel.ALLOW,
+        unverified,
+        (TAMPERING,),
+        ("f-order",),
+    ),
+    Case(
+        Lint.UNTREATED_RISK_ABOVE,
+        LintLevel.ALLOW,
+        shop,
+        (DISCLOSURE,),
+        ("f-order",),
+        LintConfig(untreated_risk_above=RiskLevel.HIGH),
+    ),
+    Case(
+        Lint.RESIDUAL_ABOVE_RATING,
+        LintLevel.WARN,
+        residual_above,
+        (DISCLOSURE,),
+        ("f-order",),
+    ),
+    Case(
+        Lint.MITIGATION_WITHOUT_CONTROL,
+        LintLevel.WARN,
+        no_control,
+        (TAMPERING,),
+        ("f-order",),
+    ),
+]
+
+
+def enable(case: Case, level: LintLevel) -> LintConfig:
+    """Set the level of the lint of a case, with what the lint needs."""
+    threshold = None if case.config is None else case.config.untreated_risk_above
+    return LintConfig({case.lint: level}, untreated_risk_above=threshold)
+
+
+def run(case: Case, config: LintConfig | None) -> Analysis:
+    model, assessment = case.build()
+    return analyze(model, assessment, lints=config, raise_on_deny=False)
+
+
+def findings_of(analysis: Analysis, lint: Lint) -> list[LintFinding]:
+    return [finding for finding in analysis.lints if finding.lint is lint]
+
+
+def ids(case: Case) -> str:
+    return case.lint.value
+
+
+# -- the registry ----------------------------------------------------------------
+
+
+def test_the_lint_ids_are_stable() -> None:
+    assert {lint.value for lint in Lint} == {
+        "missing-required-property",
+        "unassessed-threat",
+        "orphaned-assessment",
+        "eliminated-threat-still-present",
+        "disconnected-element",
+        "flow-without-data",
+        "factor-without-rationale",
+        "unverified-treatment",
+        "untreated-risk-above",
+        "residual-above-rating",
+        "mitigation-without-control",
+    }
+    assert {case.lint for case in CASES} == set(Lint)
+
+
+# -- per lint --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("case", CASES, ids=ids)
+def test_a_lint_finds_what_it_is_for_and_names_the_ids(case: Case) -> None:
+    analysis = run(case, enable(case, LintLevel.WARN))
+    findings = findings_of(analysis, case.lint)
+    assert [(f.threats, f.elements) for f in findings] == [
+        (case.threats, case.elements)
+    ]
+    for finding in findings:
+        assert finding.level is LintLevel.WARN
+        for identifier in (*finding.threats, *finding.elements):
+            assert identifier in finding.message
+
+
+@pytest.mark.parametrize("case", CASES, ids=ids)
+def test_the_default_level(case: Case) -> None:
+    analysis = run(case, None)
+    findings = findings_of(analysis, case.lint)
+    if case.default is LintLevel.ALLOW:
+        assert findings == []
+    else:
+        assert findings
+        assert {finding.level for finding in findings} == {case.default}
+
+
+@pytest.mark.parametrize("level", list(LintLevel), ids=lambda level: level.value)
+@pytest.mark.parametrize("case", CASES, ids=ids)
+def test_a_level_can_be_set_for_every_lint(case: Case, level: LintLevel) -> None:
+    config = enable(case, level)
+    findings = findings_of(run(case, config), case.lint)
+    if level is LintLevel.ALLOW:
+        assert findings == []
+    else:
+        assert findings
+        assert {finding.level for finding in findings} == {level}
+
+
+@pytest.mark.parametrize(
+    "case",
+    [case for case in CASES if case.lint is not Lint.UNTREATED_RISK_ABOVE],
+    ids=ids,
+)
+def test_a_model_without_the_problem_has_no_finding(case: Case) -> None:
+    # A model that is fine for every lint but its own: the shop with an
+    # assessment that settles everything.
+    model = web_shop
+    assessment = Assessment(model)
+    assessment.threat(generic.spoofing, customer).not_applicable("Not needed.")
+    assessment.threat(generic.flow_tampering, f_order).not_applicable("Not needed.")
+    assessment.threat(generic.unencrypted_confidential_flow, f_order).not_applicable(
+        "Not needed."
+    )
+    assessment.threat("STRIDE.R.no-audit-logging@orders/api").not_applicable(
+        "Not needed."
+    )
+    config = LintConfig({case.lint: LintLevel.WARN})
+    analysis = analyze(model, assessment, lints=config, raise_on_deny=False)
+    assert findings_of(analysis, case.lint) == []
+
+
+def test_the_shop_has_the_expected_findings() -> None:
+    analysis = analyze(web_shop, web_shop_assessment)
+    assert [(f.lint, f.level, f.threats) for f in analysis.lints] == [
+        (Lint.ORPHANED_ASSESSMENT, LintLevel.WARN, (STORE,)),
+        (Lint.UNASSESSED_THREAT, LintLevel.WARN, (REPUDIATION,)),
+    ]
+    assert str(analysis.lints[1]).startswith("warn unassessed-threat: ")
+
+
+def test_findings_are_sorted_by_lint_then_ids() -> None:
+    config = LintConfig(
+        {lint: LintLevel.WARN for lint in Lint},
+        untreated_risk_above=RiskLevel.NONE,
+    )
+    analysis = analyze(web_shop, web_shop_assessment, lints=config)
+    keys = [
+        (str(f.lint), f.threats, f.assets, f.elements, f.message)
+        for f in analysis.lints
+    ]
+    assert keys == sorted(keys)
+    assert len({f.lint for f in analysis.lints}) >= 3
+
+
+def test_the_order_of_the_model_does_not_change_the_findings() -> None:
+    a, b = Process("a", "A"), Process("b", "B")
+    forward = Model(
+        "m",
+        "M",
+        flows=[Flow("f1", "F1", a, b), Flow("f2", "F2", b, a)],
+        elements=[Process("x", "X"), Process("y", "Y")],
+    )
+    backward = Model(
+        "m",
+        "M",
+        flows=[Flow("f2", "F2", b, a), Flow("f1", "F1", a, b)],
+        elements=[Process("y", "Y"), Process("x", "X")],
+    )
+    assert analyze(forward).lints == analyze(backward).lints
+    assert [f.elements for f in analyze(forward).lints] == [
+        ("x",),
+        ("y",),
+        ("f1",),
+        ("f2",),
+    ]
+
+
+# -- deny ------------------------------------------------------------------------
+
+
+def test_deny_raises_with_all_findings_and_the_analysis() -> None:
+    config = LintConfig(
+        {
+            Lint.UNASSESSED_THREAT: LintLevel.DENY,
+            Lint.ORPHANED_ASSESSMENT: LintLevel.DENY,
+        }
+    )
+    with pytest.raises(LintError) as raised:
+        analyze(web_shop, web_shop_assessment, lints=config)
+    error = raised.value
+    assert [finding.lint for finding in error.findings] == [
+        Lint.ORPHANED_ASSESSMENT,
+        Lint.UNASSESSED_THREAT,
+    ]
+    assert str(error).startswith("2 lint findings at level deny:")
+    assert STORE in str(error)
+    assert REPUDIATION in str(error)
+    assert isinstance(error.analysis, Analysis)
+    assert error.analysis.lints == error.findings
+    assert len(error.analysis.threats) == 4
+
+
+def test_the_error_names_one_finding_in_the_singular() -> None:
+    config = LintConfig({Lint.UNASSESSED_THREAT: LintLevel.DENY})
+    with pytest.raises(LintError, match=r"^1 lint finding at level deny:"):
+        analyze(web_shop, web_shop_assessment, lints=config)
+
+
+def test_the_error_carries_warnings_in_the_analysis_only() -> None:
+    config = LintConfig({Lint.UNASSESSED_THREAT: LintLevel.DENY})
+    with pytest.raises(LintError) as raised:
+        analyze(web_shop, web_shop_assessment, lints=config)
+    assert len(raised.value.findings) == 1
+    assert {f.level for f in raised.value.analysis.lints} == {
+        LintLevel.DENY,
+        LintLevel.WARN,
+    }
+
+
+def test_a_missing_required_property_is_denied_by_default() -> None:
+    model, _ = missing_required()
+    with pytest.raises(LintError) as raised:
+        analyze(model)
+    assert [f.lint for f in raised.value.findings] == [Lint.MISSING_REQUIRED_PROPERTY]
+    assert "owner" in raised.value.findings[0].message
+
+
+def test_raise_on_deny_false_returns_the_analysis() -> None:
+    model, _ = missing_required()
+    analysis = analyze(model, raise_on_deny=False)
+    assert [(f.lint, f.level) for f in analysis.lints] == [
+        (Lint.MISSING_REQUIRED_PROPERTY, LintLevel.DENY)
+    ]
+
+
+def test_warnings_do_not_raise() -> None:
+    assert analyze(web_shop, web_shop_assessment).lints
+
+
+def test_a_report_can_be_made_from_the_error() -> None:
+    model, _ = missing_required()
+    with pytest.raises(LintError) as raised:
+        analyze(model)
+    pdf = raised.value.analysis.report(creation_date=datetime.date(2027, 1, 1))
+    assert pdf.startswith(b"%PDF")
+
+
+def test_allow_runs_nothing() -> None:
+    config = LintConfig({lint: LintLevel.ALLOW for lint in Lint})
+    analysis = analyze(web_shop, web_shop_assessment, lints=config)
+    assert analysis.lints == ()
+    model, _ = missing_required()
+    assert analyze(model, lints=config).lints == ()
+
+
+# -- configuration ---------------------------------------------------------------
+
+
+def test_the_layers_are_the_profile_then_the_model_then_the_call() -> None:
+    lint = Lint.UNASSESSED_THREAT
+
+    def levels(
+        profile: LintLevel | None, model: LintLevel | None, call: LintLevel | None
+    ) -> set[LintLevel]:
+        def config(level: LintLevel | None) -> LintConfig:
+            return LintConfig() if level is None else LintConfig({lint: level})
+
+        configured = Profile(
+            "p",
+            rules=generic.profile.rules,
+            rating_scheme=generic.profile.rating_scheme,
+            lints=config(profile),
+        )
+        built = Model(
+            "m",
+            "M",
+            profile=configured,
+            flows=[f_order, f_confirm],
+            lints=config(model),
+        )
+        analysis = analyze(
+            built, lints=None if call is None else config(call), raise_on_deny=False
+        )
+        return {f.level for f in analysis.lints if f.lint is lint}
+
+    assert levels(None, None, None) == {LintLevel.WARN}
+    assert levels(LintLevel.DENY, None, None) == {LintLevel.DENY}
+    assert levels(LintLevel.DENY, LintLevel.WARN, None) == {LintLevel.WARN}
+    assert levels(LintLevel.DENY, LintLevel.WARN, LintLevel.DENY) == {LintLevel.DENY}
+    assert levels(LintLevel.DENY, LintLevel.DENY, LintLevel.ALLOW) == set()
+    assert levels(None, LintLevel.ALLOW, None) == set()
+
+
+def test_an_extended_profile_keeps_the_lint_defaults() -> None:
+    profile = Profile("p", lints=LintConfig({Lint.FLOW_WITHOUT_DATA: LintLevel.DENY}))
+    assert profile.extended("q").lints == profile.lints
+
+
+def test_layers_can_be_combined_per_lint() -> None:
+    base = LintConfig({"a": LintLevel.WARN, Lint.FLOW_WITHOUT_DATA: LintLevel.DENY})
+    top = LintConfig({"a": LintLevel.ALLOW}, untreated_risk_above=RiskLevel.LOW)
+    merged = top.over(base)
+    assert dict(merged.levels) == {
+        "a": LintLevel.ALLOW,
+        "flow-without-data": LintLevel.DENY,
+    }
+    assert merged.untreated_risk_above is RiskLevel.LOW
+    assert base.over(top).untreated_risk_above is RiskLevel.LOW
+
+
+def test_the_ir_carries_the_merged_levels_sorted() -> None:
+    config = LintConfig(
+        {Lint.UNASSESSED_THREAT: LintLevel.DENY, "flow-without-data": LintLevel.ALLOW},
+        untreated_risk_above=RiskLevel.HIGH,
+    )
+    assert lower(web_shop, lints=config)["lints"] == {
+        "levels": {"flow-without-data": "allow", "unassessed-threat": "deny"},
+        "untreated_risk_above": {
+            "id": "threatweaver.rating.RiskLevel",
+            "variant": "HIGH",
+        },
+    }
+    assert lower(web_shop)["lints"] == {"levels": {}, "untreated_risk_above": None}
+
+
+def test_an_unknown_lint_is_a_model_error() -> None:
+    with pytest.raises(ModelError, match="unknown lint 'no-such-lint'"):
+        analyze(web_shop, lints=LintConfig({"no-such-lint": LintLevel.WARN}))
+
+
+def test_a_level_that_is_not_a_lint_level_is_a_model_error() -> None:
+    config = LintConfig({Lint.FLOW_WITHOUT_DATA: "deny"})  # pyright: ignore[reportArgumentType]
+    with pytest.raises(
+        ModelError, match="lint 'flow-without-data': expected a LintLevel"
+    ):
+        analyze(web_shop, lints=config)
+
+
+def test_untreated_risk_above_needs_a_risk_level_once_it_is_on() -> None:
+    config = LintConfig({Lint.UNTREATED_RISK_ABOVE: LintLevel.WARN})
+    with pytest.raises(ModelError, match="no risk level is configured"):
+        analyze(web_shop, lints=config)
+    analyze(web_shop, lints=LintConfig({Lint.UNTREATED_RISK_ABOVE: LintLevel.ALLOW}))
+
+
+def test_the_risk_level_must_come_from_the_scale_of_the_scheme() -> None:
+    with pytest.raises(
+        ModelError, match=r"expected a level of 'threatweaver\.rating\.RiskLevel'"
+    ):
+        analyze(web_shop, lints=LintConfig(untreated_risk_above=OtherScale.HIGH))
+    not_a_scale = LintConfig(untreated_risk_above="HIGH")  # pyright: ignore[reportArgumentType]
+    with pytest.raises(ModelError, match="expected a member of a Scale"):
+        analyze(web_shop, lints=not_a_scale)
+    model, _ = disconnected()
+    with pytest.raises(ModelError, match="has no rating scheme"):
+        analyze(model, lints=LintConfig(untreated_risk_above=RiskLevel.HIGH))

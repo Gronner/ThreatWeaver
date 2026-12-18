@@ -11,6 +11,7 @@ from typing_extensions import TypeVar
 
 from threatweaver._fields import Derived, Prop, Rel, Schema, object_id, prop
 from threatweaver.errors import ModelError
+from threatweaver.lints import LintConfig
 from threatweaver.props import (
     DataStoreProps,
     ExternalEntityProps,
@@ -423,11 +424,13 @@ class Model:
         components: Sequence[Component] = (),
         boundaries: Sequence[Boundary] = (),
         description: str = "",
+        lints: LintConfig | None = None,
     ) -> None:
         self.id = id
         self.name = name
         self.description = description
         self.profile = profile
+        self.lints = LintConfig() if lints is None else lints
         self.flows = list(flows)
         self.elements = list(elements)
         self.components = list(components)

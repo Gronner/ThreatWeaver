@@ -10,6 +10,7 @@ from threatweaver.analysis import (
     ControlView,
     EliminatedThreat,
     FactorView,
+    LintFinding,
     Orphan,
     OrphanReason,
     RatingView,
@@ -29,7 +30,8 @@ from threatweaver.assessment import (
     Transfer,
     Verification,
 )
-from threatweaver.errors import ModelError, ReportError
+from threatweaver.errors import LintError, ModelError, ReportError
+from threatweaver.lints import Lint, LintConfig, LintLevel
 from threatweaver.model import (
     Asset,
     Boundary,
@@ -82,6 +84,11 @@ __all__ = [
     "Flow",
     "FlowProps",
     "Level",
+    "Lint",
+    "LintConfig",
+    "LintError",
+    "LintFinding",
+    "LintLevel",
     "ListExpr",
     "Mitigate",
     "Model",

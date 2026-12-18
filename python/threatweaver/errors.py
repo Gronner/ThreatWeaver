@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from threatweaver.analysis import Analysis, LintFinding
 
 
 class ModelError(Exception):
@@ -30,4 +34,24 @@ class ReportError(Exception):
         super().__init__(
             f"{count} problem{'s' if count != 1 else ''} generating the report:\n"
             f"{lines}"
+        )
+
+
+class LintError(Exception):
+    """Lints at level `deny` have findings. Carries all of them.
+
+    `findings` are the findings at level `deny`. `analysis` is the complete
+    result, including the findings at other levels, so a report can still be
+    generated from it.
+    """
+
+    def __init__(self, findings: Sequence[LintFinding], analysis: Analysis) -> None:
+        self.findings = tuple(findings)
+        self.analysis = analysis
+        count = len(self.findings)
+        lines = "\n".join(
+            f"  - {finding.lint}: {finding.message}" for finding in self.findings
+        )
+        super().__init__(
+            f"{count} lint finding{'s' if count != 1 else ''} at level deny:\n{lines}"
         )

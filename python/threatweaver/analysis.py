@@ -19,11 +19,13 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 from threatweaver import _core
 from threatweaver._lower import lower_with_scales
-from threatweaver.errors import ModelError, ReportError
+from threatweaver.errors import LintError, ModelError, ReportError
+from threatweaver.lints import Lint, LintLevel
 from threatweaver.rating import RiskLevel, Scale
 
 if TYPE_CHECKING:
     from threatweaver.assessment import Assessment
+    from threatweaver.lints import LintConfig
     from threatweaver.model import Model
 
 Record = dict[str, Any]
@@ -41,6 +43,7 @@ __all__ = [
     "ControlView",
     "EliminatedThreat",
     "FactorView",
+    "LintFinding",
     "Orphan",
     "OrphanReason",
     "RatingView",
@@ -311,6 +314,25 @@ class Orphan:
         return f"orphaned {self.threat_id}: {self.message}{hint}"
 
 
+@dataclass(frozen=True, slots=True)
+class LintFinding:
+    """What a lint found (8.8)."""
+
+    lint: Lint
+    level: LintLevel
+    message: str
+    """Names the IDs involved."""
+    elements: tuple[str, ...]
+    """The IDs of the elements it concerns, sorted."""
+    assets: tuple[str, ...]
+    """The IDs of the data assets it concerns, sorted."""
+    threats: tuple[str, ...]
+    """The IDs of the threats it concerns, sorted."""
+
+    def __str__(self) -> str:
+        return f"{self.level.value} {self.lint}: {self.message}"
+
+
 class Analysis:
     """The result of analyzing a model."""
 
@@ -320,6 +342,7 @@ class Analysis:
         self._threats: tuple[Threat, ...] | None = None
         self._eliminated: tuple[EliminatedThreat, ...] | None = None
         self._orphans: tuple[Orphan, ...] | None = None
+        self._lints: tuple[LintFinding, ...] | None = None
 
     @property
     def threats(self) -> tuple[Threat, ...]:
@@ -384,6 +407,26 @@ class Analysis:
                 for record in json.loads(self._handle.orphans_json())
             )
         return self._orphans
+
+    @property
+    def lints(self) -> tuple[LintFinding, ...]:
+        """The lint findings, sorted by lint ID, then by the IDs they name.
+
+        Lints at level `allow` aren't evaluated and have no findings.
+        """
+        if self._lints is None:
+            self._lints = tuple(
+                LintFinding(
+                    lint=Lint(record["lint"]),
+                    level=LintLevel(record["level"]),
+                    message=record["message"],
+                    elements=tuple(record["elements"]),
+                    assets=tuple(record["assets"]),
+                    threats=tuple(record["threats"]),
+                )
+                for record in json.loads(self._handle.lints_json())
+            )
+        return self._lints
 
     def threat(self, threat_id: str) -> Threat:
         """The threat with this ID. Raises `KeyError` if there is none."""
@@ -465,15 +508,33 @@ class Analysis:
         return f"Analysis(threats={len(self.threats)})"
 
 
-def analyze(model: Model, assessment: Assessment | None = None) -> Analysis:
+def analyze(
+    model: Model,
+    assessment: Assessment | None = None,
+    *,
+    lints: LintConfig | None = None,
+    raise_on_deny: bool = True,
+) -> Analysis:
     """Analyze a model with the rules of its profile and merge the assessment.
 
+    `lints` changes lint levels for this call. It is layered over the lint
+    configuration of the profile and the model (8.8).
+
     Raises `ModelError` listing all problems if the model or the assessment is
-    invalid.
+    invalid. If lints at level `deny` have findings, it raises `LintError`
+    with all of them, unless `raise_on_deny` is false. The error carries the
+    complete analysis in `LintError.analysis`.
     """
-    ir, scales = lower_with_scales(model, assessment)
+    ir, scales = lower_with_scales(model, assessment, lints)
     text = json.dumps(ir, allow_nan=False)
     try:
-        return Analysis(_core.analyze(text), scales)
+        analysis = Analysis(_core.analyze(text), scales)
     except _core.ValidationError as error:
         raise ModelError(error.args[0]) from None
+    if raise_on_deny:
+        denied = [
+            finding for finding in analysis.lints if finding.level is LintLevel.DENY
+        ]
+        if denied:
+            raise LintError(denied, analysis)
+    return analysis
