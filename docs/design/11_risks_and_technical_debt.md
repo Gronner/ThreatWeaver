@@ -6,10 +6,10 @@
 
 | # | Risk | Impact | Mitigation |
 |---|------|--------|------------|
-| R1 | Typst's Rust library API is not stable, and diagraph releases target specific Typst versions. | Upgrades can break report generation. | Pin Typst and diagraph together. Vendor diagraph. Test PDF generation in CI. |
-| R2 | Typst runs plugins in a WebAssembly interpreter (wasmi). Graphviz layout of large graphs may be slow. | Slow report generation for large models. | Run a spike with a few hundred elements early. Fallbacks: split diagrams per boundary or component, or precompute layouts. |
+| R1 | Typst's Rust library API is not stable, and diagraph releases target specific Typst versions. | Upgrades can break report generation. | Pin Typst and diagraph together (Typst 0.15.1 and diagraph 0.3.8 work together). Vendor diagraph. Test PDF generation in CI. |
+| R2 | Typst runs plugins in a WebAssembly interpreter (wasmi). Graphviz layout of large graphs may be slow. | Slow report generation for large models. | Spike done: 10 to 15 times slower than native Graphviz, about 1 s for 100 elements and 2 to 4 s for 200. The published diagraph build fails from about 250 flows (fixed 16 MiB of memory). The overview diagram is capped in size. Diagrams per boundary or component are planned after v1 (see the [roadmap](../roadmap.md)). |
 | R3 | Typing the expression syntax (descriptor overloads, generic element and property types) may hit type checker limitations. | Weaker IDE support, the main quality goal. | Prototyped with pyright (strict): works, see ADR-0004 for the limits. mypy is not verified yet. |
-| R4 | Bundling Typst, fonts and Graphviz (WebAssembly) makes the wheels large. | Slower installation. | Measure, subset fonts, and only bundle what's needed. |
+| R4 | Bundling Typst, fonts and Graphviz (WebAssembly) makes the wheels large. | Slower installation. | Measured in the spike: the Linux wheel grows from 1.4 MB to 15 to 18 MB, almost all of it Typst's code, depending on the release profile. Bundle only the needed fonts. |
 | R5 | Bundled third-party licenses (e.g. Graphviz under EPL-2.0) must be honored. | Legal compliance. | Maintain third-party notices. Check every bundled component. |
 | R6 | Free-threaded Python builds (3.13t and newer) can't use abi3 wheels. | No parallel engine benefit for free-threaded users. | Build separate wheels later if needed (see the [roadmap](../roadmap.md)). |
 | R7 | Restricting rules to declarative expressions may turn out too limiting for real-world rules. | Users can't express needed rules. | Extend the expression vocabulary based on real models. A Python callable escape hatch is on the roadmap. |
