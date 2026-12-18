@@ -185,6 +185,11 @@ pub struct Statistics {
     /// Threats that need nothing more: verified ones, and accepted ones, which
     /// can't be verified.
     pub complete: usize,
+    /// Threats marked not applicable or duplicate. Together with `complete`
+    /// and `open` they add up to `threats`.
+    pub closed_by_triage: usize,
+    /// Threats that are neither complete nor closed by triage.
+    pub open: usize,
     /// Threats that exist only because a value is missing.
     pub undecided: usize,
     /// `Eliminate` entries whose threat is gone.
@@ -484,11 +489,15 @@ fn statistics(analysis: &Analysis) -> Statistics {
     let mut by_status = StatusCounts::default();
     let mut by_treatment = TreatmentCounts::default();
     let mut complete = 0;
+    let mut closed_by_triage = 0;
     for threat in &analysis.threats {
         let assessed = &threat.assessment;
         match assessed.status {
             Status::Identified => by_status.identified += 1,
-            Status::Triaged => by_status.triaged += 1,
+            Status::Triaged => {
+                by_status.triaged += 1;
+                closed_by_triage += 1;
+            }
             Status::Rated => by_status.rated += 1,
             Status::Treated => by_status.treated += 1,
             Status::Verified => by_status.verified += 1,
@@ -514,6 +523,8 @@ fn statistics(analysis: &Analysis) -> Statistics {
         by_status,
         by_treatment,
         complete,
+        closed_by_triage,
+        open: analysis.threats.len() - complete - closed_by_triage,
         undecided: analysis
             .threats
             .iter()
@@ -720,6 +731,18 @@ mod tests {
                 ("CRITICAL", 0, 0)
             ]
         );
+    }
+
+    #[test]
+    fn triaged_threats_are_closed_apart_from_the_complete_ones() {
+        // The M0 example has one verified and one triaged (not applicable)
+        // threat, a rated one and one without an entry.
+        let statistics = &data_of(&golden())["statistics"];
+        assert_eq!(statistics["by_status"]["triaged"], 1);
+        assert_eq!(statistics["complete"], 1);
+        assert_eq!(statistics["closed_by_triage"], 1);
+        assert_eq!(statistics["open"], 2);
+        assert_eq!(statistics["threats"], 4);
     }
 
     #[test]
