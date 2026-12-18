@@ -17,9 +17,34 @@ pyo3 = { version = "0.30", features = ["abi3-py312"] }
 rayon = "1.12.0"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+typst = "=0.15.1"
+typst-layout = "=0.15.1"
+typst-pdf = "=0.15.1"
 
 [lints.rust]
 unsafe_code = "forbid"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Typst and its tree dominate the size of the wheel. These settings take it from
+# 20 MB to about 15 MB (docs/spikes/typst-report.md). The WebAssembly
+# interpreter stays at full optimization, since diagram layout runs in it and
+# loses about 30 % speed at "s".
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+opt-level = "s"
+
+[profile.release.package.wasmi]
+opt-level = 3
+
+[profile.release.package.wasmi_core]
+opt-level = 3
+
+[profile.release.package.wasmi_ir]
+opt-level = 3
+
+[profile.release.package.wasmi_collections]
+opt-level = 3
