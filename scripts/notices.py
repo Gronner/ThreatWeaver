@@ -36,6 +36,16 @@ ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "THIRD-PARTY-LICENSES.md"
 LICENSE_TEXTS = ROOT / "licenses"
 
+# Licenses that don't require the notice or the text to be kept. A crate that
+# offers one of them (`0BSD OR CC0-1.0`) needs no license file, and its text
+# isn't reproduced in THIRD-PARTY-LICENSES.md. Names as cargo-about prints them.
+NO_ATTRIBUTION = {"0BSD", "CC0-1.0", "Unlicense"}
+NO_ATTRIBUTION_NAMES = {
+    "BSD Zero Clause License",
+    "Creative Commons Zero v1.0 Universal",
+    "The Unlicense",
+}
+
 # What counts as a license file in a crate (the top level of its directory).
 LICENSE_FILE = re.compile(
     r"^(licen[cs]e|copying|unlicense|notice|copyright)([-_. ].*)?$", re.IGNORECASE
@@ -74,7 +84,25 @@ def run(command: list[str]) -> str:
 
 
 def crates_text() -> str:
-    return run(["cargo", "about", "generate", "--locked", "--fail", "about.hbs"])
+    """The sections of cargo-about without those of no-attribution licenses."""
+    text = run(["cargo", "about", "generate", "--locked", "--fail", "about.hbs"])
+    sections = re.split(r"(?m)^(?=### )", text)
+    kept = [
+        section
+        for section in sections
+        if section.partition("\n")[0].removeprefix("### ") not in NO_ATTRIBUTION_NAMES
+    ]
+    return "".join(kept)
+
+
+def needs_no_attribution(license_expression: str | None) -> bool:
+    """Does the crate offer a license that needs no notice (`A OR B`)?"""
+    if not license_expression:
+        return False
+    alternatives = re.split(r"\s+OR\s+", license_expression.replace("/", " OR "))
+    return any(
+        alternative.strip("() ") in NO_ATTRIBUTION for alternative in alternatives
+    )
 
 
 def crates_without_license_file() -> list[str]:
@@ -85,6 +113,8 @@ def crates_without_license_file() -> list[str]:
     missing: list[str] = []
     for entry in data["crates"]:
         crate = entry["package"]
+        if needs_no_attribution(crate.get("license")):
+            continue
         directory = Path(crate["manifest_path"]).parent
         names = [path.name for path in directory.iterdir() if path.is_file()]
         if not any(LICENSE_FILE.match(name) for name in names):

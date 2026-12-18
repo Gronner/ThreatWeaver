@@ -1278,4 +1278,6 @@ request, so a broken audit or SBOM build shows up before merging.
     others). cargo-about then uses the canonical text of their license, which
     has no copyright line. `scripts/notices.py` lists them on every run, and
     the list is for a human to review, since the license of the crate may
-    require its notice.
+    require its notice. Crates that offer a license without an attribution
+    requirement (`0BSD OR CC0-1.0`, the Unlicense) aren't listed, and the
+    file doesn't reproduce those texts.
