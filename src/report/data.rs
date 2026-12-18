@@ -706,6 +706,10 @@ mod tests {
             json!({"accept": 0, "mitigate": 1, "transfer": 0, "eliminate": 0})
         );
         assert_eq!(statistics["complete"], 1);
+        // The triaged threat is closed, the rated one and the one without an
+        // entry are open.
+        assert_eq!(statistics["closed_by_triage"], 1);
+        assert_eq!(statistics["open"], 2);
         assert_eq!(statistics["undecided"], 0);
         assert_eq!(statistics["orphans"], 1);
         let risk: Vec<(&str, u64, u64)> = statistics["risk"]
@@ -731,18 +735,6 @@ mod tests {
                 ("CRITICAL", 0, 0)
             ]
         );
-    }
-
-    #[test]
-    fn triaged_threats_are_closed_apart_from_the_complete_ones() {
-        // The M0 example has one verified and one triaged (not applicable)
-        // threat, a rated one and one without an entry.
-        let statistics = &data_of(&golden())["statistics"];
-        assert_eq!(statistics["by_status"]["triaged"], 1);
-        assert_eq!(statistics["complete"], 1);
-        assert_eq!(statistics["closed_by_triage"], 1);
-        assert_eq!(statistics["open"], 2);
-        assert_eq!(statistics["threats"], 4);
     }
 
     #[test]
