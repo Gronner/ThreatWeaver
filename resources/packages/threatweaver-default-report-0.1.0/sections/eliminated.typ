@@ -1,4 +1,5 @@
 #import "../style.typ": *
+#import "details.typ": assumption-text
 
 /// Eliminated threats and assessment entries that name no threat.
 ///
@@ -17,7 +18,10 @@
       table.header[Threat][Rationale][Change][Verified],
       ..data.eliminated.map(threat => (
         id-text(threat.id),
-        threat.treatment.rationale,
+        [
+          #threat.treatment.rationale
+          #if threat.treatment.assumptions.len() > 0 [ \ Relies on: #threat.treatment.assumptions.map(assumption-text).join[, ]]
+        ],
         if threat.treatment.change_reference == none [–] else [#threat.treatment.change_reference],
         if threat.verification == none [no] else [yes],
       )).flatten(),

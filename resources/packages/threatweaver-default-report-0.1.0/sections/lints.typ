@@ -1,8 +1,9 @@
 #import "../style.typ": *
 
-/// The IDs a finding concerns: elements, data assets and threats.
+/// The IDs a finding concerns: threats, elements, data assets and
+/// assumptions.
 #let concerns(finding) = {
-  let ids = (..finding.threats, ..finding.elements, ..finding.assets)
+  let ids = (..finding.threats, ..finding.elements, ..finding.assets, ..finding.assumptions)
   if ids.len() == 0 [–] else [#ids.map(id-text).join[, ]]
 }
 

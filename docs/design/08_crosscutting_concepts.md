@@ -1044,8 +1044,8 @@ analysis.report(
   | `details-section` | Per threat: rating, treatment with the assumptions it relies on (an invalid one is marked), controls, residual risk, verification, triage |
   | `controls-section` | Controls with state, where they are attached and what they mitigate |
   | `status-section` | Mitigation status: how many threats are settled (complete or closed by triage) and how many are open, counts by status and treatment, risk before and after treatment |
-  | `lints-section` | Lint summary: the number of findings per level, every lint with its level (a lint at `allow` is marked as not evaluated) and the findings, those at level `deny` first, with the IDs they concern |
-  | `eliminated-section` | Eliminated threats, and the assessment entries that name no threat (orphans) |
+  | `lints-section` | Lint summary: the number of findings per level, every lint with its level (a lint at `allow` is marked as not evaluated) and the findings, those at level `deny` first, with the IDs they concern (threats, elements, data assets and assumptions) |
+  | `eliminated-section` | Eliminated threats with the assumptions they rely on, and the assessment entries that name no threat (orphans) |
   | `rules-section` | Rules with category, target and number of threats |
 
   Counts in the text are correct in singular and plural ("1 finding", "2

@@ -19,6 +19,8 @@ from m0_web_shop import model as web_shop
 from threatweaver import (
     Accept,
     Analysis,
+    Assumption,
+    AssumptionStatus,
     Boundary,
     DataStore,
     Element,
@@ -585,3 +587,77 @@ def test_the_lint_summary_counts_one_finding_in_the_singular() -> None:
         analyze(web_shop, web_shop_assessment, lints=config).report(creation_date=DATE)
     )
     assert "1 finding: 0 at level deny, 1 at level warn." in summary
+
+
+# -- assumptions -------------------------------------------------------------------
+
+
+def scope(pdf: bytes) -> str:
+    """The text of the scope section, without white space (IDs are wrapped)."""
+    text = text_of(pdf)
+    return text[: text.index("System overview")].replace(" ", "")
+
+
+def shop_with_assumptions() -> Analysis:
+    shop = fresh_web_shop()
+    vpn = Assumption(
+        "vpn-only",
+        "Orders only come through the VPN",
+        status=AssumptionStatus.INVALID,
+        relates_to=[shop.f_order, shop.internet],
+        evidence=["NET-12"],
+    )
+    pki = Assumption(
+        "pki-managed",
+        "The PKI is managed",
+        status=AssumptionStatus.VALIDATED,
+        relates_to=[shop.order_signing],
+    )
+    shop.model.assumptions.extend([vpn, pki])
+    tampering = shop.assessment.entries[0]
+    (mitigation,) = tampering.treatments
+    tampering.treatments[0] = Mitigate(
+        mitigation.rationale,
+        controls=[shop.order_signing],
+        residual=SimpleRating.residual(level=RiskLevel.LOW),
+        assumptions=[vpn, pki],
+    )
+    return analyze(shop.model, shop.assessment, raise_on_deny=False)
+
+
+def test_a_report_without_assumptions_says_so(analysis: Analysis) -> None:
+    assert "Assumptions:none" in scope(analysis.report(creation_date=DATE))
+
+
+def test_the_report_lists_the_assumptions_and_what_relies_on_them() -> None:
+    analysis = shop_with_assumptions()
+    pdf = analysis.report(creation_date=DATE)  # PDF/UA is checked by default
+    text = scope(pdf)
+    assert "Assumptions:2assumptions:0unvalidated,1validated,1invalid" in text
+    for expected in [
+        "OrdersonlycomethroughtheVPN",
+        "Evidence:NET-12",
+        "vpn-only",
+        "pki-managed",
+        "order-signing",
+        "STRIDE.T.flow-tampering@f-order",
+    ]:
+        assert expected in text, expected
+    details = text_of(pdf).replace(" ", "")
+    assert (
+        "Relieson:ThePKIismanaged(validated),OrdersonlycomethroughtheVPN(invalid)"
+        in (details)
+    )
+    assert "(reliesonaninvalidassumption)" in details
+    assert "treatment-relies-on-invalid-assumption" in lint_summary(pdf).replace(
+        " ", ""
+    )
+
+
+def test_a_report_with_assumptions_is_tagged_and_the_same_for_the_same_input() -> None:
+    analysis = shop_with_assumptions()
+    first = analysis.report(creation_date=DATE, pdf_ua=True)
+    assert first == analysis.report(creation_date=DATE, pdf_ua=True)
+    assert first == shop_with_assumptions().report(creation_date=DATE, pdf_ua=True)
+    root = read(first).trailer["/Root"]
+    assert root["/MarkInfo"]["/Marked"]  # pyright: ignore[reportIndexIssue]

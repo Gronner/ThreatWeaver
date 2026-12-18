@@ -20,19 +20,19 @@ use serde_json::Value as Json;
 
 use super::dot::{self, Diagram};
 use crate::analysis::Analysis;
-use crate::assessment::{ControlState, EliminatedThreat, Orphan, Status};
+use crate::assessment::{AssumptionView, ControlState, EliminatedThreat, Orphan, Status};
 use crate::ir::{
     AssetDefinition, BoundaryDefinition, ComponentDefinition, ControlDefinition, ElementDefinition,
     RuleDefinition, Value,
 };
 use crate::lint::{Finding, Level};
-use crate::model::{ElementKind, Model};
+use crate::model::{AssumptionStatus, ElementKind, Model};
 use crate::rating::RatingResult;
 use crate::render::props;
 use crate::threat::{Category, Threat};
 
 /// The version of the shape of the data.
-pub const FORMAT_VERSION: u32 = 2;
+pub const FORMAT_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ReportData {
@@ -47,6 +47,8 @@ pub struct ReportData {
     /// The DFD elements and the flows.
     pub elements: Vec<ElementData>,
     pub controls: Vec<ControlData>,
+    /// Every assumption, with the threats that rely on it, sorted by ID.
+    pub assumptions: Vec<AssumptionView>,
     pub threats: Vec<ThreatData>,
     pub eliminated: Vec<EliminatedThreat>,
     pub orphans: Vec<Orphan>,
@@ -228,6 +230,15 @@ pub struct Statistics {
     pub orphans: usize,
     /// Per level of the scale, lowest first. Empty without a rating scheme.
     pub risk: Vec<RiskCount>,
+    pub assumptions: AssumptionCounts,
+}
+
+/// How many assumptions have each status.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct AssumptionCounts {
+    pub unvalidated: usize,
+    pub validated: usize,
+    pub invalid: usize,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -291,6 +302,7 @@ pub fn build(analysis: &Analysis) -> ReportData {
             .map(|element| element_data(model, element, &threats_of))
             .collect(),
         controls: controls(analysis, &elements),
+        assumptions: analysis.assumptions.clone(),
         threats: threats(analysis),
         eliminated: analysis.eliminated.clone(),
         orphans: analysis.orphans.clone(),
@@ -597,7 +609,20 @@ fn statistics(analysis: &Analysis) -> Statistics {
         eliminated: analysis.eliminated.len(),
         orphans: analysis.orphans.len(),
         risk: risk_counts(analysis),
+        assumptions: assumption_counts(analysis),
     }
+}
+
+fn assumption_counts(analysis: &Analysis) -> AssumptionCounts {
+    let mut counts = AssumptionCounts::default();
+    for assumption in &analysis.assumptions {
+        match assumption.status {
+            AssumptionStatus::Unvalidated => counts.unvalidated += 1,
+            AssumptionStatus::Validated => counts.validated += 1,
+            AssumptionStatus::Invalid => counts.invalid += 1,
+        }
+    }
+    counts
 }
 
 fn risk_counts(analysis: &Analysis) -> Vec<RiskCount> {
@@ -638,7 +663,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::report::testing::{analysis_of, golden};
+    use crate::report::testing::{analysis_of, golden, with_assumptions};
 
     fn data_of(ir: &Value) -> Value {
         serde_json::to_value(build(&analysis_of(ir))).unwrap()
@@ -655,7 +680,7 @@ mod tests {
     #[test]
     fn the_model_and_its_scheme() {
         let data = data_of(&golden());
-        assert_eq!(data["format_version"], 2);
+        assert_eq!(data["format_version"], 3);
         assert_eq!(data["model"]["name"], "Web shop");
         assert_eq!(data["profile"], "shop");
         assert_eq!(data["rating_scheme"]["id"], "threatweaver.rating.simple");
@@ -999,6 +1024,71 @@ mod tests {
             }
         }
         assert_eq!(data_of(&reversed), expected);
+    }
+
+    #[test]
+    fn without_assumptions_the_list_is_empty_and_the_counts_are_zero() {
+        let data = data_of(&golden());
+        assert_eq!(data["assumptions"], json!([]));
+        assert_eq!(
+            data["statistics"]["assumptions"],
+            json!({"unvalidated": 0, "validated": 0, "invalid": 0})
+        );
+        assert_eq!(data["threats"][0]["relies_on_invalid_assumption"], false);
+    }
+
+    #[test]
+    fn the_assumptions_are_part_of_the_data() {
+        let data = data_of(&with_assumptions());
+        assert_eq!(
+            ids(&data["assumptions"]),
+            ["dns-secure", "pki-managed", "vpn-only"]
+        );
+        assert_eq!(
+            data["assumptions"][2],
+            json!({"id": "vpn-only", "name": "Orders only come through the VPN",
+                   "description": "The shop isn't reachable from the internet.",
+                   "status": "invalid", "elements": ["f-order", "orders/api"],
+                   "boundaries": ["internet"], "assets": [], "controls": [],
+                   "evidence": ["NET-12"],
+                   "threats": ["STRIDE.I.unencrypted-flow@f-debug-port",
+                               "STRIDE.T.flow-tampering@f-order"]})
+        );
+        assert_eq!(
+            data["statistics"]["assumptions"],
+            json!({"unvalidated": 1, "validated": 1, "invalid": 1})
+        );
+        let tampering = data["threats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|threat| threat["id"] == "STRIDE.T.flow-tampering@f-order")
+            .unwrap();
+        assert_eq!(tampering["relies_on_invalid_assumption"], true);
+        assert_eq!(
+            ids(&tampering["treatment"]["assumptions"]),
+            ["pki-managed", "vpn-only"]
+        );
+        assert_eq!(data["eliminated"][0]["relies_on_invalid_assumption"], true);
+        let finding = data["lints"]["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|finding| finding["lint"] == "unvalidated-assumption")
+            .unwrap();
+        assert_eq!(finding["assumptions"], json!(["dns-secure"]));
+    }
+
+    #[test]
+    fn the_assumption_data_doesnt_depend_on_the_order_of_the_ir() {
+        let base = with_assumptions();
+        let mut reversed = base.clone();
+        reversed["assumptions"].as_array_mut().unwrap().reverse();
+        reversed["assessment"].as_array_mut().unwrap().reverse();
+        for assumption in reversed["assumptions"].as_array_mut().unwrap() {
+            assumption["elements"].as_array_mut().unwrap().reverse();
+        }
+        assert_eq!(data_of(&reversed), data_of(&base));
     }
 
     fn lint_levels(data: &Value) -> Vec<(&str, &str, u64)> {
