@@ -45,7 +45,7 @@ Important interfaces:
 | `threatweaver.rules` | `Rule`, the expression builders (comparison, boolean logic, collection predicates, type tests), manual threat definitions (`ManualThreat`, to keep them apart from the generated `threatweaver.analysis.Threat`). |
 | `threatweaver.assessment` | `Assessment`, triage, ratings, treatments (`Accept`, `Mitigate`, `Eliminate`, `Transfer`), residual factor modifications, verifications, references. |
 | `threatweaver.rating` | Rating scheme definitions as data: factor scales (Python enums), typed rating classes, combination steps, matrices, thresholds. Built-in schemes. |
-| `threatweaver.lints` | Lint IDs and level configuration. |
+| `threatweaver.lints` | The lint IDs (`Lint`), the levels (`LintLevel`) and the configuration (`LintConfig`), which profile, model and analysis call each provide. The findings are `LintFinding` in `threatweaver.analysis`, the exception for `deny` is `LintError` in `threatweaver.errors`. |
 | `threatweaver.profiles` | The `Profile` type and the built-in `generic` profile. Standard profiles come later. |
 | `threatweaver.analysis` | `analyze`, the read-only views of the result and `Analysis.report`, which passes the report options (template, fonts, creation date, language, PDF/UA check) to the native core and writes the file. The report has no module of its own. |
 | `threatweaver._lower` | Internal. Converts the Python objects into the IR and calls the native core. |
@@ -62,10 +62,10 @@ Important interfaces:
 | `engine` | Rule expression evaluation over elements (parallel, three-valued), threat instantiation. Description templating is planned. |
 | `threat` | The generated threats, with category, affected assets and the `undecided` marker. |
 | `ids` | ID syntax, construction and indexing (`<threat-id>@<element-id>`, component namespaces). |
-| `analysis` | The `Analysis` result: runs parse, validate and evaluate in order and keeps the result. |
+| `analysis` | The `Analysis` result: runs parse, validate, evaluate, merge and the lints in order and keeps the result. |
 | `assessment` | Merges the assessment with the threats: status derivation, orphan detection, assumption propagation. |
 | `rating` | Generic engine for data-defined schemes. Built-in formula schemes (e.g. CVSS). Residual computation. |
-| `lint` | The lint registry, level configuration and findings. |
+| `lint` | The lint registry (ID, default level, declarative check), the validation of the level configuration and the findings. It runs after the assessment merge, for every lint that isn't `allow`. |
 | `report` | `report::data` builds the report data model, `report::dot` generates the DOT of the overview diagram, `report::world` is the Typst world (virtual files, bundled fonts and packages), and `report::generate` compiles the template to a PDF. The bundled resources are in `resources/`. |
 | `export` | Serializes structured results (JSON). |
 

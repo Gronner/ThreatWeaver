@@ -483,8 +483,8 @@ entry whose target names no generated threat is orphaned too, typically after
 the original's element was renamed and the duplicate wasn't re-keyed. Orphans
 don't stop the analysis: after a rename, the user needs the analysis to see the
 new threat IDs. The core returns orphans on the `Analysis` and in its text. The
-lint `orphaned-assessment` (default `warn`) will report them and can be raised
-to `deny`.
+lint `orphaned-assessment` (default `warn`) reports them and can be raised to
+`deny` (8.8).
 
 Each orphan has one reason, checked in this order:
 
@@ -531,10 +531,11 @@ look up and format what the core computed: enum IDs become members of the
 scales that were lowered, and date strings become `datetime.date`. They are
 frozen dataclasses in `threatweaver.analysis`: `Threat`, `EliminatedThreat`,
 `Orphan`, `ControlView`, `TriageView`, `RatingView` (with `FactorView`),
-`TreatmentView` and `VerificationView`, and the enums `Status`, `ControlState`
+`TreatmentView`, `VerificationView` and `LintFinding`, and the enums `Status`, `ControlState`
 and `OrphanReason`. `analysis.threat(id)` returns one threat and raises
 `KeyError` for an unknown ID. The core hands the results over as JSON
-(`threats_json`, `eliminated_json`, `orphans_json`), parsed on first access.
+(`threats_json`, `eliminated_json`, `orphans_json`, `lints_json`), parsed on first
+access.
 
 - `analysis.threats`: each `Threat` adds `status` (a `Status` enum), `controls`
   (the controls on its element, each with its ID and its state, *planned* or
@@ -550,6 +551,10 @@ and `OrphanReason`. `analysis.threat(id)` returns one threat and raises
   ID.
 - `analysis.orphans`: each `Orphan` has the threat ID, its reason (an
   `OrphanReason` enum), the message and the suggestions.
+- `analysis.lints`: the lint findings (8.8), sorted. Each `LintFinding` has the
+  `lint` (a member of the `Lint` enum), the `level` (`LintLevel`), the
+  `message` and the sorted IDs it concerns: `elements`, `assets` and
+  `threats`. `str(finding)` is `<level> <lint>: <message>`.
 - `analysis.text()`: one line per threat, then one per eliminated threat, then
   one per orphan. The format is meant for reading. Tests compare it, but it
   isn't a stable interface:
@@ -804,25 +809,74 @@ a level: `allow`, `warn` or `deny`
 
 | Lint ID (initial set) | Default | Finds |
 |-----------------------|---------|-------|
-| `missing-required-property` | deny | Required properties without a value |
+| `missing-required-property` | deny | Required properties without a value (neither set nor a default), on elements and data assets |
 | `unassessed-threat` | warn | Threats in status *identified* |
 | `orphaned-assessment` | warn | Assessment entries without a threat (except eliminations), and duplicates whose original isn't a threat |
 | `eliminated-threat-still-present` | warn | `Eliminate` entries whose threat is still generated |
-| `unvalidated-assumption` | warn | Assumptions with status *unvalidated* |
-| `treatment-relies-on-invalid-assumption` | deny | Treatments that reference an *invalid* assumption |
-| `disconnected-element` | warn | Elements without any flow |
+| `unvalidated-assumption` | warn | Assumptions with status *unvalidated*. Comes with assumptions, not implemented yet |
+| `treatment-relies-on-invalid-assumption` | deny | Treatments that reference an *invalid* assumption. Comes with assumptions, not implemented yet |
+| `disconnected-element` | warn | Elements without any flow. Flows are not elements in this sense |
 | `flow-without-data` | warn | Flows that carry no data asset |
-| `factor-without-rationale` | warn | Rated factor values (original or residual) without a rationale |
+| `factor-without-rationale` | warn | Rated factor values (original or residual) without a rationale. A residual the core computes (the default of `Eliminate`, or of `Transfer`) isn't checked, since the user didn't write it |
 | `unverified-treatment` | allow | `Mitigate`, `Transfer` and `Eliminate` treatments in status *treated*, i.e. not yet verified. `Accept` can't be verified and is never reported |
-| `untreated-risk-above` | allow | Untreated threats at or above a configured risk level |
+| `untreated-risk-above` | allow | Threats in status *rated* (rated, no treatment, no triage) whose risk level is at or above the configured level. Unrated threats are `unassessed-threat`'s business |
 | `residual-above-rating` | warn | Residual risk above the original rating. It can be intended, e.g. when a treatment increases the attack surface, and is then explained in the rationale |
 | `mitigation-without-control` | warn | `Mitigate` treatments that reference no control |
 
-- Lint levels are configured in Python (on the model or per analysis call).
-  Profiles provide defaults.
-- `deny` findings make `analyze` raise by default, which fails CI runs. The
-  exception carries all findings.
-- Findings carry the lint ID, level, message and affected element or threat IDs.
+The core has a registry of these lints (`src/lint.rs`): ID, default level and
+the check, sorted by ID. IDs are a public interface and don't change. The
+checks are declarative and run in the core with the interpreter lock released,
+after the assessment is merged. There are no callbacks into Python
+([ADR-0005](../adr/0005-declarative-rules-without-python-callables.md)). Every
+check collects all its findings.
+
+### Levels
+
+- A level is `allow`, `warn` or `deny`. A lint at `allow` isn't evaluated at
+  all, so it costs nothing and has no findings.
+- The levels come from four layers, and a later layer wins per lint: the
+  default of the core (table above), the profile
+  (`Profile(..., lints=LintConfig(...))`,
+  [ADR-0013](../adr/0013-profiles-on-a-standard-agnostic-core.md)), the model
+  (`Model(..., lints=LintConfig(...))`) and the analysis call
+  (`analyze(model, assessment, lints=LintConfig(...))`). The `generic` profile
+  sets none.
+- `LintConfig(levels, *, untreated_risk_above=None)` is a frozen dataclass in
+  `threatweaver.lints`. `levels` maps a lint to a `LintLevel` (`ALLOW`, `WARN`
+  or `DENY`). The keys are members of the `Lint` string enum or plain ID
+  strings; the enum protects against typos in pyright. `untreated_risk_above`
+  is a member of the level scale of the rating scheme, the lowest level
+  `untreated-risk-above` reports. It is needed as soon as that lint isn't
+  `allow`.
+- The front end merges the layers (a dictionary merge, no analysis) and lowers
+  the result into the key `lints` of the IR (8.10). The core finds unknown lint
+  IDs, unknown levels, and a risk level that isn't a variant of the scheme's
+  level scale (or a model without a scheme), as validation problems. They come
+  back as `ModelError` with the other problems. `untreated-risk-above` with
+  a level other than `allow` and no risk level is a problem, too.
+
+### Findings and deny
+
+- A finding carries the lint ID, its level, a message that names the IDs
+  involved, and the IDs it concerns, split in `elements`, `assets` (data
+  assets have their own ID namespace) and `threats`. Each list is sorted.
+  Findings about threats name the threat and its element. The element of an
+  orphaned entry and of an eliminated threat that isn't generated can be gone
+  from the model, so these findings name the threat only.
+- Findings are sorted by lint ID, then by their threat IDs, asset IDs, element
+  IDs and message, so they don't depend on the order of the IR. They are read
+  through `Analysis.lints`, a tuple of `LintFinding` (8.10).
+- `analyze` raises `LintError` if any finding has the level `deny`, unless it
+  is called with `raise_on_deny=False`. The default makes CI runs fail
+  (SR-CHK-04). The error carries `findings` (all findings at level `deny`) and
+  `analysis` (the complete result, so warnings and the report stay
+  available). With `raise_on_deny=False`, `analyze` returns the analysis, and
+  `deny` findings keep their level in `Analysis.lints` and in the report.
+- Lints only run on a valid model. A problem that validation finds raises
+  `ModelError` first. Lints are no hard errors, so incomplete models can be
+  analyzed, and a rule sees an unset required property as unset
+  ([ADR-0005](../adr/0005-declarative-rules-without-python-callables.md)).
+- The report lists the findings in its lint summary (8.9), whatever the level.
 
 ## 8.9 Reporting
 
@@ -868,7 +922,7 @@ analysis.report(
   it holds facts and no presentation, with one exception (the diagram below).
   Every list is sorted by ID, and threats, eliminated threats and orphans keep
   the order of the analysis, so the data doesn't depend on the order of the IR.
-  The shape (`src/report/data.rs`, `format_version` 1):
+  The shape (`src/report/data.rs`, `format_version` 2):
 
   | Key | Content |
   |-----|---------|
@@ -878,13 +932,13 @@ analysis.report(
   | `controls` | `id`, `name`, `description`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` |
   | `threats` | The threats as in 8.10 (rule, rendered title and description, status, controls, triage, rating, treatment, residual, verification) plus `element_name` and `element_kind` |
   | `eliminated`, `orphans` | As in 8.10 |
+  | `lints` | The lint summary, facts only: `counts` (`deny`, `warn` and `total` findings), `by_lint` (every lint of the core sorted by ID, with `level`, `default` and the number of `findings`; a lint at `allow` wasn't evaluated and has none) and the `findings` as in 8.10 (`lint`, `level`, `message`, `elements`, `assets`, `threats`) |
   | `statistics` | Threats by status and by treatment, how many are `complete` (verified, or accepted, which can't be verified), `closed_by_triage` (triaged) and `open` (the rest, so the three add up to the threats), the undecided ones, the counts of eliminated threats and orphans, and for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating) |
   | `rules` | The rules of the profile with category, target type, the unrendered title and description templates, references and how many threats each produced |
   | `diagram` | See below |
 
-  Not part of it yet: assumptions and the lint summary, since the model has
-  no assumptions and there are no lints yet. The data gets them with those
-  features.
+  Not part of it yet: assumptions, since the model has none. The data gets
+  them with that feature. Version 2 added `lints`.
 - The core generates the **DOT** text of the overview diagram (boundaries as
   nested clusters, element types as shapes: box for external entities, ellipse
   for processes, cylinder for data stores, hexagon for other types, flows as
@@ -936,11 +990,13 @@ analysis.report(
   | `details-section` | Per threat: rating, treatment, controls, residual risk, verification, triage |
   | `controls-section` | Controls with state, where they are attached and what they mitigate |
   | `status-section` | Mitigation status: how many threats are settled (complete or closed by triage) and how many are open, counts by status and treatment, risk before and after treatment |
+  | `lints-section` | Lint summary: the number of findings per level, every lint with its level (a lint at `allow` is marked as not evaluated) and the findings, those at level `deny` first, with the IDs they concern |
   | `eliminated-section` | Eliminated threats, and the assessment entries that name no threat (orphans) |
   | `rules-section` | Rules with category, target and number of threats |
 
-  The assumptions of the scope section and the lint summary are left out
-  until their data exists.
+  The assumptions of the scope section are left out until their data exists.
+  Counts in the text are correct in singular and plural ("1 finding", "2
+  findings").
 - Users select a custom template directory and optionally additional fonts. A
   custom `main.typ` imports the sections it wants from the same package, writes
   its own, or ignores them. A template is code that runs during report
@@ -976,13 +1032,19 @@ analysis.report(
   evaluation and the merge, and the handle reads release it as well.
 - If the core finds problems, `_core.analyze` raises `ValidationError` with the
   list of problems as `args[0]`, and `analyze` raises them as `ModelError`.
+- `analyze(model, assessment=None, *, lints=None, raise_on_deny=True)` also
+  takes the lint levels for this call (8.8). The core runs the lints after the
+  merge and keeps the findings on the handle. If any finding has the level
+  `deny`, `analyze` raises `LintError` (`findings`, `analysis`), unless
+  `raise_on_deny` is false. Raising is the only thing the front end does with
+  the findings. It doesn't check anything itself.
 
 ### Lowering and the IR
 
-`threatweaver._lower.lower(model, assessment=None)` converts a model, its
-profile and the assessment into the IR (version 2), a JSON-compatible dict.
-Everything that needs Python object identity happens here, so the core only
-sees IDs.
+`threatweaver._lower.lower(model, assessment=None, lints=None)` converts a
+model, its profile, the assessment and the lint levels into the IR (version 3),
+a JSON-compatible dict. Everything that needs Python object identity happens
+here, so the core only sees IDs.
 
 Lowering collects what the model reaches, builds the full IDs from the
 component instances, and reports as `ModelError` (all problems at once):
@@ -1012,7 +1074,9 @@ component instances, and reports as `ModelError` (all problems at once):
   called twice on an entry, a rating class of another
   scheme, a factor value from another scale, a control that isn't attached to
   any element, a string instead of a list of strings, and a scale whose member
-  values aren't integers.
+  values aren't integers;
+- the lint configuration: a level that isn't a `LintLevel`, and a risk level
+  that isn't a member of a `Scale`.
 
 Everything else is up to the core. It collects all problems and reports them
 together:
@@ -1039,12 +1103,16 @@ together:
   value (`Flow.data`, `Flow.crosses_boundary`) needs a target that has that
   type. Each problem is reported once per rule, with the first element;
 - the rating scheme (its kind and level scale) and the assessment entries: the
-  checks listed in 8.5 that don't need the generated threats.
+  checks listed in 8.5 that don't need the generated threats;
+- the lint configuration (8.8): unknown lint IDs and levels, a risk level that
+  isn't a variant of the scheme's level scale, and `untreated-risk-above`
+  enabled without a risk level.
 
 Evaluation of a validated IR doesn't fail. The errors the engine still has are
 a safety net. After evaluation, the core merges the assessment: statuses,
 residual risks, control states, eliminations and orphans. The only problem the
-merge can report is a duplicate of a duplicate (8.5).
+merge can report is a duplicate of a duplicate (8.5). The lints run last, on the
+validated model and the merged result (8.8).
 
 Required properties are not checked here. That is the lint
 `missing-required-property`.
@@ -1063,6 +1131,7 @@ Required properties are not checked here. That is the lint
 | `rules` | `id`, `category` (an enum value), `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `references` |
 | `rating_scheme` | `null`, or `id`, `kind` (`simple`) and `levels` (the enum ID of the level scale). The single factor of the simple scheme is `level`, on the level scale. |
 | `assessment` | Assessment entries: `threat` (the threat ID), `triage`, `rating`, `treatment`, `verification` |
+| `lints` | The lint levels (8.8): `levels` (lint ID to `allow`, `warn` or `deny`, only the ones the profile, the model or the call changed from the default, sorted by ID) and `untreated_risk_above` (`null`, or `id` and `variant` of a member of the level scale) |
 
 - `rating_scheme` names a built-in kind (`simple`) instead of describing the
   scheme in the data vocabulary of 8.6 (factors, combination steps,
@@ -1073,6 +1142,9 @@ Required properties are not checked here. That is the lint
   an assessment has `"assessment": []`. Front end and core ship in one wheel,
   so a version bump costs nothing, and a core that doesn't know the new keys
   says so instead of failing on them.
+- Version 3 added `lints`. Like the other keys, it is always present
+  (`{"levels": {}, "untreated_risk_above": null}` if nothing is configured).
+  The defaults of the lints live in the core only.
 - IDs of types and schemas are `module.QualName` of the Python class. Lists are
   sorted by ID, so the IR is deterministic. A script run as `python model.py`
   has the module name `__main__`. Its classes get the module name of the file
@@ -1187,6 +1259,23 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
     Static misuse is tested in `test_typing.py`, where a wrong call carries a
     rule-specific `# pyright: ignore[...]`. An ignore that has no error to
     suppress fails the check.
+- Lints are tested on three levels:
+  - `tests/lints.rs` edits the golden IR, one variation per lint. For each lint
+    it checks the registry and the default level, what it finds and the IDs it
+    names (also in the message), that levels `allow`, `warn` and `deny` can be
+    set (and that `allow` finds nothing), the edge cases (defaults of required
+    properties, eliminations, the computed residual, `Accept`), the validation
+    problems of the configuration, that all findings are collected and sorted,
+    and that the findings don't depend on the order of the IR.
+  - `tests/python/test_lints.py` runs a model for each lint through the public
+    API: levels per layer (profile, model, call), `LintError` with all
+    findings and the analysis, `raise_on_deny=False`, and the lowering of the
+    configuration.
+  - The report tests (below) cover the lint summary with no findings, with
+    warnings, with a denied finding and in singular and plural.
+  - Each lint test was checked by mutation: it fails if the lint is removed or
+    its condition is broken, and the sorting, the check for `allow` and the
+    layer order were checked the same way.
 - Reports are tested on four levels:
   - The report data model and the DOT are unit tests of the core against the
     golden IR (`src/report/data.rs`, `src/report/dot.rs`). The DOT is compared as
