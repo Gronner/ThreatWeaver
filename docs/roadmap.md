@@ -32,18 +32,22 @@ The scope of v1 is defined by the
 
 A proposed order of implementation (to be refined):
 
-1. **Early spikes** for the riskiest assumptions: embedded Typst with vendored
-   diagraph, including layout performance for large graphs. The typing of
-   property descriptors and expressions is done: it works with pyright
-   ([ADR-0004](adr/0004-typed-extensible-property-schemas.md)), and mypy is an
-   open follow-up. The PyO3/maturin abi3 build is covered by the project
-   skeleton.
+1. **Early spikes** for the riskiest assumptions. All are done. Embedded
+   Typst with vendored diagraph works, with a size limit for the overview
+   diagram; the result is in
+   [ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md) and the risks R1,
+   R2 and R4. The typing of property descriptors and expressions works with
+   pyright ([ADR-0004](adr/0004-typed-extensible-property-schemas.md)), and
+   mypy is an open follow-up. The PyO3/maturin abi3 build is covered by the
+   project skeleton.
 2. Front end data model, lowering to the IR, validation.
 3. Rule expressions and engine, threat IDs, `generic` profile.
 4. Assessment merge, status, ratings (including CVSS) and residual risk.
 5. Lints.
 6. Report data model, DOT generation, default Typst template.
-7. CI wheel builds and release process.
+7. CI wheel builds and release process. This includes testing report
+   generation on macOS, Windows and musl Linux, since the Typst spike only ran
+   on Linux with glibc.
 
 ### M0: vertical slice
 
@@ -98,8 +102,8 @@ Parts of v1 that M0 leaves out and that still need to be done:
 - `addressed_by` and references on rules. (Rule titles and descriptions are
   rendered from templates, as specified in chapter 8.4.)
 
-The Typst and diagraph spike runs separately in parallel. It can fail
-independently and doesn't block M0.
+The Typst and diagraph spike ran separately and didn't block M0. Its result
+is in [ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md).
 
 M0 is done when:
 
@@ -120,6 +124,7 @@ M0 is done when:
 | ISO/SAE 21434 profile | Element types, asset extensions with damage scenarios, impact (S/F/O/P) and attack feasibility rating, report template | SR-RAT-05. Not scheduled yet. |
 | IEC 62443 profile | Zones/conduits vocabulary, security levels (SL-T, SL-C), owner-defined risk matrix | SR-RAT-06. Not scheduled yet. |
 | Structured result export | JSON export of the analysis result | SR-RPT-07. Uses the report data model. |
+| Hierarchical diagrams | One diagram per top-level boundary or component, linked from an overview, for models above the size limit of the single overview diagram | Layout in WebAssembly is slow and fails for large graphs, and large diagrams are hard to read ([ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md), risk R2). |
 
 ## Postponed features
 
