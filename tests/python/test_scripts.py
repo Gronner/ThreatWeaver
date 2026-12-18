@@ -46,17 +46,34 @@ def test_the_listed_components_match_the_repository() -> None:
 def test_a_version_inside_diagraph_must_be_in_its_source_file(name: str) -> None:
     listed = copy.deepcopy(components())
     inside_diagraph(listed, name)["version"] = "99.0.0"
-    assert merge_sbom.problems_of(listed) == [f"{name} 99.0.0 isn't in SOURCE.md"]
+    assert f"{name} 99.0.0 isn't in SOURCE.md" in merge_sbom.problems_of(listed)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="substring match: 'expat 2.7' is found in 'expat 2.7.5' of SOURCE.md",
-)
 def test_a_version_that_is_only_a_prefix_of_the_recorded_one_is_reported() -> None:
     listed = copy.deepcopy(components())
     inside_diagraph(listed, "expat")["version"] = "2.7"
-    assert merge_sbom.problems_of(listed) == ["expat 2.7 isn't in SOURCE.md"]
+    assert "expat 2.7 isn't in SOURCE.md" in merge_sbom.problems_of(listed)
+
+
+@pytest.mark.parametrize("field", ["bom-ref", "purl", "cpe"])
+def test_the_version_must_be_the_same_in_every_identifier(field: str) -> None:
+    # Dependency-Track matches on the purl and the CPE: a half-updated entry
+    # would be matched against the wrong version.
+    listed = copy.deepcopy(components())
+    expat = inside_diagraph(listed, "expat")
+    expat[field] = expat[field].replace("2.7.5", "2.7.4")
+    assert f"expat: {field} doesn't have the version 2.7.5" in merge_sbom.problems_of(
+        listed
+    )
+
+
+def test_the_version_of_a_font_must_be_in_its_purl() -> None:
+    listed = copy.deepcopy(components())
+    font = next(item for item in listed if item["name"] == "Source Sans 3")
+    font["purl"] = font["purl"].replace("3.052", "3.051")
+    assert "Source Sans 3: purl doesn't have the version 3.052" in (
+        merge_sbom.problems_of(listed)
+    )
 
 
 # -- notices: crates without a license file -----------------------------------
@@ -114,8 +131,19 @@ def test_outside_github_actions_the_warning_is_on_stderr_only(
     notices.report_missing_files()  # never exits
     output = capsys.readouterr()
     assert output.out == ""
-    assert "warning: 1 crates ship no license file" in output.err
+    assert "warning: 1 crate ships no license file and wasn't reviewed:" in output.err
     assert "  unreviewed 2.3.4\n" in output.err
+
+
+def test_the_warning_has_the_plural_for_several_crates(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setattr(notices, "crates_without_license_file", lambda: ["a 1", "b 2"])
+    notices.report_missing_files()
+    output = capsys.readouterr()
+    assert "warning: 2 crates ship no license file and weren't reviewed:" in output.err
+    assert "::warning " in output.out and "2 crates ship no license file" in output.out
 
 
 def test_in_github_actions_the_warning_is_also_an_annotation(
