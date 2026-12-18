@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
+from types import MappingProxyType
 
 from threatweaver.rating import Scale
 
@@ -33,7 +34,7 @@ class Lint(StrEnum):
     MISSING_REQUIRED_PROPERTY = "missing-required-property"
     """Required properties without a value. Default: deny."""
     UNASSESSED_THREAT = "unassessed-threat"
-    """Threats without an assessment entry. Default: warn."""
+    """Threats without a valid assessment entry. Default: warn."""
     ORPHANED_ASSESSMENT = "orphaned-assessment"
     """Entries without a threat, except eliminations. Default: warn."""
     ELIMINATED_THREAT_STILL_PRESENT = "eliminated-threat-still-present"
@@ -57,7 +58,7 @@ class Lint(StrEnum):
 
 @dataclass(frozen=True)
 class LintConfig:
-    """The levels of lints that differ from the defaults of the core.
+    """The levels that are set for lints; the others keep the defaults.
 
     Configurations are layered, and a later one wins per lint: the defaults of
     the core, then the profile (`Profile(lints=...)`), then the model
@@ -66,10 +67,14 @@ class LintConfig:
     """
 
     levels: Mapping[Lint | str, LintLevel] = field(default_factory=lambda: {})
-    untreated_risk_above: Scale | None = None
+    untreated_risk_above: Scale | None = field(default=None, kw_only=True)
     """The lowest risk level `untreated-risk-above` reports. Needed as soon as
     that lint isn't `allow`. It must be a member of the level scale of the
     rating scheme."""
+
+    def __post_init__(self) -> None:
+        # A copy, so that the config doesn't change with the caller's dict.
+        object.__setattr__(self, "levels", MappingProxyType(dict(self.levels)))
 
     def over(self, base: LintConfig) -> LintConfig:
         """This configuration layered over `base`: this one wins."""
