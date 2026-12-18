@@ -79,6 +79,10 @@ def test_a_version_is_mentioned_as_a_whole(
     [
         ("purl", "pkg:generic/expat@2.7.5", True),
         ("purl", "pkg:generic/expat@2.7.5?download_url=https://example.org/a", True),
+        ("purl", "pkg:generic/expat@2.7.5#src/lib.rs", True),
+        # The @ of a qualifier is not the version.
+        ("purl", "pkg:generic/expat@2.7.4?vcs_url=git+https://x.org/e@2.7.5", False),
+        ("purl", "pkg:generic/expat?vcs_url=git+https://x.org/e@2.7.5", False),
         ("purl", "pkg:generic/expat@2.7.5-rc1", False),
         ("purl", "pkg:generic/expat@2.7.55", False),
         ("bom-ref", "pkg:generic/expat@2.7.5.1", False),
