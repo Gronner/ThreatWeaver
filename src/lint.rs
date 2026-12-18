@@ -333,7 +333,7 @@ fn unassessed_threat(input: &Input) -> Vec<Draft> {
             threat_draft(
                 threat,
                 format!(
-                    "threat '{}' is identified: the assessment has no entry for it",
+                    "threat '{}' is identified: the assessment has no valid entry for it",
                     threat.id
                 ),
             )

@@ -243,7 +243,9 @@ fn the_lint_summary_lists_denied_findings_first() {
         .split_once("Concerns")
         .expect("a table of findings")
         .1;
-    let denied = table.find("no entry for it").expect("the denied finding");
+    let denied = table
+        .find("no valid entry for it")
+        .expect("the denied finding");
     let warned = table.find("is orphaned").expect("the warned finding");
     assert!(denied < warned, "{table}");
     let bytes = pdf_of(&ir, &options());
