@@ -1,5 +1,5 @@
 # Configuration of cargo-about, which collects the license texts of the Rust
-# dependencies for THIRD-PARTY-NOTICES-CRATES.md (`just notices`, see
+# dependencies for THIRD-PARTY-LICENSES.md (`just notices`, see
 # scripts/notices.py). The accepted licenses mirror the allow list of
 # deny.toml; `just notices-check` fails if they differ.
 accepted = [

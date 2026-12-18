@@ -148,8 +148,8 @@ pub struct ControlData {
     pub state: ControlState,
     /// The elements the control is attached to.
     pub elements: Vec<String>,
-    /// The threats and eliminated threats a `Mitigate` references the control
-    /// for, in the order of the analysis.
+    /// The threats a `Mitigate` references the control for, in the order of
+    /// the analysis.
     pub mitigates: Vec<String>,
 }
 
@@ -408,23 +408,15 @@ fn element_data(
 fn controls(analysis: &Analysis, elements: &[&ElementDefinition]) -> Vec<ControlData> {
     let mut controls: Vec<&ControlDefinition> = analysis.model.ir.controls.iter().collect();
     controls.sort_by(|left, right| left.id.cmp(&right.id));
-    let treatments = analysis
-        .threats
-        .iter()
-        .map(|threat| (&threat.id, threat.assessment.treatment.as_ref()))
-        .chain(
-            analysis
-                .eliminated
-                .iter()
-                .map(|threat| (&threat.id, Some(&threat.treatment))),
-        );
+    // Only `Mitigate` references controls, so eliminated threats have none.
     let mut mitigates: HashMap<&str, Vec<String>> = HashMap::new();
-    for (threat_id, treatment) in treatments {
+    for threat in &analysis.threats {
+        let treatment = threat.assessment.treatment.as_ref();
         for control in treatment.iter().flat_map(|treatment| &treatment.controls) {
             mitigates
                 .entry(&control.id)
                 .or_default()
-                .push(threat_id.clone());
+                .push(threat.id.clone());
         }
     }
     controls

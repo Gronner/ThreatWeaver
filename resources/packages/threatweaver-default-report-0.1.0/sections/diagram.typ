@@ -39,8 +39,8 @@
     )
     v(0.6em)
     text(size: 8.5pt)[
-      Boxes are external entities, ellipses processes, cylinders data stores.
-      Dashed frames are trust boundaries. Arrows are data flows, labeled with the
+      Boxes are external entities, ellipses processes, cylinders data stores,
+      hexagons other element types. Dashed frames are trust boundaries. Arrows are data flows, labeled with the
       name of the flow.
     ]
   }

@@ -106,6 +106,3 @@
   radius: 2pt,
   body,
 )
-
-/// A table that says so when it has no rows.
-#let rows-or-note(rows, note, table-function) = if rows.len() == 0 { note } else { table-function(rows) }
