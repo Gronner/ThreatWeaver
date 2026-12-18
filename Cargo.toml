@@ -48,3 +48,17 @@ opt-level = 3
 
 [profile.release.package.wasmi_collections]
 opt-level = 3
+
+# Diagram layout runs in WebAssembly. Without optimization, the tests of large
+# diagrams take minutes.
+[profile.dev.package.wasmi]
+opt-level = 3
+
+[profile.dev.package.wasmi_core]
+opt-level = 3
+
+[profile.dev.package.wasmi_ir]
+opt-level = 3
+
+[profile.dev.package.wasmi_collections]
+opt-level = 3
