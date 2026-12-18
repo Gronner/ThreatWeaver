@@ -9,6 +9,7 @@ they only have to type-check, and some would fail at runtime on purpose.
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 from typing import assert_type
 
 from threatweaver import (
@@ -169,6 +170,23 @@ def check_views(analysis: Analysis) -> None:
     assert_type(analysis.orphans, tuple[Orphan, ...])
     assert_type(analysis.orphans[0].reason, OrphanReason)
     assert_type(analysis.eliminated[0].status, Status)
+
+
+def check_report(analysis: Analysis) -> None:
+    assert_type(analysis.report(), bytes)
+    assert_type(
+        analysis.report(
+            "report.pdf",
+            template=Path("template"),
+            fonts=["fonts", Path("more")],
+            creation_date=date(2027, 1, 15),
+            language="de",
+            pdf_ua=False,
+        ),
+        bytes,
+    )
+    analysis.report(creation_date="2027-01-15")  # pyright: ignore[reportArgumentType]
+    analysis.report(pdf_ua="yes")  # pyright: ignore[reportArgumentType]
 
 
 def check_misuse_is_rejected() -> None:

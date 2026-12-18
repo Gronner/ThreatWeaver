@@ -1,17 +1,27 @@
 //! The Python API of the native module.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
+use pyo3::types::PyBytes;
 
 use crate::analysis::{self, Analysis};
+use crate::report;
 
 pyo3::create_exception!(
     _core,
     ValidationError,
     PyException,
     "The IR is invalid. `args[0]` is the list of problems."
+);
+
+pyo3::create_exception!(
+    _core,
+    ReportError,
+    PyException,
+    "The report couldn't be generated. `args[0]` is the list of problems."
 );
 
 /// Opaque handle to the result of an analysis. It lives in the core.
@@ -38,6 +48,32 @@ impl PyAnalysis {
     fn orphans_json(&self, py: Python<'_>) -> String {
         let analysis = Arc::clone(&self.inner);
         py.detach(move || analysis.orphans_json())
+    }
+
+    /// The PDF report. The interpreter lock is released while the report is
+    /// built and compiled.
+    #[pyo3(signature = (*, template, fonts, creation_date, language, pdf_ua))]
+    fn report<'py>(
+        &self,
+        py: Python<'py>,
+        template: Option<PathBuf>,
+        fonts: Vec<PathBuf>,
+        creation_date: (i32, u8, u8),
+        language: String,
+        pdf_ua: bool,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        let analysis = Arc::clone(&self.inner);
+        let options = report::Options {
+            template_dir: template,
+            font_paths: fonts,
+            creation_date,
+            language,
+            pdf_ua,
+        };
+        match py.detach(move || report::generate(&analysis, &options)) {
+            Ok(pdf) => Ok(PyBytes::new(py, &pdf)),
+            Err(problems) => Err(ReportError::new_err(problems)),
+        }
     }
 
     fn __repr__(&self) -> String {

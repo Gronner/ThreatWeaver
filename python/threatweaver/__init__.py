@@ -29,7 +29,7 @@ from threatweaver.assessment import (
     Transfer,
     Verification,
 )
-from threatweaver.errors import ModelError
+from threatweaver.errors import ModelError, ReportError
 from threatweaver.model import (
     Asset,
     Boundary,
@@ -95,6 +95,7 @@ __all__ = [
     "Props",
     "Rated",
     "RatingView",
+    "ReportError",
     "RiskLevel",
     "Rule",
     "Scale",

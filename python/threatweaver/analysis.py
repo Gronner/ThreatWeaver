@@ -10,13 +10,16 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from threatweaver import _core
 from threatweaver._lower import lower_with_scales
-from threatweaver.errors import ModelError
+from threatweaver.errors import ModelError, ReportError
 from threatweaver.rating import RiskLevel, Scale
 
 if TYPE_CHECKING:
@@ -25,6 +28,8 @@ if TYPE_CHECKING:
 
 Record = dict[str, Any]
 """One JSON object of the core's result."""
+
+type StrPath = str | os.PathLike[str]
 
 Scales = dict[str, type[Scale]]
 """The scales of a lowered model by enum ID."""
@@ -394,6 +399,67 @@ class Analysis:
         """
         lines = [str(item) for item in (*self.threats, *self.eliminated, *self.orphans)]
         return "\n".join(lines)
+
+    def report(
+        self,
+        path: StrPath | None = None,
+        *,
+        template: StrPath | None = None,
+        fonts: StrPath | Sequence[StrPath] = (),
+        creation_date: datetime.date | None = None,
+        language: str = "en",
+        pdf_ua: bool = True,
+    ) -> bytes:
+        """Generate the PDF report and return its bytes.
+
+        With `path`, the PDF is written there as well. The report is built in
+        the native core, offline, with bundled fonts and no system fonts.
+
+        - `template`: a directory with a Typst template whose entry point is
+          `main.typ`. The default template is used without it. It reads the
+          report data as `json("data.json")` and doubles as an example (see
+          chapter 8.9 of the design documents).
+
+          **A template is code that runs during report generation. Only use
+          templates from trusted sources.** In particular, a template that
+          loads a crafted CSL citation style can make report generation hang
+          or run out of memory. A template reads files of its own directory
+          only.
+        - `fonts`: extra font files, or directories of font files. They are
+          tried before the bundled fonts.
+        - `creation_date`: the date in the PDF, and what `datetime.today()`
+          returns in the template. Today if omitted. The report doesn't read
+          the clock otherwise, so the same input, options and date give
+          byte-identical PDFs.
+        - `language`: the language of the document, a two or three letter
+          code. The default template is in English whatever this says.
+        - `pdf_ua`: check the PDF against PDF/UA-1 (accessibility) and fail if
+          it doesn't conform. The default template does. Switch it off for a
+          template that doesn't.
+
+        Raises `ReportError` listing every problem. Errors in a template come
+        with file, line and column.
+        """
+        if creation_date is None:
+            creation_date = datetime.date.today()
+        font_paths = [fonts] if isinstance(fonts, (str, os.PathLike)) else list(fonts)
+        try:
+            pdf = self._handle.report(
+                template=None if template is None else os.fspath(template),
+                fonts=[os.fspath(font) for font in font_paths],
+                creation_date=(
+                    creation_date.year,
+                    creation_date.month,
+                    creation_date.day,
+                ),
+                language=language,
+                pdf_ua=pdf_ua,
+            )
+        except _core.ReportError as error:
+            raise ReportError(error.args[0]) from None
+        if path is not None:
+            Path(path).write_bytes(pdf)
+        return pdf
 
     def __repr__(self) -> str:
         return f"Analysis(threats={len(self.threats)})"
