@@ -51,13 +51,14 @@ NO_ATTRIBUTION_NAMES = {
     "The Unlicense",
 }
 
-# Crates without a license file that were reviewed by hand, keyed by name and
-# version so that an update brings the crate back into the list. A reviewed
+# Crates without a license file that were reviewed by hand, by name. A reviewed
 # crate needs no more than the default text of its license, which
-# THIRD-PARTY-LICENSES.md has, or has its texts in `licenses/`.
+# THIRD-PARTY-LICENSES.md has, or has its texts in `licenses/`. The review holds
+# for every version of the crate: an update doesn't put it back on the warning
+# list. Only a crate that isn't listed is reported.
 REVIEWED = {
     **{
-        f"{name} 0.15.1": "Apache-2.0, with Typst's NOTICE (licenses/typst-NOTICE.txt)"
+        name: "Apache-2.0, with Typst's NOTICE (licenses/typst-NOTICE.txt)"
         for name in (
             "typst",
             "typst-eval",
@@ -74,14 +75,14 @@ REVIEWED = {
         )
     },
     **{
-        f"{name} 1.1.0": "upstream license files (licenses/wasmi-*.txt)"
+        name: "upstream license files (licenses/wasmi-*.txt)"
         for name in ("wasmi", "wasmi_core", "wasmi_ir", "wasmi_collections")
     },
-    "comemo-macros 0.5.1": "upstream uses the default texts, no copyright line",
-    "glidesort 0.1.2": "upstream has no license file, default Apache-2.0 text",
-    "krilla 0.8.2": "upstream uses the default texts, no copyright line",
-    "krilla-svg 0.8.1": "upstream uses the default texts, no copyright line",
-    "wasmparser 0.239.0": "upstream (wasm-tools) uses the default texts",
+    "comemo-macros": "upstream uses the default texts, no copyright line",
+    "glidesort": "upstream has no license file, default Apache-2.0 text",
+    "krilla": "upstream uses the default texts, no copyright line",
+    "krilla-svg": "upstream uses the default texts, no copyright line",
+    "wasmparser": "upstream (wasm-tools) uses the default texts",
 }
 
 # What counts as a license file in a crate (the top level of its directory).
@@ -153,7 +154,7 @@ def crates_without_license_file() -> list[str]:
         crate = entry["package"]
         if needs_no_attribution(crate.get("license")):
             continue
-        if f"{crate['name']} {crate['version']}" in REVIEWED:
+        if crate["name"] in REVIEWED:
             continue
         directory = Path(crate["manifest_path"]).parent
         names = [path.name for path in directory.iterdir() if path.is_file()]

@@ -86,16 +86,17 @@
         },
         {
           "type": "library",
-          "bom-ref": "pkg:generic/emscripten",
+          "bom-ref": "pkg:generic/emscripten@3.1.46",
           "name": "emscripten",
-          "description": "Runtime and C and C++ libraries of emscripten, compiled into diagraph.wasm. The version isn't recorded in the module.",
+          "version": "3.1.46",
+          "description": "Runtime and C and C++ libraries of emscripten, compiled into diagraph.wasm. ASSUMED version: the README of diagraph names 3.1.46, but the module doesn't record it and was rebuilt after the README was written (see SOURCE.md).",
           "scope": "required",
           "licenses": [
             {
               "expression": "MIT AND Apache-2.0 WITH LLVM-exception"
             }
           ],
-          "purl": "pkg:generic/emscripten",
+          "purl": "pkg:generic/emscripten@3.1.46",
           "externalReferences": [
             {
               "type": "vcs",
