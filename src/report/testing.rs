@@ -10,6 +10,38 @@ pub fn golden() -> Value {
         .expect("the golden file is JSON")
 }
 
+/// The golden IR with an assumption of each status. The verified mitigation
+/// relies on the validated and the invalid one, an elimination on the invalid
+/// one.
+pub fn with_assumptions() -> Value {
+    let mut ir = golden();
+    ir["assumptions"] = json!([
+        {"id": "vpn-only", "name": "Orders only come through the VPN",
+         "description": "The shop isn't reachable from the internet.",
+         "status": "invalid", "elements": ["f-order", "orders/api"],
+         "boundaries": ["internet"], "assets": [], "controls": [],
+         "evidence": ["NET-12"]},
+        {"id": "pki-managed", "name": "The PKI is managed", "description": "",
+         "status": "validated", "elements": [], "boundaries": [], "assets": [],
+         "controls": ["order-signing"], "evidence": ["PKI-1", "AUDIT-7"]},
+        {"id": "dns-secure", "name": "DNS can't be spoofed", "description": "",
+         "status": "unvalidated", "elements": [], "boundaries": [],
+         "assets": ["order-data"], "controls": [], "evidence": []},
+    ]);
+    for entry in ir["assessment"].as_array_mut().unwrap() {
+        if entry["threat"] == "STRIDE.T.flow-tampering@f-order" {
+            entry["treatment"]["assumptions"] = json!(["pki-managed", "vpn-only"]);
+        }
+    }
+    ir["assessment"].as_array_mut().unwrap().push(json!({
+        "threat": "STRIDE.I.unencrypted-flow@f-debug-port", "triage": null,
+        "rating": null, "verification": null,
+        "treatment": {"kind": "eliminate", "rationale": "Removed the debug port.",
+                      "change_reference": "ADR-13", "residual": null,
+                      "references": [], "assumptions": ["vpn-only"]}}));
+    ir
+}
+
 pub fn analysis_of(ir: &Value) -> Analysis {
     analyze(&ir.to_string()).unwrap_or_else(|problems| panic!("invalid IR: {problems:?}"))
 }

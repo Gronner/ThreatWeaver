@@ -1,9 +1,17 @@
 #import "../style.typ": *
 
-/// The title, what the model is and how large it is.
-///
-/// Assumptions (SR-ASM) aren't part of the model yet, so there is no
-/// assumptions list. The lint summary has no data either.
+/// An assumption's status. An invalid one stands out.
+#let assumption-status(status) = if status == "invalid" { strong(status) } else { status }
+
+/// The IDs an assumption relates to: elements, boundaries, data assets and
+/// controls.
+#let related-ids(assumption) = {
+  let ids = (..assumption.elements, ..assumption.boundaries, ..assumption.assets, ..assumption.controls)
+  if ids.len() == 0 [–] else [#ids.map(id-text).join[, ]]
+}
+
+/// The title, what the model is and how large it is, and the assumptions it
+/// relies on.
 #let scope-section(data) = {
   title(data.model.name)
   v(-0.5em)
@@ -25,5 +33,25 @@
     terms.item[Rating scheme][#if scheme == none [none] else [#id-text(scheme.id), levels #scheme.levels.map(level => level.variant).join(", ")]],
     terms.item[Size][#count(elements, "element", "elements"), #count(flows, "flow", "flows"), #count(boundary-count, "trust boundary", "trust boundaries"), #count(data.assets.len(), "data asset", "data assets"), #count(data.controls.len(), "control", "controls")],
     terms.item[Threats][#count(counts.threats, "threat", "threats") identified by #count(data.rules.len(), "rule", "rules")#if counts.undecided > 0 [, #counts.undecided of them only because a value is missing]],
+    terms.item[Assumptions][#if data.assumptions.len() == 0 [none] else [#count(data.assumptions.len(), "assumption", "assumptions"): #counts.assumptions.unvalidated unvalidated, #counts.assumptions.validated validated, #counts.assumptions.invalid invalid]],
   )
+
+  if data.assumptions.len() > 0 {
+    heading(level: 2)[Assumptions]
+    table(
+      columns: (auto, 2fr, auto, 1.2fr, 1.4fr),
+      table.header[ID][Assumption][Status][Relates to][Relied on by],
+      ..data.assumptions.map(assumption => (
+        id-text(assumption.id),
+        [
+          #assumption.name
+          #if assumption.description != "" [ \ #assumption.description]
+          #if assumption.evidence.len() > 0 [ \ Evidence: #assumption.evidence.join[, ]]
+        ],
+        assumption-status(assumption.status),
+        related-ids(assumption),
+        if assumption.threats.len() == 0 [–] else [#assumption.threats.map(id-text).join[, ]],
+      )).flatten(),
+    )
+  }
 }

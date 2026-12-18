@@ -15,8 +15,11 @@
 /// A control with its state.
 #let control-text(control) = [#control.name (#control.state)]
 
-/// Every threat with its rating, treatment, controls, residual risk and
-/// verification.
+/// An assumption with its status. An invalid one stands out.
+#let assumption-text(assumption) = [#assumption.name (#if assumption.status == "invalid" [*invalid*] else [#assumption.status])]
+
+/// Every threat with its rating, treatment (with the assumptions it relies
+/// on), controls, residual risk and verification.
 #let details-section(data) = {
   chapter[Threat details]
   if data.threats.len() == 0 {
@@ -32,7 +35,7 @@
       if threat.category != none {
         items.push(terms.item[Category][#nice(threat.category.variant)])
       }
-      items.push(terms.item[Status][#nice(threat.status)#if threat.undecided [ (undecided: a value is missing)]])
+      items.push(terms.item[Status][#nice(threat.status)#if threat.undecided [ (undecided: a value is missing)]#if threat.relies_on_invalid_assumption [ (relies on an invalid assumption)]])
       if threat.description != "" {
         items.push(terms.item[Description][#threat.description])
       }
@@ -56,6 +59,7 @@
         items.push(terms.item[Treatment][
           #nice(treatment.kind): #treatment.rationale
           #if treatment.controls.len() > 0 [ \ Controls: #treatment.controls.map(control-text).join[, ]]
+          #if treatment.assumptions.len() > 0 [ \ Relies on: #treatment.assumptions.map(assumption-text).join[, ]]
           #if treatment.change_reference != none [ \ Change: #treatment.change_reference]
           #if treatment.references.len() > 0 [ \ References: #treatment.references.join[, ]]
         ])

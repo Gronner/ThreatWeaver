@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use typst::World;
 use typst::layout::{Frame, FrameItem};
 
-use super::testing::{analysis_of, generated, golden};
+use super::testing::{analysis_of, generated, golden, with_assumptions};
 use super::world::{Environment, ReportWorld};
 use super::*;
 
@@ -265,6 +265,118 @@ fn the_same_input_gives_the_same_bytes() {
 }
 
 #[test]
+fn the_same_input_with_assumptions_gives_the_same_bytes() {
+    assert_eq!(
+        pdf_of(&with_assumptions(), &options()),
+        pdf_of(&with_assumptions(), &options())
+    );
+}
+
+/// The text of the scope section of the report of `ir`.
+fn scope_of(ir: &Value) -> String {
+    let text = pages_of(ir, &options()).join(" ");
+    let end = text.find("System overview").expect("a next chapter");
+    text[..end].to_owned()
+}
+
+#[test]
+fn without_assumptions_the_scope_says_so() {
+    let scope = scope_of(&golden());
+    assert!(compact(&scope).contains("Assumptions:none"), "{scope}");
+    assert!(!scope.contains("Relied on by"), "{scope}");
+}
+
+#[test]
+fn the_scope_lists_the_assumptions() {
+    let scope = scope_of(&with_assumptions());
+    assert!(
+        compact(&scope).contains("Assumptions:3assumptions:1unvalidated,1validated,1invalid"),
+        "{scope}"
+    );
+    for expected in [
+        "Relied on by",
+        "Orders only come through the VPN",
+        "The shop isn't reachable from the internet.",
+        "Evidence: PKI-1, AUDIT-7",
+        "unvalidated",
+    ] {
+        assert!(scope.contains(expected), "no {expected}: {scope}");
+    }
+    let squeezed = compact(&scope);
+    for id in [
+        "vpn-only",
+        "orders/api",
+        "internet",
+        "order-signing",
+        "order-data",
+        "STRIDE.I.unencrypted-flow@f-debug-port",
+    ] {
+        assert!(squeezed.contains(id), "no {id}: {scope}");
+    }
+}
+
+#[test]
+fn one_assumption_is_counted_in_the_singular() {
+    let mut ir = with_assumptions();
+    ir["assumptions"].as_array_mut().unwrap().truncate(1);
+    for entry in ir["assessment"].as_array_mut().unwrap() {
+        if let Some(treatment) = entry.get_mut("treatment")
+            && treatment.is_object()
+        {
+            treatment["assumptions"] = json!([]);
+        }
+    }
+    let scope = scope_of(&ir);
+    assert!(
+        compact(&scope).contains("Assumptions:1assumption:0unvalidated,0validated,1invalid"),
+        "{scope}"
+    );
+}
+
+#[test]
+fn the_details_name_the_assumptions_a_treatment_relies_on() {
+    let text = pages_of(&with_assumptions(), &options()).join(" ");
+    let start = text.find("Threat details").expect("details");
+    let end = text.find("Mitigation status").expect("the status chapter");
+    let details = &text[start..end];
+    // Bold text is a run of its own, so spaces are compared away.
+    assert!(
+        compact(details).contains(&compact(
+            "Relies on: The PKI is managed (validated), Orders only come through the VPN (invalid)"
+        )),
+        "{details}"
+    );
+    assert!(
+        details.contains("(relies on an invalid assumption)"),
+        "{details}"
+    );
+    let eliminated = &text[text.find("Eliminated threats").expect("eliminated")..];
+    assert!(
+        compact(eliminated).contains(&compact(
+            "Relies on: Orders only come through the VPN (invalid)"
+        )),
+        "{eliminated}"
+    );
+}
+
+#[test]
+fn the_lint_summary_names_the_assumptions_of_a_finding() {
+    let summary = lint_summary_of(&with_assumptions());
+    let squeezed = compact(&summary);
+    assert!(squeezed.contains("unvalidated-assumption"), "{summary}");
+    assert!(
+        squeezed.contains("treatment-relies-on-invalid-assumption"),
+        "{summary}"
+    );
+    // The message, then the IDs the finding concerns.
+    assert!(
+        squeezed.contains("assumption'dns-secure'isunvalidateddns-secure"),
+        "{summary}"
+    );
+    assert!(squeezed.contains("2atleveldeny"), "{summary}");
+}
+
+#[test]
 fn the_creation_date_comes_from_the_options() {
     let other = Options {
         creation_date: (2028, 2, 3),
@@ -281,6 +393,7 @@ fn the_default_template_conforms_to_pdf_ua() {
     // branches of the template, too: an empty model and one above the limit.
     for ir in [
         golden(),
+        with_assumptions(),
         generated(0, &[], json!([]), |_| None),
         generated(101, &[(0, 1)], json!([]), |_| None),
     ] {
