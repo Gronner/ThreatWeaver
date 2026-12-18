@@ -18,5 +18,6 @@
 #import "sections/details.typ": details-section
 #import "sections/controls.typ": controls-section
 #import "sections/status.typ": status-section
+#import "sections/lints.typ": lints-section
 #import "sections/eliminated.typ": eliminated-section
 #import "sections/rules.typ": rules-section

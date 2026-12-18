@@ -29,5 +29,6 @@
 #details-section(data)
 #controls-section(data)
 #status-section(data)
+#lints-section(data)
 #eliminated-section(data)
 #rules-section(data)
