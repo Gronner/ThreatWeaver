@@ -425,7 +425,7 @@ fn a_symlink_cannot_lead_out_of_the_template_directory() {
     )
     .unwrap();
 
-    for path in ["out.txt", "outdir/secret.txt"] {
+    for path in ["out.txt", "outdir/secret.txt", "outdir"] {
         directory.write(
             "main.typ",
             &format!("#set document(title: \"x\")\n#read(\"{path}\")\n"),

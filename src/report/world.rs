@@ -205,11 +205,9 @@ impl ReportWorld {
             };
         };
         let real = path.realize(directory).map_err(FileError::Realize)?;
-        if real.is_dir() {
-            return Err(FileError::IsDirectory);
-        }
         // `realize` rejects `..`, but a symbolic link inside the directory
-        // can point anywhere. Resolve both and require the file to stay inside.
+        // can point anywhere. Resolve both and require the file to stay inside,
+        // before anything else is said about it.
         let root = directory
             .canonicalize()
             .map_err(|error| FileError::from_io(error, directory))?;
@@ -218,6 +216,9 @@ impl ReportWorld {
             .map_err(|error| FileError::from_io(error, &real))?;
         if !resolved.starts_with(&root) {
             return Err(FileError::AccessDenied);
+        }
+        if resolved.is_dir() {
+            return Err(FileError::IsDirectory);
         }
         fs::read(&resolved)
             .map(Bytes::new)
