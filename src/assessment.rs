@@ -124,6 +124,9 @@ pub struct Orphan {
 #[derive(Debug)]
 pub struct Merged {
     pub threats: Vec<Threat>,
+    /// The state of every control some surviving entry references. A control
+    /// that isn't in the map is implemented.
+    pub control_states: HashMap<String, ControlState>,
     pub eliminated: Vec<EliminatedThreat>,
     pub orphans: Vec<Orphan>,
 }
@@ -198,6 +201,7 @@ pub fn merge(model: &Model, mut threats: Vec<Threat>) -> Result<Merged, Vec<Stri
     orphans.sort_by_key(|orphan| key(&orphan.threat_id));
     Ok(Merged {
         threats,
+        control_states: states,
         eliminated,
         orphans,
     })

@@ -218,7 +218,7 @@ fn asset_value(model: &Model, asset: &AssetDefinition) -> Json {
 
 /// All properties of a schema: the value that is set, else the default, else
 /// `none`.
-fn props(model: &Model, schema: &str, set: &BTreeMap<String, Value>) -> Json {
+pub(crate) fn props(model: &Model, schema: &str, set: &BTreeMap<String, Value>) -> Json {
     let map: Map<String, Json> = model
         .schemas
         .field_names(schema)
