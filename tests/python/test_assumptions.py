@@ -9,9 +9,11 @@ import pytest
 
 from threatweaver import (
     Accept,
+    Analysis,
     Assessment,
     Assumption,
     AssumptionStatus,
+    AssumptionView,
     Boundary,
     Component,
     Control,
@@ -356,3 +358,117 @@ def test_problems_with_assumptions_are_collected_with_the_others() -> None:
         "assumption 'vpn': evidence must be a list of strings, got 'NET-1'",
         f"assessment entry '{TAMPERING}': assumption 'gone' is not part of the model",
     ]
+
+
+# -- results -----------------------------------------------------------------------
+
+
+def relying(status: AssumptionStatus) -> tuple[Shop, Assumption]:
+    """The shop with an assumption of `status` that a mitigation relies on."""
+    pki = Assumption("pki", "PKI", status=status, evidence=["PKI-1"])
+    plain = shop(pki)
+    pki.relates_to.append(plain.f_order)
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.HIGH)).treat(
+        Mitigate(
+            "Orders are signed.",
+            controls=[plain.signing],
+            residual=SimpleRating.residual(level=RiskLevel.LOW),
+            assumptions=[pki],
+        )
+    )
+    return plain, pki
+
+
+def run(plain: Shop) -> Analysis:
+    return analyze(plain.model, plain.assessment, raise_on_deny=False)
+
+
+def test_without_assumptions_the_views_are_empty() -> None:
+    plain = shop()
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.")
+    )
+    analysis = run(plain)
+    assert analysis.assumptions == ()
+    threat = analysis.threat(TAMPERING)
+    assert threat.treatment is not None
+    assert threat.treatment.assumptions == ()
+    assert not any(threat.relies_on_invalid_assumption for threat in analysis.threats)
+
+
+@pytest.mark.parametrize("status", list(AssumptionStatus))
+def test_the_assumption_view_of_each_status(status: AssumptionStatus) -> None:
+    plain, _ = relying(status)
+    analysis = run(plain)
+    view = AssumptionView(
+        id="pki",
+        name="PKI",
+        description="",
+        status=status,
+        elements=("f-order",),
+        boundaries=(),
+        assets=(),
+        controls=(),
+        evidence=("PKI-1",),
+        threats=(TAMPERING,),
+    )
+    assert analysis.assumptions == (view,)
+    threat = analysis.threat(TAMPERING)
+    assert threat.treatment is not None
+    assert threat.treatment.assumptions == (view,)
+    assert threat.relies_on_invalid_assumption is (status is AssumptionStatus.INVALID)
+
+
+def test_the_flag_does_not_change_the_status() -> None:
+    plain, _ = relying(AssumptionStatus.INVALID)
+    analysis = run(plain)
+    threat = analysis.threat(TAMPERING)
+    assert threat.status.value == "treated"
+    assert threat.relies_on_invalid_assumption
+
+
+def test_the_text_marks_a_threat_that_relies_on_an_invalid_assumption() -> None:
+    plain, pki = relying(AssumptionStatus.INVALID)
+    line = f"{TAMPERING}: treated, mitigate, risk HIGH -> LOW"
+    assert str(run(plain).threat(TAMPERING)) == (
+        f"{line} (relies on an invalid assumption)"
+    )
+    pki.status = AssumptionStatus.VALIDATED
+    assert str(run(plain).threat(TAMPERING)) == line
+
+
+def test_an_eliminated_threat_carries_the_flag() -> None:
+    pki = Assumption("pki", "PKI", status=AssumptionStatus.INVALID)
+    plain = shop(pki)
+    gone = "STRIDE.I.unencrypted-flow@f-debug"
+    plain.assessment.threat(gone).treat(
+        Eliminate("Removed.", change_reference="ADR-12", assumptions=[pki])
+    )
+    analysis = run(plain)
+    (eliminated,) = analysis.eliminated
+    assert eliminated.relies_on_invalid_assumption
+    assert [view.id for view in eliminated.treatment.assumptions] == ["pki"]
+    assert analysis.assumptions[0].threats == (gone,)
+    assert str(eliminated) == (
+        f"eliminated {gone}: ADR-12 (relies on an invalid assumption)"
+    )
+
+
+def test_assumption_views_are_sorted_and_list_the_relying_threats_in_order() -> None:
+    vpn = Assumption("vpn", "VPN", status=AssumptionStatus.VALIDATED)
+    alone = Assumption("alone", "Alone")
+    plain = shop(vpn, alone)
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=[vpn])
+    )
+    plain.assessment.threat(SPOOFING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=[vpn])
+    )
+    analysis = run(plain)
+    assert [(view.id, view.threats) for view in analysis.assumptions] == [
+        ("alone", ()),
+        ("vpn", (SPOOFING, TAMPERING)),
+    ]
+    assert all(
+        isinstance(view.status, AssumptionStatus) for view in analysis.assumptions
+    )

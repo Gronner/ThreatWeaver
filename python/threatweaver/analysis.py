@@ -21,6 +21,7 @@ from threatweaver import _core
 from threatweaver._lower import lower_with_scales
 from threatweaver.errors import LintError, ModelError, ReportError
 from threatweaver.lints import Lint, LintLevel
+from threatweaver.model import AssumptionStatus
 from threatweaver.rating import RiskLevel, Scale
 
 if TYPE_CHECKING:
@@ -38,6 +39,7 @@ Scales = dict[str, type[Scale]]
 
 __all__ = [
     "Analysis",
+    "AssumptionView",
     "Category",
     "ControlState",
     "ControlView",
@@ -105,6 +107,27 @@ class ControlView:
 
 
 @dataclass(frozen=True, slots=True)
+class AssumptionView:
+    """An assumption of the model, with the threats that rely on it."""
+
+    id: str
+    name: str
+    description: str
+    status: AssumptionStatus
+    elements: tuple[str, ...]
+    """The IDs of the elements and components it relates to, sorted."""
+    boundaries: tuple[str, ...]
+    assets: tuple[str, ...]
+    controls: tuple[str, ...]
+    evidence: tuple[str, ...]
+    threats: tuple[str, ...]
+    """The threats and eliminated threats whose treatment relies on it.
+
+    Only entries that survive the merge count. Sorted like threats.
+    """
+
+
+@dataclass(frozen=True, slots=True)
 class TriageView:
     """The triage of a threat."""
 
@@ -144,6 +167,8 @@ class TreatmentView:
     references: tuple[str, ...]
     controls: tuple[ControlView, ...]
     """The controls it references, wherever they are attached."""
+    assumptions: tuple[AssumptionView, ...]
+    """The assumptions it relies on, sorted by ID."""
     change_reference: str | None
     """For an elimination."""
 
@@ -163,6 +188,21 @@ def _control(record: Record) -> ControlView:
         name=record["name"],
         description=record["description"],
         state=ControlState(record["state"]),
+    )
+
+
+def _assumption(record: Record) -> AssumptionView:
+    return AssumptionView(
+        id=record["id"],
+        name=record["name"],
+        description=record["description"],
+        status=AssumptionStatus(record["status"]),
+        elements=tuple(record["elements"]),
+        boundaries=tuple(record["boundaries"]),
+        assets=tuple(record["assets"]),
+        controls=tuple(record["controls"]),
+        evidence=tuple(record["evidence"]),
+        threats=tuple(record["threats"]),
     )
 
 
@@ -202,6 +242,7 @@ def _treatment(record: Record | None) -> TreatmentView | None:
         rationale=record["rationale"],
         references=tuple(record["references"]),
         controls=tuple(_control(control) for control in record["controls"]),
+        assumptions=tuple(_assumption(item) for item in record["assumptions"]),
         change_reference=record["change_reference"],
     )
 
@@ -228,6 +269,9 @@ def _describe_levels(rating: RatingView | None, residual: RatingView | None) -> 
     return f", risk {rating.level.name} -> {residual.level.name}"
 
 
+_INVALID_ASSUMPTION = " (relies on an invalid assumption)"
+
+
 @dataclass(frozen=True, slots=True)
 class Threat:
     """A threat a rule produced on an element, with what the assessment says."""
@@ -251,6 +295,8 @@ class Threat:
     status: Status
     controls: tuple[ControlView, ...]
     """The controls of the element of the threat, with their state."""
+    relies_on_invalid_assumption: bool
+    """The treatment relies on an invalid assumption. It doesn't change the status."""
     triage: TriageView | None
     rating: RatingView | None
     treatment: TreatmentView | None
@@ -273,6 +319,8 @@ class Threat:
         else:
             detail = _describe_levels(self.rating, None)
         note = " (undecided: a value is missing)" if self.undecided else ""
+        if self.relies_on_invalid_assumption:
+            note += _INVALID_ASSUMPTION
         return f"{self.id}: {self.status.value}{detail}{note}"
 
 
@@ -287,13 +335,16 @@ class EliminatedThreat:
     treatment: TreatmentView
     residual: RatingView | None
     verification: VerificationView | None
+    relies_on_invalid_assumption: bool
+    """The treatment relies on an invalid assumption."""
 
     @property
     def status(self) -> Status:
         return Status.ELIMINATED
 
     def __str__(self) -> str:
-        return f"eliminated {self.id}: {self.treatment.change_reference}"
+        note = _INVALID_ASSUMPTION if self.relies_on_invalid_assumption else ""
+        return f"eliminated {self.id}: {self.treatment.change_reference}{note}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -342,6 +393,7 @@ class Analysis:
         self._threats: tuple[Threat, ...] | None = None
         self._eliminated: tuple[EliminatedThreat, ...] | None = None
         self._orphans: tuple[Orphan, ...] | None = None
+        self._assumptions: tuple[AssumptionView, ...] | None = None
         self._lints: tuple[LintFinding, ...] | None = None
 
     @property
@@ -364,6 +416,7 @@ class Analysis:
                     undecided=record["undecided"],
                     status=Status(record["status"]),
                     controls=tuple(_control(control) for control in record["controls"]),
+                    relies_on_invalid_assumption=record["relies_on_invalid_assumption"],
                     triage=_triage(record["triage"]),
                     rating=_rating(record["rating"], scales),
                     treatment=_treatment(record["treatment"]),
@@ -388,6 +441,7 @@ class Analysis:
                     treatment=cast("TreatmentView", _treatment(record["treatment"])),
                     residual=_rating(record["residual"], scales),
                     verification=_verification(record["verification"]),
+                    relies_on_invalid_assumption=record["relies_on_invalid_assumption"],
                 )
                 for record in json.loads(self._handle.eliminated_json())
             )
@@ -407,6 +461,16 @@ class Analysis:
                 for record in json.loads(self._handle.orphans_json())
             )
         return self._orphans
+
+    @property
+    def assumptions(self) -> tuple[AssumptionView, ...]:
+        """Every assumption of the model, sorted by ID."""
+        if self._assumptions is None:
+            self._assumptions = tuple(
+                _assumption(record)
+                for record in json.loads(self._handle.assumptions_json())
+            )
+        return self._assumptions
 
     @property
     def lints(self) -> tuple[LintFinding, ...]:
