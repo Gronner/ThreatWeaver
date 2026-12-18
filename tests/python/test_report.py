@@ -88,6 +88,16 @@ def test_the_m0_report_is_a_pdf(analysis: Analysis) -> None:
         assert expected in text
 
 
+def test_the_status_section_counts_complete_closed_and_open_threats(
+    analysis: Analysis,
+) -> None:
+    # M0: one verified and one triaged (not applicable) threat, two without a
+    # decision. The triaged one is settled, but not complete.
+    text = text_of(analysis.report(creation_date=DATE))
+    assert "2 of 4 threats (50 %) are settled. 1 is complete:" in text
+    assert "1 is closed by triage: not applicable or duplicate. 2 are open." in text
+
+
 DIAGRAM_ONLY = (
     '#import "@threatweaver/default-report:0.1.0": diagram-section, report-style\n'
     '#let data = json("data.json")\n'

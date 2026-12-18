@@ -455,6 +455,11 @@ generated ──────────┴─ any other entry ─────�
 | verified | `Mitigate`, `Transfer` or `Eliminate` confirmed as implemented, with evidence |
 | eliminated | `Eliminate` entry whose threat is no longer generated, verified or not |
 
+- Reports sort the threats into three groups: *complete* (verified, or treated
+  with `Accept`), *closed by triage* (triaged, which the user may handle in
+  another process) and *open* (everything else). Closed by triage isn't
+  complete: a duplicate is closed even if the threat it duplicates isn't.
+  The report counts complete and closed together as *settled*.
 - An `Eliminate` entry whose threat is still generated is *treated* or
   *verified* like any other treatment. The lint
   `eliminated-threat-still-present` reports it.
@@ -873,7 +878,7 @@ analysis.report(
   | `controls` | `id`, `name`, `description`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` |
   | `threats` | The threats as in 8.10 (rule, rendered title and description, status, controls, triage, rating, treatment, residual, verification) plus `element_name` and `element_kind` |
   | `eliminated`, `orphans` | As in 8.10 |
-  | `statistics` | Threats by status and by treatment, how many are `complete` (verified, or accepted, which can't be verified), the undecided ones, the counts of eliminated threats and orphans, and for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating) |
+  | `statistics` | Threats by status and by treatment, how many are `complete` (verified, or accepted, which can't be verified), `closed_by_triage` (triaged) and `open` (the rest, so the three add up to the threats), the undecided ones, the counts of eliminated threats and orphans, and for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating) |
   | `rules` | The rules of the profile with category, target type, the unrendered title and description templates, references and how many threats each produced |
   | `diagram` | See below |
 
@@ -930,7 +935,7 @@ analysis.report(
   | `threats-section` | The threats of each element with status and risk |
   | `details-section` | Per threat: rating, treatment, controls, residual risk, verification, triage |
   | `controls-section` | Controls with state, where they are attached and what they mitigate |
-  | `status-section` | Mitigation status: counts by status and treatment, how many are complete, risk before and after treatment |
+  | `status-section` | Mitigation status: how many threats are settled (complete or closed by triage) and how many are open, counts by status and treatment, risk before and after treatment |
   | `eliminated-section` | Eliminated threats, and the assessment entries that name no threat (orphans) |
   | `rules-section` | Rules with category, target and number of threats |
 

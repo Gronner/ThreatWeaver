@@ -1,9 +1,12 @@
 #import "../style.typ": *
 
 /// How far the threats have come: counts by status and treatment, how many are
-/// complete, and the risk before and after treatment.
+/// complete, closed by triage or open, and the risk before and after treatment.
 ///
 /// Accepted threats count as complete, since an acceptance can't be verified.
+/// Threats triaged as not applicable or duplicate are closed by triage. Both
+/// are settled, and the percentage counts them. A template that handles
+/// triaged threats elsewhere can leave `closed_by_triage` out of it.
 #let status-section(data) = {
   chapter[Mitigation status]
   let counts = data.statistics
@@ -11,12 +14,15 @@
   if total == 0 {
     [No threats were identified.]
   } else {
-    let percent = int(calc.round(100 * counts.complete / total))
+    let settled = counts.complete + counts.closed_by_triage
+    let percent = int(calc.round(100 * settled / total))
+    let be(number) = if number == 1 [is] else [are]
     [
-      #counts.complete of #count(total, "threat", "threats") (#percent %)
-      are complete: verified, or accepted (an acceptance can't be verified).
-      Threats triaged as not applicable or duplicate are not counted as
-      complete.
+      #settled of #count(total, "threat", "threats") (#percent %)
+      #be(settled) settled. #counts.complete #be(counts.complete) complete:
+      verified, or accepted (an acceptance can't be verified).
+      #counts.closed_by_triage #be(counts.closed_by_triage) closed by triage:
+      not applicable or duplicate. #counts.open #be(counts.open) open.
     ]
 
     heading(level: 2)[Threats by status]
