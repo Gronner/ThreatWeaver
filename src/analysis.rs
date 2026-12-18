@@ -1,6 +1,8 @@
 //! The result of an analysis.
 
-use crate::assessment::{self, EliminatedThreat, Orphan};
+use std::collections::HashMap;
+
+use crate::assessment::{self, ControlState, EliminatedThreat, Orphan};
 use crate::model::Model;
 use crate::threat::Threat;
 use crate::{engine, ir, validate};
@@ -12,6 +14,10 @@ pub struct Analysis {
     pub model: Model,
     /// Sorted by element ID, then rule ID.
     pub threats: Vec<Threat>,
+    /// Whether the controls a surviving `Mitigate` references are planned. A
+    /// control that isn't in the map is implemented, see
+    /// [`Analysis::control_state`].
+    control_states: HashMap<String, ControlState>,
     /// `Eliminate` entries whose threat isn't generated, sorted like threats.
     pub eliminated: Vec<EliminatedThreat>,
     /// Entries that name no threat, sorted like threats.
@@ -30,12 +36,22 @@ pub fn analyze(text: &str) -> Result<Analysis, Vec<String>> {
     Ok(Analysis {
         model,
         threats: merged.threats,
+        control_states: merged.control_states,
         eliminated: merged.eliminated,
         orphans: merged.orphans,
     })
 }
 
 impl Analysis {
+    /// Whether a control is planned or implemented. Without a surviving
+    /// `Mitigate` entry that references it, it is implemented.
+    pub fn control_state(&self, id: &str) -> ControlState {
+        self.control_states
+            .get(id)
+            .copied()
+            .unwrap_or(ControlState::Implemented)
+    }
+
     /// The threats as JSON.
     pub fn threats_json(&self) -> String {
         serde_json::to_string(&self.threats).expect("threats are serializable")
