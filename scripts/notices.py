@@ -205,9 +205,12 @@ def report_missing_files() -> None:
     missing = crates_without_license_file()
     if not missing:
         return
-    message = (
-        f"{len(missing)} crates ship no license file and weren't reviewed "
-        "(cargo-about used the canonical license text): " + ", ".join(missing)
+    if len(missing) == 1:
+        summary = "1 crate ships no license file and wasn't reviewed"
+    else:
+        summary = f"{len(missing)} crates ship no license file and weren't reviewed"
+    message = f"{summary} (cargo-about used the canonical license text): " + ", ".join(
+        missing
     )
     if os.environ.get("GITHUB_ACTIONS") == "true":
         # An annotation on the run, besides the lines in the log.
@@ -215,10 +218,7 @@ def report_missing_files() -> None:
             "::warning file=scripts/notices.py,"
             f"title=Crates without a license file::{message}"
         )
-    print(
-        f"warning: {len(missing)} crates ship no license file and weren't reviewed:",
-        file=sys.stderr,
-    )
+    print(f"warning: {summary}:", file=sys.stderr)
     for crate in missing:
         print(f"  {crate}", file=sys.stderr)
     print(

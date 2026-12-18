@@ -15,7 +15,9 @@ version or checksum doesn't match the files, or a bundled font isn't listed:
 - an `x-files` entry (a path and a SHA-256) must match the file on disk,
 - every font file in `resources/fonts/` must be in some `x-files`,
 - the diagraph version must be the one in its `typst.toml`, its archive
-  checksum and the versions of what is inside it must be in its `SOURCE.md`,
+  checksum and the versions of what is inside it must be in its `SOURCE.md`
+  (as whole versions: `2.7` doesn't match `2.7.5`),
+- the version of a component must be the same in its bom-ref, purl and CPE,
 - every font version must appear in `resources/fonts/FONTS.md`.
 
 Python 3.11 or newer, no other dependencies.
@@ -45,12 +47,47 @@ def walk(components: list[Component]):
         yield from walk(component.get("components", []))
 
 
+def mentions(text: str, name: str, version: str) -> bool:
+    """Does the text say `name version`, as a whole version (not a prefix)?"""
+    pattern = rf"\b{re.escape(name)} {re.escape(version)}(?![\w.])"
+    return re.search(pattern, text, re.IGNORECASE) is not None
+
+
+def identifier_problems(component: Component) -> list[str]:
+    """The version must be the same in the bom-ref, the purl and the CPE.
+
+    Dependency-Track matches on the purl and the CPE, so an entry where only
+    one of them was updated would be matched against the wrong version.
+    """
+    version = component.get("version")
+    if not version:
+        return []
+    name = component.get("name", "<no name>")
+    wanted = {
+        "bom-ref": f"@{version}",
+        # A purl has the version after `@`, and may go on with `?` qualifiers.
+        "purl": f"@{version}",
+        "cpe": f":{version}:",
+    }
+    problems: list[str] = []
+    for field, needle in wanted.items():
+        value = component.get(field)
+        if value is None:
+            continue
+        # `@2.7.5` must not match `@2.7.55`: the version ends at `?`, `#` or the end.
+        pattern = re.escape(needle) + ("(?![\\w.])" if needle.startswith("@") else "")
+        if not re.search(pattern, value):
+            problems.append(f"{name}: {field} doesn't have the version {version}")
+    return problems
+
+
 def problems_of(components: list[Component]) -> list[str]:
     problems: list[str] = []
     seen: set[str] = set()
     covered: set[Path] = set()
     for component in walk(components):
         name = component.get("name", "<no name>")
+        problems.extend(identifier_problems(component))
         for key in ("type", "bom-ref", "name", "licenses", "purl"):
             if key not in component:
                 problems.append(f"{name}: missing '{key}'")
@@ -87,7 +124,7 @@ def problems_of(components: list[Component]) -> list[str]:
                 problems.append("the checksum of diagraph isn't in its SOURCE.md")
         for nested in diagraph.get("components", []):
             version = nested.get("version")
-            if version and f"{nested['name']} {version}".lower() not in source.lower():
+            if version and not mentions(source, nested["name"], version):
                 problems.append(f"{nested['name']} {version} isn't in SOURCE.md")
     fonts_text = (FONT_DIRECTORY / "FONTS.md").read_text()
     for name in ("Libertinus Serif", "Source Sans 3", "DejaVu Sans Mono"):
