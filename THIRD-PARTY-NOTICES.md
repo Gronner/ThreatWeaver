@@ -1,0 +1,59 @@
+# Third-party notices
+
+ThreatWeaver is licensed under the Apache License 2.0 (`LICENSE`). Its wheels
+bundle the third-party code and data below, besides the Rust crates linked into
+the native module (listed with their licenses in the SBOM, see chapter 8.13 of
+the design documents). The full license texts are in `licenses/`, and the wheel
+ships them in `threatweaver-<version>.dist-info/licenses/`.
+
+## Typst
+
+The PDF report is compiled by the Typst compiler (`typst`, `typst-layout`,
+`typst-pdf`, version 0.15.1) linked into the native module.
+
+- License: Apache-2.0 (`licenses/Apache-2.0.txt`).
+- Typst's own notice for the third-party parts it contains:
+  `licenses/typst-NOTICE.txt`.
+- Source: <https://github.com/typst/typst>.
+
+## diagraph
+
+The Typst package `@preview/diagraph` 0.3.8 draws the overview diagram. It is
+bundled unmodified in `resources/packages/diagraph-0.3.8/` (origin and
+checksums in `SOURCE.md` there).
+
+- License: MIT, Copyright (c) 2026 Robotechnic (`licenses/diagraph-MIT.txt`).
+- Source: <https://github.com/Robotechnic/diagraph>.
+
+## Inside the diagraph WebAssembly module
+
+`graphviz_interface/diagraph.wasm` is a build of Graphviz for WebAssembly. It
+contains:
+
+| Component | License | Text |
+|-----------|---------|------|
+| Graphviz 16.1.0 | EPL-2.0 | `licenses/graphviz-EPL-2.0.txt` |
+| expat | MIT | `licenses/expat-MIT.txt` |
+| Runtime of emscripten (including its C and C++ libraries) | MIT, Apache-2.0 WITH LLVM-exception | `licenses/emscripten.txt`, `licenses/Apache-2.0.txt`, `licenses/LLVM-exception.txt` |
+
+The source code of Graphviz is available at
+<https://gitlab.com/graphviz/graphviz/-/tree/16.1.0>, as the Eclipse Public
+License 2.0 requires. The module is a separate program. ThreatWeaver runs it in
+a sandboxed WebAssembly interpreter and doesn't link it.
+
+## Fonts
+
+The report embeds the fonts below and uses no system fonts. Version and
+checksum of every file are in `resources/fonts/FONTS.md`. The fonts are
+unmodified.
+
+| Font | License | Text |
+|------|---------|------|
+| Libertinus Serif 7.051, Copyright (c) 2012-2024 The Libertinus Project Authors | SIL Open Font License 1.1 | `licenses/libertinus-OFL-1.1.txt` |
+| Source Sans 3 3.052, Copyright 2010-2022 Adobe | SIL Open Font License 1.1 | `licenses/source-sans-OFL-1.1.md` |
+| DejaVu Sans Mono 2.37, Copyright (c) 2003 Bitstream, Inc., changes by the DejaVu authors in the public domain | Bitstream Vera License | `licenses/dejavu-bitstream-vera.txt` |
+
+## Not covered here
+
+The license files of the individual Rust crates aren't collected. The SBOM
+(`just sbom`) and `deny.toml` inventory them by name, version and license.
