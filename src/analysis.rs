@@ -29,10 +29,12 @@ pub struct Analysis {
     pub lints: Vec<Finding>,
 }
 
-/// Parse and validate the IR, evaluate the rules, then merge the assessment.
+/// Parse and validate the IR, evaluate the rules, merge the assessment, then
+/// run the lints that aren't `allow`.
 ///
 /// All problems are collected and returned together. The merge only runs if
-/// nothing was found before.
+/// nothing was found before. Lint findings are no problems: they are part of
+/// the result.
 pub fn analyze(text: &str) -> Result<Analysis, Vec<String>> {
     let ir = ir::parse(text)?;
     let model = validate::validate(ir)?;
