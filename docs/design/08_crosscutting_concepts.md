@@ -824,37 +824,129 @@ a level: `allow`, `warn` or `deny`
 Reports are PDFs compiled by an embedded Typst compiler
 ([ADR-0014](../adr/0014-pdf-reports-with-embedded-typst.md)).
 
-- The core builds a **report data model** from the analysis result it holds (model,
-  threats, assessment, status statistics, lint findings). It's passed to Typst
-  as a virtual JSON file. The same data model is used for JSON export.
-- The core generates the **DOT** text for the diagrams (boundaries as nested
-  clusters, element types as shapes, flows as edges). The vendored **diagraph**
-  package lays them out and renders them inside Typst, using Graphviz compiled to
-  WebAssembly. No system Graphviz is needed.
-- The overview diagram is limited to 100 elements or 200 flows, whichever is
-  reached first. Layout in WebAssembly is slow and runs out of memory for
-  larger graphs, which are hard to read anyway. Above the limit the report
-  leaves the diagram out with a notice naming both counts (see the
-  [spike](../spikes/typst-report.md)).
+### Entry point
+
+```python
+analysis.report(
+    path=None, *, template=None, fonts=(), creation_date=None,
+    language="en", pdf_ua=True,
+) -> bytes
+```
+
+- It returns the PDF as bytes and also writes it to `path` if one is given. The
+  front end only passes the options to the core and writes the file. It holds no
+  report logic (8.10).
+- `template` is a directory whose entry point is `main.typ`, `fonts` are extra
+  font files or directories of font files, tried before the bundled fonts.
+  Both are the only parts of the file system a report reads.
+- `creation_date` (a `date`, today if omitted) is the date in the PDF and what
+  `datetime.today()` returns in the template. The core never reads the clock,
+  so the same analysis, options and date give byte-identical PDFs. Typst's
+  caches are cleared after each report, so earlier reports in the process don't
+  matter either.
+- `language` (a two or three letter code) sets the language of the document.
+  The default template is in English whatever it says.
+- `pdf_ua` checks the PDF against PDF/UA-1 and fails if it doesn't conform. The
+  default template does. A custom template that doesn't (no title, a diagram
+  without alt text) needs `pdf_ua=False`.
+- The core builds the report with the interpreter lock released. Problems come
+  back as a `ReportError` that carries every message in `problems`: an unusable
+  template directory or font, a language that isn't a code, and every error
+  Typst reports for a template as `file:line:column: message`. A template
+  can't panic the process.
+
+### Data model, diagram and template
+
+- The core builds a **report data model** from the analysis result it holds.
+  It's passed to Typst as the virtual file `data.json` next to `main.typ`, and
+  it is meant as the basis of the JSON export planned after v1 (SR-RPT-07), so
+  it holds facts and no presentation, with one exception (the diagram below).
+  Every list is sorted by ID, and threats, eliminated threats and orphans keep
+  the order of the analysis, so the data doesn't depend on the order of the IR.
+  The shape (`src/report/data.rs`, `format_version` 1):
+
+  | Key | Content |
+  |-----|---------|
+  | `model`, `profile`, `rating_scheme` | ID, name and description of the model, the profile ID, and the scheme with the levels of its risk scale, lowest first |
+  | `boundaries`, `components`, `assets` | Each with `id`, `name`, `description`. Boundaries add `parent`, `depth` and their `elements`, components `parent` and their `elements`, assets their `props` and the flows and data stores that carry or hold them (`elements`) |
+  | `elements` | Elements and flows: `kind` (`external_entity`, `process`, `data_store`, `flow` or `other`), `types`, `props` (all properties of the schema, `null` if unset), `component`, `boundary`, `controls`, the IDs of its `threats`. Flows add `flow` (`source`, `destination`, `data`, `pair`, `crosses_boundary`), data stores their `store` assets |
+  | `controls` | `id`, `name`, `description`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` |
+  | `threats` | The threats as in 8.10 (rule, rendered title and description, status, controls, triage, rating, treatment, residual, verification) plus `element_name` and `element_kind` |
+  | `eliminated`, `orphans` | As in 8.10 |
+  | `statistics` | Threats by status and by treatment, how many are `complete` (verified, or accepted, which can't be verified), the undecided ones, the counts of eliminated threats and orphans, and for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating) |
+  | `rules` | The rules of the profile with category, target type, the unrendered title and description templates, references and how many threats each produced |
+  | `diagram` | See below |
+
+  Not part of it yet: assumptions and the lint summary, since the model has
+  no assumptions and there are no lints yet. The data gets them with those
+  features.
+- The core generates the **DOT** text of the overview diagram (boundaries as
+  nested clusters, element types as shapes: box for external entities, ellipse
+  for processes, cylinder for data stores, hexagon for other types, flows as
+  edges). The vendored **diagraph** package lays it out and renders it inside
+  Typst, using Graphviz compiled to WebAssembly. No system Graphviz is needed.
+  The DOT always sets `newrank=true`, since Graphviz fails to lay out flows
+  between nested clusters otherwise, and the template renders with
+  `fail-on: "error"`, so a failed layout fails the report instead of drawing a
+  broken diagram. Boundaries without elements are left out, since Graphviz
+  can't draw an empty cluster.
+- The overview diagram is limited to 100 elements (everything but flows) or
+  200 flows, whichever is reached first. Layout in WebAssembly is slow and runs
+  out of memory for larger graphs, which are hard to read anyway. Above the
+  limit, the `diagram` of the data has `status` `too_large` and no DOT, and the
+  report shows a notice naming both counts (see the
+  [spike](../spikes/typst-report.md)). A model without elements has the
+  status `empty`. The key holds the counts and the limit, the DOT, and the
+  texts for the diagram (`node_labels`, `cluster_labels`, `edge_labels`).
 - User text (names, rendered titles and descriptions) reaches Typst only as
   JSON data, so it's never parsed as markup and needs no escaping. The DOT
-  holds only generated IDs; the template passes the names to diagraph as
-  labels, with `math-mode: "text"` so they aren't evaluated as math.
-- The core implements Typst's file-access interface (`World`): virtual files,
-  bundled fonts, the bundled default template and vendored packages. Report
-  generation needs no network access.
-- The **default template** is a complete report and doubles as an example. It
-  is structured into sections that custom templates can reuse or replace:
-  scope and assumptions, system overview diagram, elements and assets, threats
-  per element, threat details (rating, treatment, controls, residual risk),
-  controls, mitigation status overview (counts by status including treated vs.
-  verified, with accepted threats counted as complete, initial vs. residual
-  risk), eliminated threats, lint summary, rules used.
-- Users select a custom template directory and optionally additional fonts.
-  A template is code that runs during report generation, so only templates
-  from trusted sources should be used. A template that loads a crafted CSL
-  citation style can make report generation hang or run out of memory (see
-  8.13).
+  holds only generated text: element IDs (validated in the core), flow IDs as
+  edge labels and generated cluster names (`cluster_0`, ...), since the syntax
+  of boundary IDs isn't checked. The template passes the names to diagraph as
+  `labels`, `clusters` and `edges` (as `text(name)`), with `math-mode: "text"`
+  so they aren't evaluated as math. diagraph addresses an edge by its endpoints
+  and its index among the edges between them, so `edge_labels` lists the flow
+  names in the order of the edges in the DOT.
+- The core implements Typst's file-access interface (`World`,
+  `src/report/world.rs`): virtual files, bundled fonts, the bundled default
+  template and the vendored packages. Report generation needs no network
+  access, uses no system fonts and reads no files besides a custom template
+  directory and extra fonts. A template can only read inside its directory.
+  The bundled fonts are Libertinus Serif, Source Sans 3 and DejaVu Sans Mono
+  (7.2). There is no math font, so a template that sets math falls back to
+  text fonts.
+- The **default template** is a complete report and doubles as an example. Its
+  entry point `resources/templates/default/main.typ` is a few lines: it imports
+  the package `@threatweaver/default-report:0.1.0` (the styling and one
+  function per section, `resources/packages/`), reads `data.json` and calls the
+  sections in this order:
+
+  | Section function | Content |
+  |------------------|---------|
+  | `scope-section` | Title, model, profile, rating scheme, size and the number of threats. |
+  | `diagram-section` | The system overview diagram, or the notice |
+  | `elements-section` | Tables of trust boundaries, elements, flows and data assets |
+  | `threats-section` | The threats of each element with status and risk |
+  | `details-section` | Per threat: rating, treatment, controls, residual risk, verification, triage |
+  | `controls-section` | Controls with state, where they are attached and what they mitigate |
+  | `status-section` | Mitigation status: counts by status and treatment, how many are complete, risk before and after treatment |
+  | `eliminated-section` | Eliminated threats, and the assessment entries that name no threat (orphans) |
+  | `rules-section` | Rules with category, target and number of threats |
+
+  The assumptions of the scope section and the lint summary are left out
+  until their data exists.
+- Users select a custom template directory and optionally additional fonts. A
+  custom `main.typ` imports the sections it wants from the same package, writes
+  its own, or ignores them. A template is code that runs during report
+  generation, so only templates from trusted sources should be used. A
+  template that loads a crafted CSL citation style can make report generation
+  hang or run out of memory (see 8.13). The default template and the
+  docstring of `Analysis.report` say so.
+- The default template sets the document title and language and uses tables
+  with header rows, headings and alt text for the diagram, so the tagged PDF
+  passes PDF/UA-1 validation (SR-RPT-08). The validation is on by default.
+  Typst's validator doesn't check everything, and no external validator has
+  been run.
 
 ## 8.10 Python/Rust Boundary
 
@@ -1088,8 +1180,34 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
     Static misuse is tested in `test_typing.py`, where a wrong call carries a
     rule-specific `# pyright: ignore[...]`. An ignore that has no error to
     suppress fails the check.
-- Test strategies for reports are *not yet documented*. They will be added with
-  the implementation.
+- Reports are tested on four levels:
+  - The report data model and the DOT are unit tests of the core against the
+    golden IR (`src/report/data.rs`, `src/report/dot.rs`). The DOT is compared as
+    exact strings (the web shop, nested and empty boundaries, shapes, and the
+    limit at 100 and 101 elements and at 200 and 201 flows). Both are
+    compared for the IR in reverse order, and the size limit, the sorting and
+    the escaping were checked by mutation (the test fails without them).
+  - `src/report/tests.rs` compiles real reports. It reads the text of the laid
+    out pages (so it covers everything but the text inside the diagram) and
+    checks the sections, the PDF header, byte-identical output across
+    compiles and threads, PDF/UA-1 for the default template (and that a
+    template without a title fails it), custom templates, collected template
+    errors with file and line, reads outside the template directory, extra
+    fonts, and the options. Hostile names (`a*b_c #x $`, `#panic("injected")`,
+    `$#panic("x")$`) are checked as the name of an element, a boundary and a
+    flow and in a rule title. A model with 100 elements and 200 flows across
+    64 boundaries three levels deep must lay out, and the diagram's
+    `fail-on: "error"` and the DOT's `newrank=true` were checked by mutation.
+  - `tests/python/test_report.py` runs the public entry point end to end and
+    reads the PDF with `pypdf`, which also covers the text in the diagram: the
+    text of the PDF, the tags and the language, `path`, determinism, the
+    date, threads and the released interpreter lock, hostile names, the size
+    limit, templates, fonts and `ReportError`.
+  - The wheel check of a release (7.2) generates the M0 report from an
+    installed wheel outside the source tree. It has no recipe.
+  - Debug builds compile the WebAssembly interpreter with `opt-level = 3`
+    (`Cargo.toml`), since the layout of the largest diagram otherwise takes
+    minutes. The report tests take about a minute.
 
 ## 8.13 Dependency Audit and SBOM
 
@@ -1130,6 +1248,19 @@ request, so a broken audit or SBOM build shows up before merging.
     XML parser. A custom template that loads a crafted CSL file can make
     report generation hang or run out of memory. Templates are code, so only
     templates from trusted sources should be used.
-- Bundled non-crate resources (Typst packages such as diagraph, fonts, the
-  report template) don't appear in the Cargo SBOM. They must be added to the
-  SBOM and the license notices when the report is implemented.
+- Bundled non-crate resources are compiled into the native module: the diagraph
+  Typst package with its WebAssembly module (Graphviz, expat and emscripten's
+  runtime inside), the fonts, the default template and its package. They don't
+  appear in the Cargo SBOM. They are inventoried in the repository instead:
+  - `resources/packages/diagraph-0.3.8/SOURCE.md` has the source URL and the
+    checksums of the archive and the WebAssembly module (the published build,
+    unmodified), `resources/fonts/FONTS.md` the version and SHA-256 of every
+    font file.
+  - `THIRD-PARTY-NOTICES.md` lists every component with its license, and
+    `licenses/` has the texts. The wheel ships both (`license-files` in
+    `pyproject.toml`).
+  - Upgrading Typst, diagraph or a font means updating these files too. They
+    are not checked by CI.
+  - Adding the components to the CycloneDX SBOM (so Dependency-Track watches
+    diagraph, Graphviz and the fonts) needs a step that merges a hand-written
+    component list into the output of `cargo cyclonedx`. That isn't done.

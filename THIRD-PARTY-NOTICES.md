@@ -3,8 +3,9 @@
 ThreatWeaver is licensed under the Apache License 2.0 (`LICENSE`). Its wheels
 bundle the third-party code and data below, besides the Rust crates linked into
 the native module (listed with their licenses in the SBOM, see chapter 8.13 of
-the design documents). The full license texts are in `licenses/`, and the wheel
-ships them in `threatweaver-<version>.dist-info/licenses/`.
+the design documents). The full license texts are in `licenses/`. The wheel
+ships this file and the texts in `threatweaver-<version>.dist-info/licenses/`
+(the texts in its `licenses/` subdirectory).
 
 ## Typst
 
