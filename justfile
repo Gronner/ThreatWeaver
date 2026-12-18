@@ -55,5 +55,13 @@ audit-python:
 sbom name="sbom":
     cargo cyclonedx --all --all-features --format json --spec-version 1.7 --override-filename {{ name }}
 
+# Regenerate THIRD-PARTY-LICENSES.md (needs cargo-about, see scripts/notices.py).
+notices:
+    python3 scripts/notices.py generate
+
+# Fail if THIRD-PARTY-LICENSES.md is stale.
+notices-check:
+    python3 scripts/notices.py check
+
 # Everything CI runs.
-ci: lint test audit sbom
+ci: lint test audit sbom notices-check

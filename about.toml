@@ -1,0 +1,19 @@
+# Configuration of cargo-about, which collects the license texts of the Rust
+# dependencies for THIRD-PARTY-NOTICES-CRATES.md (`just notices`, see
+# scripts/notices.py). The accepted licenses mirror the allow list of
+# deny.toml; `just notices-check` fails if they differ.
+accepted = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+    "0BSD",
+]
+
+# What ships in the wheel: normal dependencies of the native module.
+private = { ignore = true }
+ignore-dev-dependencies = true
+ignore-build-dependencies = true
