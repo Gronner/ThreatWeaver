@@ -448,7 +448,7 @@ generated ──────────┴─ any other entry ─────�
 
 | Status | Condition |
 |--------|-----------|
-| identified | The threat is generated and has no valid entry (an entry that is an orphan is none) |
+| identified | The threat is generated and has no valid entry (an orphaned duplicate is none) |
 | triaged | Marked not applicable or duplicate |
 | rated | Rating present, no treatment |
 | treated | Treatment present, not verified. An accepted threat stays treated, because `Accept` can't be verified. For `Accept`, *treated* is final, and lints and reports count it as complete |
