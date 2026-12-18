@@ -1,0 +1,86 @@
+"""Lint IDs and level configuration (chapter 8.8).
+
+A lint is a named check over the model and the assessment. This module only
+holds the IDs and the configuration. The core runs the checks, and the findings
+are read from `Analysis.lints`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from enum import Enum, StrEnum
+
+from threatweaver.rating import Scale
+
+__all__ = ["Lint", "LintConfig", "LintLevel"]
+
+
+class LintLevel(Enum):
+    """How serious the findings of a lint are."""
+
+    ALLOW = "allow"
+    """The lint isn't evaluated."""
+    WARN = "warn"
+    """The findings are reported."""
+    DENY = "deny"
+    """The findings are reported, and `analyze` raises `LintError`."""
+
+
+class Lint(StrEnum):
+    """The IDs of the lints. They are a public interface and stay stable."""
+
+    MISSING_REQUIRED_PROPERTY = "missing-required-property"
+    """Required properties without a value. Default: deny."""
+    UNASSESSED_THREAT = "unassessed-threat"
+    """Threats without an assessment entry. Default: warn."""
+    ORPHANED_ASSESSMENT = "orphaned-assessment"
+    """Entries without a threat, except eliminations. Default: warn."""
+    ELIMINATED_THREAT_STILL_PRESENT = "eliminated-threat-still-present"
+    """`Eliminate` entries whose threat is still generated. Default: warn."""
+    DISCONNECTED_ELEMENT = "disconnected-element"
+    """Elements without any flow. Default: warn."""
+    FLOW_WITHOUT_DATA = "flow-without-data"
+    """Flows that carry no data asset. Default: warn."""
+    FACTOR_WITHOUT_RATIONALE = "factor-without-rationale"
+    """Rated factor values without a rationale. Default: warn."""
+    UNVERIFIED_TREATMENT = "unverified-treatment"
+    """Treatments that aren't verified yet. Default: allow."""
+    UNTREATED_RISK_ABOVE = "untreated-risk-above"
+    """Untreated threats at or above `LintConfig.untreated_risk_above`.
+    Default: allow."""
+    RESIDUAL_ABOVE_RATING = "residual-above-rating"
+    """Residual risk above the original rating. Default: warn."""
+    MITIGATION_WITHOUT_CONTROL = "mitigation-without-control"
+    """`Mitigate` treatments that reference no control. Default: warn."""
+
+
+@dataclass(frozen=True)
+class LintConfig:
+    """The levels of lints that differ from the defaults of the core.
+
+    Configurations are layered, and a later one wins per lint: the defaults of
+    the core, then the profile (`Profile(lints=...)`), then the model
+    (`Model(lints=...)`), then the analysis call (`analyze(lints=...)`).
+    Unknown lint IDs are reported as `ModelError` by `analyze`.
+    """
+
+    levels: Mapping[Lint | str, LintLevel] = field(default_factory=lambda: {})
+    untreated_risk_above: Scale | None = None
+    """The lowest risk level `untreated-risk-above` reports. Needed as soon as
+    that lint isn't `allow`. It must be a member of the level scale of the
+    rating scheme."""
+
+    def over(self, base: LintConfig) -> LintConfig:
+        """This configuration layered over `base`: this one wins."""
+        return LintConfig(
+            {
+                **{str(lint): level for lint, level in base.levels.items()},
+                **{str(lint): level for lint, level in self.levels.items()},
+            },
+            untreated_risk_above=(
+                self.untreated_risk_above
+                if self.untreated_risk_above is not None
+                else base.untreated_risk_above
+            ),
+        )

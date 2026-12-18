@@ -19,6 +19,9 @@ class Analysis:
     def orphans_json(self) -> str:
         """The orphaned entries as JSON, sorted like threats."""
 
+    def lints_json(self) -> str:
+        """The lint findings as JSON, sorted by lint ID and the IDs they name."""
+
     def report(
         self,
         *,
