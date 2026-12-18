@@ -21,7 +21,7 @@
 | Contributions to the core require Rust. | Accepted in exchange for performance and type safety. |
 | The repository is a Git repository. Contributors may use any Git-compatible version control tool. | Contributors keep their own tools. |
 | Development happens on branches. A branch is merged into `main` only after it has been reviewed and tested. | Keeps `main` in a reviewed, working state. |
-| Bundled third-party components (Typst, diagraph, Graphviz, fonts) must have licenses compatible with Apache-2.0 and redistribution, and must be listed in the license notices. | Graphviz is licensed under the EPL. |
+| Bundled third-party components (Typst, diagraph, Graphviz, fonts) must have licenses compatible with Apache-2.0 and redistribution, and must be listed in the license notices. | Graphviz is licensed under EPL-2.0. |
 
 ## 2.3 Conventions
 

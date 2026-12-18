@@ -12,7 +12,7 @@ The license affects how willing people are to contribute and adopt. Copyleft
 licenses (GPL, AGPL) or dual licensing could stop vendors from integrating
 ThreatWeaver without contributing back, but many companies ban such
 dependencies, and dual licensing requires contributor agreements. Bundled
-components (Typst: Apache-2.0, diagraph: MIT, Graphviz: EPL) must be compatible. The EPL is a weak copyleft license. It covers Graphviz and
+components (Typst: Apache-2.0, diagraph: MIT, Graphviz: EPL-2.0) must be compatible. EPL-2.0 is a weak copyleft license. It covers Graphviz and
 changes to it, not ThreatWeaver, but its notice and source terms must be
 honored when redistributing. Bundled fonts carry their own licenses, e.g. the
 SIL Open Font License.
