@@ -1250,17 +1250,32 @@ request, so a broken audit or SBOM build shows up before merging.
     templates from trusted sources should be used.
 - Bundled non-crate resources are compiled into the native module: the diagraph
   Typst package with its WebAssembly module (Graphviz, expat and emscripten's
-  runtime inside), the fonts, the default template and its package. They don't
-  appear in the Cargo SBOM. They are inventoried in the repository instead:
+  runtime inside), the fonts, the default template and its package. They're
+  inventoried in the repository, in the SBOM and in the license notices:
   - `resources/packages/diagraph-0.3.8/SOURCE.md` has the source URL and the
     checksums of the archive and the WebAssembly module (the published build,
     unmodified), `resources/fonts/FONTS.md` the version and SHA-256 of every
     font file.
-  - `THIRD-PARTY-NOTICES.md` lists every component with its license, and
-    `licenses/` has the texts. The wheel ships both (`license-files` in
-    `pyproject.toml`).
-  - Upgrading Typst, diagraph or a font means updating these files too. They
-    are not checked by CI.
-  - Adding the components to the CycloneDX SBOM (so Dependency-Track watches
-    diagraph, Graphviz and the fonts) needs a step that merges a hand-written
-    component list into the output of `cargo cyclonedx`. That isn't done.
+  - `resources/sbom-components.json` lists diagraph (with Graphviz, expat and
+    emscripten as parts of it) and the three font families as CycloneDX
+    components. `just sbom` runs `cargo cyclonedx` and then
+    `scripts/merge_sbom.py`, which appends them to the SBOM and makes them
+    dependencies of the root component. Before it merges, it checks the list
+    against the repository: the SHA-256 of the files it names, that every font
+    file is listed, the diagraph version against its `typst.toml` and
+    `SOURCE.md`, and the font versions against `FONTS.md`. Upgrading a font or
+    diagraph without updating the list fails `just sbom`, which CI runs on
+    every pull request. The versions of expat and emscripten aren't recorded in
+    the WebAssembly module, so their components have none.
+  - `THIRD-PARTY-NOTICES.md` says what is bundled, with its license.
+    `THIRD-PARTY-LICENSES.md` has the license texts: those of the Rust crates,
+    rendered by cargo-about (`about.toml`, `about.hbs`), followed by every file
+    in `licenses/`. `scripts/notices.py` generates it (`just notices`). The
+    CI job `notices` runs `just notices-check`, which fails if the file is
+    stale or if the licenses accepted by `about.toml` and allowed by
+    `deny.toml` differ. The wheel ships both files and `licenses/`.
+  - Some crates ship no license file (the Typst crates, wasmi and a few
+    others). cargo-about then uses the canonical text of their license, which
+    has no copyright line. `scripts/notices.py` lists them on every run, and
+    the list is for a human to review, since the license of the crate may
+    require its notice.

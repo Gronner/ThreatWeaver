@@ -51,9 +51,11 @@ audit-python:
     uv export --locked --no-emit-project --quiet | uv run --no-sync pip-audit -r /dev/stdin --disable-pip --require-hashes
 
 # Generate the CycloneDX 1.7 SBOM (sbom.json, or <name>.json) of the Rust
-# dependencies. 1.7 needs cargo-cyclonedx 0.5.10 or newer.
+# dependencies, plus the bundled fonts and diagraph (resources/sbom-components.json).
+# 1.7 needs cargo-cyclonedx 0.5.10 or newer.
 sbom name="sbom":
     cargo cyclonedx --all --all-features --format json --spec-version 1.7 --override-filename {{ name }}
+    python3 scripts/merge_sbom.py {{ name }}.json
 
 # Regenerate THIRD-PARTY-LICENSES.md (needs cargo-about, see scripts/notices.py).
 notices:
