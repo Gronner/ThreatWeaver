@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import copy
 import datetime
+import pickle
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -611,3 +613,18 @@ def test_the_risk_level_is_keyword_only() -> None:
     arguments: list[Any] = [{}, RiskLevel.HIGH]
     with pytest.raises(TypeError):
         LintConfig(*arguments)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="LintConfig stores its levels as a MappingProxyType, which can't be "
+    "pickled, so neither a config nor a model or profile can be deep-copied",
+)
+def test_a_lint_config_can_be_copied_and_pickled() -> None:
+    config = LintConfig(
+        {Lint.FLOW_WITHOUT_DATA: LintLevel.DENY}, untreated_risk_above=RiskLevel.HIGH
+    )
+    assert copy.deepcopy(config) == config
+    assert pickle.loads(pickle.dumps(config)) == config
+    model = copy.deepcopy(web_shop)
+    assert analyze(model).lints == analyze(web_shop).lints
