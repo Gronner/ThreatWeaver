@@ -14,9 +14,11 @@ The file is the disclaimer that ships in the wheel next to THIRD-PARTY-NOTICES.m
     scripts/notices.py check      fail if the file is stale or the
                                   configuration disagrees with deny.toml
 
-Both modes list the crates that ship no license file. cargo-about falls back to
-the canonical text of their license for them, which has no copyright line.
-Nothing fails on them, the list is for a human to decide.
+Both modes list the crates that ship no license file and weren't reviewed
+(`REVIEWED`). cargo-about falls back to the canonical text of their license for
+them, which has no copyright line. Nothing fails on them, the list is for a
+human to decide. Crates that offer a license without an attribution
+requirement aren't listed.
 
 Needs cargo-about (`cargo install cargo-about --locked --features cli`) and
 Python 3.11 or newer. No other dependencies.
@@ -45,6 +47,39 @@ NO_ATTRIBUTION_NAMES = {
     "BSD Zero Clause License",
     "Creative Commons Zero v1.0 Universal",
     "The Unlicense",
+}
+
+# Crates without a license file that were reviewed by hand, keyed by name and
+# version so that an update brings the crate back into the list. A reviewed
+# crate needs no more than the default text of its license, which
+# THIRD-PARTY-LICENSES.md has, or has its texts in `licenses/`.
+REVIEWED = {
+    **{
+        f"{name} 0.15.1": "Apache-2.0, with Typst's NOTICE (licenses/typst-NOTICE.txt)"
+        for name in (
+            "typst",
+            "typst-eval",
+            "typst-html",
+            "typst-layout",
+            "typst-library",
+            "typst-macros",
+            "typst-pdf",
+            "typst-realize",
+            "typst-svg",
+            "typst-syntax",
+            "typst-timing",
+            "typst-utils",
+        )
+    },
+    **{
+        f"{name} 1.1.0": "upstream license files (licenses/wasmi-*.txt)"
+        for name in ("wasmi", "wasmi_core", "wasmi_ir", "wasmi_collections")
+    },
+    "comemo-macros 0.5.1": "upstream uses the default texts, no copyright line",
+    "glidesort 0.1.2": "upstream has no license file, default Apache-2.0 text",
+    "krilla 0.8.2": "upstream uses the default texts, no copyright line",
+    "krilla-svg 0.8.1": "upstream uses the default texts, no copyright line",
+    "wasmparser 0.239.0": "upstream (wasm-tools) uses the default texts",
 }
 
 # What counts as a license file in a crate (the top level of its directory).
@@ -115,6 +150,8 @@ def crates_without_license_file() -> list[str]:
     for entry in data["crates"]:
         crate = entry["package"]
         if needs_no_attribution(crate.get("license")):
+            continue
+        if f"{crate['name']} {crate['version']}" in REVIEWED:
             continue
         directory = Path(crate["manifest_path"]).parent
         names = [path.name for path in directory.iterdir() if path.is_file()]
