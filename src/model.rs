@@ -12,8 +12,41 @@ use crate::schema::Schemas;
 pub const FLOW: &str = "threatweaver.model.Flow";
 /// Type ID of the built-in data store element type.
 pub const DATA_STORE: &str = "threatweaver.model.DataStore";
+/// Type ID of the built-in process element type.
+pub const PROCESS: &str = "threatweaver.model.Process";
+/// Type ID of the built-in external entity element type.
+pub const EXTERNAL_ENTITY: &str = "threatweaver.model.ExternalEntity";
 /// Schema ID of data assets.
 pub const DATA_ASSET: &str = "threatweaver.model.DataAsset";
+
+/// The kind of a DFD element: the built-in type its type chain contains.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ElementKind {
+    ExternalEntity,
+    Process,
+    DataStore,
+    Flow,
+    /// A type that derives from none of the built-in ones.
+    Other,
+}
+
+impl ElementKind {
+    pub fn of(element: &ElementDefinition) -> Self {
+        let has = |id: &str| element.types.iter().any(|type_id| type_id == id);
+        if has(FLOW) {
+            Self::Flow
+        } else if has(PROCESS) {
+            Self::Process
+        } else if has(DATA_STORE) {
+            Self::DataStore
+        } else if has(EXTERNAL_ENTITY) {
+            Self::ExternalEntity
+        } else {
+            Self::Other
+        }
+    }
+}
 
 /// A relation of an element type that rules can navigate with `any` and
 /// `all`.
