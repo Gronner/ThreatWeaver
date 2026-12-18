@@ -83,8 +83,13 @@ def identifier_problems(component: Component) -> list[str]:
     problems: list[str] = []
     for field in ("bom-ref", "purl"):
         value = component.get(field)
-        # The version follows the last `@` and may be followed by `?` or `#`.
-        if value is not None and not whole_version("@", version).search(value):
+        if value is None:
+            continue
+        if field == "purl":
+            # Without the qualifiers (`?`) and the subpath (`#`), which can
+            # have an `@` of their own, the purl ends with `@version`.
+            value = value.split("?")[0].split("#")[0]
+        if not value.endswith(f"@{version}"):
             problems.append(f"{name}: {field} doesn't have the version {version}")
     cpe = component.get("cpe")
     if cpe is not None and cpe_version(cpe) != version:
