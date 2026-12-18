@@ -1,0 +1,471 @@
+//! The report end to end: data, Typst compile and PDF.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde_json::{Value, json};
+use typst::World;
+use typst::layout::{Frame, FrameItem};
+
+use super::testing::{analysis_of, generated, golden};
+use super::world::{Environment, ReportWorld};
+use super::*;
+
+fn options() -> Options {
+    Options {
+        template_dir: None,
+        font_paths: Vec::new(),
+        creation_date: (2027, 1, 15),
+        language: "en".into(),
+        pdf_ua: true,
+    }
+}
+
+fn collect_text(frame: &Frame, out: &mut Vec<String>) {
+    for (_, item) in frame.items() {
+        match item {
+            FrameItem::Text(text) => out.push(text.text.to_string()),
+            FrameItem::Group(group) => collect_text(&group.frame, out),
+            _ => {}
+        }
+    }
+}
+
+/// The text of each page, runs separated by a space and white space
+/// collapsed. (Text inside the diagram is an image here. The Python tests
+/// read it from the PDF.)
+fn pages_text(document: &PagedDocument) -> Vec<String> {
+    document
+        .pages()
+        .iter()
+        .map(|page| {
+            let mut runs = Vec::new();
+            collect_text(&page.frame, &mut runs);
+            runs.join(" ")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect()
+}
+
+fn world_of(analysis: &Analysis, options: &Options) -> Result<ReportWorld, Vec<String>> {
+    ReportWorld::new(
+        serde_json::to_vec(&data::build(analysis)).unwrap(),
+        &Environment {
+            template_dir: options.template_dir.clone(),
+            font_paths: options.font_paths.clone(),
+            date: options.creation_date,
+            language: options.language.clone(),
+        },
+    )
+}
+
+/// The text of the report of `ir`, one string per page.
+fn pages_of(ir: &Value, options: &Options) -> Vec<String> {
+    let analysis = analysis_of(ir);
+    let world = world_of(&analysis, options).unwrap_or_else(|problems| panic!("{problems:?}"));
+    let document = layout(&world).unwrap_or_else(|problems| panic!("{problems:#?}"));
+    pages_text(&document)
+}
+
+fn pdf_of(ir: &Value, options: &Options) -> Vec<u8> {
+    generate(&analysis_of(ir), options).unwrap_or_else(|problems| panic!("{problems:#?}"))
+}
+
+/// A directory that is removed when it goes out of scope.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new(name: &str) -> Self {
+        let path =
+            std::env::temp_dir().join(format!("threatweaver-test-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+
+    fn write(&self, name: &str, text: &str) {
+        fs::write(self.0.join(name), text).unwrap();
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn with_template(directory: &Scratch) -> Options {
+    Options {
+        template_dir: Some(directory.path().to_owned()),
+        ..options()
+    }
+}
+
+#[test]
+fn the_m0_report_is_a_pdf_with_every_section() {
+    let pdf = pdf_of(&golden(), &options());
+    assert!(pdf.starts_with(b"%PDF-"));
+    let pages = pages_of(&golden(), &options());
+    let text = pages.join("\n");
+    for heading in [
+        "Scope",
+        "System overview",
+        "Elements and assets",
+        "Threats per element",
+        "Threat details",
+        "Controls",
+        "Mitigation status",
+        "Eliminated threats",
+        "Rules used",
+    ] {
+        assert!(text.contains(heading), "no section {heading}: {text}");
+    }
+    // Every chapter starts on a page of its own.
+    assert_eq!(pages.len(), 9, "{pages:#?}");
+    assert!(pages[0].contains("Web shop"));
+    assert!(text.contains("STRIDE.T.flow-tampering@f-order"));
+    assert!(text.contains("HIGH → LOW"));
+    assert!(text.contains("Card data, Order data"));
+    // The orphaned entry of the example, with its suggestion.
+    assert!(text.contains("@orders/f-store"), "{text}");
+}
+
+#[test]
+fn the_same_input_gives_the_same_bytes() {
+    let first = pdf_of(&golden(), &options());
+    let second = pdf_of(&golden(), &options());
+    assert_eq!(first, second);
+    // On another thread, with a cold cache.
+    let third = std::thread::spawn(|| pdf_of(&golden(), &options()))
+        .join()
+        .unwrap();
+    assert_eq!(first, third);
+}
+
+#[test]
+fn the_creation_date_comes_from_the_options() {
+    let other = Options {
+        creation_date: (2028, 2, 3),
+        ..options()
+    };
+    assert_ne!(pdf_of(&golden(), &options()), pdf_of(&golden(), &other));
+    let text = pages_of(&golden(), &other).join("\n");
+    assert!(text.contains("2028-02-03"), "{text}");
+}
+
+#[test]
+fn the_default_template_conforms_to_pdf_ua() {
+    // `generate` fails with PDF/UA-1 errors otherwise. Cover the other
+    // branches of the template, too: an empty model and one above the limit.
+    for ir in [
+        golden(),
+        generated(0, &[], json!([]), |_| None),
+        generated(101, &[(0, 1)], json!([]), |_| None),
+    ] {
+        pdf_of(&ir, &options());
+    }
+}
+
+#[test]
+fn a_template_without_a_title_fails_the_pdf_ua_check_unless_it_is_off() {
+    let directory = Scratch::new("no-title");
+    directory.write("main.typ", "= Hello\n");
+    let analysis = analysis_of(&golden());
+    let problems = generate(&analysis, &with_template(&directory)).unwrap_err();
+    assert!(
+        problems
+            .iter()
+            .any(|problem| problem.contains("PDF/UA-1") && problem.contains("title")),
+        "{problems:?}"
+    );
+    let relaxed = Options {
+        pdf_ua: false,
+        ..with_template(&directory)
+    };
+    assert!(generate(&analysis, &relaxed).unwrap().starts_with(b"%PDF-"));
+}
+
+const HOSTILE: [&str; 3] = ["a*b_c #x $", "#panic(\"injected\")", "$#panic(\"x\")$"];
+
+/// The golden IR with `text` in the name of an element, a boundary and a
+/// flow, and in the title of a rule.
+fn hostile(text: &str) -> Value {
+    let mut ir = golden();
+    ir["boundaries"][0]["name"] = json!(format!("B {text}"));
+    for element in ir["elements"].as_array_mut().unwrap() {
+        match element["id"].as_str().unwrap() {
+            "customer" => element["name"] = json!(format!("E {text}")),
+            "f-order" => element["name"] = json!(format!("F {text}")),
+            _ => {}
+        }
+    }
+    ir["rules"][1]["title"] = json!(format!("R {text} {{{{ target.name }}}}"));
+    ir
+}
+
+#[test]
+fn hostile_names_appear_verbatim_and_run_nothing() {
+    for text in HOSTILE {
+        let pages = pages_of(&hostile(text), &options()).join("\n");
+        for prefix in ["B", "E", "F"] {
+            assert!(
+                pages.contains(&format!("{prefix} {text}")),
+                "'{prefix} {text}' is missing in: {pages}"
+            );
+        }
+        assert!(pages.contains(&format!("R {text} Orders API")), "{pages}");
+        assert!(pdf_of(&hostile(text), &options()).starts_with(b"%PDF-"));
+    }
+}
+
+/// A model with 64 leaf boundaries three levels deep and flows between
+/// random elements of different boundaries, as in the spike.
+fn crowded(nodes: usize, flows: usize) -> Value {
+    let mut boundaries = Vec::new();
+    let boundary = |id: &str, name: &str, parent: Option<&str>| json!({"id": id, "name": name, "description": "", "parent": parent});
+    for top in 0..4 {
+        boundaries.push(boundary(&format!("t{top}"), &format!("Top {top}"), None));
+        for middle in 0..4 {
+            let middle_id = format!("t{top}-m{middle}");
+            boundaries.push(boundary(&middle_id, &middle_id, Some(&format!("t{top}"))));
+            for leaf in 0..4 {
+                let leaf_id = format!("{middle_id}-l{leaf}");
+                boundaries.push(boundary(&leaf_id, &leaf_id, Some(&middle_id)));
+            }
+        }
+    }
+    let leaf_of = |index: usize| {
+        let leaf = index % 64;
+        format!("t{}-m{}-l{}", leaf / 16, (leaf / 4) % 4, leaf % 4)
+    };
+    // A fixed pseudo random sequence.
+    let mut state: u64 = 0x2545_f491_4f6c_dd1d;
+    let mut next = |bound: usize| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        ((state >> 33) as usize) % bound
+    };
+    let mut pairs = Vec::new();
+    while pairs.len() < flows {
+        let (source, destination) = (next(nodes), next(nodes));
+        if leaf_of(source) != leaf_of(destination) {
+            pairs.push((source, destination));
+        }
+    }
+    generated(nodes, &pairs, Value::Array(boundaries), |index| {
+        Some(leaf_of(index))
+    })
+}
+
+#[test]
+fn a_diagram_at_the_limit_lays_out() {
+    // 100 elements and 200 flows, all crossing boundaries: the heaviest
+    // graph the diagram draws. diagraph runs with `fail-on: "error"`, so a
+    // failed layout fails the compile.
+    let ir = crowded(100, 200);
+    let diagram = data::build(&analysis_of(&ir)).diagram;
+    assert_eq!(diagram.status, dot::DiagramStatus::Drawn);
+    assert_eq!((diagram.elements, diagram.flows), (100, 200));
+    assert!(pdf_of(&ir, &options()).starts_with(b"%PDF-"));
+}
+
+#[test]
+fn above_the_limit_the_report_has_a_notice_and_no_diagram() {
+    let text = pages_of(&crowded(101, 150), &options()).join("\n");
+    assert!(
+        text.contains("The model has 101 elements and 150 flows"),
+        "{text}"
+    );
+    assert!(text.contains("up to 100 elements and 200 flows"), "{text}");
+    let text = pages_of(&crowded(50, 201), &options()).join("\n");
+    assert!(
+        text.contains("The model has 50 elements and 201 flows"),
+        "{text}"
+    );
+    let at_limit = pages_of(&crowded(100, 50), &options()).join("\n");
+    assert!(!at_limit.contains("The diagram is left out"));
+}
+
+#[test]
+fn an_empty_model_has_a_report() {
+    let text = pages_of(&generated(0, &[], json!([]), |_| None), &options()).join("\n");
+    assert!(text.contains("The model has no elements, so there is no diagram."));
+    assert!(text.contains("No threats were identified."));
+}
+
+#[test]
+fn a_custom_template_reads_the_data_and_the_sections() {
+    let directory = Scratch::new("custom");
+    directory.write(
+        "main.typ",
+        r#"#import "@threatweaver/default-report:0.1.0": *
+#let data = json("data.json")
+#show: report-style.with(data)
+= Custom #data.model.name
+#rules-section(data)
+#include "extra.typ"
+"#,
+    );
+    directory.write("extra.typ", "Extra file.\n");
+    let text = pages_of(&golden(), &with_template(&directory)).join("\n");
+    assert!(text.contains("Custom Web shop"), "{text}");
+    assert!(text.contains("Rules used"));
+    assert!(text.contains("Extra file."));
+    assert!(!text.contains("Threat details"));
+}
+
+#[test]
+fn template_errors_are_collected_with_their_place() {
+    let directory = Scratch::new("broken");
+    directory.write("main.typ", "= Title\n#let a = )\n#let b = ]\n");
+    let problems = generate(&analysis_of(&golden()), &with_template(&directory)).unwrap_err();
+    // The errors of both lines are reported, not only the first.
+    for line in ["main.typ:2:", "main.typ:3:"] {
+        assert!(
+            problems.iter().any(|problem| problem.starts_with(line)),
+            "{problems:#?}"
+        );
+    }
+}
+
+#[test]
+fn an_unknown_variable_is_reported_with_its_hint() {
+    let directory = Scratch::new("unknown");
+    directory.write("main.typ", "#let a = missing-one\n");
+    let problems = generate(&analysis_of(&golden()), &with_template(&directory)).unwrap_err();
+    assert_eq!(problems.len(), 1, "{problems:#?}");
+    assert!(
+        problems[0].starts_with("main.typ:1:10: unknown variable: missing-one"),
+        "{problems:#?}"
+    );
+}
+
+#[test]
+fn a_syntax_error_in_an_included_file_names_the_file() {
+    let directory = Scratch::new("include");
+    directory.write("main.typ", "#include \"part.typ\"\n");
+    directory.write("part.typ", "#let x = (1, 2\n");
+    let problems = generate(&analysis_of(&golden()), &with_template(&directory)).unwrap_err();
+    assert!(
+        problems
+            .iter()
+            .any(|problem| problem.starts_with("part.typ:")),
+        "{problems:#?}"
+    );
+}
+
+#[test]
+fn a_template_without_an_entry_point_or_a_directory_is_a_problem() {
+    let directory = Scratch::new("empty");
+    let analysis = analysis_of(&golden());
+    let problems = generate(&analysis, &with_template(&directory)).unwrap_err();
+    assert_eq!(
+        problems,
+        [format!(
+            "template directory '{}' has no 'main.typ'",
+            directory.path().display()
+        )]
+    );
+    let missing = Options {
+        template_dir: Some(directory.path().join("nowhere")),
+        ..options()
+    };
+    let problems = generate(&analysis, &missing).unwrap_err();
+    assert!(problems[0].contains("is not a directory"), "{problems:?}");
+}
+
+#[test]
+fn a_template_can_only_read_its_own_directory() {
+    let directory = Scratch::new("sandbox");
+    let outside = Scratch::new("sandbox-outside");
+    outside.write("secret.txt", "secret");
+    for path in [
+        format!(
+            "../threatweaver-test-{}-sandbox-outside/secret.txt",
+            std::process::id()
+        ),
+        outside.path().join("secret.txt").display().to_string(),
+    ] {
+        directory.write("main.typ", &format!("#read(\"{path}\")\n"));
+        let problems = generate(&analysis_of(&golden()), &with_template(&directory)).unwrap_err();
+        assert!(
+            problems
+                .iter()
+                .any(|problem| problem.starts_with("main.typ:1:")),
+            "{path}: {problems:#?}"
+        );
+    }
+}
+
+#[test]
+fn the_default_template_has_no_file_system() {
+    // Without a template directory, only the virtual files exist.
+    let analysis = analysis_of(&golden());
+    let world = world_of(&analysis, &options()).unwrap();
+    assert!(typst::syntax::VirtualPath::new("../secret.txt").is_err());
+    for name in ["secret.txt", "Cargo.toml"] {
+        let id = typst::syntax::RootedPath::new(
+            typst::syntax::VirtualRoot::Project,
+            typst::syntax::VirtualPath::new(name).unwrap(),
+        )
+        .intern();
+        assert!(world.file(id).is_err(), "{name}");
+    }
+}
+
+#[test]
+fn extra_fonts_are_loaded_and_unusable_ones_are_reported() {
+    let analysis = analysis_of(&golden());
+    let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/fonts");
+    let with_fonts = Options {
+        font_paths: vec![fonts],
+        ..options()
+    };
+    let plain = world_of(&analysis, &options()).unwrap();
+    let extended = world_of(&analysis, &with_fonts).unwrap();
+    assert!(plain.font(9).is_some() && plain.font(10).is_none());
+    assert!(extended.font(19).is_some() && extended.font(20).is_none());
+    assert!(
+        generate(&analysis, &with_fonts)
+            .unwrap()
+            .starts_with(b"%PDF-")
+    );
+
+    let directory = Scratch::new("fonts");
+    directory.write("not-a-font.ttf", "text");
+    let broken = Options {
+        font_paths: vec![
+            directory.path().join("not-a-font.ttf"),
+            directory.path().join("missing.otf"),
+        ],
+        ..options()
+    };
+    let problems = generate(&analysis, &broken).unwrap_err();
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert!(problems[0].contains("contains no font"));
+    assert!(problems[1].contains("missing.otf"));
+}
+
+#[test]
+fn bad_options_are_all_reported() {
+    let analysis = analysis_of(&golden());
+    let problems = generate(
+        &analysis,
+        &Options {
+            language: "English".into(),
+            template_dir: Some("/nonexistent".into()),
+            font_paths: vec!["/nonexistent.ttf".into()],
+            ..options()
+        },
+    )
+    .unwrap_err();
+    assert_eq!(problems.len(), 3, "{problems:?}");
+    assert!(problems[0].contains("language 'English'"));
+}
