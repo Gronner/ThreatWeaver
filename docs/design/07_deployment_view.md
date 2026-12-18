@@ -54,8 +54,43 @@ only. Free-threaded CPython builds would need separate wheels (see the
 
 ## 7.2 Infrastructure Level 2
 
-> *Not yet documented:* the wheel layout (native module, package data, bundled
-> Typst packages and fonts).
+### Wheel layout
+
+A wheel holds the Python package, one native module and the license texts.
+Everything the report needs is compiled into the native module with
+`include_bytes!`, so there are no package data files to find at run time and
+nothing to install next to the wheel:
+
+```text
+threatweaver/
+  __init__.py, ...           the Python front end
+  _core.abi3.so              native module (Rust core, Typst, and as data:)
+                               fonts                  resources/fonts/
+                               diagraph 0.3.8         resources/packages/diagraph-0.3.8/
+                               default template       resources/templates/default/
+                                                      resources/packages/threatweaver-default-report-0.1.0/
+  _core.pyi, py.typed
+threatweaver-<version>.dist-info/
+  licenses/LICENSE           Apache-2.0
+  licenses/THIRD-PARTY-NOTICES.md
+  licenses/licenses/*        the texts of the third-party licenses
+  sboms/                     the Cargo SBOM that maturin adds
+```
+
+- The fonts (Libertinus Serif, Source Sans 3 and DejaVu Sans Mono) and the
+  vendored diagraph package, with its WebAssembly module, add about 4 MB to the
+  native module. `THIRD-PARTY-NOTICES.md` at the root of the repository lists
+  every bundled component.
+- Measured on Linux x86_64 with the release profile of `Cargo.toml` (fat LTO,
+  `opt-level = "s"`, `3` for the WebAssembly interpreter): the wheel is 15.7 MB
+  (M0: 1.4 MB), the native module 34.8 MB. Almost all of the growth is Typst's
+  own code.
+- A directory with a custom template and extra fonts is the only data the user
+  supplies at run time (8.9).
+- The Typst packages are virtual: Typst finds them under `@preview/diagraph`
+  and `@threatweaver/default-report` without a package cache or network access.
+- The source distribution contains the same files, since they are part of the
+  crate.
 
 ### CI pipeline
 

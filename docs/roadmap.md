@@ -45,7 +45,9 @@ A proposed order of implementation (to be refined):
 3. Rule expressions and engine, threat IDs, `generic` profile.
 4. Assessment merge, status, ratings (including CVSS) and residual risk.
 5. Lints.
-6. Report data model, DOT generation, default Typst template.
+6. Report data model, DOT generation, default Typst template. Done: the
+   entry point is `Analysis.report` (chapter 8.9). The lint summary and the
+   assumptions come with those features.
 7. CI wheel builds and release process. This includes testing report
    generation on macOS, Windows and musl Linux, since the Typst spike only ran
    on Linux with glibc.
