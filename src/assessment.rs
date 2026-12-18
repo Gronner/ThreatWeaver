@@ -151,7 +151,7 @@ pub fn merge(model: &Model, mut threats: Vec<Threat>) -> Result<Merged, Vec<Stri
     }
 
     // An entry counts if its threat is generated. A duplicate also needs its
-    // target, else the entry is orphaned and the threat has no entry.
+    // target, else the entry is orphaned and the threat has no valid entry.
     let counts = |entry: &EntryDefinition| {
         generated.contains(&entry.threat)
             && match &entry.triage {
