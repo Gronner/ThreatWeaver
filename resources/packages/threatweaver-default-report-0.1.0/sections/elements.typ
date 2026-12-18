@@ -1,0 +1,84 @@
+#import "../style.typ": *
+
+/// The properties that are set, as `name: value, ...`.
+#let props-text(props) = {
+  let set-props = props.pairs().filter(((_, value)) => value != none)
+  if set-props.len() == 0 {
+    [–]
+  } else {
+    set-props.map(((name, value)) => [#name: #show-value(value)]).join[, ]
+  }
+}
+
+/// A list of names, or a dash.
+#let names-text(ids, lookup) = if ids.len() == 0 { [–] } else { ids.map(id => name-of(lookup, id)).join[, ] }
+
+/// Trust boundaries, elements, flows and data assets as tables.
+#let elements-section(data) = {
+  chapter[Elements and assets]
+  let lookup = by-id(data.elements)
+  let boundaries = by-id(data.boundaries)
+  let assets = by-id(data.assets)
+  let components = by-id(data.components)
+  let nodes = data.elements.filter(element => element.kind != "flow")
+  let flows = data.elements.filter(element => element.kind == "flow")
+
+  heading(level: 2)[Trust boundaries]
+  if data.boundaries.len() == 0 [The model has no trust boundaries.] else {
+    table(
+      columns: (auto, 1fr, 1fr, 2fr),
+      table.header[ID][Name][Inside][Elements],
+      ..data.boundaries.map(boundary => (
+        id-text(boundary.id),
+        boundary.name,
+        if boundary.parent == none [–] else [#name-of(boundaries, boundary.parent)],
+        names-text(boundary.elements, lookup),
+      )).flatten(),
+    )
+  }
+
+  heading(level: 2)[Elements]
+  if nodes.len() == 0 [The model has no elements.] else {
+    table(
+      columns: (auto, 1fr, auto, auto, 1.2fr),
+      table.header[ID][Name][Type][Boundary][Properties],
+      ..nodes.map(element => (
+        id-text(element.id),
+        [#element.name#if element.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#element.description]]],
+        short-type(element.types.last()),
+        if element.boundary == none [–] else [#name-of(boundaries, element.boundary)],
+        props-text(element.props),
+      )).flatten(),
+    )
+  }
+
+  heading(level: 2)[Data flows]
+  if flows.len() == 0 [The model has no data flows.] else {
+    table(
+      columns: (auto, 1fr, 1fr, 1fr, 1.2fr, auto),
+      table.header[ID][Name][From][To][Data][Crosses boundary],
+      ..flows.map(flow => (
+        id-text(flow.id),
+        flow.name,
+        name-of(lookup, flow.flow.source),
+        name-of(lookup, flow.flow.destination),
+        names-text(flow.flow.data, assets),
+        if flow.flow.crosses_boundary [yes] else [no],
+      )).flatten(),
+    )
+  }
+
+  heading(level: 2)[Data assets]
+  if data.assets.len() == 0 [The model has no data assets.] else {
+    table(
+      columns: (auto, 1fr, 1.2fr, 1.2fr),
+      table.header[ID][Name][Carried or held by][Properties],
+      ..data.assets.map(asset => (
+        id-text(asset.id),
+        [#asset.name#if asset.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#asset.description]]],
+        names-text(asset.elements, lookup),
+        props-text(asset.props),
+      )).flatten(),
+    )
+  }
+}

@@ -1,0 +1,7 @@
+[package]
+name = "default-report"
+version = "0.1.0"
+entrypoint = "lib.typ"
+authors = ["Gronner"]
+license = "Apache-2.0"
+description = "The default report of ThreatWeaver: styling and sections. Bundled with the native module."

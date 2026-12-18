@@ -1,0 +1,111 @@
+// Page, fonts and helpers shared by the sections.
+//
+// All text that comes from the model (names, descriptions, rendered titles)
+// reaches Typst as data. It is inserted as text with `#value` or `text(value)`
+// and never evaluated, so it can't run code or break the layout.
+
+#let sans = ("Source Sans 3", "Libertinus Serif")
+#let mono = ("DejaVu Sans Mono", "Source Sans 3")
+
+/// The language of the report, set by the caller (`sys.inputs.language`).
+#let language() = sys.inputs.at("language", default: "en")
+
+/// Sets the document title and language and the look of the report. Use it as
+/// `#show: report-style.with(data)`.
+#let report-style(data, body) = {
+  set document(title: data.model.name + " – threat model report")
+  set text(font: sans, size: 10pt, lang: language())
+  set par(justify: false, leading: 0.6em)
+  set page(
+    paper: "a4",
+    margin: (x: 2cm, top: 2.2cm, bottom: 2.4cm),
+    numbering: "1",
+    footer: context {
+      set text(size: 8pt, fill: luma(90))
+      grid(
+        columns: (1fr, auto),
+        [#data.model.name],
+        counter(page).display("1 / 1", both: true),
+      )
+    },
+  )
+  set heading(numbering: "1.1")
+  show heading: set text(font: sans, weight: "bold")
+  show heading.where(level: 1): set text(size: 16pt)
+  show heading.where(level: 1): set block(above: 1em, below: 1em)
+  show heading.where(level: 2): set text(size: 12pt)
+  show heading.where(level: 2): set block(above: 1.4em, below: 0.7em)
+  show heading.where(level: 3): set text(size: 10.5pt)
+  show raw: set text(font: mono, size: 0.9em)
+  set table(
+    stroke: (x: none, y: 0.4pt + luma(200)),
+    inset: (x: 5pt, y: 4pt),
+    fill: (_, row) => if row == 0 { luma(230) },
+  )
+  show table.cell.where(y: 0): set text(weight: "bold")
+  set terms(separator: [: ], tight: true)
+  body
+}
+
+/// `3 flows`, `1 flow`.
+#let count(number, one, many) = [#number #if number == 1 [#one] else [#many]]
+
+/// A level 1 heading on a new page.
+#let chapter(body) = {
+  pagebreak(weak: true)
+  heading(level: 1, body)
+}
+
+/// An ID, in a monospaced font. IDs wrap after `/` and `-`.
+#let id-text(id) = text(font: mono, size: 0.88em, id)
+
+/// `INFORMATION_DISCLOSURE` as `Information disclosure`.
+#let nice(name) = {
+  let words = lower(name).replace("_", " ")
+  if words.len() == 0 { words } else { upper(words.first()) + words.slice(1) }
+}
+
+/// The last part of a type ID: `threatweaver.model.Flow` as `Flow`.
+#let short-type(type-id) = type-id.split(".").last()
+
+/// A lookup table of the items of a list by their `id`.
+#let by-id(items) = items.map(item => (item.id, item)).to-dict()
+
+/// The name of an item, or its ID if the ID is unknown.
+#let name-of(lookup, id) = if id in lookup { lookup.at(id).name } else { id }
+
+/// A property value as text.
+#let show-value(value) = {
+  if value == none {
+    [–]
+  } else if type(value) == array {
+    value.map(item => show-value(item)).join[, ]
+  } else if type(value) == bool {
+    if value [yes] else [no]
+  } else {
+    [#value]
+  }
+}
+
+/// The risk of a threat: its level, or the level before and after treatment.
+#let risk-text(threat) = {
+  if threat.rating == none {
+    [–]
+  } else {
+    let initial = threat.rating.level.variant
+    let residual = if threat.residual == none { initial } else { threat.residual.level.variant }
+    if initial == residual [#initial] else [#initial → #residual]
+  }
+}
+
+/// A short note in a framed box.
+#let notice(body) = block(
+  width: 100%,
+  inset: 8pt,
+  stroke: 0.6pt + luma(150),
+  radius: 2pt,
+  body,
+)
+
+/// A table that says so when it has no rows.
+#let rows-or-note(rows, note, table-function) = if rows.len() == 0 { note } else { table-function(rows) }
