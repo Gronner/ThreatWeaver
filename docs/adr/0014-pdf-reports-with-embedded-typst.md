@@ -38,5 +38,5 @@ custom templates.
 - Graphviz in WebAssembly runs in an interpreter and may be slow for very large
   graphs. This needs an early spike.
 - Bundling increases wheel size and requires third-party notices (Graphviz is
-  under the EPL).
+  under EPL-2.0).
 - Other output formats (e.g. HTML) are not supported in v1.
