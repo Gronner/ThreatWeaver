@@ -3,27 +3,39 @@
 from __future__ import annotations
 
 import datetime
+import importlib.util
 import io
 import threading
 import time
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 from pypdf import PdfReader
 
+import m0_web_shop
 from m0_web_shop import assessment as web_shop_assessment
 from m0_web_shop import model as web_shop
 from threatweaver import (
+    Accept,
     Analysis,
     Boundary,
     DataStore,
+    Element,
+    Eliminate,
     ExternalEntity,
     Flow,
+    Mitigate,
     Model,
     Process,
+    Props,
     ReportError,
+    RiskLevel,
     Rule,
+    SimpleRating,
     Stride,
+    Transfer,
+    Verification,
     analyze,
 )
 from threatweaver.profiles import generic
@@ -46,6 +58,17 @@ def text_of(pdf: bytes) -> str:
     return " ".join(" ".join(page.extract_text().split()) for page in reader.pages)
 
 
+def fresh_web_shop() -> ModuleType:
+    """A fresh copy of the example module, so a test may change it."""
+    # Schema annotations are resolved through `sys.modules["m0_web_shop"]`, so
+    # the module imported at the top of this file must stay imported.
+    spec = importlib.util.spec_from_file_location("m0_web_shop", m0_web_shop.__file__)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def test_the_m0_report_is_a_pdf(analysis: Analysis) -> None:
     pdf = analysis.report(creation_date=DATE)
     assert pdf.startswith(b"%PDF-")
@@ -65,11 +88,39 @@ def test_the_m0_report_is_a_pdf(analysis: Analysis) -> None:
         assert expected in text
 
 
-def test_the_diagram_text_is_in_the_pdf(analysis: Analysis) -> None:
-    # The names in the diagram are text, not outlines.
-    text = text_of(analysis.report(creation_date=DATE))
-    for label in ["Orders database", "Place order", "Confirm order", "Internet"]:
-        assert text.count(label) >= 2, label
+DIAGRAM_ONLY = (
+    '#import "@threatweaver/default-report:0.1.0": diagram-section, report-style\n'
+    '#let data = json("data.json")\n'
+    "#show: report-style.with(data)\n"
+    "#diagram-section(data)\n"
+)
+
+
+def diagram_text(analysis: Analysis, directory: Path) -> str:
+    """The text of a report that has the diagram section and nothing else.
+
+    The tables of the default report repeat every name, so only a report
+    without them shows whether the diagram has the names.
+    """
+    template = write_template(directory, DIAGRAM_ONLY)
+    return text_of(analysis.report(template=template, creation_date=DATE))
+
+
+def test_the_diagram_text_is_in_the_pdf(analysis: Analysis, tmp_path: Path) -> None:
+    # The names in the diagram are text, not outlines: elements, flows and
+    # boundaries.
+    text = diagram_text(analysis, tmp_path / "diagram")
+    for label in [
+        "Customer",
+        "Orders API",
+        "Orders database",
+        "Place order",
+        "Confirm order",
+        "Store order",
+        "Internet",
+        "Cloud",
+    ]:
+        assert label in text, label
 
 
 def test_the_pdf_is_tagged_and_has_a_language(analysis: Analysis) -> None:
@@ -172,15 +223,37 @@ def hostile_model(text: str) -> Model:
 
 
 @pytest.mark.parametrize("text", HOSTILE)
-def test_hostile_names_appear_verbatim_in_the_pdf(text: str) -> None:
-    pdf = analyze(hostile_model(text)).report(creation_date=DATE)
-    pdf_text = text_of(pdf)
+def test_hostile_names_appear_verbatim_in_the_pdf(text: str, tmp_path: Path) -> None:
+    analysis = analyze(hostile_model(text))
+    pdf_text = text_of(analysis.report(creation_date=DATE))
     for prefix in ["M", "E", "P", "S", "F", "G", "B1", "B2", "R"]:
         assert f"{prefix} {text}" in pdf_text, prefix
-    # The diagram has them, too: elements, flows and boundaries, next to the
-    # tables.
+    # The diagram has them, too: elements, flows and boundaries.
+    in_diagram = diagram_text(analysis, tmp_path / "diagram")
     for prefix in ["E", "P", "S", "F", "G", "B1", "B2"]:
-        assert pdf_text.count(f"{prefix} {text}") >= 2, prefix
+        assert f"{prefix} {text}" in in_diagram, prefix
+
+
+@pytest.mark.parametrize("text", HOSTILE)
+def test_hostile_text_in_descriptions_and_the_assessment(text: str) -> None:
+    # Names aren't the only user text: descriptions, controls and every free
+    # text of an assessment entry reach the template as well.
+    shop = fresh_web_shop()
+    shop.model.description = f"MD {text}"
+    shop.order_signing.name = f"CN {text}"
+    shop.order_signing.description = f"CD {text}"
+    shop.customer.description = f"ED {text}"
+    tampering = shop.assessment.entries[0]
+    tampering.treatments[0] = Mitigate(
+        f"RA {text}",
+        controls=[shop.order_signing],
+        references=[f"RF {text}"],
+        residual=SimpleRating.residual(level=RiskLevel.LOW.because(f"RR {text}")),
+    )
+    tampering.verifications[0] = Verification(evidence=[f"EV {text}"], by=f"BY {text}")
+    pdf_text = text_of(analyze(shop.model, shop.assessment).report(creation_date=DATE))
+    for prefix in ["MD", "CN", "CD", "ED", "RA", "RF", "RR", "EV", "BY"]:
+        assert f"{prefix} {text}" in pdf_text, prefix
 
 
 # -- size limit -----------------------------------------------------------------
@@ -294,3 +367,88 @@ def test_bad_options_are_reported_together(analysis: Analysis) -> None:
         )
     assert len(caught.value.problems) == 2
     assert "language 'English'" in caught.value.problems[0]
+
+
+def test_no_file_is_written_when_the_report_fails(
+    analysis: Analysis, tmp_path: Path
+) -> None:
+    path = tmp_path / "report.pdf"
+    template = write_template(tmp_path / "broken", "#let a = )\n")
+    with pytest.raises(ReportError):
+        analysis.report(path, template=template, creation_date=DATE)
+    assert not path.exists()
+
+
+# -- the branches of the default template -------------------------------------
+#
+# Typst only finds an error in a branch that runs. The M0 example leaves most
+# of them out: no transfer, acceptance, duplicate or elimination, no planned
+# control, no undecided threat, every rule has a category, and the model has a
+# profile and a rating scheme.
+
+
+class Device(Element[Props]):
+    """An element type that derives from none of the built-in ones."""
+
+
+def test_the_assessment_branches_of_the_default_template() -> None:
+    shop = fresh_web_shop()
+    tampering, disclosure, _, _ = shop.assessment.entries
+    tampering.verifications.clear()  # its control is only planned
+    disclosure.treat(Transfer("Insurer covers card fraud.", references=["INS-2"]))
+    shop.assessment.threat("STRIDE.R.no-audit-logging@orders/api").rate(
+        SimpleRating(level=RiskLevel.MEDIUM)
+    ).treat(Accept("The risk is small.", references=["RISK-3"]))
+    shop.assessment.threat("STRIDE.I.unencrypted-confidential-flow@f-debug-port").treat(
+        Eliminate("Removed the debug port.", change_reference="ADR-13")
+    )
+    # Without a value, tampering with the confirmation is undecided.
+    shop.f_confirm.props.__dict__.pop("encrypted")
+    shop.assessment.threat(generic.flow_tampering, shop.f_confirm).duplicate_of(
+        generic.flow_tampering, shop.f_order, "The same signing key."
+    )
+    analysis = analyze(shop.model, shop.assessment)
+    assert len(analysis.eliminated) == 1
+    assert analysis.threat("STRIDE.T.flow-tampering@f-confirm").undecided
+
+    text = text_of(analysis.report(creation_date=DATE))
+    for expected in [
+        "Transfer: Insurer covers card fraud.",
+        "INS-2",
+        "Accept: The risk is small.",
+        "RISK-3",
+        "Signed orders (planned)",
+        "Duplicate of STRIDE.T.flow-tampering@f-order",
+        "(undecided)",
+        "Removed the debug port.",
+        "ADR-13",
+    ]:
+        assert expected in text, expected
+
+
+def test_a_rule_without_a_category_on_an_element_of_another_type() -> None:
+    unmanaged = Rule(
+        id="X.unmanaged-device", target=Device, title="{{ target.name }} is unmanaged"
+    )
+    gadget = Device("gadget", "Gadget")
+    user = ExternalEntity("user", "User")
+    model = Model(
+        "devices",
+        "Devices",
+        profile=generic.profile.extended("devices", unmanaged),
+        flows=[Flow("f-use", "Use", user, gadget)],
+    )
+    text = text_of(analyze(model).report(creation_date=DATE))
+    assert "Gadget is unmanaged" in text
+    assert "X.unmanaged-device" in text
+
+
+def test_a_model_without_a_profile() -> None:
+    user = ExternalEntity("user", "User")
+    model = Model(
+        "bare", "Bare", flows=[Flow("f-use", "Use", user, Process("app", "App"))]
+    )
+    text = text_of(analyze(model).report(creation_date=DATE))
+    assert "Rating scheme: none" in text
+    assert "The model has no rules." in text
+    assert "No threats were identified." in text
