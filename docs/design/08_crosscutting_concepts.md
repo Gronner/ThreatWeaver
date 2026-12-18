@@ -911,7 +911,8 @@ analysis.report(
   `src/report/world.rs`): virtual files, bundled fonts, the bundled default
   template and the vendored packages. Report generation needs no network
   access, uses no system fonts and reads no files besides a custom template
-  directory and extra fonts. A template can only read inside its directory.
+  directory and extra fonts. A template can only read inside its directory:
+  `..` is rejected, and a symbolic link that leads out of it is refused.
   The bundled fonts are Libertinus Serif, Source Sans 3 and DejaVu Sans Mono
   (7.2). There is no math font, so a template that sets math falls back to
   text fonts.
