@@ -746,6 +746,52 @@ mod tests {
     }
 
     #[test]
+    fn a_duplicate_is_closed_even_if_the_threat_it_duplicates_is_open() {
+        let mut ir = golden();
+        ir["assessment"].as_array_mut().unwrap().push(json!({
+            "threat": "STRIDE.R.no-audit-logging@orders/api",
+            "triage": {
+                "kind": "duplicate",
+                "of": "STRIDE.I.unencrypted-confidential-flow@f-order",
+                "justification": "Same.",
+            },
+            "rating": null, "treatment": null, "verification": null,
+        }));
+        let statistics = &data_of(&ir)["statistics"];
+        assert_eq!(statistics["by_status"]["triaged"], 2);
+        assert_eq!(statistics["complete"], 1);
+        assert_eq!(statistics["closed_by_triage"], 2);
+        // Only the duplicated threat (rated) is left open.
+        assert_eq!(statistics["open"], 1);
+    }
+
+    #[test]
+    fn complete_closed_and_open_add_up_to_the_threats() {
+        let mut ir = golden();
+        for entry in ir["assessment"].as_array_mut().unwrap() {
+            if entry["threat"] == "STRIDE.I.unencrypted-confidential-flow@f-order" {
+                entry["treatment"] = json!({
+                    "kind": "accept", "rationale": "Accepted.", "references": [],
+                });
+            }
+        }
+        for variant in [golden(), ir.clone()] {
+            let statistics = &data_of(&variant)["statistics"];
+            let sum = ["complete", "closed_by_triage", "open"]
+                .iter()
+                .map(|key| statistics[key].as_u64().unwrap())
+                .sum::<u64>();
+            assert_eq!(sum, statistics["threats"].as_u64().unwrap());
+        }
+        // With the acceptance, the accepted threat moves from open to complete.
+        let statistics = &data_of(&ir)["statistics"];
+        assert_eq!(
+            (&statistics["complete"], &statistics["open"]),
+            (&json!(2), &json!(1))
+        );
+    }
+
+    #[test]
     fn accepted_threats_count_as_complete() {
         let mut ir = golden();
         for entry in ir["assessment"].as_array_mut().unwrap() {
