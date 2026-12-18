@@ -340,6 +340,26 @@ def test_a_template_without_a_main_file(analysis: Analysis, tmp_path: Path) -> N
         analysis.report(template=tmp_path / "missing", creation_date=DATE)
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="the world follows a symlink in the template directory to any file",
+)
+def test_a_symlink_does_not_lead_out_of_the_template_directory(
+    analysis: Analysis, tmp_path: Path
+) -> None:
+    # Chapter 8.9: "A template can only read inside its directory." `..` is
+    # rejected, but a symlink inside the directory is followed.
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("outside")
+    template = write_template(
+        tmp_path / "template", '#set document(title: "x")\n#read("link.txt")\n'
+    )
+    (template / "link.txt").symlink_to(outside / "secret.txt")
+    with pytest.raises(ReportError, match=r"main\.typ:2:"):
+        analysis.report(template=template, creation_date=DATE)
+
+
 def test_the_accessibility_check_can_be_switched_off(
     analysis: Analysis, tmp_path: Path
 ) -> None:
