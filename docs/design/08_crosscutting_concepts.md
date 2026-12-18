@@ -1276,8 +1276,15 @@ request, so a broken audit or SBOM build shows up before merging.
     `deny.toml` differ. The wheel ships both files and `licenses/`.
   - Some crates ship no license file (the Typst crates, wasmi and a few
     others). cargo-about then uses the canonical text of their license, which
-    has no copyright line. `scripts/notices.py` lists them on every run, and
-    the list is for a human to review, since the license of the crate may
-    require its notice. Crates that offer a license without an attribution
-    requirement (`0BSD OR CC0-1.0`, the Unlicense) aren't listed, and the
-    file doesn't reproduce those texts.
+    has no copyright line. Each of them was reviewed by hand and is recorded
+    in `REVIEWED` in `scripts/notices.py`, with name and version, so that an
+    update puts it back on the list. Most of their upstream repositories use
+    the default texts without a copyright line, and the default text is what
+    the generated file has. For wasmi, the license files of the upstream
+    repository (MIT with its copyright line, and Apache-2.0) are in
+    `licenses/wasmi-*.txt`. The Typst crates are covered by the Apache-2.0
+    text and `licenses/typst-NOTICE.txt`. The script lists every crate without
+    a license file that isn't reviewed, and that list is for a human to
+    review. Crates that offer a license without an attribution requirement
+    (`0BSD OR CC0-1.0`, the Unlicense) aren't listed, and the file doesn't
+    reproduce those texts.

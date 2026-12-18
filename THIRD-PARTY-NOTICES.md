@@ -54,6 +54,16 @@ unmodified.
 | Source Sans 3 3.052, Copyright 2010-2022 Adobe | SIL Open Font License 1.1 | `licenses/source-sans-OFL-1.1.md` |
 | DejaVu Sans Mono 2.37, Copyright (c) 2003 Bitstream, Inc., changes by the DejaVu authors in the public domain | Bitstream Vera License | `licenses/dejavu-bitstream-vera.txt` |
 
+## wasmi
+
+The WebAssembly interpreter that runs diagraph (`wasmi`, `wasmi_core`,
+`wasmi_ir` and `wasmi_collections`, version 1.1.0) is a Rust crate, dual
+licensed under Apache-2.0 or MIT. Its crates on crates.io ship no license file,
+so the license files of the repository (tag v1.1.0, MIT with its copyright
+line) are kept here: `licenses/wasmi-MIT.txt` and
+`licenses/wasmi-APACHE-2.0.txt`, from
+<https://github.com/wasmi-labs/wasmi/tree/v1.1.0>.
+
 ## Rust crates
 
 The license texts of the Rust crates linked into the native module, and a copy
