@@ -1032,8 +1032,10 @@ mod tests {
                 ("mitigation-without-control", "warn", 0),
                 ("orphaned-assessment", "warn", 1),
                 ("residual-above-rating", "warn", 0),
+                ("treatment-relies-on-invalid-assumption", "deny", 0),
                 ("unassessed-threat", "warn", 1),
                 ("untreated-risk-above", "allow", 0),
+                ("unvalidated-assumption", "warn", 0),
                 ("unverified-treatment", "allow", 0),
             ]
         );

@@ -10,6 +10,7 @@ const TAMPERING: &str = "STRIDE.T.flow-tampering@f-order";
 const REPUDIATION: &str = "STRIDE.R.no-audit-logging@orders/api";
 const STORE: &str = "STRIDE.T.flow-tampering@orders/f-store";
 const GONE: &str = "STRIDE.T.flow-tampering@f-gone";
+const REMOVED: &str = "STRIDE.T.flow-tampering@f-removed";
 const LEVEL: &str = "threatweaver.rating.RiskLevel";
 
 fn golden() -> Value {
@@ -135,6 +136,7 @@ fn assert_message_names(finding: &Finding) {
         .elements
         .iter()
         .chain(&finding.assets)
+        .chain(&finding.assumptions)
         .chain(&finding.threats)
     {
         assert!(
@@ -145,16 +147,48 @@ fn assert_message_names(finding: &Finding) {
     }
 }
 
-/// The IDs a finding names: its threats, elements and assets.
-type Expected = Vec<(Vec<String>, Vec<String>, Vec<String>)>;
+/// The IDs a finding names: its threats, elements, assets and assumptions.
+type Ids = (Vec<String>, Vec<String>, Vec<String>, Vec<String>);
+type Expected = Vec<Ids>;
 
-fn expect(
-    threats: &[&str],
-    elements: &[&str],
-    assets: &[&str],
-) -> (Vec<String>, Vec<String>, Vec<String>) {
-    let owned = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect();
-    (owned(threats), owned(elements), owned(assets))
+fn owned(ids: &[&str]) -> Vec<String> {
+    ids.iter().map(|id| (*id).to_owned()).collect()
+}
+
+fn expect(threats: &[&str], elements: &[&str], assets: &[&str]) -> Ids {
+    (owned(threats), owned(elements), owned(assets), Vec::new())
+}
+
+/// A finding that names assumptions, and no assets.
+fn expect_assumptions(threats: &[&str], elements: &[&str], assumptions: &[&str]) -> Ids {
+    (
+        owned(threats),
+        owned(elements),
+        Vec::new(),
+        owned(assumptions),
+    )
+}
+
+fn assumption(id: &str, status: &str) -> Value {
+    json!({"id": id, "name": id.to_uppercase(), "description": "", "status": status,
+           "elements": [], "boundaries": [], "assets": [], "controls": [],
+           "evidence": []})
+}
+
+fn add_assumption(ir: &mut Value, id: &str, status: &str) {
+    ir["assumptions"]
+        .as_array_mut()
+        .unwrap()
+        .push(assumption(id, status));
+}
+
+/// An `Eliminate` entry for `REMOVED`, whose threat isn't generated.
+fn elimination(assumptions: &[&str]) -> Value {
+    let mut elimination = bare(REMOVED);
+    elimination["treatment"] = json!({"kind": "eliminate", "rationale": "Removed.",
+        "change_reference": "ADR-12", "residual": null, "references": [],
+        "assumptions": assumptions});
+    elimination
 }
 
 /// A model that triggers one lint, and what the findings are.
@@ -257,6 +291,37 @@ fn cases() -> Vec<Case> {
             expected: vec![expect(&[DISCLOSURE], &["f-order"], &[])],
         },
         Case {
+            lint: "unvalidated-assumption",
+            default: Level::Warn,
+            trigger: |ir| {
+                add_assumption(ir, "vpn", "unvalidated");
+                add_assumption(ir, "pki", "validated");
+                add_assumption(ir, "dns", "invalid");
+                add_assumption(ir, "cdn", "unvalidated");
+            },
+            expected: vec![
+                expect_assumptions(&[], &[], &["cdn"]),
+                expect_assumptions(&[], &[], &["vpn"]),
+            ],
+        },
+        Case {
+            lint: "treatment-relies-on-invalid-assumption",
+            default: Level::Deny,
+            trigger: |ir| {
+                add_assumption(ir, "ca", "invalid");
+                add_assumption(ir, "hsm", "invalid");
+                add_assumption(ir, "ntp", "validated");
+                add_assumption(ir, "waf", "unvalidated");
+                entry(ir, TAMPERING)["treatment"]["assumptions"] =
+                    json!(["ca", "hsm", "ntp", "waf"]);
+                add_entry(ir, elimination(&["hsm"]));
+            },
+            expected: vec![
+                expect_assumptions(&[TAMPERING], &["f-order"], &["ca", "hsm"]),
+                expect_assumptions(&[REMOVED], &[], &["hsm"]),
+            ],
+        },
+        Case {
             lint: "mitigation-without-control",
             default: Level::Warn,
             trigger: |ir| entry(ir, TAMPERING)["treatment"]["controls"] = json!([]),
@@ -284,6 +349,7 @@ fn summary(findings: &[&Finding]) -> Expected {
                 finding.threats.clone(),
                 finding.elements.clone(),
                 finding.assets.clone(),
+                finding.assumptions.clone(),
             )
         })
         .collect()
@@ -305,7 +371,7 @@ fn the_registry_has_stable_ids_and_the_documented_default_levels() {
         .collect();
     expected.sort();
     assert_eq!(settings, expected);
-    assert_eq!(settings.len(), 11);
+    assert_eq!(settings.len(), 13);
     for setting in &analysis.lint_settings {
         assert_eq!(setting.level, setting.default, "{}", setting.id);
     }
@@ -733,8 +799,10 @@ fn all_findings_are_collected_and_sorted() {
             "mitigation-without-control",
             "orphaned-assessment",
             "residual-above-rating",
+            "treatment-relies-on-invalid-assumption",
             "unassessed-threat",
             "untreated-risk-above",
+            "unvalidated-assumption",
             "unverified-treatment",
         ]
     );
@@ -745,6 +813,7 @@ fn all_findings_are_collected_and_sorted() {
             (
                 finding.lint,
                 &finding.threats,
+                &finding.assumptions,
                 &finding.assets,
                 &finding.elements,
                 &finding.message,
@@ -770,6 +839,7 @@ fn the_order_of_the_ir_does_not_change_the_findings() {
         "schemas",
         "boundaries",
         "components",
+        "assumptions",
     ] {
         reversed[key].as_array_mut().unwrap().reverse();
     }
@@ -794,7 +864,100 @@ fn the_findings_are_json() {
             "message": parsed[0]["message"],
             "elements": ["orders/api"],
             "assets": [],
+            "assumptions": [],
             "threats": [REPUDIATION],
         })]
     );
+}
+
+// -- the assumption lints ------------------------------------------------------
+
+#[test]
+fn the_assumption_lints_name_the_ids_in_their_messages() {
+    let mut ir = golden();
+    add_assumption(&mut ir, "vpn", "unvalidated");
+    add_assumption(&mut ir, "pki", "invalid");
+    add_assumption(&mut ir, "dns", "invalid");
+    entry(&mut ir, TAMPERING)["treatment"]["assumptions"] = json!(["pki"]);
+    add_entry(&mut ir, elimination(&["dns", "pki"]));
+    let analysis = run(&ir);
+    let messages = |lint: &str| -> Vec<String> {
+        found(&analysis, lint)
+            .iter()
+            .map(|finding| finding.message.clone())
+            .collect()
+    };
+    assert_eq!(
+        messages("unvalidated-assumption"),
+        ["assumption 'vpn' is unvalidated"]
+    );
+    assert_eq!(
+        messages("treatment-relies-on-invalid-assumption"),
+        [
+            format!(
+                "threat '{TAMPERING}': the 'mitigate' treatment relies on the invalid \
+                 assumption 'pki'"
+            ),
+            format!(
+                "threat '{REMOVED}': the 'eliminate' treatment relies on the invalid \
+                 assumptions 'dns', 'pki'"
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_treatment_on_valid_or_unvalidated_assumptions_is_not_reported() {
+    let mut ir = golden();
+    add_assumption(&mut ir, "pki", "validated");
+    add_assumption(&mut ir, "vpn", "unvalidated");
+    entry(&mut ir, TAMPERING)["treatment"]["assumptions"] = json!(["pki", "vpn"]);
+    add_entry(&mut ir, elimination(&["pki"]));
+    let analysis = run(&ir);
+    assert!(found(&analysis, "treatment-relies-on-invalid-assumption").is_empty());
+    assert_eq!(found(&analysis, "unvalidated-assumption").len(), 1);
+}
+
+#[test]
+fn an_orphaned_entry_on_an_invalid_assumption_is_not_reported() {
+    let mut ir = golden();
+    add_assumption(&mut ir, "pki", "invalid");
+    entry(&mut ir, STORE)["treatment"] = json!({"kind": "accept", "rationale": "Fine.",
+        "references": [], "assumptions": ["pki"]});
+    entry(&mut ir, STORE)["rating"] = rating("LOW", Some("Low."));
+    let analysis = run(&ir);
+    assert!(found(&analysis, "treatment-relies-on-invalid-assumption").is_empty());
+    assert_eq!(found(&analysis, "orphaned-assessment").len(), 1);
+}
+
+#[test]
+fn an_invalid_assumption_no_treatment_relies_on_is_not_reported() {
+    let mut ir = golden();
+    add_assumption(&mut ir, "pki", "invalid");
+    add_assumption(&mut ir, "dns", "validated");
+    let analysis = run(&ir);
+    assert!(found(&analysis, "treatment-relies-on-invalid-assumption").is_empty());
+    assert!(found(&analysis, "unvalidated-assumption").is_empty());
+}
+
+#[test]
+fn assumption_findings_do_not_depend_on_the_order_of_the_ir() {
+    let mut forward = golden();
+    for (id, status) in [("a", "unvalidated"), ("b", "invalid"), ("c", "unvalidated")] {
+        add_assumption(&mut forward, id, status);
+    }
+    entry(&mut forward, TAMPERING)["treatment"]["assumptions"] = json!(["b"]);
+    add_entry(&mut forward, elimination(&["b"]));
+    let mut backward = forward.clone();
+    for key in ["assumptions", "assessment"] {
+        backward[key].as_array_mut().unwrap().reverse();
+    }
+    assert_eq!(run(&forward).lints, run(&backward).lints);
+    let ids: Vec<Vec<String>> = run(&forward)
+        .lints
+        .iter()
+        .filter(|finding| finding.lint == "unvalidated-assumption")
+        .map(|finding| finding.assumptions.clone())
+        .collect();
+    assert_eq!(ids, [vec!["a".to_owned()], vec!["c".to_owned()]]);
 }

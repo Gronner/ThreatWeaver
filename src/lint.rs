@@ -10,9 +10,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::assessment::{EliminatedThreat, Orphan, Status};
+use crate::assessment::{AssumptionView, EliminatedThreat, Orphan, Status, TreatmentResult};
 use crate::ir::{EntryDefinition, RatingDefinition, TreatmentDefinition, Value};
-use crate::model::{ElementKind, Model};
+use crate::model::{AssumptionStatus, ElementKind, Model};
 use crate::rating::RatingResult;
 use crate::threat::Threat;
 
@@ -44,6 +44,7 @@ pub struct Input<'a> {
     pub threats: &'a [Threat],
     pub eliminated: &'a [EliminatedThreat],
     pub orphans: &'a [Orphan],
+    pub assumptions: &'a [AssumptionView],
     /// The variant and the weight of the level `untreated-risk-above` starts
     /// at.
     pub threshold: Option<(&'a str, i64)>,
@@ -55,6 +56,7 @@ pub struct Draft {
     pub message: String,
     pub elements: Vec<String>,
     pub assets: Vec<String>,
+    pub assumptions: Vec<String>,
     pub threats: Vec<String>,
 }
 
@@ -111,6 +113,11 @@ pub const LINTS: &[Lint] = &[
         check: residual_above_rating,
     },
     Lint {
+        id: "treatment-relies-on-invalid-assumption",
+        default: Level::Deny,
+        check: treatment_relies_on_invalid_assumption,
+    },
+    Lint {
         id: "unassessed-threat",
         default: Level::Warn,
         check: unassessed_threat,
@@ -119,6 +126,11 @@ pub const LINTS: &[Lint] = &[
         id: "untreated-risk-above",
         default: Level::Allow,
         check: untreated_risk_above,
+    },
+    Lint {
+        id: "unvalidated-assumption",
+        default: Level::Warn,
+        check: unvalidated_assumption,
     },
     Lint {
         id: "unverified-treatment",
@@ -145,6 +157,8 @@ pub struct Finding {
     pub elements: Vec<String>,
     /// The IDs of the data assets it concerns, sorted.
     pub assets: Vec<String>,
+    /// The IDs of the assumptions it concerns, sorted.
+    pub assumptions: Vec<String>,
     /// The IDs of the threats it concerns, sorted.
     pub threats: Vec<String>,
 }
@@ -238,6 +252,7 @@ pub fn run(input: &Input) -> Vec<Finding> {
         for mut draft in (lint.check)(input) {
             draft.elements.sort();
             draft.assets.sort();
+            draft.assumptions.sort();
             draft.threats.sort();
             findings.push(Finding {
                 lint: lint.id,
@@ -245,6 +260,7 @@ pub fn run(input: &Input) -> Vec<Finding> {
                 message: draft.message,
                 elements: draft.elements,
                 assets: draft.assets,
+                assumptions: draft.assumptions,
                 threats: draft.threats,
             });
         }
@@ -253,6 +269,7 @@ pub fn run(input: &Input) -> Vec<Finding> {
         (
             left.lint,
             &left.threats,
+            &left.assumptions,
             &left.assets,
             &left.elements,
             &left.message,
@@ -260,6 +277,7 @@ pub fn run(input: &Input) -> Vec<Finding> {
             .cmp(&(
                 right.lint,
                 &right.threats,
+                &right.assumptions,
                 &right.assets,
                 &right.elements,
                 &right.message,
@@ -274,8 +292,8 @@ fn threat_draft(threat: &Threat, message: String) -> Draft {
     Draft {
         message,
         elements: vec![threat.element_id.clone()],
-        assets: Vec::new(),
         threats: vec![threat.id.clone()],
+        ..Draft::default()
     }
 }
 
@@ -477,8 +495,8 @@ fn factor_without_rationale(input: &Input) -> Vec<Draft> {
                     "threat '{threat_id}': the {part} factor '{name}' has no rationale"
                 ),
                 elements: element_id.map(str::to_owned).into_iter().collect(),
-                assets: Vec::new(),
                 threats: vec![threat_id.to_owned()],
+                ..Draft::default()
             });
         }
     };
@@ -554,8 +572,8 @@ fn residual_above_rating(input: &Input) -> Vec<Draft> {
                     residual.level.variant, rating.level.variant
                 ),
                 elements: element_id.map(str::to_owned).into_iter().collect(),
-                assets: Vec::new(),
                 threats: vec![id.to_owned()],
+                ..Draft::default()
             });
         }
     };
@@ -591,4 +609,64 @@ fn mitigation_without_control(input: &Input) -> Vec<Draft> {
             })
         })
         .collect()
+}
+
+fn unvalidated_assumption(input: &Input) -> Vec<Draft> {
+    input
+        .assumptions
+        .iter()
+        .filter(|assumption| assumption.status == AssumptionStatus::Unvalidated)
+        .map(|assumption| Draft {
+            message: format!("assumption '{}' is unvalidated", assumption.id),
+            assumptions: vec![assumption.id.clone()],
+            ..Draft::default()
+        })
+        .collect()
+}
+
+fn treatment_relies_on_invalid_assumption(input: &Input) -> Vec<Draft> {
+    let check = |id: &str, element_id: Option<&str>, treatment: &TreatmentResult| {
+        let invalid: Vec<String> = treatment
+            .assumptions
+            .iter()
+            .filter(|assumption| assumption.status == AssumptionStatus::Invalid)
+            .map(|assumption| assumption.id.clone())
+            .collect();
+        if invalid.is_empty() {
+            return None;
+        }
+        let names = invalid
+            .iter()
+            .map(|id| format!("'{id}'"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let noun = if invalid.len() == 1 {
+            "assumption"
+        } else {
+            "assumptions"
+        };
+        Some(Draft {
+            message: format!(
+                "threat '{id}': the '{}' treatment relies on the invalid {noun} {names}",
+                treatment.kind
+            ),
+            elements: element_id.map(str::to_owned).into_iter().collect(),
+            assumptions: invalid,
+            threats: vec![id.to_owned()],
+            ..Draft::default()
+        })
+    };
+    let threats = input.threats.iter().filter_map(|threat| {
+        check(
+            &threat.id,
+            Some(&threat.element_id),
+            threat.assessment.treatment.as_ref()?,
+        )
+    });
+    // The element of an eliminated threat may be gone from the model.
+    let eliminated = input
+        .eliminated
+        .iter()
+        .filter_map(|threat| check(&threat.id, None, &threat.treatment));
+    threats.chain(eliminated).collect()
 }
