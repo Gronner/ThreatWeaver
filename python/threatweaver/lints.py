@@ -10,7 +10,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
-from types import MappingProxyType
 
 from threatweaver.rating import Scale
 
@@ -73,8 +72,9 @@ class LintConfig:
     rating scheme."""
 
     def __post_init__(self) -> None:
-        # A copy, so that the config doesn't change with the caller's dict.
-        object.__setattr__(self, "levels", MappingProxyType(dict(self.levels)))
+        # A plain copy, so that the config doesn't change with the caller's
+        # dict, and stays picklable (a mapping proxy isn't).
+        object.__setattr__(self, "levels", dict(self.levels))
 
     def over(self, base: LintConfig) -> LintConfig:
         """This configuration layered over `base`: this one wins."""

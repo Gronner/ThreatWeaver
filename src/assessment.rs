@@ -22,7 +22,8 @@ use crate::threat::Threat;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
-    /// The threat is generated and has no entry.
+    /// The threat is generated and has no valid entry (an orphaned duplicate
+    /// is none).
     #[default]
     Identified,
     Triaged,

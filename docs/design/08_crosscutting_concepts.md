@@ -448,7 +448,7 @@ generated ──────────┴─ any other entry ─────�
 
 | Status | Condition |
 |--------|-----------|
-| identified | The threat is generated and has no entry |
+| identified | The threat is generated and has no valid entry (an entry that is an orphan is none) |
 | triaged | Marked not applicable or duplicate |
 | rated | Rating present, no treatment |
 | treated | Treatment present, not verified. An accepted threat stays treated, because `Accept` can't be verified. For `Accept`, *treated* is final, and lints and reports count it as complete |
@@ -531,9 +531,9 @@ look up and format what the core computed: enum IDs become members of the
 scales that were lowered, and date strings become `datetime.date`. They are
 frozen dataclasses in `threatweaver.analysis`: `Threat`, `EliminatedThreat`,
 `Orphan`, `ControlView`, `TriageView`, `RatingView` (with `FactorView`),
-`TreatmentView`, `VerificationView` and `LintFinding`, and the enums
-`Status`, `ControlState` and `OrphanReason`. `analysis.threat(id)` returns one threat and raises
-`KeyError` for an unknown ID. The core hands the results over as JSON
+`TreatmentView`, `VerificationView` and `LintFinding`, and the enums `Status`,
+`ControlState` and `OrphanReason`. `analysis.threat(id)` returns one threat and
+raises `KeyError` for an unknown ID. The core hands the results over as JSON
 (`threats_json`, `eliminated_json`, `orphans_json`, `lints_json`), parsed on
 first access.
 
