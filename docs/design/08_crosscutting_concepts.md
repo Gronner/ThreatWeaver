@@ -52,7 +52,18 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
   and pass it in instead.
 - **Assumptions** are premises the model relies on. They have a status
   (*unvalidated*, *validated*, *invalid*), related elements and optional
-  evidence references.
+  evidence references:
+  `Assumption("vpn-only", "Backend only reachable through the VPN",
+  status=AssumptionStatus.VALIDATED, relates_to=[backend],
+  evidence=["NET-12"])`. The status defaults to *unvalidated*. It is a
+  statement about the system, not a decision about a threat, so it belongs to
+  the model and changes with it
+  ([ADR-0009](../adr/0009-separate-model-and-assessment-layers.md)).
+  `relates_to` takes the model elements the assumption is about: DFD elements
+  and flows, components, trust boundaries, data assets and controls. They must
+  be part of the model, and relating to them doesn't add them to it.
+  `evidence` are plain strings (documents, tickets, decision records) in the
+  user's order. Treatments reference the assumptions they rely on (8.5).
 - **Manual threats** are threats the user identifies by hand. They have a
   user-provided ID and a target element.
 
@@ -63,7 +74,10 @@ passed to it. Everything reachable from those (flow endpoints, carried data
 assets, controls, the complete component an element belongs to) is collected
 automatically. Boundaries, elements and components that no flow reaches,
 assumptions and manual threats are passed explicitly. A boundary brings its
-children along. There is no global
+children along. Assumptions are only collected from `Model(assumptions=...)`:
+neither a component nor a treatment that references one adds it. A component
+function that needs an assumption returns it next to the component, or takes
+it as an argument. There is no global
 registry ([ADR-0003](../adr/0003-explicit-model-without-global-registry.md)).
 
 ```python
@@ -182,6 +196,7 @@ class KeyStore(DataStore[KeyStoreProps]):
 | Element ID (local) | `[a-z0-9][a-z0-9-]*` | User-provided |
 | Element ID (full) | Local IDs of the enclosing component instances and the element, joined by `/`, e.g. `ota-eu/api` | Derived |
 | Control ID | Like a local element ID. Not namespaced by component yet, so it must be unique in the whole model | User-provided |
+| Assumption ID | Like a local element ID. Not namespaced by component, unique in the whole model, like control IDs | User-provided |
 | Rule ID | `[A-Za-z0-9][A-Za-z0-9._-]*`, e.g. `STRIDE.T.flow-tampering` | Rule author |
 | Manual threat ID | Same character set as rule IDs | User-provided |
 | Threat ID | `<rule-or-threat-id>@<full-element-id>`, e.g. `STRIDE.T.flow-tampering@ota-eu/f-sign` | Derived |
@@ -328,7 +343,7 @@ a.threat(generic.flow_tampering, f_store_order).rate(
     Mitigate(
         "Service-to-service traffic uses mutual TLS.",
         controls=[mtls],
-        assumptions=[asm_pki_managed],  # after M0, see below
+        assumptions=[asm_pki_managed],
         residual=SimpleRating.residual(
             level=RiskLevel.LOW.because("Requires a valid client certificate."),
         ),
@@ -412,9 +427,14 @@ and return the entry, so calls can be chained:
     validation in a process that mitigates a threat on a flow. The threat view
     lists the controls of its own element (`Threat.controls`), and the
     treatment view the controls it references, wherever they are attached.
-- Treatments will also reference the assumptions they rely on
-  (`assumptions=[...]`, SR-ASM-08). That comes after M0, together with
-  assumptions in the model. The M0 IR has no field for it.
+- All four treatments take `assumptions=[...]`: the `Assumption` objects of
+  the model they rely on (SR-ASM-08). An assumption the model doesn't have is
+  a problem, so the model never depends on the assessment. Several treatments
+  may rely on the same assumption, but one treatment lists it only once.
+  A treatment that relies on an *invalid* assumption is flagged (below), and
+  the lint `treatment-relies-on-invalid-assumption` reports it (8.8). Like
+  the control states, the flag is derived during the analysis, and only
+  entries that survive the merge count.
 - **Verification** confirms that a treatment has been implemented. It records
   evidence references (e.g. tests, reviews, audits), and optionally a date and
   who verified it. `Mitigate`, `Transfer` and `Eliminate` can be verified.
@@ -473,7 +493,12 @@ generated ──────────┴─ any other entry ─────�
   below). Its own threat then has no valid entry and is *identified*, so it
   isn't closed by a triage that no longer points anywhere.
 - Independent flags: *existing controls present* (the threat's element has an
-  implemented control) and *relies on invalid assumption*.
+  implemented control) and *relies on invalid assumption*. They don't change
+  the status: a verified threat whose treatment relies on an invalid
+  assumption stays verified and carries the flag. The second one is
+  `relies_on_invalid_assumption` on threats and eliminated threats. The first
+  one has no field of its own: the controls of the element are listed with
+  their state.
 
 ### Orphans and eliminations
 
@@ -530,31 +555,39 @@ The views on the `Analysis` handle are read-only Python objects. They only
 look up and format what the core computed: enum IDs become members of the
 scales that were lowered, and date strings become `datetime.date`. They are
 frozen dataclasses in `threatweaver.analysis`: `Threat`, `EliminatedThreat`,
-`Orphan`, `ControlView`, `TriageView`, `RatingView` (with `FactorView`),
-`TreatmentView`, `VerificationView` and `LintFinding`, and the enums `Status`,
-`ControlState` and `OrphanReason`. `analysis.threat(id)` returns one threat and
-raises `KeyError` for an unknown ID. The core hands the results over as JSON
-(`threats_json`, `eliminated_json`, `orphans_json`, `lints_json`), parsed on
-first access.
+`Orphan`, `ControlView`, `AssumptionView`, `TriageView`, `RatingView` (with
+`FactorView`), `TreatmentView`, `VerificationView` and `LintFinding`, and the
+enums `Status`, `ControlState` and `OrphanReason`. The status of an assumption
+is the `AssumptionStatus` of `threatweaver.model`. `analysis.threat(id)`
+returns one threat and raises `KeyError` for an unknown ID. The core hands the
+results over as JSON (`threats_json`, `eliminated_json`, `orphans_json`,
+`assumptions_json`, `lints_json`), parsed on first access.
 
 - `analysis.threats`: each `Threat` adds `status` (a `Status` enum), `controls`
   (the controls on its element, each with its ID and its state, *planned* or
-  *implemented*), `triage`, `rating`, `treatment`,
-  `residual` and `verification`. Each of the last five is `None` if not
-  recorded. A rating view lists its factors (name, value as a member of the
+  *implemented*), `relies_on_invalid_assumption`, `triage`, `rating`,
+  `treatment`, `residual` and `verification`. Each of the last five is `None`
+  if not recorded. The treatment lists the `assumptions` it relies on, sorted
+  by ID. A rating view lists its factors (name, value as a member of the
   Python scale, rationale) and the risk level as a member of the level scale.
   `residual` is computed by the core and marks which factors the treatment
   changed. It's set for every treatment, including `Accept` (equal to the
   rating) and an `Eliminate` without rating (the lowest level).
 - `analysis.eliminated`: the `Eliminate` entries whose threat isn't generated,
-  with the same assessment fields and the IDs taken apart into rule and element
-  ID.
+  with the same assessment fields, `relies_on_invalid_assumption`, and the IDs
+  taken apart into rule and element ID.
+- `analysis.assumptions`: every assumption of the model, sorted by ID. Each
+  `AssumptionView` has `id`, `name`, `description`, `status`, the sorted IDs
+  it relates to (`elements` with components, `boundaries`, `assets`,
+  `controls`), `evidence`, and the `threats` whose treatment relies on it:
+  threats and eliminated threats whose entry survives the merge, sorted like
+  threats. A treatment view holds the same `AssumptionView`s.
 - `analysis.orphans`: each `Orphan` has the threat ID, its reason (an
   `OrphanReason` enum), the message and the suggestions.
 - `analysis.lints`: the lint findings (8.8), sorted. Each `LintFinding` has the
   `lint` (a member of the `Lint` enum), the `level` (`LintLevel`), the
-  `message` and the sorted IDs it concerns: `elements`, `assets` and
-  `threats`. `str(finding)` is `<level> <lint>: <message>`.
+  `message` and the sorted IDs it concerns: `elements`, `assets`,
+  `assumptions` and `threats`. `str(finding)` is `<level> <lint>: <message>`.
 - `analysis.text()`: one line per threat, then one per eliminated threat, then
   one per orphan. The format is meant for reading. Tests compare it, but it
   isn't a stable interface:
@@ -573,7 +606,9 @@ first access.
   `risk <rating>` otherwise. An `Eliminate` without a rating
   shows `residual risk NONE`. An orphan with suggestions ends with
   `(did you mean '<id>', ...?)`. Undecided threats keep the suffix
-  `(undecided: a value is missing)`.
+  `(undecided: a value is missing)`, and threats and eliminated threats whose
+  treatment relies on an invalid assumption end with
+  `(relies on an invalid assumption)`.
 
 ### Problems
 
@@ -599,6 +634,7 @@ always a mistake, while the same threat written as a string is an orphan:
 | Something that isn't a `Control` in `controls`, or a treatment or rating of a type the front end doesn't know | `'tls' is not a control` (for an element: `'orders/api': 'tls' is not a control`), `assessment entry 'X': <object> is not a treatment` |
 | A rule object in a model without a profile | `assessment entry 'X': rule 'R' is not in a profile, the model has none` |
 | A verification date that is neither a `datetime.date` nor a string | `assessment entry 'X', verification: the date must be a datetime.date, got 3` |
+| An assumption the model doesn't have, or something that isn't an `Assumption` in `assumptions` | `assessment entry 'X': assumption 'pki-managed' is not part of the model`, `assessment entry 'X': 'pki' is not an assumption` |
 
 The core reports the rest. These come before rule evaluation:
 
@@ -619,11 +655,13 @@ The core reports the rest. These come before rule evaluation:
 | Factors that don't fit the scheme | `assessment entry 'X', rating: unknown factor 'impact' of scheme 'threatweaver.rating.simple'`, `... factor 'level' is missing` |
 | A factor value of the wrong scale or variant | `assessment entry 'X', rating, factor 'level': expected enum 'threatweaver.rating.RiskLevel', got 'threatweaver.props.Level'`, `... unknown variant 'HUGE'` |
 | An unknown control | `assessment entry 'X': unknown control 'tls'` |
+| An unknown assumption, or one listed twice by the treatment | `assessment entry 'X': unknown assumption 'pki-managed'`, `assessment entry 'X': assumption 'pki-managed' is listed twice` |
 | A duplicate of itself | `assessment entry 'X': is a duplicate of itself` |
 | A duplicate target that isn't a threat ID | `assessment entry 'X': duplicate of 'Y', which is not a threat ID, expected '<rule-id>@<element-id>'` |
 | A residual without a rating scheme (a rating without one is reported above) | `assessment entry 'X': has a residual, but the model has no rating scheme` |
 | A rating scheme the core doesn't know | `rating scheme 'S': unknown kind 'matrix'`, `rating scheme 'S': unknown level scale 'E'`, `rating scheme 'S': the level scale 'E' has no variants` |
 | A control that an element lists but the model doesn't define, or a control ID with the wrong syntax | `element 'f-order': unknown control 'tls'`, `control 'Tls': IDs consist of lowercase letters, digits and '-'` |
+| An assumption ID with the wrong syntax, an unknown status, a related ID the model doesn't define, an empty evidence entry | `assumption 'Vpn': IDs consist of lowercase letters, digits and '-'`, `assumption 'vpn-only': unknown status 'maybe', expected unvalidated, validated or invalid`, `assumption 'vpn-only': unknown element 'backend'` (likewise boundary, asset and control), `assumption 'vpn-only': an evidence entry is empty` |
 
 This one needs the generated threats and is only checked for entries whose
 threat and target are generated. The target counts as a duplicate if its own
@@ -813,8 +851,8 @@ a level: `allow`, `warn` or `deny`
 | `unassessed-threat` | warn | Threats in status *identified* |
 | `orphaned-assessment` | warn | Assessment entries without a threat (except eliminations), and duplicates whose original isn't a threat |
 | `eliminated-threat-still-present` | warn | `Eliminate` entries whose threat is still generated |
-| `unvalidated-assumption` | warn | Assumptions with status *unvalidated*. Comes with assumptions, not implemented yet |
-| `treatment-relies-on-invalid-assumption` | deny | Treatments that reference an *invalid* assumption. Comes with assumptions, not implemented yet |
+| `unvalidated-assumption` | warn | Assumptions with status *unvalidated* |
+| `treatment-relies-on-invalid-assumption` | deny | Treatments that reference an *invalid* assumption, on threats and eliminated threats. Orphaned entries are skipped |
 | `disconnected-element` | warn | Elements without any flow. Flows are not elements in this sense |
 | `flow-without-data` | warn | Flows that carry no data asset |
 | `factor-without-rationale` | warn | Rated factor values (original or residual) without a rationale. A residual the core computes (the default of `Eliminate`, or of `Transfer`) isn't checked, since the user didn't write it |
@@ -829,6 +867,11 @@ checks are declarative and run in the core with the interpreter lock released,
 after the assessment is merged. There are no callbacks into Python
 ([ADR-0005](../adr/0005-declarative-rules-without-python-callables.md)). Every
 check collects all its findings.
+
+SR-CHK-03.4 asks for unvalidated and invalid assumptions. An invalid
+assumption is reported through the treatments that rely on it (SR-ASM-08.2).
+One that no treatment references has no lint, since nothing depends on it.
+The report shows the status of every assumption (8.9).
 
 ### Levels
 
@@ -859,13 +902,22 @@ check collects all its findings.
 
 - A finding carries the lint ID, its level, a message that names the IDs
   involved, and the IDs it concerns, split in `elements`, `assets` (data
-  assets have their own ID namespace) and `threats`. Each list is sorted.
+  assets have their own ID namespace), `assumptions` (likewise) and
+  `threats`. Each list is sorted.
   Findings about threats name the threat and its element. The element of an
   orphaned entry and of an eliminated threat that isn't generated can be gone
   from the model, so these findings name the threat only.
-- Findings are sorted by lint ID, then by their threat IDs, asset IDs, element
-  IDs and message, so they don't depend on the order of the IR. They are read
-  through `Analysis.lints`, a tuple of `LintFinding` (8.10).
+- `unvalidated-assumption` has one finding per assumption, which names only
+  the assumption: `assumption 'vpn-only' is unvalidated`.
+  `treatment-relies-on-invalid-assumption` has one finding per treatment, which
+  names the threat (and its element), and all the invalid assumptions it
+  relies on: `threat 'X': the 'mitigate' treatment relies on the invalid
+  assumption 'vpn-only'` (with two or more: `the invalid assumptions 'a',
+  'b'`).
+- Findings are sorted by lint ID, then by their threat IDs, assumption IDs,
+  asset IDs, element IDs and message, so they don't depend on the order of
+  the IR. They are read through `Analysis.lints`, a tuple of `LintFinding`
+  (8.10).
 - `analyze` raises `LintError` if any finding has the level `deny`, unless it
   is called with `raise_on_deny=False`. The default makes CI runs fail
   (SR-CHK-04). The error carries `findings` (all findings at level `deny`) and
@@ -922,7 +974,7 @@ analysis.report(
   it holds facts and no presentation, with one exception (the diagram below).
   Every list is sorted by ID, and threats, eliminated threats and orphans keep
   the order of the analysis, so the data doesn't depend on the order of the IR.
-  The shape (`src/report/data.rs`, `format_version` 2):
+  The shape (`src/report/data.rs`, `format_version` 3):
 
   | Key | Content |
   |-----|---------|
@@ -930,15 +982,17 @@ analysis.report(
   | `boundaries`, `components`, `assets` | Each with `id`, `name`, `description`. Boundaries add `parent`, `depth` and their `elements`, components `parent` and their `elements`, assets their `props` and the flows and data stores that carry or hold them (`elements`) |
   | `elements` | Elements and flows: `kind` (`external_entity`, `process`, `data_store`, `flow` or `other`), `types`, `props` (all properties of the schema, `null` if unset), `component`, `boundary`, `controls`, the IDs of its `threats`. Flows add `flow` (`source`, `destination`, `data`, `pair`, `crosses_boundary`), data stores their `store` assets |
   | `controls` | `id`, `name`, `description`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` |
-  | `threats` | The threats as in 8.10 (rule, rendered title and description, status, controls, triage, rating, treatment, residual, verification) plus `element_name` and `element_kind` |
+  | `assumptions` | As in 8.10: `id`, `name`, `description`, `status`, the related `elements`, `boundaries`, `assets` and `controls`, `evidence` and the `threats` whose treatment relies on it |
+  | `threats` | The threats as in 8.10 (rule, rendered title and description, status, controls, `relies_on_invalid_assumption`, triage, rating, treatment with its assumptions, residual, verification) plus `element_name` and `element_kind` |
   | `eliminated`, `orphans` | As in 8.10 |
-  | `lints` | The lint summary, facts only: `counts` (`deny`, `warn` and `total` findings), `by_lint` (every lint of the core sorted by ID, with `level`, `default` and the number of `findings`; a lint at `allow` wasn't evaluated and has none) and the `findings` as in 8.10 (`lint`, `level`, `message`, `elements`, `assets`, `threats`) |
-  | `statistics` | Threats by status and by treatment, how many are `complete` (verified, or accepted, which can't be verified), `closed_by_triage` (triaged) and `open` (the rest, so the three add up to the threats), the undecided ones, the counts of eliminated threats and orphans, and for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating) |
+  | `lints` | The lint summary, facts only: `counts` (`deny`, `warn` and `total` findings), `by_lint` (every lint of the core sorted by ID, with `level`, `default` and the number of `findings`; a lint at `allow` wasn't evaluated and has none) and the `findings` as in 8.10 (`lint`, `level`, `message`, `elements`, `assets`, `assumptions`, `threats`) |
+  | `statistics` | Threats by status and by treatment, how many are `complete` (verified, or accepted, which can't be verified), `closed_by_triage` (triaged) and `open` (the rest, so the three add up to the threats), the undecided ones, the counts of eliminated threats and orphans, for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating), and the assumptions by status (`unvalidated`, `validated`, `invalid`) |
   | `rules` | The rules of the profile with category, target type, the unrendered title and description templates, references and how many threats each produced |
   | `diagram` | See below |
 
-  Not part of it yet: assumptions, since the model has none. The data gets
-  them with that feature. Version 2 added `lints`.
+  Version 2 added `lints`, version 3 `assumptions`, the assumptions of
+  treatments, `relies_on_invalid_assumption`, the `assumptions` of findings and
+  the assumption counts of `statistics`.
 - The core generates the **DOT** text of the overview diagram (boundaries as
   nested clusters, element types as shapes: box for external entities, ellipse
   for processes, cylinder for data stores, hexagon for other types, flows as
@@ -983,18 +1037,17 @@ analysis.report(
 
   | Section function | Content |
   |------------------|---------|
-  | `scope-section` | Title, model, profile, rating scheme, size and the number of threats. |
+  | `scope-section` | Title, model, profile, rating scheme, size, the number of threats, and the assumptions: their number by status and a table with ID, name, status, what they relate to and the threats that rely on them |
   | `diagram-section` | The system overview diagram, or the notice |
   | `elements-section` | Tables of trust boundaries, elements, flows and data assets |
   | `threats-section` | The threats of each element with status and risk |
-  | `details-section` | Per threat: rating, treatment, controls, residual risk, verification, triage |
+  | `details-section` | Per threat: rating, treatment with the assumptions it relies on (an invalid one is marked), controls, residual risk, verification, triage |
   | `controls-section` | Controls with state, where they are attached and what they mitigate |
   | `status-section` | Mitigation status: how many threats are settled (complete or closed by triage) and how many are open, counts by status and treatment, risk before and after treatment |
   | `lints-section` | Lint summary: the number of findings per level, every lint with its level (a lint at `allow` is marked as not evaluated) and the findings, those at level `deny` first, with the IDs they concern |
   | `eliminated-section` | Eliminated threats, and the assessment entries that name no threat (orphans) |
   | `rules-section` | Rules with category, target and number of threats |
 
-  The assumptions of the scope section are left out until their data exists.
   Counts in the text are correct in singular and plural ("1 finding", "2
   findings").
 - Users select a custom template directory and optionally additional fonts. A
@@ -1042,7 +1095,7 @@ analysis.report(
 ### Lowering and the IR
 
 `threatweaver._lower.lower(model, assessment=None, lints=None)` converts a
-model, its profile, the assessment and the lint levels into the IR (version 3),
+model, its profile, the assessment and the lint levels into the IR (version 4),
 a JSON-compatible dict. Everything that needs Python object identity happens
 here, so the core only sees IDs.
 
@@ -1050,8 +1103,8 @@ Lowering collects what the model reaches, builds the full IDs from the
 component instances, and reports as `ModelError` (all problems at once):
 
 - two different objects with the same ID in the same kind (element or
-  component, asset, boundary, control, rule). Using the same object twice is
-  fine;
+  component, asset, boundary, control, assumption, rule). Using the same
+  object twice is fine;
 - two different classes with the same type ID, and IDs that aren't strings;
 - flow endpoints that aren't exposed as ports, or that are flows themselves;
 - an element in boundaries that don't contain each other, flows or boundaries
@@ -1073,8 +1126,12 @@ component instances, and reports as `ModelError` (all problems at once):
   another model, rule and element objects that aren't part of it, a method
   called twice on an entry, a rating class of another
   scheme, a factor value from another scale, a control that isn't attached to
-  any element, a string instead of a list of strings, and a scale whose member
-  values aren't integers;
+  any element, an assumption the model doesn't have, a string instead of a
+  list of strings, and a scale whose member values aren't integers;
+- assumptions: something in `Model(assumptions=...)` that isn't an
+  `Assumption`, a status that isn't an `AssumptionStatus`, and a related
+  object that isn't part of the model or isn't a model element
+  (`assumption 'vpn-only': element 'backend' is not part of the model`);
 - the lint configuration: a level that isn't a `LintLevel`, and a risk level
   that isn't a member of a `Scale`.
 
@@ -1083,10 +1140,11 @@ together:
 
 - an IR version it doesn't understand (checked first), unknown keys, a document
   that isn't valid JSON;
-- the syntax of element, component, control and rule IDs, and elements whose
-  ID doesn't match their component;
+- the syntax of element, component, control, assumption and rule IDs, and
+  elements whose ID doesn't match their component;
 - duplicate IDs per kind, and references to unknown elements, assets,
-  boundaries, components, controls, schemas and enums;
+  boundaries, components, controls, assumptions, schemas and enums;
+- the status of assumptions and empty evidence entries;
 - property values that don't match their schema (type, enum variant, reference
   target), properties a schema doesn't have, and defaults of the wrong type;
 - flows that end at flows, pairs that aren't mutual, boundary cycles;
@@ -1110,7 +1168,8 @@ together:
 
 Evaluation of a validated IR doesn't fail. The errors the engine still has are
 a safety net. After evaluation, the core merges the assessment: statuses,
-residual risks, control states, eliminations and orphans. The only problem the
+residual risks, control states, eliminations, orphans, and which treatments
+rely on an invalid assumption. The only problem the
 merge can report is a duplicate of a duplicate (8.5). The lints run last, on the
 validated model and the merged result (8.8).
 
@@ -1127,6 +1186,7 @@ Required properties are not checked here. That is the lint
 | `boundaries` | `id`, `name`, `parent` |
 | `assets` | Data assets: `id`, `types`, `schema`, `props` |
 | `controls` | `id`, `name`, `description` |
+| `assumptions` | `id`, `name`, `description`, `status` (`unvalidated`, `validated` or `invalid`, a string checked by validation), the IDs it relates to split by namespace (`elements` with components, `boundaries`, `assets`, `controls`) and `evidence` |
 | `elements` | DFD elements and flows: full `id`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`, `controls` (IDs). Flows add `flow`: `source`, `destination`, `data` and `pair`. Data stores add `store`: `data`. |
 | `rules` | `id`, `category` (an enum value), `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `references` |
 | `rating_scheme` | `null`, or `id`, `kind` (`simple`) and `levels` (the enum ID of the level scale). The single factor of the simple scheme is `level`, on the level scale. |
@@ -1145,6 +1205,8 @@ Required properties are not checked here. That is the lint
 - Version 3 added `lints`. Like the other keys, it is always present
   (`{"levels": {}, "untreated_risk_above": null}` if nothing is configured).
   The defaults of the lints live in the core only.
+- Version 4 added `assumptions` and the `assumptions` of every treatment kind.
+  Both are always present (`[]` if there are none).
 - IDs of types and schemas are `module.QualName` of the Python class. Lists are
   sorted by ID, so the IR is deterministic. A script run as `python model.py`
   has the module name `__main__`. Its classes get the module name of the file
@@ -1175,9 +1237,10 @@ Required properties are not checked here. That is the lint
   (`rationale`, `references`), `mitigate` (`rationale`, `residual`, `controls`,
   `references`), `transfer` (`rationale`, `residual` or `null`, `references`)
   and `eliminate` (`rationale`, `change_reference`, `residual` or `null`,
-  `references`). `verification` has `evidence`, `date` (`YYYY-MM-DD` or `null`)
-  and `by` (a string or `null`).
-- Entries are sorted by threat ID, and control lists by ID. Evidence and
+  `references`). Each kind also has `assumptions` (IDs). `verification` has
+  `evidence`, `date` (`YYYY-MM-DD` or `null`) and `by` (a string or `null`).
+- Entries are sorted by threat ID, and control and assumption lists by ID, as
+  are the related IDs of an assumption. Evidence and
   references keep the user's order, because the order is part of their content.
   The IR therefore depends neither on the order of the `a.threat` calls nor on
   how an entry names its threat.
@@ -1200,9 +1263,11 @@ Required properties are not checked here. That is the lint
   The title and the description are rendered for the element.
 - A threat also carries its `status`, the `controls` of its element (`id`,
   `name`, `description`, `state`), and `triage`, `rating`, `treatment`,
-  `residual` and `verification` (8.5). The `treatment` has `kind`,
-  `rationale`, `references`, `controls` (the ones it references, with their
-  state) and `change_reference`, but not the residual, which is its own field.
+  `residual` and `verification` (8.5), and `relies_on_invalid_assumption`.
+  The `treatment` has `kind`, `rationale`, `references`, `controls` (the ones
+  it references, with their state), `assumptions` (the ones it relies on, as
+  in `assumptions_json`) and `change_reference`, but not the residual, which
+  is its own field.
   The residual of an `Eliminate` without a residual of its own marks its
   factors as changed, like any other residual. If a scale has several lowest
   variants, the name of the variant breaks the tie. In the
@@ -1212,12 +1277,18 @@ Required properties are not checked here. That is the lint
   back into the Python scale members it lowered, which is a lookup, not
   analysis logic.
 - An eliminated threat has `id`, `rule_id`, `element_id`, `rating`,
-  `treatment`, `residual` and `verification`. An orphan has `threat_id`,
+  `treatment`, `residual`, `verification` and
+  `relies_on_invalid_assumption`. An orphan has `threat_id`,
   `reason`, `message` and `suggestions`.
 - Eliminated threats and orphans are sorted like threats, by element ID and
   then rule ID, both taken from the threat ID. Suggestions are sorted by edit
   distance, then in the same order. The handle has one read per list:
-  `threats_json`, `eliminated_json` and `orphans_json`.
+  `threats_json`, `eliminated_json`, `orphans_json`, `assumptions_json` and
+  `lints_json`.
+- An assumption in the result has the fields of the IR, with the status as a
+  string, plus the `threats` whose surviving treatment relies on it (threats
+  and eliminated threats, sorted like threats). Assumptions are sorted by
+  ID.
 - A golden file of the M0 example, including its assessment, is checked in as
   `tests/data/m0_web_shop.ir.json` and tested against the front end. The core
   can use it as input.

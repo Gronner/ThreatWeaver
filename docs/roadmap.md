@@ -44,12 +44,12 @@ A proposed order of implementation (to be refined):
 2. Front end data model, lowering to the IR, validation.
 3. Rule expressions and engine, threat IDs, `generic` profile.
 4. Assessment merge, status, ratings (including CVSS) and residual risk.
-5. Lints. Done, except the two lints about assumptions
-   (`unvalidated-assumption`, `treatment-relies-on-invalid-assumption`), which
-   come with assumptions (chapter 8.8).
+5. Lints. Done, including the two lints about assumptions
+   (`unvalidated-assumption`, `treatment-relies-on-invalid-assumption`,
+   chapter 8.8).
 6. Report data model, DOT generation, default Typst template. Done: the
-   entry point is `Analysis.report` (chapter 8.9), with the lint summary. The
-   assumptions come with that feature.
+   entry point is `Analysis.report` (chapter 8.9), with the lint summary and
+   the assumptions.
 7. CI wheel builds and release process. This includes testing report
    generation on macOS, Windows and musl Linux, since the Typst spike only ran
    on Linux with glibc.
@@ -97,9 +97,9 @@ Parts of v1 that M0 leaves out and that still need to be done:
   navigation to the counterpart of a flow
   ([ADR-0019](adr/0019-one-way-flows-with-request-response-pairing.md));
 - a lint for pairs whose flows don't run in opposite directions;
-- assumptions and manual threats in the model, and controls beyond the minimal
-  `Control` (e.g. control kinds for `addressed_by`, component namespaces for
-  control IDs);
+- manual threats in the model (assumptions are done, chapter 8.1), and
+  controls beyond the minimal `Control` (e.g. control kinds for
+  `addressed_by`, component namespaces for control IDs);
 - `Profile`, `Model` and `Assessment` generic over the rating class, so that
   pyright rejects a rating class of another scheme
   ([ADR-0024](adr/0024-rating-scales-as-python-enums-with-rationale.md)). M0
