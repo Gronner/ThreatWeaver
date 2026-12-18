@@ -8,7 +8,7 @@ description = "Threat modeling as code"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD-PARTY-NOTICES.md", "licenses/*"]
 authors = [{ name = "Gronner" }]
 dynamic = ["version"]
 dependencies = ["typing_extensions>=4.12"]
