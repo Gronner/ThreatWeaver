@@ -1102,6 +1102,21 @@ request, so a broken audit or SBOM build shows up before merging.
   things: the current `main` branch (one version per commit) and the latest
   release (a new version below a parent project per release). Uploads from
   other branches are not allowed, also not for manual runs.
+- Typst's dependency tree has advisories without a fix in the pinned Typst
+  version. They are accepted and ignored in `deny.toml`, each with its reason,
+  and are expected to go away with a Typst upgrade (risk R10):
+  - unmaintained crates: `yaml-rust`, `bincode` and `unsafe-libyaml` (syntax
+    highlighting and bibliography data), `paste` (a proc macro, build time
+    only), `ttf-parser` and `rustybuzz` (font parsing and shaping);
+  - two denial-of-service advisories in `quick-xml` 0.38 (RUSTSEC-2026-0194,
+    RUSTSEC-2026-0195): quadratic run time and unbounded allocation on
+    crafted XML. Typst uses this version only to parse CSL citation styles,
+    i.e. when a template passes its own style file or bytes to
+    `bibliography` or `cite`. The built-in styles don't reach it, the default
+    template has no bibliography, and the report data never goes through an
+    XML parser. A custom template that loads a crafted CSL file can make
+    report generation hang or run out of memory. Templates are code, so only
+    templates from trusted sources should be used.
 - Bundled non-crate resources (Typst packages such as diagraph, fonts, the
   report template) don't appear in the Cargo SBOM. They must be added to the
   SBOM and the license notices when the report is implemented.
