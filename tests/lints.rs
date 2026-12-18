@@ -196,7 +196,7 @@ fn cases() -> Vec<Case> {
             lint: "eliminated-threat-still-present",
             default: Level::Warn,
             trigger: |ir| {
-                entry(ir, DISCLOSURE)["treatment"] = json!({"kind": "eliminate",
+                entry(ir, DISCLOSURE)["treatment"] = json!({"kind": "eliminate", "assumptions": [],
                     "rationale": "Use TLS.", "change_reference": "ADR-12",
                     "residual": null, "references": []});
             },
@@ -250,7 +250,7 @@ fn cases() -> Vec<Case> {
             lint: "residual-above-rating",
             default: Level::Warn,
             trigger: |ir| {
-                entry(ir, DISCLOSURE)["treatment"] = json!({"kind": "transfer",
+                entry(ir, DISCLOSURE)["treatment"] = json!({"kind": "transfer", "assumptions": [],
                     "rationale": "The supplier takes it.", "references": [],
                     "residual": rating("CRITICAL", Some("The supplier is exposed."))});
             },
@@ -477,7 +477,7 @@ fn a_duplicate_of_an_unknown_threat_is_an_orphan_finding() {
 fn an_elimination_is_no_orphan_and_no_present_threat() {
     let mut ir = without_orphan();
     let mut elimination = bare(GONE);
-    elimination["treatment"] = json!({"kind": "eliminate", "rationale": "Removed.",
+    elimination["treatment"] = json!({"kind": "eliminate", "assumptions": [], "rationale": "Removed.",
         "change_reference": "ADR-12", "residual": null, "references": []});
     add_entry(&mut ir, elimination);
     let analysis = run(&ir);
@@ -505,7 +505,7 @@ fn a_computed_residual_needs_no_rationale() {
     // An elimination without a residual gets the lowest level, which has no
     // rationale, and the rating has one.
     let mut ir = golden();
-    entry(&mut ir, DISCLOSURE)["treatment"] = json!({"kind": "eliminate",
+    entry(&mut ir, DISCLOSURE)["treatment"] = json!({"kind": "eliminate", "assumptions": [],
         "rationale": "Use TLS.", "change_reference": "ADR-12",
         "residual": null, "references": []});
     assert!(found(&run(&ir), "factor-without-rationale").is_empty());
@@ -516,7 +516,7 @@ fn the_factors_of_an_elimination_without_a_threat_are_checked() {
     let mut ir = golden();
     let mut elimination = bare(GONE);
     elimination["rating"] = rating("HIGH", None);
-    elimination["treatment"] = json!({"kind": "eliminate", "rationale": "Removed.",
+    elimination["treatment"] = json!({"kind": "eliminate", "assumptions": [], "rationale": "Removed.",
         "change_reference": "ADR-12", "residual": null, "references": []});
     add_entry(&mut ir, elimination);
     let analysis = run(&ir);
@@ -529,7 +529,7 @@ fn the_factors_of_an_elimination_without_a_threat_are_checked() {
 fn an_accepted_threat_is_never_unverified() {
     let mut ir = golden();
     entry(&mut ir, DISCLOSURE)["treatment"] =
-        json!({"kind": "accept", "rationale": "Fine.", "references": []});
+        json!({"kind": "accept", "assumptions": [], "rationale": "Fine.", "references": []});
     set_level(&mut ir, "unverified-treatment", "warn");
     assert!(found(&run(&ir), "unverified-treatment").is_empty());
 }
@@ -573,7 +573,7 @@ fn only_rated_threats_at_or_above_the_level_are_untreated() {
 #[test]
 fn a_residual_equal_to_or_below_the_rating_is_fine() {
     let mut ir = golden();
-    entry(&mut ir, DISCLOSURE)["treatment"] = json!({"kind": "transfer",
+    entry(&mut ir, DISCLOSURE)["treatment"] = json!({"kind": "transfer", "assumptions": [],
         "rationale": "The supplier takes it.", "references": [],
         "residual": rating("HIGH", Some("Same."))});
     assert!(found(&run(&ir), "residual-above-rating").is_empty());
@@ -583,12 +583,12 @@ fn a_residual_equal_to_or_below_the_rating_is_fine() {
 fn an_explicit_residual_of_a_transfer_or_an_elimination_needs_a_rationale() {
     // Unlike the computed residual, a residual the user wrote is checked.
     let mut ir = golden();
-    entry(&mut ir, DISCLOSURE)["treatment"] = json!({"kind": "transfer",
+    entry(&mut ir, DISCLOSURE)["treatment"] = json!({"kind": "transfer", "assumptions": [],
         "rationale": "The supplier takes it.", "references": [],
         "residual": rating("LOW", None)});
     let mut elimination = bare(GONE);
     elimination["rating"] = rating("HIGH", Some("Was exposed."));
-    elimination["treatment"] = json!({"kind": "eliminate", "rationale": "Removed.",
+    elimination["treatment"] = json!({"kind": "eliminate", "assumptions": [], "rationale": "Removed.",
         "change_reference": "ADR-12", "residual": rating("LOW", None),
         "references": []});
     add_entry(&mut ir, elimination);
@@ -612,7 +612,7 @@ fn the_residual_of_an_elimination_without_a_threat_is_compared_too() {
     let mut ir = golden();
     let mut elimination = bare(GONE);
     elimination["rating"] = rating("LOW", Some("Hardly exposed."));
-    elimination["treatment"] = json!({"kind": "eliminate", "rationale": "Removed.",
+    elimination["treatment"] = json!({"kind": "eliminate", "assumptions": [], "rationale": "Removed.",
         "change_reference": "ADR-12",
         "residual": rating("HIGH", Some("The replacement is worse.")),
         "references": []});
@@ -628,11 +628,12 @@ fn the_residual_of_an_elimination_without_a_threat_is_compared_too() {
 fn only_a_mitigation_can_lack_a_control() {
     // Neither a transfer nor an acceptance references controls.
     let mut ir = golden();
-    entry(&mut ir, DISCLOSURE)["treatment"] = json!({"kind": "transfer",
+    entry(&mut ir, DISCLOSURE)["treatment"] = json!({"kind": "transfer", "assumptions": [],
         "rationale": "The supplier takes it.", "references": [], "residual": null});
     let mut accepted = bare(REPUDIATION);
     accepted["rating"] = rating("LOW", Some("Logs are a nice-to-have."));
-    accepted["treatment"] = json!({"kind": "accept", "rationale": "Fine.", "references": []});
+    accepted["treatment"] =
+        json!({"kind": "accept", "assumptions": [], "rationale": "Fine.", "references": []});
     add_entry(&mut ir, accepted);
     let analysis = run(&ir);
     assert!(

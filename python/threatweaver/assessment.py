@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import KW_ONLY, dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, overload
 
-from threatweaver.model import Control, Element
+from threatweaver.model import Assumption, Control, Element
 from threatweaver.rating import Rating, Residual
 from threatweaver.rules import Rule
 
@@ -38,7 +38,8 @@ class Treatment:
     """Base of the treatments. The rationale comes first (ADR-0011).
 
     `references` are ticket or requirement IDs, plain strings. `Sequence[str]`
-    accepts a `str`, which lowering rejects.
+    accepts a `str`, which lowering rejects. `assumptions` are the assumptions
+    of the model the treatment relies on (SR-ASM-08).
     """
 
     rationale: str
@@ -51,6 +52,7 @@ class Accept(Treatment):
 
     _: KW_ONLY
     references: Sequence[str] = ()
+    assumptions: Sequence[Assumption] = ()
     kind: ClassVar[str] = "accept"
 
 
@@ -62,6 +64,7 @@ class Mitigate(Treatment):
     residual: Residual
     controls: Sequence[Control] = ()
     references: Sequence[str] = ()
+    assumptions: Sequence[Assumption] = ()
     kind: ClassVar[str] = "mitigate"
 
 
@@ -76,6 +79,7 @@ class Transfer(Treatment):
     _: KW_ONLY
     residual: Residual | None = None
     references: Sequence[str] = ()
+    assumptions: Sequence[Assumption] = ()
     kind: ClassVar[str] = "transfer"
 
 
@@ -91,6 +95,7 @@ class Eliminate(Treatment):
     change_reference: str
     residual: Residual | None = None
     references: Sequence[str] = ()
+    assumptions: Sequence[Assumption] = ()
     kind: ClassVar[str] = "eliminate"
 
 

@@ -251,6 +251,21 @@ impl Checker<'_> {
                 }
             }
         }
+        let mut seen: Vec<&str> = Vec::new();
+        for assumption in treatment.assumptions() {
+            if self.model.assumption(assumption).is_none() {
+                self.problems
+                    .push(format!("{subject}: unknown assumption '{assumption}'"));
+            } else if seen.contains(&assumption.as_str()) {
+                // Reported once, however often it is repeated.
+                if seen.iter().filter(|id| **id == assumption).count() == 1 {
+                    self.problems.push(format!(
+                        "{subject}: assumption '{assumption}' is listed twice"
+                    ));
+                }
+            }
+            seen.push(assumption);
+        }
         if let Some(residual) = residual {
             self.rating(subject, "residual", residual);
         }
@@ -426,10 +441,10 @@ mod tests {
     #[test]
     fn a_treatment_other_than_elimination_needs_a_rating() {
         for treatment in [
-            json!({"kind": "accept", "rationale": "r", "references": []}),
-            json!({"kind": "mitigate", "rationale": "r", "controls": [], "references": [],
+            json!({"kind": "accept", "assumptions": [], "rationale": "r", "references": []}),
+            json!({"kind": "mitigate", "assumptions": [], "rationale": "r", "controls": [], "references": [],
                    "residual": {"factors": {}}}),
-            json!({"kind": "transfer", "rationale": "r", "residual": null, "references": []}),
+            json!({"kind": "transfer", "assumptions": [], "rationale": "r", "residual": null, "references": []}),
         ] {
             let kind = treatment["kind"].as_str().unwrap().to_owned();
             let mut ir = golden();
@@ -449,7 +464,7 @@ mod tests {
     #[test]
     fn an_elimination_may_come_without_a_rating_but_not_with_a_residual() {
         let eliminate = |residual: Value| {
-            json!({"kind": "eliminate", "rationale": "r", "change_reference": "ADR-12",
+            json!({"kind": "eliminate", "assumptions": [], "rationale": "r", "change_reference": "ADR-12",
                    "residual": residual, "references": []})
         };
         let mut ir = golden();
@@ -478,7 +493,7 @@ mod tests {
         );
         let mut ir = golden();
         entry(&mut ir, T_ORDER)["treatment"] =
-            json!({"kind": "accept", "rationale": "r", "references": []});
+            json!({"kind": "accept", "assumptions": [], "rationale": "r", "references": []});
         assert_eq!(
             problems(&ir),
             [format!(
@@ -518,7 +533,7 @@ mod tests {
         target["treatment"]["rationale"] = json!("  ");
         target["rating"]["factors"]["level"]["rationale"] = json!("");
         let target = entry(&mut ir, I_ORDER);
-        target["treatment"] = json!({"kind": "eliminate", "rationale": "r",
+        target["treatment"] = json!({"kind": "eliminate", "assumptions": [], "rationale": "r",
             "change_reference": "", "residual": null, "references": []});
         // The entries come in the order of the IR, sorted by threat ID.
         assert_eq!(

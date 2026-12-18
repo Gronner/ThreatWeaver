@@ -3,7 +3,10 @@
 use std::collections::HashMap;
 
 use crate::ids::index_by;
-use crate::ir::{AssetDefinition, ComponentDefinition, ControlDefinition, ElementDefinition, Ir};
+use crate::ir::{
+    AssetDefinition, AssumptionDefinition, ComponentDefinition, ControlDefinition,
+    ElementDefinition, Ir,
+};
 use crate::rating::Scheme;
 use crate::render::Templates;
 use crate::schema::Schemas;
@@ -44,6 +47,26 @@ impl ElementKind {
             Self::ExternalEntity
         } else {
             Self::Other
+        }
+    }
+}
+
+/// The status of an assumption.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AssumptionStatus {
+    Unvalidated,
+    Validated,
+    Invalid,
+}
+
+impl AssumptionStatus {
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "unvalidated" => Some(Self::Unvalidated),
+            "validated" => Some(Self::Validated),
+            "invalid" => Some(Self::Invalid),
+            _ => None,
         }
     }
 }
@@ -115,6 +138,7 @@ pub struct Model {
     elements: HashMap<String, usize>,
     assets: HashMap<String, usize>,
     controls: HashMap<String, usize>,
+    assumptions: HashMap<String, usize>,
     components: HashMap<String, usize>,
     boundary_parents: HashMap<String, Option<String>>,
 }
@@ -140,6 +164,12 @@ impl Model {
         );
         index_by("rule", &ir.rules, |rule| &rule.id, problems);
         let controls = index_by("control", &ir.controls, |control| &control.id, problems);
+        let assumptions = index_by(
+            "assumption",
+            &ir.assumptions,
+            |assumption| &assumption.id,
+            problems,
+        );
         // Problems of the scheme are reported by validation.
         let scheme = ir
             .rating_scheme
@@ -162,6 +192,7 @@ impl Model {
             elements,
             assets,
             controls,
+            assumptions,
             components,
             boundary_parents,
         }
@@ -177,6 +208,17 @@ impl Model {
 
     pub fn control(&self, id: &str) -> Option<&ControlDefinition> {
         self.controls.get(id).map(|&index| &self.ir.controls[index])
+    }
+
+    pub fn assumption(&self, id: &str) -> Option<&AssumptionDefinition> {
+        self.assumptions
+            .get(id)
+            .map(|&index| &self.ir.assumptions[index])
+    }
+
+    /// The status of an assumption, if it is known and valid.
+    pub fn assumption_status(&self, id: &str) -> Option<AssumptionStatus> {
+        AssumptionStatus::parse(&self.assumption(id)?.status)
     }
 
     pub fn component(&self, id: &str) -> Option<&ComponentDefinition> {

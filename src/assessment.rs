@@ -306,6 +306,7 @@ fn treatment_result(
         TreatmentDefinition::Accept {
             rationale,
             references,
+            ..
         }
         | TreatmentDefinition::Transfer {
             rationale,
