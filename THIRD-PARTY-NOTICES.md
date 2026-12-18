@@ -2,10 +2,10 @@
 
 ThreatWeaver is licensed under the Apache License 2.0 (`LICENSE`). Its wheels
 bundle the third-party code and data below, besides the Rust crates linked into
-the native module (listed with their licenses in the SBOM, see chapter 8.13 of
-the design documents). The full license texts are in `licenses/`. The wheel
-ships this file and the texts in `threatweaver-<version>.dist-info/licenses/`
-(the texts in its `licenses/` subdirectory).
+the native module (see the last section). The full license texts are in
+`licenses/`. The wheel ships this file, `THIRD-PARTY-LICENSES.md` and the texts
+in `threatweaver-<version>.dist-info/licenses/` (the texts in its `licenses/`
+subdirectory).
 
 ## Typst
 
@@ -54,7 +54,8 @@ unmodified.
 | Source Sans 3 3.052, Copyright 2010-2022 Adobe | SIL Open Font License 1.1 | `licenses/source-sans-OFL-1.1.md` |
 | DejaVu Sans Mono 2.37, Copyright (c) 2003 Bitstream, Inc., changes by the DejaVu authors in the public domain | Bitstream Vera License | `licenses/dejavu-bitstream-vera.txt` |
 
-## Not covered here
+## Rust crates
 
-The license files of the individual Rust crates aren't collected. The SBOM
-(`just sbom`) and `deny.toml` inventory them by name, version and license.
+The license texts of the Rust crates linked into the native module, and a copy
+of every text in `licenses/`, are in `THIRD-PARTY-LICENSES.md`. That file is
+generated (`just notices`), see chapter 8.13 of the design documents.
