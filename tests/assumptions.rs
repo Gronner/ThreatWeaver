@@ -5,6 +5,9 @@ use _core::analysis::{Analysis, analyze};
 use serde_json::{Value, json};
 
 const TAMPERING: &str = "STRIDE.T.flow-tampering@f-order";
+const DISCLOSURE: &str = "STRIDE.I.unencrypted-confidential-flow@f-order";
+const STORE: &str = "STRIDE.T.flow-tampering@orders/f-store";
+const GONE: &str = "STRIDE.I.unencrypted-flow@f-debug-port";
 
 fn golden() -> Value {
     serde_json::from_str(include_str!("data/m0_web_shop.ir.json")).expect("the golden file is JSON")
@@ -186,4 +189,253 @@ fn every_treatment_kind_is_checked() {
             "{treatment}"
         );
     }
+}
+
+// -- results ---------------------------------------------------------------------
+
+fn json_of(text: &str) -> Value {
+    serde_json::from_str(text).expect("the core returns JSON")
+}
+
+fn threat(analysis: &Analysis, id: &str) -> Value {
+    json_of(&analysis.threats_json())
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|threat| threat["id"] == id)
+        .unwrap_or_else(|| panic!("no threat {id}"))
+        .clone()
+}
+
+fn eliminated(analysis: &Analysis) -> Vec<Value> {
+    json_of(&analysis.eliminated_json())
+        .as_array()
+        .unwrap()
+        .clone()
+}
+
+fn assumptions(analysis: &Analysis) -> Vec<Value> {
+    json_of(&analysis.assumptions_json())
+        .as_array()
+        .unwrap()
+        .clone()
+}
+
+/// The M0 example with the assumption `pki` of the given status, which the
+/// verified mitigation relies on.
+fn relying(status: &str) -> Value {
+    let mut ir = golden();
+    let mut pki = assumption("pki", status);
+    pki["elements"] = json!(["f-order"]);
+    pki["evidence"] = json!(["PKI-1"]);
+    add_assumption(&mut ir, pki);
+    rely_on(&mut ir, TAMPERING, &["pki"]);
+    ir
+}
+
+fn accepted(threat: &str, ids: &[&str]) -> Value {
+    json!({"threat": threat, "triage": null, "verification": null,
+           "rating": {"factors": {"level": {"value": {"type": "enum",
+               "id": "threatweaver.rating.RiskLevel", "variant": "LOW"},
+               "rationale": null}}},
+           "treatment": {"kind": "accept", "rationale": "Fine.", "references": [],
+                         "assumptions": ids}})
+}
+
+fn eliminated_entry(ids: &[&str]) -> Value {
+    json!({"threat": GONE, "triage": null, "rating": null, "verification": null,
+           "treatment": {"kind": "eliminate", "rationale": "Removed the port.",
+                         "change_reference": "ADR-12", "residual": null,
+                         "references": [], "assumptions": ids}})
+}
+
+#[test]
+fn without_assumptions_nothing_is_flagged_and_the_list_is_empty() {
+    let analysis = run(&golden());
+    assert_eq!(assumptions(&analysis), Vec::<Value>::new());
+    for threat in json_of(&analysis.threats_json()).as_array().unwrap() {
+        assert_eq!(threat["relies_on_invalid_assumption"], false, "{threat}");
+    }
+    assert_eq!(
+        threat(&analysis, TAMPERING)["treatment"]["assumptions"],
+        json!([])
+    );
+}
+
+#[test]
+fn only_an_invalid_assumption_flags_the_threat_and_the_status_stays() {
+    for (status, flagged) in [
+        ("unvalidated", false),
+        ("validated", false),
+        ("invalid", true),
+    ] {
+        let analysis = run(&relying(status));
+        let tampering = threat(&analysis, TAMPERING);
+        assert_eq!(
+            tampering["relies_on_invalid_assumption"], flagged,
+            "{status}"
+        );
+        assert_eq!(tampering["status"], "verified", "{status}");
+        // The other threat on the flow doesn't rely on it.
+        assert_eq!(
+            threat(&analysis, DISCLOSURE)["relies_on_invalid_assumption"],
+            false
+        );
+    }
+}
+
+#[test]
+fn the_treatment_lists_the_assumptions_it_relies_on() {
+    let analysis = run(&relying("invalid"));
+    assert_eq!(
+        threat(&analysis, TAMPERING)["treatment"]["assumptions"],
+        json!([{"id": "pki", "name": "PKI", "description": "", "status": "invalid",
+                "elements": ["f-order"], "boundaries": [], "assets": [],
+                "controls": [], "evidence": ["PKI-1"], "threats": [TAMPERING]}])
+    );
+}
+
+#[test]
+fn one_invalid_assumption_among_valid_ones_flags_the_treatment() {
+    let mut ir = relying("validated");
+    add_assumption(&mut ir, assumption("vpn", "invalid"));
+    rely_on(&mut ir, TAMPERING, &["pki", "vpn"]);
+    let analysis = run(&ir);
+    let tampering = threat(&analysis, TAMPERING);
+    assert_eq!(tampering["relies_on_invalid_assumption"], true);
+    let ids: Vec<&Value> = tampering["treatment"]["assumptions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|view| &view["id"])
+        .collect();
+    assert_eq!(ids, [&json!("pki"), &json!("vpn")]);
+}
+
+#[test]
+fn every_assumption_is_listed_with_the_threats_that_rely_on_it() {
+    let mut ir = relying("invalid");
+    add_assumption(&mut ir, assumption("alone", "unvalidated"));
+    ir["assessment"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|entry| entry["threat"] != DISCLOSURE);
+    ir["assessment"]
+        .as_array_mut()
+        .unwrap()
+        .push(accepted(DISCLOSURE, &["pki"]));
+    let analysis = run(&ir);
+    let listed = assumptions(&analysis);
+    let summary: Vec<(Value, Value, Value)> = listed
+        .iter()
+        .map(|view| {
+            (
+                view["id"].clone(),
+                view["status"].clone(),
+                view["threats"].clone(),
+            )
+        })
+        .collect();
+    // Sorted by ID. Threats sorted like threats: by element, then rule.
+    assert_eq!(
+        summary,
+        [
+            (json!("alone"), json!("unvalidated"), json!([])),
+            (
+                json!("pki"),
+                json!("invalid"),
+                json!([DISCLOSURE, TAMPERING])
+            ),
+        ]
+    );
+    assert_eq!(
+        threat(&analysis, DISCLOSURE)["relies_on_invalid_assumption"],
+        true
+    );
+}
+
+#[test]
+fn an_eliminated_threat_relies_on_its_assumptions_too() {
+    let mut ir = golden();
+    add_assumption(&mut ir, assumption("pki", "invalid"));
+    ir["assessment"]
+        .as_array_mut()
+        .unwrap()
+        .push(eliminated_entry(&["pki"]));
+    let analysis = run(&ir);
+    let gone = eliminated(&analysis);
+    assert_eq!(gone.len(), 1);
+    assert_eq!(gone[0]["relies_on_invalid_assumption"], true);
+    assert_eq!(gone[0]["treatment"]["assumptions"][0]["id"], "pki");
+    assert_eq!(assumptions(&analysis)[0]["threats"], json!([GONE]));
+}
+
+#[test]
+fn an_eliminated_threat_without_an_invalid_assumption_is_not_flagged() {
+    let mut ir = golden();
+    add_assumption(&mut ir, assumption("pki", "validated"));
+    ir["assessment"]
+        .as_array_mut()
+        .unwrap()
+        .push(eliminated_entry(&["pki"]));
+    let gone = eliminated(&run(&ir));
+    assert_eq!(gone[0]["relies_on_invalid_assumption"], false);
+}
+
+#[test]
+fn an_orphaned_entry_relies_on_nothing() {
+    let mut ir = golden();
+    add_assumption(&mut ir, assumption("pki", "invalid"));
+    let store = entry(&mut ir, STORE);
+    store["treatment"] = json!({"kind": "accept", "rationale": "Fine.",
+                                "references": [], "assumptions": ["pki"]});
+    let analysis = run(&ir);
+    assert_eq!(assumptions(&analysis)[0]["threats"], json!([]));
+    for threat in json_of(&analysis.threats_json()).as_array().unwrap() {
+        assert_eq!(threat["relies_on_invalid_assumption"], false, "{threat}");
+    }
+}
+
+#[test]
+fn the_order_of_the_ir_does_not_change_the_results() {
+    let mut forward = relying("invalid");
+    add_assumption(&mut forward, assumption("alone", "validated"));
+    let mut vpn = assumption("vpn", "invalid");
+    vpn["elements"] = json!(["customer", "f-order"]);
+    add_assumption(&mut forward, vpn);
+    rely_on(&mut forward, TAMPERING, &["pki", "vpn"]);
+    forward["assessment"]
+        .as_array_mut()
+        .unwrap()
+        .push(eliminated_entry(&["alone", "vpn"]));
+
+    let mut backward = forward.clone();
+    for key in ["assumptions", "assessment", "elements"] {
+        backward[key].as_array_mut().unwrap().reverse();
+    }
+    for assumption in backward["assumptions"].as_array_mut().unwrap() {
+        assumption["elements"].as_array_mut().unwrap().reverse();
+    }
+    rely_on(&mut backward, TAMPERING, &["vpn", "pki"]);
+    for item in backward["assessment"].as_array_mut().unwrap() {
+        if item["threat"] == GONE {
+            item["treatment"]["assumptions"] = json!(["vpn", "alone"]);
+        }
+    }
+
+    let (left, right) = (run(&forward), run(&backward));
+    assert_eq!(left.assumptions_json(), right.assumptions_json());
+    assert_eq!(left.threats_json(), right.threats_json());
+    assert_eq!(left.eliminated_json(), right.eliminated_json());
+    assert_eq!(
+        assumptions(&left)
+            .iter()
+            .map(|view| view["elements"].clone())
+            .collect::<Vec<_>>(),
+        [
+            json!([]),
+            json!(["f-order"]),
+            json!(["customer", "f-order"])
+        ]
+    );
 }

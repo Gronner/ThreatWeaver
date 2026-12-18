@@ -2,10 +2,11 @@
 //!
 //! Validation has checked the entries already, so the merge only derives:
 //! the status of each threat, its residual risk, the state of the controls,
-//! eliminated threats and orphaned entries. The one problem it can still find
+//! the assumptions treatments rely on, eliminated threats and orphaned
+//! entries. The one problem it can still find
 //! needs the generated threats: a duplicate of a duplicate.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::Serialize;
 
@@ -14,7 +15,7 @@ use crate::ir::{
     ElementDefinition, EntryDefinition, RuleDefinition, TreatmentDefinition, TriageDefinition,
     VerificationDefinition,
 };
-use crate::model::Model;
+use crate::model::{AssumptionStatus, Model};
 use crate::rating::{RatingResult, Scheme};
 use crate::threat::Threat;
 
@@ -51,6 +52,24 @@ pub struct ControlView {
     pub state: ControlState,
 }
 
+/// An assumption with the threats whose treatment relies on it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AssumptionView {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub status: AssumptionStatus,
+    /// The elements and components it relates to, sorted.
+    pub elements: Vec<String>,
+    pub boundaries: Vec<String>,
+    pub assets: Vec<String>,
+    pub controls: Vec<String>,
+    pub evidence: Vec<String>,
+    /// The threats and eliminated threats whose surviving entry has a
+    /// treatment that relies on it, sorted like threats.
+    pub threats: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum TriageResult {
@@ -66,7 +85,18 @@ pub struct TreatmentResult {
     pub references: Vec<String>,
     /// The controls a `Mitigate` references, wherever they are attached.
     pub controls: Vec<ControlView>,
+    /// The assumptions it relies on, sorted by ID.
+    pub assumptions: Vec<AssumptionView>,
     pub change_reference: Option<String>,
+}
+
+impl TreatmentResult {
+    /// Whether one of its assumptions is invalid.
+    pub fn relies_on_invalid_assumption(&self) -> bool {
+        self.assumptions
+            .iter()
+            .any(|assumption| assumption.status == AssumptionStatus::Invalid)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -82,6 +112,9 @@ pub struct Assessed {
     pub status: Status,
     /// The controls of the element of the threat.
     pub controls: Vec<ControlView>,
+    /// The treatment relies on an invalid assumption. A flag, independent of
+    /// the status.
+    pub relies_on_invalid_assumption: bool,
     pub triage: Option<TriageResult>,
     pub rating: Option<RatingResult>,
     pub treatment: Option<TreatmentResult>,
@@ -100,6 +133,7 @@ pub struct EliminatedThreat {
     pub treatment: TreatmentResult,
     pub residual: Option<RatingResult>,
     pub verification: Option<VerificationResult>,
+    pub relies_on_invalid_assumption: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -130,6 +164,8 @@ pub struct Merged {
     pub control_states: HashMap<String, ControlState>,
     pub eliminated: Vec<EliminatedThreat>,
     pub orphans: Vec<Orphan>,
+    /// Every assumption of the model, sorted by ID.
+    pub assumptions: Vec<AssumptionView>,
 }
 
 /// The most suggestions an orphan carries.
@@ -163,6 +199,19 @@ pub fn merge(model: &Model, mut threats: Vec<Threat>) -> Result<Merged, Vec<Stri
         model,
         model.ir.assessment.iter().filter(|entry| counts(entry)),
     );
+    // Eliminations survive their threat, so they count as well.
+    let assumptions = assumption_views(
+        model,
+        model.ir.assessment.iter().filter(|entry| {
+            counts(entry)
+                || (!generated.contains(&entry.threat)
+                    && matches!(entry.treatment, Some(TreatmentDefinition::Eliminate { .. })))
+        }),
+    );
+    let derived = Derived {
+        states: &states,
+        assumptions: &assumptions,
+    };
 
     for threat in &mut threats {
         let Some(entry) = entries
@@ -172,7 +221,7 @@ pub fn merge(model: &Model, mut threats: Vec<Threat>) -> Result<Merged, Vec<Stri
             threat.assessment.controls = element_controls(model, &threat.element_id, &states);
             continue;
         };
-        threat.assessment = assess(model, entry, &states);
+        threat.assessment = assess(model, entry, &derived);
         threat.assessment.controls = element_controls(model, &threat.element_id, &states);
     }
 
@@ -184,7 +233,7 @@ pub fn merge(model: &Model, mut threats: Vec<Threat>) -> Result<Merged, Vec<Stri
         };
         if !generated.contains(&entry.threat) {
             if let Some(TreatmentDefinition::Eliminate { .. }) = &entry.treatment {
-                eliminated.push(eliminate(model, entry, rule_id, element_id, &states));
+                eliminated.push(eliminate(model, entry, rule_id, element_id, &derived));
             } else {
                 orphans.push(orphan(model, &threats, &entry.threat, rule_id, element_id));
             }
@@ -194,17 +243,14 @@ pub fn merge(model: &Model, mut threats: Vec<Threat>) -> Result<Merged, Vec<Stri
             orphans.push(duplicate_orphan(model, &threats, entry, of));
         }
     }
-    let key = |id: &str| {
-        let (rule_id, element_id) = parse_threat_id(id).unwrap_or((id, ""));
-        (element_id.to_owned(), rule_id.to_owned())
-    };
-    eliminated.sort_by_key(|threat| key(&threat.id));
-    orphans.sort_by_key(|orphan| key(&orphan.threat_id));
+    eliminated.sort_by_key(|threat| threat_order(&threat.id));
+    orphans.sort_by_key(|orphan| threat_order(&orphan.threat_id));
     Ok(Merged {
         threats,
         control_states: states,
         eliminated,
         orphans,
+        assumptions: assumptions.into_values().collect(),
     })
 }
 
@@ -266,6 +312,68 @@ fn control_states<'a>(
     states
 }
 
+/// Every assumption, by ID, with the threats of the given entries whose
+/// treatment relies on it.
+fn assumption_views<'a>(
+    model: &Model,
+    entries: impl Iterator<Item = &'a EntryDefinition>,
+) -> BTreeMap<String, AssumptionView> {
+    let mut relying: HashMap<&str, Vec<&str>> = HashMap::new();
+    for entry in entries {
+        let Some(treatment) = &entry.treatment else {
+            continue;
+        };
+        for id in treatment.assumptions() {
+            relying.entry(id).or_default().push(&entry.threat);
+        }
+    }
+    model
+        .ir
+        .assumptions
+        .iter()
+        .map(|assumption| {
+            let mut threats: Vec<&str> = relying
+                .get(assumption.id.as_str())
+                .cloned()
+                .unwrap_or_default();
+            threats.sort_by_key(|id| threat_order(id));
+            threats.dedup();
+            let sorted = |ids: &[String]| {
+                let mut ids = ids.to_vec();
+                ids.sort();
+                ids.dedup();
+                ids
+            };
+            let view = AssumptionView {
+                id: assumption.id.clone(),
+                name: assumption.name.clone(),
+                description: assumption.description.clone(),
+                status: AssumptionStatus::parse(&assumption.status)
+                    .expect("validation checked the status"),
+                elements: sorted(&assumption.elements),
+                boundaries: sorted(&assumption.boundaries),
+                assets: sorted(&assumption.assets),
+                controls: sorted(&assumption.controls),
+                evidence: assumption.evidence.clone(),
+                threats: threats.into_iter().map(str::to_owned).collect(),
+            };
+            (assumption.id.clone(), view)
+        })
+        .collect()
+}
+
+/// Threats are sorted by element ID, then rule ID.
+fn threat_order(id: &str) -> (String, String) {
+    let (rule_id, element_id) = parse_threat_id(id).unwrap_or((id, ""));
+    (element_id.to_owned(), rule_id.to_owned())
+}
+
+/// What the merge derives before it looks at single entries.
+struct Derived<'a> {
+    states: &'a HashMap<String, ControlState>,
+    assumptions: &'a BTreeMap<String, AssumptionView>,
+}
+
 fn control_view(
     model: &Model,
     id: &str,
@@ -300,8 +408,9 @@ fn element_controls(
 fn treatment_result(
     model: &Model,
     treatment: &TreatmentDefinition,
-    states: &HashMap<String, ControlState>,
+    derived: &Derived,
 ) -> TreatmentResult {
+    let states = derived.states;
     let (rationale, references, controls, change_reference) = match treatment {
         TreatmentDefinition::Accept {
             rationale,
@@ -345,6 +454,14 @@ fn treatment_result(
         rationale: rationale.clone(),
         references: references.clone(),
         controls,
+        assumptions: {
+            let mut ids: Vec<&String> = treatment.assumptions().iter().collect();
+            ids.sort();
+            ids.dedup();
+            ids.into_iter()
+                .filter_map(|id| derived.assumptions.get(id).cloned())
+                .collect()
+        },
         change_reference,
     }
 }
@@ -392,11 +509,7 @@ fn residual(
 }
 
 /// What an entry says about a generated threat.
-fn assess(
-    model: &Model,
-    entry: &EntryDefinition,
-    states: &HashMap<String, ControlState>,
-) -> Assessed {
+fn assess(model: &Model, entry: &EntryDefinition, derived: &Derived) -> Assessed {
     let rating = entry.rating.as_ref().and_then(|rating| {
         model
             .scheme
@@ -419,9 +532,16 @@ fn assess(
         .treatment
         .as_ref()
         .and_then(|treatment| residual(model.scheme.as_ref(), model, rating.as_ref(), treatment));
+    let treatment = entry
+        .treatment
+        .as_ref()
+        .map(|treatment| treatment_result(model, treatment, derived));
     Assessed {
         status,
         controls: Vec::new(),
+        relies_on_invalid_assumption: treatment
+            .as_ref()
+            .is_some_and(TreatmentResult::relies_on_invalid_assumption),
         triage: entry.triage.as_ref().map(|triage| match triage {
             TriageDefinition::NotApplicable { justification } => TriageResult::NotApplicable {
                 justification: justification.clone(),
@@ -432,10 +552,7 @@ fn assess(
             },
         }),
         rating,
-        treatment: entry
-            .treatment
-            .as_ref()
-            .map(|treatment| treatment_result(model, treatment, states)),
+        treatment,
         residual,
         verification: entry.verification.as_ref().map(verification_result),
     }
@@ -446,9 +563,9 @@ fn eliminate(
     entry: &EntryDefinition,
     rule_id: &str,
     element_id: &str,
-    states: &HashMap<String, ControlState>,
+    derived: &Derived,
 ) -> EliminatedThreat {
-    let assessed = assess(model, entry, states);
+    let assessed = assess(model, entry, derived);
     EliminatedThreat {
         id: entry.threat.clone(),
         rule_id: rule_id.to_owned(),
@@ -457,6 +574,7 @@ fn eliminate(
         treatment: assessed.treatment.expect("an elimination has a treatment"),
         residual: assessed.residual,
         verification: assessed.verification,
+        relies_on_invalid_assumption: assessed.relies_on_invalid_assumption,
     }
 }
 

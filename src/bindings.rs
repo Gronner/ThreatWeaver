@@ -50,6 +50,12 @@ impl PyAnalysis {
         py.detach(move || analysis.orphans_json())
     }
 
+    /// The assumptions as JSON, sorted by ID.
+    fn assumptions_json(&self, py: Python<'_>) -> String {
+        let analysis = Arc::clone(&self.inner);
+        py.detach(move || analysis.assumptions_json())
+    }
+
     /// The lint findings as JSON, sorted.
     fn lints_json(&self, py: Python<'_>) -> String {
         let analysis = Arc::clone(&self.inner);

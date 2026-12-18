@@ -16,6 +16,9 @@ from threatweaver import (
     Accept,
     Analysis,
     Assessment,
+    Assumption,
+    AssumptionStatus,
+    AssumptionView,
     Boundary,
     Component,
     DataAsset,
@@ -157,6 +160,19 @@ def check_assessment() -> None:
     assert_type(entry.duplicate_of("STRIDE.T.flow-tampering@f-order", "same"), Entry)
     assert_type(entry.duplicate_of(generic.flow_tampering, f_order, "same"), Entry)
 
+    vpn = Assumption(
+        "vpn",
+        "VPN",
+        status=AssumptionStatus.VALIDATED,
+        relates_to=[customer, f_order, DataAsset("d", "D"), Boundary("b", "B")],
+        evidence=["NET-1"],
+    )
+    assert_type(Model("m", "M", assumptions=[vpn]), Model)
+    assert_type(entry.treat(Accept("fine", assumptions=[vpn])), Entry)
+    assert_type(
+        entry.treat(Mitigate("done", residual=residual, assumptions=[vpn])), Entry
+    )
+
 
 def check_views(analysis: Analysis) -> None:
     threat = analysis.threats[0]
@@ -170,6 +186,11 @@ def check_views(analysis: Analysis) -> None:
     assert_type(analysis.orphans, tuple[Orphan, ...])
     assert_type(analysis.orphans[0].reason, OrphanReason)
     assert_type(analysis.eliminated[0].status, Status)
+    assert_type(analysis.assumptions, tuple[AssumptionView, ...])
+    assert_type(analysis.assumptions[0].status, AssumptionStatus)
+    assert_type(threat.relies_on_invalid_assumption, bool)
+    if threat.treatment is not None:
+        assert_type(threat.treatment.assumptions, tuple[AssumptionView, ...])
 
 
 def check_report(analysis: Analysis) -> None:
@@ -240,6 +261,12 @@ def check_misuse_is_rejected() -> None:
     entry.treat(rating)  # pyright: ignore[reportArgumentType]
     entry.verify(Verification(evidence=["T-1"], date="2027-01-01"))  # pyright: ignore[reportArgumentType]
     entry.duplicate_of(generic.flow_tampering, entity, "same")  # pyright: ignore[reportArgumentType]
+
+    Assumption("a", "A", status="invalid")  # pyright: ignore[reportArgumentType]
+    Assumption("a", "A", relates_to=["api"])  # pyright: ignore[reportArgumentType]
+    Assumption("a", "A", relates_to=[rating])  # pyright: ignore[reportArgumentType]
+    Model("m", "M", assumptions=[entity])  # pyright: ignore[reportArgumentType]
+    Accept("fine", assumptions=[api])  # pyright: ignore[reportArgumentType]
 
 
 def test_the_module_imports() -> None:

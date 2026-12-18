@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use crate::assessment::{self, ControlState, EliminatedThreat, Orphan};
+use crate::assessment::{self, AssumptionView, ControlState, EliminatedThreat, Orphan};
 use crate::lint::{self, Finding, Setting};
 use crate::model::Model;
 use crate::threat::Threat;
@@ -23,6 +23,8 @@ pub struct Analysis {
     pub eliminated: Vec<EliminatedThreat>,
     /// Entries that name no threat, sorted like threats.
     pub orphans: Vec<Orphan>,
+    /// Every assumption of the model, sorted by ID.
+    pub assumptions: Vec<AssumptionView>,
     /// The level of every lint, sorted by lint ID.
     pub lint_settings: Vec<Setting>,
     /// What the lints found, sorted. Lints at level `allow` didn't run.
@@ -62,6 +64,7 @@ pub fn analyze(text: &str) -> Result<Analysis, Vec<String>> {
         control_states: merged.control_states,
         eliminated: merged.eliminated,
         orphans: merged.orphans,
+        assumptions: merged.assumptions,
         lint_settings,
         lints,
     })
@@ -95,5 +98,10 @@ impl Analysis {
     /// The orphaned entries as JSON.
     pub fn orphans_json(&self) -> String {
         serde_json::to_string(&self.orphans).expect("orphans are serializable")
+    }
+
+    /// The assumptions as JSON.
+    pub fn assumptions_json(&self) -> String {
+        serde_json::to_string(&self.assumptions).expect("assumptions are serializable")
     }
 }
