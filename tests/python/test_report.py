@@ -98,6 +98,22 @@ def test_the_status_section_counts_complete_closed_and_open_threats(
     assert "1 is closed by triage: not applicable or duplicate. 2 are open." in text
 
 
+def test_a_duplicate_is_settled_while_the_threat_it_duplicates_is_open() -> None:
+    shop = fresh_web_shop()
+    shop.assessment.threat("STRIDE.R.no-audit-logging@orders/api").duplicate_of(
+        "STRIDE.I.unencrypted-confidential-flow@f-order", "The same gap."
+    )
+    text = text_of(analyze(shop.model, shop.assessment).report(creation_date=DATE))
+    assert "3 of 4 threats (75 %) are settled. 1 is complete:" in text
+    assert "2 are closed by triage: not applicable or duplicate. 1 is open." in text
+
+
+def test_without_an_assessment_every_threat_is_open() -> None:
+    text = text_of(analyze(web_shop).report(creation_date=DATE))
+    assert "0 of 4 threats (0 %) are settled. 0 are complete:" in text
+    assert "0 are closed by triage: not applicable or duplicate. 4 are open." in text
+
+
 DIAGRAM_ONLY = (
     '#import "@threatweaver/default-report:0.1.0": diagram-section, report-style\n'
     '#let data = json("data.json")\n'
