@@ -35,11 +35,12 @@ A proposed order of implementation (to be refined):
 1. **Early spikes** for the riskiest assumptions. All are done. Embedded
    Typst with vendored diagraph works, with a size limit for the overview
    diagram; the result is in
-   [ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md) and the risks R1,
-   R2 and R4. The typing of property descriptors and expressions works with
-   pyright ([ADR-0004](adr/0004-typed-extensible-property-schemas.md)), and
-   mypy is an open follow-up. The PyO3/maturin abi3 build is covered by the
-   project skeleton.
+   [ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md), the risks R1,
+   R2 and R4 and [docs/spikes/typst-report.md](spikes/typst-report.md). The
+   typing of property descriptors and expressions works with pyright
+   ([ADR-0004](adr/0004-typed-extensible-property-schemas.md)), and mypy is
+   an open follow-up. The PyO3/maturin abi3 build is covered by the project
+   skeleton.
 2. Front end data model, lowering to the IR, validation.
 3. Rule expressions and engine, threat IDs, `generic` profile.
 4. Assessment merge, status, ratings (including CVSS) and residual risk.
@@ -124,6 +125,9 @@ M0 is done when:
 | ISO/SAE 21434 profile | Element types, asset extensions with damage scenarios, impact (S/F/O/P) and attack feasibility rating, report template | SR-RAT-05. Not scheduled yet. |
 | IEC 62443 profile | Zones/conduits vocabulary, security levels (SL-T, SL-C), owner-defined risk matrix | SR-RAT-06. Not scheduled yet. |
 | Structured result export | JSON export of the analysis result | SR-RPT-07. Uses the report data model. |
+| DOT export | The DOT text of the overview diagram, to render with a system Graphviz in any format and without the size limit | The core generates the DOT for the report anyway. |
+| Diagram-only export | The overview diagram as a PDF (and perhaps SVG) of its own, for use outside the report | Compiles a document with only the diagram. SVG needs the `typst-svg` crate, whose size isn't measured. |
+| Layout with graphviz-pure | Replace diagraph by graphviz-pure, a port of Graphviz to Rust, once it has matured | 20 to 30 times faster with the same layouts, no memory limit. Young project, and it links EPL-2.0 code into the native module ([spike](spikes/typst-report.md)). |
 | Hierarchical diagrams | One diagram per top-level boundary or component, linked from an overview, for models above the size limit of the single overview diagram | Layout in WebAssembly is slow and fails for large graphs, and large diagrams are hard to read ([ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md), risk R2). |
 
 ## Postponed features

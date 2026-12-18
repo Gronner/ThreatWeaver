@@ -831,6 +831,15 @@ Reports are PDFs compiled by an embedded Typst compiler
   clusters, element types as shapes, flows as edges). The vendored **diagraph**
   package lays them out and renders them inside Typst, using Graphviz compiled to
   WebAssembly. No system Graphviz is needed.
+- The overview diagram is limited to 100 elements or 200 flows, whichever is
+  reached first. Layout in WebAssembly is slow and runs out of memory for
+  larger graphs, which are hard to read anyway. Above the limit the report
+  leaves the diagram out with a notice naming both counts (see the
+  [spike](../spikes/typst-report.md)).
+- User text (names, rendered titles and descriptions) reaches Typst only as
+  JSON data, so it's never parsed as markup and needs no escaping. The DOT
+  holds only generated IDs; the template passes the names to diagraph as
+  labels, with `math-mode: "text"` so they aren't evaluated as math.
 - The core implements Typst's file-access interface (`World`): virtual files,
   bundled fonts, the bundled default template and vendored packages. Report
   generation needs no network access.
@@ -842,6 +851,10 @@ Reports are PDFs compiled by an embedded Typst compiler
   verified, with accepted threats counted as complete, initial vs. residual
   risk), eliminated threats, lint summary, rules used.
 - Users select a custom template directory and optionally additional fonts.
+  A template is code that runs during report generation, so only templates
+  from trusted sources should be used. A template that loads a crafted CSL
+  citation style can make report generation hang or run out of memory (see
+  8.13).
 
 ## 8.10 Python/Rust Boundary
 
