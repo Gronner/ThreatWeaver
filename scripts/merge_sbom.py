@@ -47,10 +47,27 @@ def walk(components: list[Component]):
         yield from walk(component.get("components", []))
 
 
+def whole_version(before: str, version: str) -> re.Pattern[str]:
+    """`before` and then `version`, and nothing that continues the version.
+
+    `2.7` isn't in `2.7.5`, `2.7.5` isn't in `2.7.5-rc1` or `2.7.55`, but a
+    full stop at the end of a sentence is fine.
+    """
+    return re.compile(re.escape(before) + re.escape(version) + r"(?!\.?[\w-])")
+
+
 def mentions(text: str, name: str, version: str) -> bool:
     """Does the text say `name version`, as a whole version (not a prefix)?"""
-    pattern = rf"\b{re.escape(name)} {re.escape(version)}(?![\w.])"
-    return re.search(pattern, text, re.IGNORECASE) is not None
+    pattern = whole_version(f"{name} ", version)
+    return re.search(rf"\b{pattern.pattern}", text, re.IGNORECASE) is not None
+
+
+def cpe_version(cpe: str) -> str | None:
+    """The version field of a CPE 2.3 string, or None if it isn't one."""
+    parts = cpe.split(":")
+    if len(parts) < 6 or parts[:2] != ["cpe", "2.3"]:
+        return None
+    return parts[5]
 
 
 def identifier_problems(component: Component) -> list[str]:
@@ -63,21 +80,15 @@ def identifier_problems(component: Component) -> list[str]:
     if not version:
         return []
     name = component.get("name", "<no name>")
-    wanted = {
-        "bom-ref": f"@{version}",
-        # A purl has the version after `@`, and may go on with `?` qualifiers.
-        "purl": f"@{version}",
-        "cpe": f":{version}:",
-    }
     problems: list[str] = []
-    for field, needle in wanted.items():
+    for field in ("bom-ref", "purl"):
         value = component.get(field)
-        if value is None:
-            continue
-        # `@2.7.5` must not match `@2.7.55`: the version ends at `?`, `#` or the end.
-        pattern = re.escape(needle) + ("(?![\\w.])" if needle.startswith("@") else "")
-        if not re.search(pattern, value):
+        # The version follows the last `@` and may be followed by `?` or `#`.
+        if value is not None and not whole_version("@", version).search(value):
             problems.append(f"{name}: {field} doesn't have the version {version}")
+    cpe = component.get("cpe")
+    if cpe is not None and cpe_version(cpe) != version:
+        problems.append(f"{name}: cpe doesn't have the version {version}")
     return problems
 
 
