@@ -53,6 +53,10 @@ class Lint(StrEnum):
     """Residual risk above the original rating. Default: warn."""
     MITIGATION_WITHOUT_CONTROL = "mitigation-without-control"
     """`Mitigate` treatments that reference no control. Default: warn."""
+    UNVALIDATED_ASSUMPTION = "unvalidated-assumption"
+    """Assumptions with status unvalidated. Default: warn."""
+    TREATMENT_RELIES_ON_INVALID_ASSUMPTION = "treatment-relies-on-invalid-assumption"
+    """Treatments that rely on an invalid assumption. Default: deny."""
 
 
 @dataclass(frozen=True)

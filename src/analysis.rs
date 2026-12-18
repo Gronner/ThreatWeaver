@@ -48,6 +48,7 @@ pub fn analyze(text: &str) -> Result<Analysis, Vec<String>> {
         threats: &merged.threats,
         eliminated: &merged.eliminated,
         orphans: &merged.orphans,
+        assumptions: &merged.assumptions,
         threshold: model
             .ir
             .lints

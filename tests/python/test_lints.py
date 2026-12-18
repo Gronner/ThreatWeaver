@@ -21,8 +21,11 @@ from m0_web_shop import (
 )
 from m0_web_shop import model as web_shop
 from threatweaver import (
+    Accept,
     Analysis,
     Assessment,
+    Assumption,
+    AssumptionStatus,
     Eliminate,
     Flow,
     Lint,
@@ -78,6 +81,7 @@ class Case:
     elements: tuple[str, ...]
     config: LintConfig | None = None
     """What turns the lint on, if it is off by default."""
+    assumptions: tuple[str, ...] = ()
 
 
 def fresh() -> Assessment:
@@ -164,6 +168,38 @@ def shop() -> Built:
     return web_shop, web_shop_assessment
 
 
+def shop_with(*assumptions: Assumption) -> Model:
+    """The web shop with assumptions."""
+    return Model(
+        "shop",
+        "Web shop",
+        profile=web_shop.profile,
+        flows=web_shop.flows,
+        boundaries=web_shop.boundaries,
+        assumptions=assumptions,
+    )
+
+
+def unvalidated_assumption() -> Built:
+    model = shop_with(
+        Assumption("vpn", "VPN"),
+        Assumption("pki", "PKI", status=AssumptionStatus.VALIDATED),
+        Assumption("dns", "DNS", status=AssumptionStatus.INVALID),
+    )
+    return model, None
+
+
+def invalid_assumption() -> Built:
+    pki = Assumption("pki", "PKI", status=AssumptionStatus.INVALID)
+    vpn = Assumption("vpn", "VPN", status=AssumptionStatus.VALIDATED)
+    model = shop_with(pki, vpn)
+    assessment = Assessment(model)
+    assessment.threat(generic.flow_tampering, f_order).rate(rated_high()).treat(
+        Accept("Signed orders are enough.", assumptions=[pki, vpn])
+    )
+    return model, assessment
+
+
 CASES = [
     Case(
         Lint.MISSING_REQUIRED_PROPERTY,
@@ -219,6 +255,22 @@ CASES = [
         (TAMPERING,),
         ("f-order",),
     ),
+    Case(
+        Lint.UNVALIDATED_ASSUMPTION,
+        LintLevel.WARN,
+        unvalidated_assumption,
+        (),
+        (),
+        assumptions=("vpn",),
+    ),
+    Case(
+        Lint.TREATMENT_RELIES_ON_INVALID_ASSUMPTION,
+        LintLevel.DENY,
+        invalid_assumption,
+        (TAMPERING,),
+        ("f-order",),
+        assumptions=("pki",),
+    ),
 ]
 
 
@@ -257,6 +309,8 @@ def test_the_lint_ids_are_stable() -> None:
         "untreated-risk-above",
         "residual-above-rating",
         "mitigation-without-control",
+        "unvalidated-assumption",
+        "treatment-relies-on-invalid-assumption",
     }
     assert {case.lint for case in CASES} == set(Lint)
 
@@ -268,12 +322,12 @@ def test_the_lint_ids_are_stable() -> None:
 def test_a_lint_finds_what_it_is_for_and_names_the_ids(case: Case) -> None:
     analysis = run(case, enable(case, LintLevel.WARN))
     findings = findings_of(analysis, case.lint)
-    assert [(f.threats, f.elements) for f in findings] == [
-        (case.threats, case.elements)
+    assert [(f.threats, f.elements, f.assumptions) for f in findings] == [
+        (case.threats, case.elements, case.assumptions)
     ]
     for finding in findings:
         assert finding.level is LintLevel.WARN
-        for identifier in (*finding.threats, *finding.elements):
+        for identifier in (*finding.threats, *finding.elements, *finding.assumptions):
             assert identifier in finding.message
 
 
@@ -339,7 +393,7 @@ def test_findings_are_sorted_by_lint_then_ids() -> None:
     )
     analysis = analyze(web_shop, web_shop_assessment, lints=config)
     keys = [
-        (str(f.lint), f.threats, f.assets, f.elements, f.message)
+        (str(f.lint), f.threats, f.assumptions, f.assets, f.elements, f.message)
         for f in analysis.lints
     ]
     assert keys == sorted(keys)
@@ -620,3 +674,25 @@ def test_a_lint_config_can_be_copied_and_pickled() -> None:
     assert pickle.loads(pickle.dumps(config)) == config
     model = copy.deepcopy(web_shop)
     assert analyze(model).lints == analyze(web_shop).lints
+
+
+def test_an_invalid_assumption_is_denied_by_default() -> None:
+    model, assessment = invalid_assumption()
+    with pytest.raises(LintError) as info:
+        analyze(model, assessment)
+    (finding,) = info.value.findings
+    assert finding.lint is Lint.TREATMENT_RELIES_ON_INVALID_ASSUMPTION
+    assert finding.message == (
+        f"threat '{TAMPERING}': the 'accept' treatment relies on the invalid"
+        " assumption 'pki'"
+    )
+    assert (finding.assumptions, finding.assets) == (("pki",), ())
+
+
+def test_an_unvalidated_assumption_is_a_warning() -> None:
+    model, _ = unvalidated_assumption()
+    analysis = analyze(model)
+    (finding,) = findings_of(analysis, Lint.UNVALIDATED_ASSUMPTION)
+    assert (
+        str(finding) == "warn unvalidated-assumption: assumption 'vpn' is unvalidated"
+    )

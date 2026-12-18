@@ -377,6 +377,8 @@ class LintFinding:
     """The IDs of the elements it concerns, sorted."""
     assets: tuple[str, ...]
     """The IDs of the data assets it concerns, sorted."""
+    assumptions: tuple[str, ...]
+    """The IDs of the assumptions it concerns, sorted."""
     threats: tuple[str, ...]
     """The IDs of the threats it concerns, sorted."""
 
@@ -486,6 +488,7 @@ class Analysis:
                     message=record["message"],
                     elements=tuple(record["elements"]),
                     assets=tuple(record["assets"]),
+                    assumptions=tuple(record["assumptions"]),
                     threats=tuple(record["threats"]),
                 )
                 for record in json.loads(self._handle.lints_json())
