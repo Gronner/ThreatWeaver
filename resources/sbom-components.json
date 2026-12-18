@@ -63,9 +63,10 @@
         },
         {
           "type": "library",
-          "bom-ref": "pkg:generic/expat",
+          "bom-ref": "pkg:generic/expat@2.7.5",
           "name": "expat",
-          "description": "XML parser, compiled into diagraph.wasm. The version isn't recorded in the module.",
+          "version": "2.7.5",
+          "description": "XML parser, compiled into diagraph.wasm. The version is the one the build of diagraph 0.3.8 downloads (graphviz_interface/Makefile at its tag), the module doesn't record it.",
           "scope": "required",
           "licenses": [
             {
@@ -74,11 +75,12 @@
               }
             }
           ],
-          "purl": "pkg:generic/expat",
+          "purl": "pkg:generic/expat@2.7.5?download_url=https://github.com/libexpat/libexpat/releases/download/R_2_7_5/expat-2.7.5.tar.xz",
+          "cpe": "cpe:2.3:a:libexpat_project:libexpat:2.7.5:*:*:*:*:*:*:*",
           "externalReferences": [
             {
               "type": "vcs",
-              "url": "https://github.com/libexpat/libexpat"
+              "url": "https://github.com/libexpat/libexpat/tree/R_2_7_5"
             }
           ]
         },
