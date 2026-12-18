@@ -152,9 +152,16 @@ def test_the_same_input_gives_the_same_bytes(analysis: Analysis) -> None:
 
 
 def test_the_creation_date_defaults_to_today(analysis: Analysis) -> None:
-    today = datetime.date.today()
-    assert analysis.report() == analysis.report(creation_date=today)
-    assert today.isoformat() in text_of(analysis.report())
+    # The day may change while the report is generated: it has to be the day
+    # before or the day after the call.
+    before = datetime.date.today()
+    pdf = analysis.report()
+    after = datetime.date.today()
+    assert pdf in (
+        analysis.report(creation_date=before),
+        analysis.report(creation_date=after),
+    )
+    assert before.isoformat() in text_of(pdf) or after.isoformat() in text_of(pdf)
 
 
 def test_a_datetime_gives_its_date(analysis: Analysis) -> None:
@@ -274,10 +281,11 @@ def test_a_model_above_the_limit_has_a_notice_instead_of_the_diagram() -> None:
     assert "up to 100 elements and 200 flows" in text
 
 
-def test_a_model_at_the_limit_has_the_diagram() -> None:
-    text = text_of(analyze(crowded_model(100)).report(creation_date=DATE))
+def test_a_model_at_the_limit_has_the_diagram(tmp_path: Path) -> None:
+    # Only the diagram section: the elements table has "Node 99" as well.
+    text = diagram_text(analyze(crowded_model(100)), tmp_path / "diagram")
     assert "The diagram is left out" not in text
-    assert "Node 99" in text
+    assert "Node 99" in text and "Flow 99" in text
 
 
 # -- templates, fonts, options --------------------------------------------------
@@ -340,10 +348,6 @@ def test_a_template_without_a_main_file(analysis: Analysis, tmp_path: Path) -> N
         analysis.report(template=tmp_path / "missing", creation_date=DATE)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the world follows a symlink in the template directory to any file",
-)
 def test_a_symlink_does_not_lead_out_of_the_template_directory(
     analysis: Analysis, tmp_path: Path
 ) -> None:
@@ -356,7 +360,7 @@ def test_a_symlink_does_not_lead_out_of_the_template_directory(
         tmp_path / "template", '#set document(title: "x")\n#read("link.txt")\n'
     )
     (template / "link.txt").symlink_to(outside / "secret.txt")
-    with pytest.raises(ReportError, match=r"main\.typ:2:"):
+    with pytest.raises(ReportError, match=r"main\.typ:2:.*access denied"):
         analysis.report(template=template, creation_date=DATE)
 
 

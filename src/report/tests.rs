@@ -404,6 +404,49 @@ fn a_template_can_only_read_its_own_directory() {
     }
 }
 
+/// `..` is rejected by Typst's path handling, but a symbolic link inside the
+/// template directory can lead anywhere: it has to be resolved and checked.
+#[cfg(unix)]
+#[test]
+fn a_symlink_cannot_lead_out_of_the_template_directory() {
+    let directory = Scratch::new("symlink");
+    let outside = Scratch::new("symlink-outside");
+    outside.write("secret.txt", "outside");
+    directory.write("inside.txt", "inside");
+    std::os::unix::fs::symlink(
+        outside.path().join("secret.txt"),
+        directory.path().join("out.txt"),
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(outside.path(), directory.path().join("outdir")).unwrap();
+    std::os::unix::fs::symlink(
+        directory.path().join("inside.txt"),
+        directory.path().join("in.txt"),
+    )
+    .unwrap();
+
+    for path in ["out.txt", "outdir/secret.txt"] {
+        directory.write(
+            "main.typ",
+            &format!("#set document(title: \"x\")\n#read(\"{path}\")\n"),
+        );
+        let problems = generate(&analysis_of(&golden()), &with_template(&directory)).unwrap_err();
+        assert!(
+            problems
+                .iter()
+                .any(|problem| problem.starts_with("main.typ:2:")
+                    && problem.contains("access denied")),
+            "{path}: {problems:#?}"
+        );
+    }
+    // A link to a file inside the directory is fine.
+    directory.write(
+        "main.typ",
+        "#set document(title: \"x\")\n#read(\"in.txt\")\n",
+    );
+    generate(&analysis_of(&golden()), &with_template(&directory)).unwrap();
+}
+
 #[test]
 fn the_default_template_has_no_file_system() {
     // Without a template directory, only the virtual files exist.
