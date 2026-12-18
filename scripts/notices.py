@@ -16,8 +16,9 @@ The file is the disclaimer that ships in the wheel next to THIRD-PARTY-NOTICES.m
 
 Both modes list the crates that ship no license file and weren't reviewed
 (`REVIEWED`). cargo-about falls back to the canonical text of their license for
-them, which has no copyright line. Nothing fails on them, the list is for a
-human to decide. Crates that offer a license without an attribution
+them, which has no copyright line. They are a warning only, nothing fails on
+them (in GitHub Actions the warning is also an annotation of the run). The list
+is for a human to decide. Crates that offer a license without an attribution
 requirement aren't listed.
 
 Needs cargo-about (`cargo install cargo-about --locked --features cli`) and
@@ -29,6 +30,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -198,15 +200,29 @@ def configuration_problems() -> list[str]:
 
 
 def report_missing_files() -> None:
+    """Warn about crates without a license file. This never fails the run."""
     missing = crates_without_license_file()
-    if missing:
+    if not missing:
+        return
+    message = (
+        f"{len(missing)} crates ship no license file and weren't reviewed "
+        "(cargo-about used the canonical license text): " + ", ".join(missing)
+    )
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        # An annotation on the run, besides the lines in the log.
         print(
-            f"{len(missing)} crates ship no license file (cargo-about used the "
-            "canonical license text):",
-            file=sys.stderr,
+            "::warning file=scripts/notices.py,"
+            f"title=Crates without a license file::{message}"
         )
-        for crate in missing:
-            print(f"  {crate}", file=sys.stderr)
+    print(
+        f"warning: {len(missing)} crates ship no license file and weren't reviewed:",
+        file=sys.stderr,
+    )
+    for crate in missing:
+        print(f"  {crate}", file=sys.stderr)
+    print(
+        "Review them and add them to REVIEWED in scripts/notices.py.", file=sys.stderr
+    )
 
 
 def main() -> None:
