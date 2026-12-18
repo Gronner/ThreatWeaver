@@ -1,0 +1,219 @@
+{
+  "_comment": "Components that are bundled but aren't Rust crates, merged into the SBOM by scripts/merge_sbom.py. CycloneDX components, plus x-files: files in the repository whose SHA-256 the script verifies.",
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/diagraph@0.3.8",
+      "name": "diagraph",
+      "version": "0.3.8",
+      "description": "Typst package that draws Graphviz graphs with a WebAssembly build of Graphviz (bundled unmodified, see resources/packages/diagraph-0.3.8/SOURCE.md)",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d30c07d02762f74fa24493bc34a7e0c309444efe29bd0bf09bb918e41d0286ba"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:generic/diagraph@0.3.8?download_url=https://packages.typst.org/preview/diagraph-0.3.8.tar.gz",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://packages.typst.org/preview/diagraph-0.3.8.tar.gz"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/Robotechnic/diagraph"
+        }
+      ],
+      "x-files": [
+        {
+          "path": "resources/packages/diagraph-0.3.8/graphviz_interface/diagraph.wasm",
+          "sha256": "2f97464d3cd3b96a37377814502658843f545f921d69a2f4ba16aa2609057e51"
+        }
+      ],
+      "components": [
+        {
+          "type": "library",
+          "bom-ref": "pkg:generic/graphviz@16.1.0",
+          "name": "graphviz",
+          "version": "16.1.0",
+          "description": "Graphviz, compiled into diagraph.wasm",
+          "scope": "required",
+          "licenses": [
+            {
+              "license": {
+                "id": "EPL-2.0"
+              }
+            }
+          ],
+          "purl": "pkg:generic/graphviz@16.1.0",
+          "externalReferences": [
+            {
+              "type": "vcs",
+              "url": "https://gitlab.com/graphviz/graphviz/-/tree/16.1.0"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:generic/expat",
+          "name": "expat",
+          "description": "XML parser, compiled into diagraph.wasm. The version isn't recorded in the module.",
+          "scope": "required",
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT"
+              }
+            }
+          ],
+          "purl": "pkg:generic/expat",
+          "externalReferences": [
+            {
+              "type": "vcs",
+              "url": "https://github.com/libexpat/libexpat"
+            }
+          ]
+        },
+        {
+          "type": "library",
+          "bom-ref": "pkg:generic/emscripten",
+          "name": "emscripten",
+          "description": "Runtime and C and C++ libraries of emscripten, compiled into diagraph.wasm. The version isn't recorded in the module.",
+          "scope": "required",
+          "licenses": [
+            {
+              "expression": "MIT AND Apache-2.0 WITH LLVM-exception"
+            }
+          ],
+          "purl": "pkg:generic/emscripten",
+          "externalReferences": [
+            {
+              "type": "vcs",
+              "url": "https://github.com/emscripten-core/emscripten"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "pkg:generic/libertinus-serif@7.051",
+      "name": "Libertinus Serif",
+      "version": "7.051",
+      "description": "Font, embedded in the report",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "purl": "pkg:generic/libertinus-serif@7.051",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/alerque/libertinus"
+        }
+      ],
+      "x-files": [
+        {
+          "path": "resources/fonts/LibertinusSerif-Bold.otf",
+          "sha256": "0264914210ed51b3231ebc92ce529e9f2e166ba9eebf0cd4a579558690a27b64"
+        },
+        {
+          "path": "resources/fonts/LibertinusSerif-BoldItalic.otf",
+          "sha256": "47a665259f09f554f5d133d7718cdad43ff462c6a6b2328f38023465e62d57ce"
+        },
+        {
+          "path": "resources/fonts/LibertinusSerif-Italic.otf",
+          "sha256": "9a393d63d6e05f620d3dc0190dfd35a8ede58c0808cf0fc9de7fcb9c723e4c24"
+        },
+        {
+          "path": "resources/fonts/LibertinusSerif-Regular.otf",
+          "sha256": "fcf06307a77367394fcb0ccb241e59eea70dba3d732be309647611224679c733"
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "pkg:generic/source-sans-3@3.052",
+      "name": "Source Sans 3",
+      "version": "3.052",
+      "description": "Font, embedded in the report",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ],
+      "purl": "pkg:generic/source-sans-3@3.052",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/adobe-fonts/source-sans"
+        }
+      ],
+      "x-files": [
+        {
+          "path": "resources/fonts/SourceSans3-Bold.otf",
+          "sha256": "7776ddb9f3eb58683e59f28d558d8896b768c2d0c80799fb3f1c56c54dfd98c9"
+        },
+        {
+          "path": "resources/fonts/SourceSans3-BoldIt.otf",
+          "sha256": "05e97d9adc01059607e97b167a68afb25680db904db7aba831dc2510f14b6515"
+        },
+        {
+          "path": "resources/fonts/SourceSans3-It.otf",
+          "sha256": "430b9f0eb1170be0981706d14b6cf87122efba9d86c373bbdf69daf276421462"
+        },
+        {
+          "path": "resources/fonts/SourceSans3-Regular.otf",
+          "sha256": "08df266400933d3178d081a45f94a08814c3e55b4b7dd2e0ff69cb1329f13ab6"
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "pkg:generic/dejavu-sans-mono@2.37",
+      "name": "DejaVu Sans Mono",
+      "version": "2.37",
+      "description": "Font, embedded in the report",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "Bitstream-Vera"
+          }
+        }
+      ],
+      "purl": "pkg:generic/dejavu-sans-mono@2.37",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/dejavu-fonts/dejavu-fonts"
+        }
+      ],
+      "x-files": [
+        {
+          "path": "resources/fonts/DejaVuSansMono-Bold.ttf",
+          "sha256": "bce60f1b4421acd9ea51ba6623d7024ecbe6817a953e3654df62a5e6bdf8f769"
+        },
+        {
+          "path": "resources/fonts/DejaVuSansMono.ttf",
+          "sha256": "b4a6c3e4faab8773f4ff761d56451646409f29abedd68f05d38c2df667d3c582"
+        }
+      ]
+    }
+  ]
+}
