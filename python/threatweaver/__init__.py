@@ -34,6 +34,8 @@ from threatweaver.errors import LintError, ModelError, ReportError
 from threatweaver.lints import Lint, LintConfig, LintLevel
 from threatweaver.model import (
     Asset,
+    Assumption,
+    AssumptionStatus,
     Boundary,
     Component,
     Control,
@@ -64,6 +66,8 @@ __all__ = [
     "Analysis",
     "Assessment",
     "Asset",
+    "Assumption",
+    "AssumptionStatus",
     "Boundary",
     "Category",
     "Component",

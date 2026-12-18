@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 /// The IR version this core understands.
-pub const IR_VERSION: u32 = 3;
+pub const IR_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -23,6 +23,7 @@ pub struct Ir {
     pub boundaries: Vec<BoundaryDefinition>,
     pub assets: Vec<AssetDefinition>,
     pub controls: Vec<ControlDefinition>,
+    pub assumptions: Vec<AssumptionDefinition>,
     pub elements: Vec<ElementDefinition>,
     pub rules: Vec<RuleDefinition>,
     pub rating_scheme: Option<RatingSchemeDefinition>,
@@ -182,6 +183,25 @@ pub struct ControlDefinition {
     pub description: String,
 }
 
+/// A premise the model relies on.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AssumptionDefinition {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    /// `unvalidated`, `validated` or `invalid`. Checked by validation, so an
+    /// unknown status is a problem and not a syntax error.
+    pub status: String,
+    /// The IDs of the elements and components it relates to.
+    pub elements: Vec<String>,
+    pub boundaries: Vec<String>,
+    pub assets: Vec<String>,
+    pub controls: Vec<String>,
+    /// In the user's order.
+    pub evidence: Vec<String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ElementDefinition {
@@ -310,23 +330,27 @@ pub enum TreatmentDefinition {
     Accept {
         rationale: String,
         references: Vec<String>,
+        assumptions: Vec<String>,
     },
     Mitigate {
         rationale: String,
         residual: RatingDefinition,
         controls: Vec<String>,
         references: Vec<String>,
+        assumptions: Vec<String>,
     },
     Transfer {
         rationale: String,
         residual: Option<RatingDefinition>,
         references: Vec<String>,
+        assumptions: Vec<String>,
     },
     Eliminate {
         rationale: String,
         change_reference: String,
         residual: Option<RatingDefinition>,
         references: Vec<String>,
+        assumptions: Vec<String>,
     },
 }
 
@@ -338,6 +362,16 @@ impl TreatmentDefinition {
             Self::Mitigate { .. } => "mitigate",
             Self::Transfer { .. } => "transfer",
             Self::Eliminate { .. } => "eliminate",
+        }
+    }
+
+    /// The IDs of the assumptions it relies on.
+    pub fn assumptions(&self) -> &[String] {
+        match self {
+            Self::Accept { assumptions, .. }
+            | Self::Mitigate { assumptions, .. }
+            | Self::Transfer { assumptions, .. }
+            | Self::Eliminate { assumptions, .. } => assumptions,
         }
     }
 }

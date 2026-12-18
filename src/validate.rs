@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use crate::ids::{is_full_id, is_local_id, is_rule_id};
 use crate::ir::{ElementDefinition, Expr, FieldType, Ir, RefKind, RuleDefinition, Value};
-use crate::model::{DATA_ASSET, DATA_STORE, Derived, FLOW, Model, Relation};
+use crate::model::{AssumptionStatus, DATA_ASSET, DATA_STORE, Derived, FLOW, Model, Relation};
 use crate::render::Part;
 use crate::schema::kind;
 
@@ -137,6 +137,7 @@ impl Checker<'_> {
         self.boundaries();
         self.assets();
         self.controls();
+        self.assumptions();
         self.elements();
         self.rules();
         // Rendering needs a model without broken references, or the problems
@@ -343,6 +344,53 @@ impl Checker<'_> {
                     "control '{}': IDs consist of lowercase letters, digits and '-'",
                     control.id
                 ));
+            }
+        }
+    }
+
+    fn assumptions(&mut self) {
+        let model = self.model;
+        for assumption in &model.ir.assumptions {
+            let subject = format!("assumption '{}'", assumption.id);
+            if !is_local_id(&assumption.id) {
+                self.problems.push(format!(
+                    "{subject}: IDs consist of lowercase letters, digits and '-'"
+                ));
+            }
+            if AssumptionStatus::parse(&assumption.status).is_none() {
+                self.problems.push(format!(
+                    "{subject}: unknown status '{}', expected unvalidated, validated or invalid",
+                    assumption.status
+                ));
+            }
+            let related = [
+                ("element", &assumption.elements),
+                ("boundary", &assumption.boundaries),
+                ("asset", &assumption.assets),
+                ("control", &assumption.controls),
+            ];
+            for (kind, ids) in related {
+                for id in ids {
+                    let known = match kind {
+                        // Components share the namespace of elements.
+                        "element" => model.element(id).is_some() || model.component(id).is_some(),
+                        "boundary" => model.has_boundary(id),
+                        "asset" => model.asset(id).is_some(),
+                        _ => model.control(id).is_some(),
+                    };
+                    if !known {
+                        self.problems
+                            .push(format!("{subject}: unknown {kind} '{id}'"));
+                    }
+                }
+            }
+            if assumption
+                .evidence
+                .iter()
+                .any(|entry| entry.trim().is_empty())
+            {
+                self.problems
+                    .push(format!("{subject}: an evidence entry is empty"));
             }
         }
     }

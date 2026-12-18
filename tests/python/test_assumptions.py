@@ -1,0 +1,358 @@
+"""Assumptions: the model, their lowering, the treatments that rely on them."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, cast
+
+import pytest
+
+from threatweaver import (
+    Accept,
+    Assessment,
+    Assumption,
+    AssumptionStatus,
+    Boundary,
+    Component,
+    Control,
+    DataAsset,
+    Eliminate,
+    ExternalEntity,
+    Flow,
+    FlowProps,
+    Level,
+    Mitigate,
+    Model,
+    ModelError,
+    Process,
+    SimpleRating,
+    Transfer,
+    analyze,
+)
+from threatweaver._lower import IR, lower
+from threatweaver.assessment import Treatment
+from threatweaver.profiles import generic
+from threatweaver.rating import RiskLevel
+
+SPOOFING = "STRIDE.S.external-entity@customer"
+TAMPERING = "STRIDE.T.flow-tampering@f-order"
+
+
+@dataclass
+class Shop:
+    """A small model with one element of every kind an assumption relates to."""
+
+    model: Model
+    assessment: Assessment
+    customer: ExternalEntity
+    api: Process
+    f_order: Flow[FlowProps]
+    orders: DataAsset
+    internet: Boundary
+    signing: Control
+    component: Component
+    worker: Process
+
+
+def shop(*assumptions: Assumption) -> Shop:
+    signing = Control("signing", "Signed orders")
+    orders = DataAsset("orders", "Orders", confidentiality=Level.LOW)
+    customer = ExternalEntity("customer", "Customer")
+    api = Process("api", "API", controls=[signing])
+    f_order = Flow(
+        "f-order",
+        "Order",
+        customer,
+        api,
+        data=[orders],
+        props=FlowProps(encrypted=False),
+    )
+    worker = Process("worker", "Worker")
+    component = Component("jobs", "Jobs", elements=[worker])
+    internet = Boundary("internet", "Internet", [customer])
+    model = Model(
+        "shop",
+        "Shop",
+        profile=generic.profile,
+        flows=[f_order],
+        components=[component],
+        boundaries=[internet],
+        assumptions=list(assumptions),
+    )
+    return Shop(
+        model=model,
+        assessment=Assessment(model),
+        customer=customer,
+        api=api,
+        f_order=f_order,
+        orders=orders,
+        internet=internet,
+        signing=signing,
+        component=component,
+        worker=worker,
+    )
+
+
+def lowering_problems(model: Model, assessment: Assessment | None = None) -> list[str]:
+    with pytest.raises(ModelError) as info:
+        lower(model, assessment)
+    return info.value.problems
+
+
+def assumption_ir(ir: IR, id: str) -> dict[str, Any]:
+    return next(item for item in ir["assumptions"] if item["id"] == id)
+
+
+# -- the model -----------------------------------------------------------------
+
+
+def test_an_assumption_is_unvalidated_and_relates_to_nothing_by_default() -> None:
+    assumption = Assumption("vpn-only", "VPN only")
+    assert assumption.status is AssumptionStatus.UNVALIDATED
+    assert (assumption.description, assumption.relates_to) == ("", [])
+    assert tuple(assumption.evidence) == ()
+    assert repr(assumption) == "Assumption('vpn-only')"
+    assert [status.value for status in AssumptionStatus] == [
+        "unvalidated",
+        "validated",
+        "invalid",
+    ]
+
+
+def test_a_model_without_assumptions_has_an_empty_list() -> None:
+    ir = lower(shop().model)
+    assert ir["assumptions"] == []
+
+
+def test_an_assumption_is_lowered_with_its_related_ids_split_by_kind() -> None:
+    plain = shop()
+    vpn = Assumption(
+        "vpn-only",
+        "VPN only",
+        status=AssumptionStatus.VALIDATED,
+        description="The API is only reachable through the VPN.",
+        relates_to=[
+            plain.worker,
+            plain.f_order,
+            plain.internet,
+            plain.customer,
+            plain.api,
+            plain.signing,
+            plain.orders,
+            plain.component,
+            plain.api,  # the same object twice is fine
+        ],
+        evidence=["NET-12", "ADR-3"],
+    )
+    plain.model.assumptions.append(vpn)
+    assert assumption_ir(lower(plain.model), "vpn-only") == {
+        "id": "vpn-only",
+        "name": "VPN only",
+        "description": "The API is only reachable through the VPN.",
+        "status": "validated",
+        "elements": ["api", "customer", "f-order", "jobs", "jobs/worker"],
+        "boundaries": ["internet"],
+        "assets": ["orders"],
+        "controls": ["signing"],
+        "evidence": ["NET-12", "ADR-3"],
+    }
+
+
+def test_every_status_is_lowered_and_the_list_is_sorted_by_id() -> None:
+    model = shop(
+        Assumption("c", "C", status=AssumptionStatus.INVALID),
+        Assumption("a", "A"),
+        Assumption("b", "B", status=AssumptionStatus.VALIDATED),
+    ).model
+    assert [(item["id"], item["status"]) for item in lower(model)["assumptions"]] == [
+        ("a", "unvalidated"),
+        ("b", "validated"),
+        ("c", "invalid"),
+    ]
+
+
+def test_only_assumptions_passed_to_the_model_are_part_of_it() -> None:
+    plain = shop()
+    stray = Assumption("stray", "Stray", relates_to=[plain.api])
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=[stray])
+    )
+    assert lowering_problems(plain.model, plain.assessment) == [
+        f"assessment entry '{TAMPERING}': assumption 'stray' is not part of the model"
+    ]
+
+
+# -- lowering problems ------------------------------------------------------------
+
+
+def test_two_assumptions_with_the_same_id() -> None:
+    model = shop(Assumption("vpn", "One"), Assumption("vpn", "Two")).model
+    assert lowering_problems(model) == ["duplicate assumption ID 'vpn'"]
+
+
+def test_the_same_assumption_object_twice_is_fine() -> None:
+    vpn = Assumption("vpn", "VPN")
+    assert [item["id"] for item in lower(shop(vpn, vpn).model)["assumptions"]] == [
+        "vpn"
+    ]
+
+
+def test_an_assumption_id_may_equal_an_element_id() -> None:
+    model = shop(Assumption("api", "API")).model
+    assert [item["id"] for item in lower(model)["assumptions"]] == ["api"]
+
+
+def test_something_that_is_not_an_assumption_in_the_model() -> None:
+    model = shop().model
+    model.assumptions.append(cast("Any", "vpn"))
+    assert lowering_problems(model) == ["'vpn' is not an assumption"]
+
+
+def test_a_status_that_is_not_an_assumption_status() -> None:
+    vpn = Assumption("vpn", "VPN", status=cast("Any", "validated"))
+    assert lowering_problems(shop(vpn).model) == [
+        "assumption 'vpn': the status must be an AssumptionStatus, got 'validated'"
+    ]
+
+
+def test_related_objects_must_be_part_of_the_model() -> None:
+    other = Process("other", "Other")
+    loose = Component("loose", "Loose")
+    hidden = Boundary("hidden", "Hidden")
+    secret = DataAsset("secret", "Secret")
+    unattached = Control("tls", "TLS")
+    vpn = Assumption(
+        "vpn",
+        "VPN",
+        relates_to=[
+            other,
+            loose,
+            hidden,
+            secret,
+            unattached,
+            cast("Any", "api"),
+        ],
+    )
+    assert lowering_problems(shop(vpn).model) == [
+        "assumption 'vpn': element 'other' is not part of the model",
+        "assumption 'vpn': component 'loose' is not part of the model",
+        "assumption 'vpn': boundary 'hidden' is not part of the model",
+        "assumption 'vpn': asset 'secret' is not part of the model",
+        "assumption 'vpn': control 'tls' is not part of the model",
+        "assumption 'vpn': 'api' is not a model element",
+    ]
+
+
+def test_relating_to_an_element_does_not_add_it_to_the_model() -> None:
+    other = Process("other", "Other")
+    plain = shop(Assumption("vpn", "VPN", relates_to=[other]))
+    with pytest.raises(ModelError):
+        lower(plain.model)
+    assert "other" not in {element.id for element in plain.model.elements}
+
+
+def test_evidence_must_be_a_list_of_strings() -> None:
+    vpn = Assumption("vpn", "VPN", evidence="NET-12")
+    assert lowering_problems(shop(vpn).model) == [
+        "assumption 'vpn': evidence must be a list of strings, got 'NET-12'"
+    ]
+
+
+# -- treatments --------------------------------------------------------------------
+
+
+def test_every_treatment_takes_assumptions() -> None:
+    vpn = Assumption("vpn", "VPN")
+    residual = SimpleRating.residual()
+    treatments = [
+        Accept("a", assumptions=[vpn]),
+        Mitigate("m", residual=residual, assumptions=[vpn]),
+        Transfer("t", assumptions=[vpn]),
+        Eliminate("e", change_reference="ADR-1", assumptions=[vpn]),
+    ]
+    assert all(list(treatment.assumptions) == [vpn] for treatment in treatments)
+    assert Accept("a").assumptions == ()
+
+
+def treatments(vpn: Assumption, pki: Assumption) -> list[Treatment]:
+    """One treatment of each kind, relying on both assumptions."""
+    both = [vpn, pki]
+    return [
+        Accept("a", assumptions=both),
+        Mitigate("m", residual=SimpleRating.residual(), assumptions=both),
+        Transfer("t", assumptions=both),
+        Eliminate("e", change_reference="ADR-1", assumptions=both),
+    ]
+
+
+@pytest.mark.parametrize("kind", ["accept", "mitigate", "transfer", "eliminate"])
+def test_treatment_assumptions_are_lowered_as_sorted_ids(kind: str) -> None:
+    vpn = Assumption("vpn", "VPN")
+    pki = Assumption("pki", "PKI")
+    plain = shop(vpn, pki)
+    treatment = next(item for item in treatments(vpn, pki) if item.kind == kind)
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        treatment
+    )
+    entry = lower(plain.model, plain.assessment)["assessment"][0]
+    assert entry["treatment"]["kind"] == kind
+    assert entry["treatment"]["assumptions"] == ["pki", "vpn"]
+
+
+def test_a_treatment_without_assumptions_has_an_empty_list() -> None:
+    plain = shop()
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.")
+    )
+    entry = lower(plain.model, plain.assessment)["assessment"][0]
+    assert entry["treatment"]["assumptions"] == []
+
+
+def test_something_that_is_not_an_assumption_in_a_treatment() -> None:
+    plain = shop()
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=[cast("Any", "vpn")])
+    )
+    assert lowering_problems(plain.model, plain.assessment) == [
+        f"assessment entry '{TAMPERING}': 'vpn' is not an assumption"
+    ]
+
+
+def test_an_assumption_listed_twice_is_found_by_the_core() -> None:
+    vpn = Assumption("vpn", "VPN")
+    plain = shop(vpn)
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=[vpn, vpn, vpn])
+    )
+    entry = lower(plain.model, plain.assessment)["assessment"][0]
+    assert entry["treatment"]["assumptions"] == ["vpn", "vpn", "vpn"]
+    with pytest.raises(ModelError) as info:
+        analyze(plain.model, plain.assessment)
+    assert info.value.problems == [
+        f"assessment entry '{TAMPERING}': assumption 'vpn' is listed twice"
+    ]
+
+
+def test_several_treatments_may_rely_on_one_assumption() -> None:
+    vpn = Assumption("vpn", "VPN", status=AssumptionStatus.VALIDATED)
+    plain = shop(vpn)
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=[vpn])
+    )
+    plain.assessment.threat(SPOOFING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=[vpn])
+    )
+    analyze(plain.model, plain.assessment)
+
+
+def test_problems_with_assumptions_are_collected_with_the_others() -> None:
+    vpn = Assumption("vpn", "VPN", evidence="NET-1")
+    plain = shop(vpn, Assumption("vpn", "Other"))
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=[Assumption("gone", "Gone")])
+    )
+    assert lowering_problems(plain.model, plain.assessment) == [
+        "duplicate assumption ID 'vpn'",
+        "assumption 'vpn': evidence must be a list of strings, got 'NET-1'",
+        f"assessment entry '{TAMPERING}': assumption 'gone' is not part of the model",
+    ]

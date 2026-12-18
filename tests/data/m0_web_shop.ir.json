@@ -1,5 +1,5 @@
 {
-  "ir_version": 3,
+  "ir_version": 4,
   "model": {
     "id": "shop",
     "name": "Web shop",
@@ -253,6 +253,7 @@
       "description": "The client signs each order, and the API checks the signature."
     }
   ],
+  "assumptions": [],
   "elements": [
     {
       "id": "customer",
@@ -593,7 +594,8 @@
         "controls": [
           "order-signing"
         ],
-        "references": []
+        "references": [],
+        "assumptions": []
       },
       "verification": {
         "evidence": [

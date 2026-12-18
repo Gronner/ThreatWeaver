@@ -827,7 +827,7 @@ mod tests {
         for entry in ir["assessment"].as_array_mut().unwrap() {
             if entry["threat"] == "STRIDE.I.unencrypted-confidential-flow@f-order" {
                 entry["treatment"] = json!({
-                    "kind": "accept", "rationale": "Accepted.", "references": [],
+                    "kind": "accept", "assumptions": [], "rationale": "Accepted.", "references": [],
                 });
             }
         }
@@ -853,7 +853,7 @@ mod tests {
         for entry in ir["assessment"].as_array_mut().unwrap() {
             if entry["threat"] == "STRIDE.I.unencrypted-confidential-flow@f-order" {
                 entry["treatment"] = json!({
-                    "kind": "accept", "rationale": "Accepted.", "references": [],
+                    "kind": "accept", "assumptions": [], "rationale": "Accepted.", "references": [],
                 });
             }
         }
@@ -870,7 +870,7 @@ mod tests {
         for entry in assessment.iter_mut() {
             if entry["threat"] == "STRIDE.I.unencrypted-confidential-flow@f-order" {
                 entry["treatment"] = json!({
-                    "kind": "transfer", "rationale": "Insured.", "residual": null,
+                    "kind": "transfer", "assumptions": [], "rationale": "Insured.", "residual": null,
                     "references": [],
                 });
             }
@@ -880,7 +880,7 @@ mod tests {
             "threat": "STRIDE.I.unencrypted-confidential-flow@f-debug-port",
             "triage": null, "rating": null, "verification": null,
             "treatment": {
-                "kind": "eliminate", "rationale": "Removed the port.",
+                "kind": "eliminate", "assumptions": [], "rationale": "Removed the port.",
                 "change_reference": "ADR-13", "residual": null, "references": [],
             },
         }));

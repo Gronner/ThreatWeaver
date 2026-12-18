@@ -73,11 +73,11 @@ fn rated(threat: &str, variant: &str) -> Value {
 }
 
 fn accept() -> Value {
-    json!({"kind": "accept", "rationale": "Accepted.", "references": []})
+    json!({"kind": "accept", "assumptions": [], "rationale": "Accepted.", "references": []})
 }
 
 fn eliminate() -> Value {
-    json!({"kind": "eliminate", "rationale": "Orders go over TLS.",
+    json!({"kind": "eliminate", "assumptions": [], "rationale": "Orders go over TLS.",
            "change_reference": "ADR-12", "residual": null, "references": []})
 }
 
@@ -554,12 +554,12 @@ fn verification() -> Value {
 }
 
 fn mitigate() -> Value {
-    json!({"kind": "mitigate", "rationale": "Done.", "controls": [], "references": [],
+    json!({"kind": "mitigate", "assumptions": [], "rationale": "Done.", "controls": [], "references": [],
            "residual": {"factors": {"level": level("LOW", None)}}})
 }
 
 fn transfer(residual: Value) -> Value {
-    json!({"kind": "transfer", "rationale": "Insured.", "residual": residual, "references": []})
+    json!({"kind": "transfer", "assumptions": [], "rationale": "Insured.", "residual": residual, "references": []})
 }
 
 #[test]

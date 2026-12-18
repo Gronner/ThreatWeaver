@@ -52,6 +52,8 @@ from threatweaver.errors import ModelError
 from threatweaver.lints import LintConfig, LintLevel
 from threatweaver.model import (
     Asset,
+    Assumption,
+    AssumptionStatus,
     Boundary,
     Component,
     Control,
@@ -65,7 +67,7 @@ from threatweaver.model import (
 from threatweaver.rating import Rated, Rating, RatingScheme, Residual, Scale
 from threatweaver.rules import Rule
 
-IR_VERSION = 3
+IR_VERSION = 4
 
 IR = dict[str, Any]
 
@@ -143,6 +145,7 @@ class _Collected:
     boundaries: dict[int, Boundary] = field(default_factory=lambda: {})
     assets: dict[int, DataAsset] = field(default_factory=lambda: {})
     controls: dict[int, Control] = field(default_factory=lambda: {})
+    assumptions: dict[int, Assumption] = field(default_factory=lambda: {})
 
 
 class _Lowering:
@@ -163,6 +166,7 @@ class _Lowering:
         self.asset_ids: dict[int, str] = {}
         self.boundary_ids: dict[int, str] = {}
         self.control_ids: dict[int, str] = {}
+        self.assumption_ids: dict[int, str] = {}
         self.schemas: dict[type[Any], IR | None] = {}
         self.enums: dict[type[Enum], IR] = {}
         self._hints: dict[type[Any], dict[str, Any]] = {}
@@ -206,6 +210,10 @@ class _Lowering:
         controls = [
             self._control(control) for control in self.collected.controls.values()
         ]
+        assumptions = [
+            self._assumption(assumption)
+            for assumption in self.collected.assumptions.values()
+        ]
         rules = self._rules()
         scheme = self._rating_scheme()
         entries = self._assessment()
@@ -230,6 +238,7 @@ class _Lowering:
             "boundaries": sorted(boundaries, key=lambda boundary: boundary["id"]),
             "assets": sorted(assets, key=lambda asset: asset["id"]),
             "controls": sorted(controls, key=lambda control: control["id"]),
+            "assumptions": sorted(assumptions, key=lambda assumption: assumption["id"]),
             "elements": sorted(elements, key=lambda element: element["id"]),
             "rules": rules,
             "rating_scheme": scheme,
@@ -278,6 +287,11 @@ class _Lowering:
                         pending.append(obj.pair)
             else:
                 self.problems.append(f"{obj!r} is not a model element")
+        for assumption in self.model.assumptions:
+            if isinstance(assumption, Assumption):
+                collected.assumptions[object_id(assumption)] = assumption
+            else:
+                self.problems.append(f"{assumption!r} is not an assumption")
 
     def _add_component_tree(self, root: Component, pending: list[Any]) -> None:
         self.collected.components[object_id(root)] = root
@@ -339,6 +353,13 @@ class _Lowering:
             register("asset", self._local_id(asset), asset, self.asset_ids)
         for boundary in self.collected.boundaries.values():
             register("boundary", self._local_id(boundary), boundary, self.boundary_ids)
+        for assumption in self.collected.assumptions.values():
+            register(
+                "assumption",
+                self._local_id(assumption),
+                assumption,
+                self.assumption_ids,
+            )
 
     # ---------------------------------------------------------------- ports
 
@@ -577,6 +598,53 @@ class _Lowering:
             "name": control.name,
             "description": control.description,
         }
+
+    def _assumption(self, assumption: Assumption) -> IR:
+        subject = f"assumption '{self.assumption_ids[object_id(assumption)]}'"
+        status = assumption.status
+        if not isinstance(status, AssumptionStatus):
+            self.problems.append(
+                f"{subject}: the status must be an AssumptionStatus, got {status!r}"
+            )
+        related: dict[str, list[str]] = {
+            "elements": [],
+            "boundaries": [],
+            "assets": [],
+            "controls": [],
+        }
+        for obj in assumption.relates_to:
+            found = self._related(obj, subject)
+            if found is not None:
+                related[found[0]].append(found[1])
+        return {
+            "id": self.assumption_ids[object_id(assumption)],
+            "name": assumption.name,
+            "description": assumption.description,
+            "status": status.value if isinstance(status, AssumptionStatus) else "",
+            **{key: sorted(set(ids)) for key, ids in related.items()},
+            "evidence": self._strings(assumption.evidence, subject, "evidence"),
+        }
+
+    def _related(self, obj: object, subject: str) -> tuple[str, str] | None:
+        """The IR list and the ID of a model element an assumption relates to."""
+        kinds: list[tuple[type[Any], str, str, dict[int, str]]] = [
+            (Element, "element", "elements", self.element_ids),
+            (Component, "component", "elements", self.component_ids),
+            (Boundary, "boundary", "boundaries", self.boundary_ids),
+            (Asset, "asset", "assets", self.asset_ids),
+            (Control, "control", "controls", self.control_ids),
+        ]
+        for cls, kind, key, ids in kinds:
+            if isinstance(obj, cls):
+                if object_id(obj) in ids:
+                    return key, ids[object_id(obj)]
+                self.problems.append(
+                    f"{subject}: {kind} '{getattr(obj, 'id', obj)}' is not part"
+                    " of the model"
+                )
+                return None
+        self.problems.append(f"{subject}: {obj!r} is not a model element")
+        return None
 
     def _component(self, component: Component) -> IR:
         parent = component.parent
@@ -1089,7 +1157,27 @@ class _Lowering:
         result["references"] = self._strings(
             treatment.references, f"{subject}, treatment", "references"
         )
+        result["assumptions"] = self._assumption_references(
+            treatment.assumptions, subject
+        )
         return result
+
+    def _assumption_references(self, assumptions: Any, subject: str) -> list[str]:
+        """The IDs of assumptions of the model, sorted.
+
+        An assumption listed twice stays twice, so the core reports it.
+        """
+        found: list[str] = []
+        for assumption in assumptions:
+            if not isinstance(assumption, Assumption):
+                self.problems.append(f"{subject}: {assumption!r} is not an assumption")
+            elif object_id(assumption) not in self.assumption_ids:
+                self.problems.append(
+                    f"{subject}: assumption '{assumption.id}' is not part of the model"
+                )
+            else:
+                found.append(self.assumption_ids[object_id(assumption)])
+        return sorted(found)
 
     def _controls(self, controls: Any, subject: str) -> list[str]:
         """The IDs of controls attached to elements of the model, sorted."""

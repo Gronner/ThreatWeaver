@@ -256,14 +256,14 @@ mod tests {
     fn schemas_with(levels: &[(&str, i64)]) -> Schemas {
         let ir = crate::ir::parse(
             &serde_json::json!({
-                "ir_version": 3,
+                "ir_version": 4,
                 "model": {"id": "m", "name": "M", "description": ""},
                 "profile": null,
                 "enums": [{"id": "e.Levels", "variants": levels.iter()
                     .map(|(name, value)| serde_json::json!({"name": name, "value": value}))
                     .collect::<Vec<_>>()}],
                 "schemas": [], "components": [], "boundaries": [], "assets": [],
-                "controls": [], "elements": [], "rules": [], "rating_scheme": null,
+                "controls": [], "assumptions": [], "elements": [], "rules": [], "rating_scheme": null,
                 "assessment": [],
                 "lints": {"levels": {}, "untreated_risk_above": null}
             })

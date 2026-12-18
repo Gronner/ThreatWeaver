@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import typing
 from collections.abc import Iterator, Mapping, Sequence
+from enum import Enum
 from typing import TYPE_CHECKING, Any, Generic, cast
 
 import typing_extensions
@@ -401,6 +402,54 @@ class Boundary:
 
 
 # --------------------------------------------------------------------------
+# Assumptions
+# --------------------------------------------------------------------------
+
+
+class AssumptionStatus(Enum):
+    """Whether an assumption has been checked, and what the check found."""
+
+    UNVALIDATED = "unvalidated"
+    VALIDATED = "validated"
+    INVALID = "invalid"
+
+
+type Related = Element[Any] | Component | Boundary | Asset | Control
+"""A model element an assumption can relate to."""
+
+
+class Assumption:
+    """A premise the model relies on, passed with `Model(assumptions=[...])`.
+
+    The status is part of the model: it is a statement about the system, not a
+    decision about a threat (ADR-0009). `relates_to` names model elements of
+    the model, it doesn't add them. `evidence` are plain strings, e.g. ticket or
+    document IDs. `Sequence[str]` accepts a `str`, which lowering rejects. The
+    ID must be unique in the model, since it isn't namespaced by component.
+    """
+
+    def __init__(
+        self,
+        id: str,
+        name: str,
+        *,
+        status: AssumptionStatus = AssumptionStatus.UNVALIDATED,
+        description: str = "",
+        relates_to: Sequence[Related] = (),
+        evidence: Sequence[str] = (),
+    ) -> None:
+        self.id = id
+        self.name = name
+        self.status = status
+        self.description = description
+        self.relates_to = list(relates_to)
+        self.evidence = evidence
+
+    def __repr__(self) -> str:
+        return f"Assumption({self.id!r})"
+
+
+# --------------------------------------------------------------------------
 # Model
 # --------------------------------------------------------------------------
 
@@ -410,7 +459,8 @@ class Model:
 
     Everything reachable from the given flows, elements, components and
     boundaries is part of the model: flow endpoints, carried data assets,
-    boundary children and complete components.
+    boundary children and complete components. Assumptions are part of it only
+    if they are passed in `assumptions`.
     """
 
     def __init__(
@@ -423,6 +473,7 @@ class Model:
         elements: Sequence[Element[Any]] = (),
         components: Sequence[Component] = (),
         boundaries: Sequence[Boundary] = (),
+        assumptions: Sequence[Assumption] = (),
         description: str = "",
         lints: LintConfig | None = None,
     ) -> None:
@@ -435,3 +486,4 @@ class Model:
         self.elements = list(elements)
         self.components = list(components)
         self.boundaries = list(boundaries)
+        self.assumptions = list(assumptions)
