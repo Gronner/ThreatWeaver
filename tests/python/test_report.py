@@ -352,7 +352,7 @@ def test_a_symlink_does_not_lead_out_of_the_template_directory(
     analysis: Analysis, tmp_path: Path
 ) -> None:
     # Chapter 8.9: "A template can only read inside its directory." `..` is
-    # rejected, but a symlink inside the directory is followed.
+    # rejected, and so is a symlink that leads out of the directory.
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "secret.txt").write_text("outside")
