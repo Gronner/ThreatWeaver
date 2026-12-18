@@ -41,9 +41,14 @@ custom templates.
   100 elements and 2 to 4 s for 200 elements, with 1.5 flows per element. The
   published diagraph build has a fixed 16 MiB of memory and fails on larger
   graphs, from about 250 flows depending on their structure. Large diagrams
-  are hard to read anyway, so the overview diagram is capped in size.
-  Diagrams per boundary or component are planned after v1 (see the
-  [roadmap](../roadmap.md)).
+  are hard to read anyway, so the overview diagram is capped at 100 elements
+  or 200 flows. Diagrams per boundary or component are planned after v1 (see
+  the [roadmap](../roadmap.md)).
+- A survey of layout engines written in Rust found graphviz-pure, a port of
+  Graphviz, 20 to 30 times faster with the same layouts, but young and
+  linking EPL-2.0 code into the native module. It's the candidate to replace
+  diagraph once it has matured. The spike and the survey are documented in
+  [docs/spikes/typst-report.md](../spikes/typst-report.md).
 - Bundling increases wheel size and requires third-party notices (Graphviz is
   under EPL-2.0). In the spike, the Linux wheel grew from 1.4 MB to 15 to
   18 MB, almost all of it Typst's code.
