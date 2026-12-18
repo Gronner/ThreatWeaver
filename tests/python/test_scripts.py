@@ -55,6 +55,51 @@ def test_a_version_that_is_only_a_prefix_of_the_recorded_one_is_reported() -> No
     assert "expat 2.7 isn't in SOURCE.md" in merge_sbom.problems_of(listed)
 
 
+@pytest.mark.parametrize(
+    ("text", "version", "expected"),
+    [
+        ("uses expat 2.7.5 (MIT)", "2.7.5", True),
+        ("downloads expat 2.7.5.", "2.7.5", True),  # the end of a sentence
+        ("expat 2.7.5, MIT", "2.7.5", True),
+        ("expat 2.7.5", "2.7", False),  # a prefix
+        ("expat 2.7.55", "2.7.5", False),
+        ("expat 2.7.5.1", "2.7.5", False),
+        ("expat 2.7.5-rc1", "2.7.5", False),  # a suffix
+        ("libexpat 2.7.5", "2.7.5", False),  # another name
+    ],
+)
+def test_a_version_is_mentioned_as_a_whole(
+    text: str, version: str, expected: bool
+) -> None:
+    assert merge_sbom.mentions(text, "expat", version) is expected
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "ok"),
+    [
+        ("purl", "pkg:generic/expat@2.7.5", True),
+        ("purl", "pkg:generic/expat@2.7.5?download_url=https://example.org/a", True),
+        ("purl", "pkg:generic/expat@2.7.5-rc1", False),
+        ("purl", "pkg:generic/expat@2.7.55", False),
+        ("bom-ref", "pkg:generic/expat@2.7.5.1", False),
+        ("cpe", "cpe:2.3:a:libexpat_project:libexpat:2.7.5:*:*:*:*:*:*:*", True),
+        # The version sits in another field, not in the version field.
+        ("cpe", "cpe:2.3:a:libexpat_project:libexpat:2.7.4:2.7.5:*:*:*:*:*:*", False),
+        ("cpe", "cpe:2.3:a:libexpat_project:libexpat:2.7.5-rc1:*:*:*:*:*:*:*", False),
+        ("cpe", "not a cpe: 2.7.5:", False),
+    ],
+)
+def test_the_identifiers_have_exactly_the_version(
+    field: str, value: str, ok: bool
+) -> None:
+    listed = copy.deepcopy(components())
+    expat = inside_diagraph(listed, "expat")
+    expat["bom-ref"] = expat["purl"] = "pkg:generic/expat@2.7.5"
+    expat[field] = value
+    problems = merge_sbom.identifier_problems(expat)
+    assert (problems == []) is ok, problems
+
+
 @pytest.mark.parametrize("field", ["bom-ref", "purl", "cpe"])
 def test_the_version_must_be_the_same_in_every_identifier(field: str) -> None:
     # Dependency-Track matches on the purl and the CPE: a half-updated entry
