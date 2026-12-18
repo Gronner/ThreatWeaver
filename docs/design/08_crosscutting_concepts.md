@@ -531,11 +531,11 @@ look up and format what the core computed: enum IDs become members of the
 scales that were lowered, and date strings become `datetime.date`. They are
 frozen dataclasses in `threatweaver.analysis`: `Threat`, `EliminatedThreat`,
 `Orphan`, `ControlView`, `TriageView`, `RatingView` (with `FactorView`),
-`TreatmentView`, `VerificationView` and `LintFinding`, and the enums `Status`, `ControlState`
-and `OrphanReason`. `analysis.threat(id)` returns one threat and raises
+`TreatmentView`, `VerificationView` and `LintFinding`, and the enums
+`Status`, `ControlState` and `OrphanReason`. `analysis.threat(id)` returns one threat and raises
 `KeyError` for an unknown ID. The core hands the results over as JSON
-(`threats_json`, `eliminated_json`, `orphans_json`, `lints_json`), parsed on first
-access.
+(`threats_json`, `eliminated_json`, `orphans_json`, `lints_json`), parsed on
+first access.
 
 - `analysis.threats`: each `Threat` adds `status` (a `Status` enum), `controls`
   (the controls on its element, each with its ID and its state, *planned* or
@@ -1131,7 +1131,7 @@ Required properties are not checked here. That is the lint
 | `rules` | `id`, `category` (an enum value), `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `references` |
 | `rating_scheme` | `null`, or `id`, `kind` (`simple`) and `levels` (the enum ID of the level scale). The single factor of the simple scheme is `level`, on the level scale. |
 | `assessment` | Assessment entries: `threat` (the threat ID), `triage`, `rating`, `treatment`, `verification` |
-| `lints` | The lint levels (8.8): `levels` (lint ID to `allow`, `warn` or `deny`, only the ones the profile, the model or the call changed from the default, sorted by ID) and `untreated_risk_above` (`null`, or `id` and `variant` of a member of the level scale) |
+| `lints` | The lint levels (8.8): `levels` (lint ID to `allow`, `warn` or `deny`, only the ones the profile, the model or the call set, sorted by ID) and `untreated_risk_above` (`null`, or `id` and `variant` of a member of the level scale) |
 
 - `rating_scheme` names a built-in kind (`simple`) instead of describing the
   scheme in the data vocabulary of 8.6 (factors, combination steps,

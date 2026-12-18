@@ -2,8 +2,8 @@
 //!
 //! The Python front end lowers a model to the IR ([`ir`]). The core validates
 //! it ([`validate`]), evaluates the rules ([`engine`]) and keeps the result
-//! ([`analysis`]), then runs the lints ([`lint`]). [`report`] turns the result into a PDF. [`bindings`] is the
-//! Python API.
+//! ([`analysis`]), then runs the lints ([`lint`]). [`report`] turns the result
+//! into a PDF. [`bindings`] is the Python API.
 
 pub mod analysis;
 pub mod assessment;

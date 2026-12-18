@@ -5,7 +5,6 @@ use _core::analysis::{Analysis, analyze};
 use _core::lint::{Finding, Level};
 use serde_json::{Value, json};
 
-const SPOOFING: &str = "STRIDE.S.external-entity@customer";
 const DISCLOSURE: &str = "STRIDE.I.unencrypted-confidential-flow@f-order";
 const TAMPERING: &str = "STRIDE.T.flow-tampering@f-order";
 const REPUDIATION: &str = "STRIDE.R.no-audit-logging@orders/api";
@@ -555,7 +554,6 @@ fn only_rated_threats_at_or_above_the_level_are_untreated() {
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0].threats, [DISCLOSURE]);
     // Neither the triaged nor the treated threat, at any level.
-    set_level(&mut ir, "untreated-risk-above", "warn");
     threshold(&mut ir, "NONE");
     let analysis = run(&ir);
     let threats: Vec<&String> = found(&analysis, "untreated-risk-above")
@@ -563,8 +561,6 @@ fn only_rated_threats_at_or_above_the_level_are_untreated() {
         .flat_map(|finding| &finding.threats)
         .collect();
     assert_eq!(threats, [DISCLOSURE, REPUDIATION]);
-    assert!(!threats.iter().any(|id| *id == SPOOFING || *id == TAMPERING));
-    threshold(&mut ir, "HIGH");
     threshold(&mut ir, "MEDIUM");
     let analysis = run(&ir);
     let findings = found(&analysis, "untreated-risk-above");
@@ -724,8 +720,23 @@ fn all_findings_are_collected_and_sorted() {
     let analysis = run(&everything());
     let mut lints: Vec<&str> = lint_ids(&analysis);
     lints.dedup();
-    // Every lint that has a finding in the combined model.
-    assert!(lints.len() >= 9, "{lints:?}");
+    // Every lint but `eliminated-threat-still-present`, which this model
+    // can't trigger together with the others.
+    assert_eq!(
+        lints,
+        [
+            "disconnected-element",
+            "factor-without-rationale",
+            "flow-without-data",
+            "missing-required-property",
+            "mitigation-without-control",
+            "orphaned-assessment",
+            "residual-above-rating",
+            "unassessed-threat",
+            "untreated-risk-above",
+            "unverified-treatment",
+        ]
+    );
     let keys: Vec<_> = analysis
         .lints
         .iter()

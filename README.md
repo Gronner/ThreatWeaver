@@ -5,18 +5,17 @@ threats from typed, user-defined rules, rate and treat them, and produce a PDF
 report that traces every threat to its treatment. The library's core is
 implemented in Rust.
 
-> **Status: milestone M0, plus the PDF report and the lints.** A vertical slice works: the
-> Python front end, typed properties, declarative rules with rendered titles,
-> assessment with the simple rating scheme, derived status and orphans, all
-> reachable through `analyze(model, assessment)`, and the PDF report through
-> `analysis.report("report.pdf")`. The lints run in
-> `analyze` and are summarized in the report. The report has no assumptions
-> yet. Further rating schemes, assumptions and manual threats are not
-> implemented. The design documents describe the planned v1.
-> See the
-> [roadmap](docs/roadmap.md) for what M0 covers and what comes next, and the
-> [M0 example model](docs/milestones/m0/example-model.md) for what it does.
-> Everything may still change before 1.0.
+> **Status: milestone M0, plus the PDF report and the lints.** A vertical
+> slice works: the Python front end, typed properties, declarative rules with
+> rendered titles, assessment with the simple rating scheme, derived status
+> and orphans, all reachable through `analyze(model, assessment)`, and the PDF
+> report through `analysis.report("report.pdf")`. The lints run in `analyze`
+> and are summarized in the report. The report has no assumptions yet. Further
+> rating schemes, assumptions and manual threats are not implemented. The
+> design documents describe the planned v1. See the [roadmap](docs/roadmap.md)
+> for what M0 covers and what comes next, and the [M0 example
+> model](docs/milestones/m0/example-model.md) for what it does. Everything may
+> still change before 1.0.
 
 ## Features
 
