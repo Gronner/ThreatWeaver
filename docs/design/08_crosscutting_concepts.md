@@ -951,8 +951,9 @@ analysis.report(
 - The default template sets the document title and language and uses tables
   with header rows, headings and alt text for the diagram, so the tagged PDF
   passes PDF/UA-1 validation (SR-RPT-08). The validation is on by default.
-  Typst's validator doesn't check everything, and no external validator has
-  been run.
+  Typst's own validator is the check we rely on. It doesn't cover
+  everything, and no external validator (veraPDF) is run, which is enough for
+  the goals of v1.
 
 ## 8.10 Python/Rust Boundary
 
