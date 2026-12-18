@@ -50,6 +50,12 @@ impl PyAnalysis {
         py.detach(move || analysis.orphans_json())
     }
 
+    /// The lint findings as JSON, sorted.
+    fn lints_json(&self, py: Python<'_>) -> String {
+        let analysis = Arc::clone(&self.inner);
+        py.detach(move || analysis.lints_json())
+    }
+
     /// The PDF report. The interpreter lock is released while the report is
     /// built and compiled.
     #[pyo3(signature = (*, template, fonts, creation_date, language, pdf_ua))]

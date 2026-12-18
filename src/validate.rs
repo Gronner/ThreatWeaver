@@ -146,6 +146,8 @@ impl Checker<'_> {
         }
         self.rating_scheme();
         self.assessment();
+        self.problems
+            .extend(crate::lint::check_configuration(model));
     }
 
     fn enums(&mut self) {

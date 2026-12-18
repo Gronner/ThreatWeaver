@@ -1,0 +1,725 @@
+//! The lints against the golden IR of the M0 web shop. Each test edits the IR
+//! to trigger one lint, and checks the level and the IDs the findings name.
+
+use _core::analysis::{Analysis, analyze};
+use _core::lint::{Finding, Level};
+use serde_json::{Value, json};
+
+const SPOOFING: &str = "STRIDE.S.external-entity@customer";
+const DISCLOSURE: &str = "STRIDE.I.unencrypted-confidential-flow@f-order";
+const TAMPERING: &str = "STRIDE.T.flow-tampering@f-order";
+const REPUDIATION: &str = "STRIDE.R.no-audit-logging@orders/api";
+const STORE: &str = "STRIDE.T.flow-tampering@orders/f-store";
+const GONE: &str = "STRIDE.T.flow-tampering@f-gone";
+const LEVEL: &str = "threatweaver.rating.RiskLevel";
+
+fn golden() -> Value {
+    serde_json::from_str(include_str!("data/m0_web_shop.ir.json")).expect("the golden file is JSON")
+}
+
+/// The golden IR has an assessment entry for a threat the rules don't
+/// generate (`STORE`), on purpose. This is the model without it.
+fn without_orphan() -> Value {
+    let mut ir = golden();
+    ir["assessment"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|entry| entry["threat"] != STORE);
+    ir
+}
+
+fn run(ir: &Value) -> Analysis {
+    analyze(&ir.to_string()).unwrap_or_else(|problems| panic!("problems: {problems:#?}"))
+}
+
+fn problems(ir: &Value) -> Vec<String> {
+    analyze(&ir.to_string()).expect_err("the IR should be invalid")
+}
+
+fn found<'a>(analysis: &'a Analysis, lint: &str) -> Vec<&'a Finding> {
+    analysis
+        .lints
+        .iter()
+        .filter(|finding| finding.lint == lint)
+        .collect()
+}
+
+/// The lint IDs of all findings, with duplicates.
+fn lint_ids(analysis: &Analysis) -> Vec<&str> {
+    analysis.lints.iter().map(|finding| finding.lint).collect()
+}
+
+fn element<'a>(ir: &'a mut Value, id: &str) -> &'a mut Value {
+    ir["elements"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|element| element["id"] == id)
+        .unwrap_or_else(|| panic!("no element {id}"))
+}
+
+fn entry<'a>(ir: &'a mut Value, threat: &str) -> &'a mut Value {
+    ir["assessment"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|entry| entry["threat"] == threat)
+        .unwrap_or_else(|| panic!("no entry {threat}"))
+}
+
+fn add_entry(ir: &mut Value, entry: Value) {
+    ir["assessment"].as_array_mut().unwrap().push(entry);
+}
+
+fn bare(threat: &str) -> Value {
+    json!({"threat": threat, "triage": null, "rating": null, "treatment": null,
+           "verification": null})
+}
+
+fn level(variant: &str, rationale: Option<&str>) -> Value {
+    json!({"value": {"type": "enum", "id": LEVEL, "variant": variant},
+           "rationale": rationale})
+}
+
+fn rating(variant: &str, rationale: Option<&str>) -> Value {
+    json!({"factors": {"level": level(variant, rationale)}})
+}
+
+fn set_level(ir: &mut Value, lint: &str, name: &str) {
+    ir["lints"]["levels"][lint] = json!(name);
+}
+
+fn threshold(ir: &mut Value, variant: &str) {
+    ir["lints"]["untreated_risk_above"] = json!({"id": LEVEL, "variant": variant});
+}
+
+/// The first field with this name, made required.
+fn require<'a>(ir: &'a mut Value, schema: &str, field: &str) -> &'a mut Value {
+    let schema = ir["schemas"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|candidate| candidate["id"] == schema)
+        .unwrap();
+    let field = schema["fields"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|candidate| candidate["name"] == field)
+        .unwrap();
+    field["required"] = json!(true);
+    field
+}
+
+fn remove_prop(ir: &mut Value, collection: &str, id: &str, name: &str) {
+    ir[collection]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|item| item["id"] == id)
+        .unwrap()["props"]
+        .as_object_mut()
+        .unwrap()
+        .remove(name);
+}
+
+fn add_lonely_element(ir: &mut Value) {
+    let mut lonely = element(ir, "customer").clone();
+    lonely["id"] = json!("lonely");
+    lonely["name"] = json!("Lonely");
+    ir["elements"].as_array_mut().unwrap().push(lonely);
+}
+
+/// Every finding names its IDs in the message too.
+fn assert_message_names(finding: &Finding) {
+    for id in finding
+        .elements
+        .iter()
+        .chain(&finding.assets)
+        .chain(&finding.threats)
+    {
+        assert!(
+            finding.message.contains(id.as_str()),
+            "'{}' doesn't name '{id}'",
+            finding.message
+        );
+    }
+}
+
+/// The IDs a finding names: its threats, elements and assets.
+type Expected = Vec<(Vec<String>, Vec<String>, Vec<String>)>;
+
+fn expect(
+    threats: &[&str],
+    elements: &[&str],
+    assets: &[&str],
+) -> (Vec<String>, Vec<String>, Vec<String>) {
+    let owned = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect();
+    (owned(threats), owned(elements), owned(assets))
+}
+
+/// A model that triggers one lint, and what the findings are.
+struct Case {
+    lint: &'static str,
+    default: Level,
+    trigger: fn(&mut Value),
+    expected: Expected,
+}
+
+fn cases() -> Vec<Case> {
+    vec![
+        Case {
+            lint: "missing-required-property",
+            default: Level::Deny,
+            trigger: |ir| {
+                require(ir, "m0_web_shop.WebAppProps", "audit_logging");
+                remove_prop(ir, "elements", "orders/api", "audit_logging");
+            },
+            expected: vec![expect(&[], &["orders/api"], &[])],
+        },
+        Case {
+            lint: "unassessed-threat",
+            default: Level::Warn,
+            trigger: |_| {},
+            expected: vec![expect(&[REPUDIATION], &["orders/api"], &[])],
+        },
+        Case {
+            lint: "orphaned-assessment",
+            default: Level::Warn,
+            trigger: |ir| {
+                let mut orphan = bare(GONE);
+                orphan["rating"] = rating("LOW", Some("Gone."));
+                add_entry(ir, orphan);
+            },
+            expected: vec![expect(&[GONE], &[], &[]), expect(&[STORE], &[], &[])],
+        },
+        Case {
+            lint: "eliminated-threat-still-present",
+            default: Level::Warn,
+            trigger: |ir| {
+                entry(ir, DISCLOSURE)["treatment"] = json!({"kind": "eliminate",
+                    "rationale": "Use TLS.", "change_reference": "ADR-12",
+                    "residual": null, "references": []});
+            },
+            expected: vec![expect(&[DISCLOSURE], &["f-order"], &[])],
+        },
+        Case {
+            lint: "disconnected-element",
+            default: Level::Warn,
+            trigger: add_lonely_element,
+            expected: vec![expect(&[], &["lonely"], &[])],
+        },
+        Case {
+            lint: "flow-without-data",
+            default: Level::Warn,
+            trigger: |ir| element(ir, "f-confirm")["flow"]["data"] = json!([]),
+            expected: vec![expect(&[], &["f-confirm"], &[])],
+        },
+        Case {
+            lint: "factor-without-rationale",
+            default: Level::Warn,
+            trigger: |ir| {
+                entry(ir, DISCLOSURE)["rating"] = rating("HIGH", None);
+                entry(ir, TAMPERING)["treatment"]["residual"] = rating("LOW", None);
+            },
+            expected: vec![
+                expect(&[DISCLOSURE], &["f-order"], &[]),
+                expect(&[TAMPERING], &["f-order"], &[]),
+            ],
+        },
+        Case {
+            lint: "unverified-treatment",
+            default: Level::Allow,
+            trigger: |ir| entry(ir, TAMPERING)["verification"] = Value::Null,
+            expected: vec![expect(&[TAMPERING], &["f-order"], &[])],
+        },
+        Case {
+            lint: "untreated-risk-above",
+            default: Level::Allow,
+            trigger: |ir| {
+                threshold(ir, "MEDIUM");
+                let mut rated = bare(REPUDIATION);
+                rated["rating"] = rating("MEDIUM", Some("Logs are missing."));
+                add_entry(ir, rated);
+            },
+            expected: vec![
+                expect(&[DISCLOSURE], &["f-order"], &[]),
+                expect(&[REPUDIATION], &["orders/api"], &[]),
+            ],
+        },
+        Case {
+            lint: "residual-above-rating",
+            default: Level::Warn,
+            trigger: |ir| {
+                entry(ir, DISCLOSURE)["treatment"] = json!({"kind": "transfer",
+                    "rationale": "The supplier takes it.", "references": [],
+                    "residual": rating("CRITICAL", Some("The supplier is exposed."))});
+            },
+            expected: vec![expect(&[DISCLOSURE], &["f-order"], &[])],
+        },
+        Case {
+            lint: "mitigation-without-control",
+            default: Level::Warn,
+            trigger: |ir| entry(ir, TAMPERING)["treatment"]["controls"] = json!([]),
+            expected: vec![expect(&[TAMPERING], &["f-order"], &[])],
+        },
+    ]
+}
+
+/// The IR of a case. The lint is at its default level, except for those
+/// that are off by default: they are turned on.
+fn triggered(case: &Case) -> Value {
+    let mut ir = golden();
+    if case.lint == "untreated-risk-above" {
+        threshold(&mut ir, "MEDIUM");
+    }
+    (case.trigger)(&mut ir);
+    ir
+}
+
+fn summary(findings: &[&Finding]) -> Expected {
+    findings
+        .iter()
+        .map(|finding| {
+            (
+                finding.threats.clone(),
+                finding.elements.clone(),
+                finding.assets.clone(),
+            )
+        })
+        .collect()
+}
+
+// -- the registry -----------------------------------------------------------
+
+#[test]
+fn the_registry_has_stable_ids_and_the_documented_default_levels() {
+    let analysis = run(&golden());
+    let settings: Vec<(&str, Level)> = analysis
+        .lint_settings
+        .iter()
+        .map(|setting| (setting.id, setting.default))
+        .collect();
+    let mut expected: Vec<(&str, Level)> = cases()
+        .iter()
+        .map(|case| (case.lint, case.default))
+        .collect();
+    expected.sort();
+    assert_eq!(settings, expected);
+    assert_eq!(settings.len(), 11);
+    for setting in &analysis.lint_settings {
+        assert_eq!(setting.level, setting.default, "{}", setting.id);
+    }
+}
+
+// -- per lint ---------------------------------------------------------------
+
+#[test]
+fn every_lint_finds_what_it_is_for_and_names_the_ids() {
+    for case in cases() {
+        let mut ir = triggered(&case);
+        // Turn the lint on, if it is off by default.
+        set_level(&mut ir, case.lint, "warn");
+        let analysis = run(&ir);
+        let findings = found(&analysis, case.lint);
+        assert_eq!(summary(&findings), case.expected, "{}", case.lint);
+        for finding in findings {
+            assert_message_names(finding);
+        }
+    }
+}
+
+#[test]
+fn the_default_level_is_the_level_of_the_findings() {
+    for case in cases() {
+        if case.default == Level::Allow {
+            continue;
+        }
+        let analysis = run(&triggered(&case));
+        let findings = found(&analysis, case.lint);
+        assert!(!findings.is_empty(), "{}", case.lint);
+        for finding in findings {
+            assert_eq!(finding.level, case.default, "{}", case.lint);
+        }
+    }
+}
+
+#[test]
+fn a_lint_that_is_off_by_default_finds_nothing_until_configured() {
+    for case in cases() {
+        if case.default != Level::Allow {
+            continue;
+        }
+        let analysis = run(&triggered(&case));
+        assert!(found(&analysis, case.lint).is_empty(), "{}", case.lint);
+    }
+}
+
+#[test]
+fn every_level_can_be_set() {
+    for case in cases() {
+        for (name, expected) in [
+            ("allow", None),
+            ("warn", Some(Level::Warn)),
+            ("deny", Some(Level::Deny)),
+        ] {
+            let mut ir = triggered(&case);
+            set_level(&mut ir, case.lint, name);
+            let analysis = run(&ir);
+            let findings = found(&analysis, case.lint);
+            match expected {
+                None => assert!(findings.is_empty(), "{} at {name}", case.lint),
+                Some(expected) => {
+                    assert_eq!(findings.len(), case.expected.len(), "{}", case.lint);
+                    assert!(
+                        findings.iter().all(|finding| finding.level == expected),
+                        "{} at {name}",
+                        case.lint
+                    );
+                }
+            }
+            let setting = analysis
+                .lint_settings
+                .iter()
+                .find(|setting| setting.id == case.lint)
+                .unwrap();
+            assert_eq!(
+                format!("{:?}", setting.level).to_lowercase(),
+                name,
+                "{}",
+                case.lint
+            );
+        }
+    }
+}
+
+#[test]
+fn a_clean_model_has_no_finding_of_the_other_lints() {
+    // The golden model has an unassessed threat and an orphaned entry.
+    let analysis = run(&golden());
+    assert_eq!(
+        lint_ids(&analysis),
+        ["orphaned-assessment", "unassessed-threat"]
+    );
+    let mut ir = without_orphan();
+    entry_for_repudiation(&mut ir);
+    let analysis = run(&ir);
+    assert!(analysis.lints.is_empty(), "{:?}", analysis.lints);
+}
+
+fn entry_for_repudiation(ir: &mut Value) {
+    let mut triaged = bare(REPUDIATION);
+    triaged["triage"] = json!({"kind": "not_applicable", "justification": "Not needed."});
+    add_entry(ir, triaged);
+}
+
+// -- the edge of each lint ----------------------------------------------------
+
+#[test]
+fn a_required_property_with_a_default_or_a_value_is_not_missing() {
+    let mut ir = golden();
+    let field = require(&mut ir, "m0_web_shop.WebAppProps", "audit_logging");
+    field["default"] = json!({"type": "bool", "value": false});
+    remove_prop(&mut ir, "elements", "orders/api", "audit_logging");
+    assert!(found(&run(&ir), "missing-required-property").is_empty());
+
+    let mut ir = golden();
+    require(&mut ir, "m0_web_shop.WebAppProps", "audit_logging");
+    assert!(found(&run(&ir), "missing-required-property").is_empty());
+}
+
+#[test]
+fn a_required_property_of_an_asset_names_the_asset() {
+    let mut ir = golden();
+    require(&mut ir, "threatweaver.model.DataAsset", "confidentiality");
+    remove_prop(&mut ir, "assets", "order-data", "confidentiality");
+    let analysis = run(&ir);
+    let findings = found(&analysis, "missing-required-property");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].assets, ["order-data"]);
+    assert!(findings[0].elements.is_empty());
+    assert_message_names(findings[0]);
+    assert!(findings[0].message.contains("confidentiality"));
+}
+
+#[test]
+fn every_missing_property_is_a_finding() {
+    let mut ir = golden();
+    require(&mut ir, "threatweaver.props.FlowProps", "protocol");
+    require(&mut ir, "threatweaver.props.FlowProps", "authenticated");
+    // f-confirm has `protocol` and `encrypted`; `authenticated` is unset in
+    // all three flows.
+    let analysis = run(&ir);
+    let findings = found(&analysis, "missing-required-property");
+    assert_eq!(findings.len(), 4, "{findings:#?}");
+}
+
+#[test]
+fn a_duplicate_of_an_unknown_threat_is_an_orphan_finding() {
+    let mut ir = without_orphan();
+    let mut duplicate = bare(REPUDIATION);
+    duplicate["triage"] = json!({"kind": "duplicate", "of": GONE,
+                                 "justification": "Same."});
+    add_entry(&mut ir, duplicate);
+    let analysis = run(&ir);
+    let findings = found(&analysis, "orphaned-assessment");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].threats, [REPUDIATION]);
+    assert!(
+        findings[0].message.contains(GONE),
+        "{}",
+        findings[0].message
+    );
+    // The threat has no usable entry, so it is unassessed as well.
+    assert_eq!(found(&analysis, "unassessed-threat").len(), 1);
+}
+
+#[test]
+fn an_elimination_is_no_orphan_and_no_present_threat() {
+    let mut ir = without_orphan();
+    let mut elimination = bare(GONE);
+    elimination["treatment"] = json!({"kind": "eliminate", "rationale": "Removed.",
+        "change_reference": "ADR-12", "residual": null, "references": []});
+    add_entry(&mut ir, elimination);
+    let analysis = run(&ir);
+    assert!(found(&analysis, "orphaned-assessment").is_empty());
+    assert!(found(&analysis, "eliminated-threat-still-present").is_empty());
+}
+
+#[test]
+fn flows_are_no_disconnected_elements_and_ports_count() {
+    // Every element of the golden model has a flow, including `orders/db`.
+    assert!(found(&run(&golden()), "disconnected-element").is_empty());
+    let mut ir = golden();
+    add_lonely_element(&mut ir);
+    // A flow from `lonely` connects it.
+    let mut flow = element(&mut ir, "f-confirm").clone();
+    flow["id"] = json!("f-lonely");
+    flow["flow"]["source"] = json!("lonely");
+    flow["flow"]["pair"] = Value::Null;
+    ir["elements"].as_array_mut().unwrap().push(flow);
+    assert!(found(&run(&ir), "disconnected-element").is_empty());
+}
+
+#[test]
+fn a_computed_residual_needs_no_rationale() {
+    // An elimination without a residual gets the lowest level, which has no
+    // rationale, and the rating has one.
+    let mut ir = golden();
+    entry(&mut ir, DISCLOSURE)["treatment"] = json!({"kind": "eliminate",
+        "rationale": "Use TLS.", "change_reference": "ADR-12",
+        "residual": null, "references": []});
+    assert!(found(&run(&ir), "factor-without-rationale").is_empty());
+}
+
+#[test]
+fn the_factors_of_an_elimination_without_a_threat_are_checked() {
+    let mut ir = golden();
+    let mut elimination = bare(GONE);
+    elimination["rating"] = rating("HIGH", None);
+    elimination["treatment"] = json!({"kind": "eliminate", "rationale": "Removed.",
+        "change_reference": "ADR-12", "residual": null, "references": []});
+    add_entry(&mut ir, elimination);
+    let analysis = run(&ir);
+    let findings = found(&analysis, "factor-without-rationale");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].threats, [GONE]);
+}
+
+#[test]
+fn an_accepted_threat_is_never_unverified() {
+    let mut ir = golden();
+    entry(&mut ir, DISCLOSURE)["treatment"] =
+        json!({"kind": "accept", "rationale": "Fine.", "references": []});
+    set_level(&mut ir, "unverified-treatment", "warn");
+    assert!(found(&run(&ir), "unverified-treatment").is_empty());
+}
+
+#[test]
+fn a_verified_treatment_is_not_reported() {
+    let mut ir = golden();
+    set_level(&mut ir, "unverified-treatment", "warn");
+    assert!(found(&run(&ir), "unverified-treatment").is_empty());
+}
+
+#[test]
+fn only_rated_threats_at_or_above_the_level_are_untreated() {
+    let mut ir = golden();
+    let mut rated = bare(REPUDIATION);
+    rated["rating"] = rating("MEDIUM", Some("Logs are missing."));
+    add_entry(&mut ir, rated);
+    threshold(&mut ir, "HIGH");
+    set_level(&mut ir, "untreated-risk-above", "warn");
+    let analysis = run(&ir);
+    let findings = found(&analysis, "untreated-risk-above");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].threats, [DISCLOSURE]);
+    // Neither the triaged nor the treated threat, at any level.
+    set_level(&mut ir, "untreated-risk-above", "warn");
+    threshold(&mut ir, "NONE");
+    let analysis = run(&ir);
+    let threats: Vec<&String> = found(&analysis, "untreated-risk-above")
+        .iter()
+        .flat_map(|finding| &finding.threats)
+        .collect();
+    assert_eq!(threats, [DISCLOSURE, REPUDIATION]);
+    assert!(!threats.iter().any(|id| *id == SPOOFING || *id == TAMPERING));
+    threshold(&mut ir, "HIGH");
+    threshold(&mut ir, "MEDIUM");
+    let analysis = run(&ir);
+    let findings = found(&analysis, "untreated-risk-above");
+    assert_eq!(findings.len(), 2);
+    assert_eq!(findings[1].threats, [REPUDIATION]);
+    threshold(&mut ir, "CRITICAL");
+    assert!(found(&run(&ir), "untreated-risk-above").is_empty());
+}
+
+#[test]
+fn a_residual_equal_to_or_below_the_rating_is_fine() {
+    let mut ir = golden();
+    entry(&mut ir, DISCLOSURE)["treatment"] = json!({"kind": "transfer",
+        "rationale": "The supplier takes it.", "references": [],
+        "residual": rating("HIGH", Some("Same."))});
+    assert!(found(&run(&ir), "residual-above-rating").is_empty());
+}
+
+// -- configuration ------------------------------------------------------------
+
+#[test]
+fn an_unknown_lint_or_level_is_a_problem() {
+    let mut ir = golden();
+    set_level(&mut ir, "no-such-lint", "warn");
+    set_level(&mut ir, "unassessed-threat", "loud");
+    let found = problems(&ir);
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(found.contains(&"unknown lint 'no-such-lint'".to_owned()));
+    assert!(found.contains(
+        &"lint 'unassessed-threat': unknown level 'loud', expected allow, warn or deny".to_owned()
+    ));
+}
+
+#[test]
+fn untreated_risk_above_needs_a_risk_level_once_it_is_on() {
+    let mut ir = golden();
+    set_level(&mut ir, "untreated-risk-above", "warn");
+    assert_eq!(
+        problems(&ir),
+        ["lint 'untreated-risk-above' is enabled, but no risk level is configured"]
+    );
+    set_level(&mut ir, "untreated-risk-above", "allow");
+    run(&ir);
+}
+
+#[test]
+fn the_risk_level_must_belong_to_the_scheme() {
+    let mut ir = golden();
+    ir["lints"]["untreated_risk_above"] = json!({"id": LEVEL, "variant": "HUGE"});
+    assert_eq!(
+        problems(&ir),
+        ["lint 'untreated-risk-above': unknown variant 'HUGE' of 'threatweaver.rating.RiskLevel'"]
+    );
+    ir["lints"]["untreated_risk_above"] =
+        json!({"id": "threatweaver.props.Level", "variant": "HIGH"});
+    assert_eq!(
+        problems(&ir),
+        [
+            "lint 'untreated-risk-above': expected a level of 'threatweaver.rating.RiskLevel', got 'threatweaver.props.Level'"
+        ]
+    );
+    ir["lints"]["untreated_risk_above"] = json!({"id": LEVEL, "variant": "HIGH"});
+    ir["rating_scheme"] = Value::Null;
+    ir["assessment"] = json!([]);
+    assert_eq!(
+        problems(&ir),
+        ["lint 'untreated-risk-above': the model has no rating scheme, so there is no risk level"]
+    );
+}
+
+// -- all together -------------------------------------------------------------
+
+fn everything() -> Value {
+    let mut ir = golden();
+    for case in cases() {
+        (case.trigger)(&mut ir);
+    }
+    for lint in ["untreated-risk-above", "unverified-treatment"] {
+        set_level(&mut ir, lint, "warn");
+    }
+    // Several findings of one lint, so that the order matters.
+    let mut alone = element(&mut ir, "lonely").clone();
+    alone["id"] = json!("alone");
+    ir["elements"].as_array_mut().unwrap().push(alone);
+    let mut empty = element(&mut ir, "f-confirm").clone();
+    empty["id"] = json!("f-empty");
+    empty["flow"]["pair"] = Value::Null;
+    ir["elements"].as_array_mut().unwrap().push(empty);
+    ir
+}
+
+#[test]
+fn all_findings_are_collected_and_sorted() {
+    let analysis = run(&everything());
+    let mut lints: Vec<&str> = lint_ids(&analysis);
+    lints.dedup();
+    // Every lint that has a finding in the combined model.
+    assert!(lints.len() >= 9, "{lints:?}");
+    let keys: Vec<_> = analysis
+        .lints
+        .iter()
+        .map(|finding| {
+            (
+                finding.lint,
+                &finding.threats,
+                &finding.assets,
+                &finding.elements,
+                &finding.message,
+            )
+        })
+        .collect();
+    let mut sorted = keys.clone();
+    sorted.sort();
+    assert_eq!(keys, sorted);
+}
+
+#[test]
+fn the_order_of_the_ir_does_not_change_the_findings() {
+    let ir = everything();
+    let expected = run(&ir).lints_json();
+    let mut reversed = ir.clone();
+    for key in [
+        "elements",
+        "assets",
+        "assessment",
+        "controls",
+        "rules",
+        "schemas",
+        "boundaries",
+        "components",
+    ] {
+        reversed[key].as_array_mut().unwrap().reverse();
+    }
+    assert_ne!(reversed, ir);
+    assert_eq!(run(&reversed).lints_json(), expected);
+    let elements = found(&run(&ir), "disconnected-element")
+        .iter()
+        .map(|finding| finding.elements[0].clone())
+        .collect::<Vec<_>>();
+    assert_eq!(elements, ["alone", "lonely"]);
+}
+
+#[test]
+fn the_findings_are_json() {
+    let analysis = run(&without_orphan());
+    let parsed: Vec<Value> = serde_json::from_str(&analysis.lints_json()).unwrap();
+    assert_eq!(
+        parsed,
+        [json!({
+            "lint": "unassessed-threat",
+            "level": "warn",
+            "message": parsed[0]["message"],
+            "elements": ["orders/api"],
+            "assets": [],
+            "threats": [REPUDIATION],
+        })]
+    );
+}

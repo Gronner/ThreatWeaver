@@ -1,0 +1,594 @@
+//! Lints: named checks over the model and the assessment (chapter 8.8).
+//!
+//! Every lint has a stable ID and a default level. The IR can change levels,
+//! and a lint at level `allow` isn't evaluated at all. The checks are
+//! declarative over the validated model and the result of the merge. They
+//! collect every finding. The findings are sorted, so they don't depend on the
+//! order of the IR.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use serde::{Deserialize, Serialize};
+
+use crate::assessment::{EliminatedThreat, Orphan, Status};
+use crate::ir::{EntryDefinition, RatingDefinition, TreatmentDefinition, Value};
+use crate::model::{ElementKind, Model};
+use crate::rating::RatingResult;
+use crate::threat::Threat;
+
+/// How serious a finding of a lint is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Level {
+    /// The lint isn't evaluated.
+    Allow,
+    Warn,
+    /// Makes `analyze` raise in Python, unless the caller opts out.
+    Deny,
+}
+
+impl Level {
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "allow" => Some(Self::Allow),
+            "warn" => Some(Self::Warn),
+            "deny" => Some(Self::Deny),
+            _ => None,
+        }
+    }
+}
+
+/// Everything a check needs.
+pub struct Input<'a> {
+    pub model: &'a Model,
+    pub threats: &'a [Threat],
+    pub eliminated: &'a [EliminatedThreat],
+    pub orphans: &'a [Orphan],
+    /// The variant and the weight of the level `untreated-risk-above` starts
+    /// at.
+    pub threshold: Option<(&'a str, i64)>,
+}
+
+/// What a check found, before it gets its lint ID and level.
+#[derive(Debug, Default)]
+pub struct Draft {
+    pub message: String,
+    pub elements: Vec<String>,
+    pub assets: Vec<String>,
+    pub threats: Vec<String>,
+}
+
+type Check = fn(&Input) -> Vec<Draft>;
+
+/// A lint of the registry.
+pub struct Lint {
+    /// Stable, public.
+    pub id: &'static str,
+    pub default: Level,
+    check: Check,
+}
+
+/// The lints, sorted by ID.
+pub const LINTS: &[Lint] = &[
+    Lint {
+        id: "disconnected-element",
+        default: Level::Warn,
+        check: disconnected_element,
+    },
+    Lint {
+        id: "eliminated-threat-still-present",
+        default: Level::Warn,
+        check: eliminated_threat_still_present,
+    },
+    Lint {
+        id: "factor-without-rationale",
+        default: Level::Warn,
+        check: factor_without_rationale,
+    },
+    Lint {
+        id: "flow-without-data",
+        default: Level::Warn,
+        check: flow_without_data,
+    },
+    Lint {
+        id: "missing-required-property",
+        default: Level::Deny,
+        check: missing_required_property,
+    },
+    Lint {
+        id: "mitigation-without-control",
+        default: Level::Warn,
+        check: mitigation_without_control,
+    },
+    Lint {
+        id: "orphaned-assessment",
+        default: Level::Warn,
+        check: orphaned_assessment,
+    },
+    Lint {
+        id: "residual-above-rating",
+        default: Level::Warn,
+        check: residual_above_rating,
+    },
+    Lint {
+        id: "unassessed-threat",
+        default: Level::Warn,
+        check: unassessed_threat,
+    },
+    Lint {
+        id: "untreated-risk-above",
+        default: Level::Allow,
+        check: untreated_risk_above,
+    },
+    Lint {
+        id: "unverified-treatment",
+        default: Level::Allow,
+        check: unverified_treatment,
+    },
+];
+
+/// The ID of the lint that needs a risk level.
+pub const UNTREATED_RISK_ABOVE: &str = "untreated-risk-above";
+
+pub fn lint(id: &str) -> Option<&'static Lint> {
+    LINTS.iter().find(|lint| lint.id == id)
+}
+
+/// A finding of a lint.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Finding {
+    pub lint: &'static str,
+    pub level: Level,
+    /// Names the IDs involved.
+    pub message: String,
+    /// The IDs of the elements it concerns, sorted.
+    pub elements: Vec<String>,
+    /// The IDs of the data assets it concerns, sorted.
+    pub assets: Vec<String>,
+    /// The IDs of the threats it concerns, sorted.
+    pub threats: Vec<String>,
+}
+
+/// The level of one lint in an analysis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Setting {
+    pub id: &'static str,
+    pub level: Level,
+    pub default: Level,
+}
+
+/// The effective level of every lint, sorted by ID.
+pub fn settings(model: &Model) -> Vec<Setting> {
+    LINTS
+        .iter()
+        .map(|lint| Setting {
+            id: lint.id,
+            level: level_of(model, lint),
+            default: lint.default,
+        })
+        .collect()
+}
+
+fn level_of(model: &Model, lint: &Lint) -> Level {
+    model
+        .ir
+        .lints
+        .levels
+        .get(lint.id)
+        .and_then(|name| Level::parse(name))
+        .unwrap_or(lint.default)
+}
+
+/// Problems of the lint configuration. It is part of validation.
+pub fn check_configuration(model: &Model) -> Vec<String> {
+    let mut problems = Vec::new();
+    let configuration = &model.ir.lints;
+    for (id, name) in &configuration.levels {
+        if lint(id).is_none() {
+            problems.push(format!("unknown lint '{id}'"));
+        } else if Level::parse(name).is_none() {
+            problems.push(format!(
+                "lint '{id}': unknown level '{name}', expected allow, warn or deny"
+            ));
+        }
+    }
+    match (&configuration.untreated_risk_above, &model.ir.rating_scheme) {
+        (Some(_), None) => problems.push(format!(
+            "lint '{UNTREATED_RISK_ABOVE}': the model has no rating scheme, so there is no \
+             risk level"
+        )),
+        (Some(value), Some(scheme)) => {
+            if value.id != scheme.levels {
+                problems.push(format!(
+                    "lint '{UNTREATED_RISK_ABOVE}': expected a level of '{}', got '{}'",
+                    scheme.levels, value.id
+                ));
+            } else if model
+                .schemas
+                .enum_number(&value.id, &value.variant)
+                .is_none()
+                && model.schemas.enum_variants(&value.id).is_some()
+            {
+                problems.push(format!(
+                    "lint '{UNTREATED_RISK_ABOVE}': unknown variant '{}' of '{}'",
+                    value.variant, value.id
+                ));
+            }
+        }
+        (None, _) => {
+            let untreated = lint(UNTREATED_RISK_ABOVE).expect("the lint is registered");
+            if level_of(model, untreated) != Level::Allow {
+                problems.push(format!(
+                    "lint '{UNTREATED_RISK_ABOVE}' is enabled, but no risk level is configured"
+                ));
+            }
+        }
+    }
+    problems
+}
+
+/// Evaluate the lints that aren't `allow`. The findings are sorted.
+pub fn run(input: &Input) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for lint in LINTS {
+        let level = level_of(input.model, lint);
+        if level == Level::Allow {
+            continue;
+        }
+        for mut draft in (lint.check)(input) {
+            draft.elements.sort();
+            draft.assets.sort();
+            draft.threats.sort();
+            findings.push(Finding {
+                lint: lint.id,
+                level,
+                message: draft.message,
+                elements: draft.elements,
+                assets: draft.assets,
+                threats: draft.threats,
+            });
+        }
+    }
+    findings.sort_by(|left, right| {
+        (
+            left.lint,
+            &left.threats,
+            &left.assets,
+            &left.elements,
+            &left.message,
+        )
+            .cmp(&(
+                right.lint,
+                &right.threats,
+                &right.assets,
+                &right.elements,
+                &right.message,
+            ))
+    });
+    findings
+}
+
+// -- the checks ---------------------------------------------------------------
+
+fn threat_draft(threat: &Threat, message: String) -> Draft {
+    Draft {
+        message,
+        elements: vec![threat.element_id.clone()],
+        assets: Vec::new(),
+        threats: vec![threat.id.clone()],
+    }
+}
+
+/// The entry of a threat or an eliminated threat, which has its text and
+/// rationales as the user wrote them.
+fn entries(model: &Model) -> HashMap<&str, &EntryDefinition> {
+    model
+        .ir
+        .assessment
+        .iter()
+        .map(|entry| (entry.threat.as_str(), entry))
+        .collect()
+}
+
+fn missing_required_property(input: &Input) -> Vec<Draft> {
+    let model = input.model;
+    let mut drafts = Vec::new();
+    let mut check = |is_element: bool, id: &str, schema: &str, props: &BTreeMap<String, Value>| {
+        for name in model.schemas.field_names(schema) {
+            let required = model
+                .schemas
+                .field(schema, name)
+                .is_some_and(|field| field.required);
+            if !required || model.schemas.prop_value(schema, props, name).is_some() {
+                continue;
+            }
+            let kind = if is_element { "element" } else { "asset" };
+            let mut draft = Draft {
+                message: format!("{kind} '{id}': the required property '{name}' has no value"),
+                ..Draft::default()
+            };
+            if is_element {
+                draft.elements.push(id.to_owned());
+            } else {
+                draft.assets.push(id.to_owned());
+            }
+            drafts.push(draft);
+        }
+    };
+    for element in &model.ir.elements {
+        check(true, &element.id, &element.schema, &element.props);
+    }
+    for asset in &model.ir.assets {
+        check(false, &asset.id, &asset.schema, &asset.props);
+    }
+    drafts
+}
+
+fn unassessed_threat(input: &Input) -> Vec<Draft> {
+    input
+        .threats
+        .iter()
+        .filter(|threat| threat.assessment.status == Status::Identified)
+        .map(|threat| {
+            threat_draft(
+                threat,
+                format!(
+                    "threat '{}' is identified: the assessment has no entry for it",
+                    threat.id
+                ),
+            )
+        })
+        .collect()
+}
+
+fn orphaned_assessment(input: &Input) -> Vec<Draft> {
+    input
+        .orphans
+        .iter()
+        .map(|orphan| Draft {
+            message: format!(
+                "assessment entry '{}' is orphaned: {}",
+                orphan.threat_id, orphan.message
+            ),
+            threats: vec![orphan.threat_id.clone()],
+            ..Draft::default()
+        })
+        .collect()
+}
+
+fn eliminated_threat_still_present(input: &Input) -> Vec<Draft> {
+    input
+        .threats
+        .iter()
+        .filter_map(|threat| {
+            let treatment = threat.assessment.treatment.as_ref()?;
+            if treatment.kind != "eliminate" {
+                return None;
+            }
+            let reference = treatment
+                .change_reference
+                .as_deref()
+                .map_or_else(String::new, |reference| format!(" ('{reference}')"));
+            Some(threat_draft(
+                threat,
+                format!(
+                    "threat '{}' is recorded as eliminated{reference}, but a rule still \
+                     generates it",
+                    threat.id
+                ),
+            ))
+        })
+        .collect()
+}
+
+fn disconnected_element(input: &Input) -> Vec<Draft> {
+    let model = input.model;
+    let mut connected: HashSet<&str> = HashSet::new();
+    for element in &model.ir.elements {
+        if let Some(flow) = &element.flow {
+            connected.insert(flow.source.as_str());
+            connected.insert(flow.destination.as_str());
+        }
+    }
+    model
+        .ir
+        .elements
+        .iter()
+        .filter(|element| {
+            ElementKind::of(element) != ElementKind::Flow
+                && !connected.contains(element.id.as_str())
+        })
+        .map(|element| Draft {
+            message: format!("element '{}' has no flow", element.id),
+            elements: vec![element.id.clone()],
+            ..Draft::default()
+        })
+        .collect()
+}
+
+fn flow_without_data(input: &Input) -> Vec<Draft> {
+    input
+        .model
+        .ir
+        .elements
+        .iter()
+        .filter(|element| {
+            element
+                .flow
+                .as_ref()
+                .is_some_and(|flow| flow.data.is_empty())
+        })
+        .map(|element| Draft {
+            message: format!("flow '{}' carries no data asset", element.id),
+            elements: vec![element.id.clone()],
+            ..Draft::default()
+        })
+        .collect()
+}
+
+/// The factors the user rated without a rationale, as `rating` or `residual`
+/// and the name of the factor. The residual an `Eliminate` or a `Transfer`
+/// computes isn't written by the user and isn't checked.
+fn unexplained_factors(entry: &EntryDefinition) -> Vec<(&'static str, &str)> {
+    fn collect<'a>(
+        found: &mut Vec<(&'static str, &'a str)>,
+        part: &'static str,
+        rating: &'a RatingDefinition,
+    ) {
+        for (name, factor) in &rating.factors {
+            if factor.rationale.is_none() {
+                found.push((part, name.as_str()));
+            }
+        }
+    }
+    let mut found = Vec::new();
+    if let Some(rating) = &entry.rating {
+        collect(&mut found, "rating", rating);
+    }
+    match &entry.treatment {
+        Some(TreatmentDefinition::Mitigate { residual, .. }) => {
+            collect(&mut found, "residual", residual);
+        }
+        Some(
+            TreatmentDefinition::Transfer {
+                residual: Some(residual),
+                ..
+            }
+            | TreatmentDefinition::Eliminate {
+                residual: Some(residual),
+                ..
+            },
+        ) => collect(&mut found, "residual", residual),
+        _ => {}
+    }
+    found
+}
+
+fn factor_without_rationale(input: &Input) -> Vec<Draft> {
+    let entries = entries(input.model);
+    let mut drafts = Vec::new();
+    let mut report = |threat_id: &str, element_id: Option<&str>| {
+        let Some(entry) = entries.get(threat_id) else {
+            return;
+        };
+        for (part, name) in unexplained_factors(entry) {
+            drafts.push(Draft {
+                message: format!(
+                    "threat '{threat_id}': the {part} factor '{name}' has no rationale"
+                ),
+                elements: element_id.map(str::to_owned).into_iter().collect(),
+                assets: Vec::new(),
+                threats: vec![threat_id.to_owned()],
+            });
+        }
+    };
+    for threat in input
+        .threats
+        .iter()
+        .filter(|threat| threat.assessment.status != Status::Identified)
+    {
+        report(&threat.id, Some(&threat.element_id));
+    }
+    // The element of an eliminated threat may be gone from the model.
+    for threat in input.eliminated {
+        report(&threat.id, None);
+    }
+    drafts
+}
+
+fn unverified_treatment(input: &Input) -> Vec<Draft> {
+    input
+        .threats
+        .iter()
+        .filter(|threat| threat.assessment.status == Status::Treated)
+        .filter_map(|threat| {
+            let treatment = threat.assessment.treatment.as_ref()?;
+            (treatment.kind != "accept").then(|| {
+                threat_draft(
+                    threat,
+                    format!(
+                        "threat '{}': the '{}' treatment isn't verified",
+                        threat.id, treatment.kind
+                    ),
+                )
+            })
+        })
+        .collect()
+}
+
+fn untreated_risk_above(input: &Input) -> Vec<Draft> {
+    let Some((variant, weight)) = input.threshold else {
+        return Vec::new();
+    };
+    input
+        .threats
+        .iter()
+        .filter(|threat| threat.assessment.status == Status::Rated)
+        .filter_map(|threat| {
+            let level = &threat.assessment.rating.as_ref()?.level;
+            (level.weight >= weight).then(|| {
+                threat_draft(
+                    threat,
+                    format!(
+                        "threat '{}' is rated {} and has no treatment (reported from {variant})",
+                        threat.id, level.variant
+                    ),
+                )
+            })
+        })
+        .collect()
+}
+
+fn residual_above_rating(input: &Input) -> Vec<Draft> {
+    let mut drafts = Vec::new();
+    let mut check = |id: &str,
+                     element_id: Option<&str>,
+                     rating: &Option<RatingResult>,
+                     residual: &Option<RatingResult>| {
+        if let (Some(rating), Some(residual)) = (rating, residual)
+            && residual.level.weight > rating.level.weight
+        {
+            drafts.push(Draft {
+                message: format!(
+                    "threat '{id}': the residual risk {} is above the rating {}",
+                    residual.level.variant, rating.level.variant
+                ),
+                elements: element_id.map(str::to_owned).into_iter().collect(),
+                assets: Vec::new(),
+                threats: vec![id.to_owned()],
+            });
+        }
+    };
+    for threat in input.threats {
+        let assessed = &threat.assessment;
+        check(
+            &threat.id,
+            Some(&threat.element_id),
+            &assessed.rating,
+            &assessed.residual,
+        );
+    }
+    for threat in input.eliminated {
+        check(&threat.id, None, &threat.rating, &threat.residual);
+    }
+    drafts
+}
+
+fn mitigation_without_control(input: &Input) -> Vec<Draft> {
+    input
+        .threats
+        .iter()
+        .filter_map(|threat| {
+            let treatment = threat.assessment.treatment.as_ref()?;
+            (treatment.kind == "mitigate" && treatment.controls.is_empty()).then(|| {
+                threat_draft(
+                    threat,
+                    format!(
+                        "threat '{}': the mitigation references no control",
+                        threat.id
+                    ),
+                )
+            })
+        })
+        .collect()
+}

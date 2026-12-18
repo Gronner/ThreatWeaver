@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use crate::assessment::{self, ControlState, EliminatedThreat, Orphan};
+use crate::lint::{self, Finding, Setting};
 use crate::model::Model;
 use crate::threat::Threat;
 use crate::{engine, ir, validate};
@@ -22,6 +23,10 @@ pub struct Analysis {
     pub eliminated: Vec<EliminatedThreat>,
     /// Entries that name no threat, sorted like threats.
     pub orphans: Vec<Orphan>,
+    /// The level of every lint, sorted by lint ID.
+    pub lint_settings: Vec<Setting>,
+    /// What the lints found, sorted. Lints at level `allow` didn't run.
+    pub lints: Vec<Finding>,
 }
 
 /// Parse and validate the IR, evaluate the rules, then merge the assessment.
@@ -33,12 +38,30 @@ pub fn analyze(text: &str) -> Result<Analysis, Vec<String>> {
     let model = validate::validate(ir)?;
     let threats = engine::run(&model)?;
     let merged = assessment::merge(&model, threats)?;
+    let lint_settings = lint::settings(&model);
+    let lints = lint::run(&lint::Input {
+        model: &model,
+        threats: &merged.threats,
+        eliminated: &merged.eliminated,
+        orphans: &merged.orphans,
+        threshold: model
+            .ir
+            .lints
+            .untreated_risk_above
+            .as_ref()
+            .and_then(|value| {
+                let weight = model.schemas.enum_number(&value.id, &value.variant)?;
+                Some((value.variant.as_str(), weight))
+            }),
+    });
     Ok(Analysis {
         model,
         threats: merged.threats,
         control_states: merged.control_states,
         eliminated: merged.eliminated,
         orphans: merged.orphans,
+        lint_settings,
+        lints,
     })
 }
 
@@ -60,6 +83,11 @@ impl Analysis {
     /// The eliminated threats as JSON.
     pub fn eliminated_json(&self) -> String {
         serde_json::to_string(&self.eliminated).expect("eliminated threats are serializable")
+    }
+
+    /// The lint findings as JSON.
+    pub fn lints_json(&self) -> String {
+        serde_json::to_string(&self.lints).expect("findings are serializable")
     }
 
     /// The orphaned entries as JSON.
