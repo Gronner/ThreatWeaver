@@ -47,7 +47,7 @@ Important interfaces:
 | `threatweaver.rating` | Rating scheme definitions as data: factor scales (Python enums), typed rating classes, combination steps, matrices, thresholds. Built-in schemes. |
 | `threatweaver.lints` | Lint IDs and level configuration. |
 | `threatweaver.profiles` | The `Profile` type and the built-in `generic` profile. Standard profiles come later. |
-| `threatweaver.report` | Report options: template selection, fonts, output path. |
+| `threatweaver.analysis` | `analyze`, the read-only views of the result and `Analysis.report`, which passes the report options (template, fonts, creation date, language, PDF/UA check) to the native core and writes the file. The report has no module of its own. |
 | `threatweaver._lower` | Internal. Converts the Python objects into the IR and calls the native core. |
 
 ### 5.2.2 Native core
@@ -66,7 +66,7 @@ Important interfaces:
 | `assessment` | Merges the assessment with the threats: status derivation, orphan detection, assumption propagation. |
 | `rating` | Generic engine for data-defined schemes. Built-in formula schemes (e.g. CVSS). Residual computation. |
 | `lint` | The lint registry, level configuration and findings. |
-| `report` | Builds the report data model, generates DOT, and provides the Typst world (virtual files, bundled fonts and packages). Compiles the PDF. |
+| `report` | `report::data` builds the report data model, `report::dot` generates the DOT of the overview diagram, `report::world` is the Typst world (virtual files, bundled fonts and packages), and `report::generate` compiles the template to a PDF. The bundled resources are in `resources/`. |
 | `export` | Serializes structured results (JSON). |
 
 ## 5.3 Level 3
