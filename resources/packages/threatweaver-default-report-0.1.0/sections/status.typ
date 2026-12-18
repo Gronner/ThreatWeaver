@@ -14,8 +14,9 @@
     let percent = int(calc.round(100 * counts.complete / total))
     [
       #counts.complete of #count(total, "threat", "threats") (#percent %)
-      need no further work: they are verified, or accepted. Accepted threats
-      can't be verified, so they count as complete.
+      are complete: verified, or accepted (an acceptance can't be verified).
+      Threats triaged as not applicable or duplicate are not counted as
+      complete.
     ]
 
     heading(level: 2)[Threats by status]
@@ -50,6 +51,6 @@
     }
   }
   if counts.eliminated > 0 or counts.orphans > 0 [
-    #counts.eliminated eliminated threats and #counts.orphans assessment entries that name no threat are listed in the next section.
+    Eliminated threats (#counts.eliminated) and assessment entries that name no threat (#counts.orphans) are listed in the next section.
   ]
 }
