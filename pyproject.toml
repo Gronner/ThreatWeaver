@@ -25,6 +25,7 @@ Repository = "https://github.com/Gronner/ThreatWeaver"
 dev = [
     "maturin>=1.7,<2",
     "pip-audit",
+    "pypdf>=7.4.1",
     "pyright",
     "pytest",
     "ruff",

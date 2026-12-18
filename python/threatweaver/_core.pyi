@@ -19,7 +19,29 @@ class Analysis:
     def orphans_json(self) -> str:
         """The orphaned entries as JSON, sorted like threats."""
 
+    def report(
+        self,
+        *,
+        template: str | None,
+        fonts: list[str],
+        creation_date: tuple[int, int, int],
+        language: str,
+        pdf_ua: bool,
+    ) -> bytes:
+        """The PDF report.
+
+        `template` is a directory with a `main.typ`, `fonts` are font files or
+        directories, `creation_date` is year, month and day. The default
+        template and the bundled fonts are used if none are given. Raises
+        `ReportError` with every problem.
+        """
+
 class ValidationError(Exception):
     """The IR is invalid. `args[0]` is the list of problems."""
+
+    args: tuple[list[str]]
+
+class ReportError(Exception):
+    """The report couldn't be generated. `args[0]` is the list of problems."""
 
     args: tuple[list[str]]
