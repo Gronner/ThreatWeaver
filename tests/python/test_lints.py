@@ -482,6 +482,38 @@ def test_the_layers_are_the_profile_then_the_model_then_the_call() -> None:
     assert levels(None, LintLevel.ALLOW, None) == set()
 
 
+def test_the_risk_level_is_layered_like_the_levels() -> None:
+    def untreated(profile: LintConfig, model: LintConfig) -> list[tuple[str, ...]]:
+        configured = Profile(
+            "p",
+            rules=generic.profile.rules,
+            rating_scheme=generic.profile.rating_scheme,
+            lints=profile,
+        )
+        built = Model(
+            "m", "M", profile=configured, flows=[f_order, f_confirm], lints=model
+        )
+        assessment = Assessment(built)
+        assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+            rated_high()
+        )
+        analysis = analyze(built, assessment, raise_on_deny=False)
+        return [f.threats for f in findings_of(analysis, Lint.UNTREATED_RISK_ABOVE)]
+
+    on = LintConfig(
+        {Lint.UNTREATED_RISK_ABOVE: LintLevel.WARN},
+        untreated_risk_above=RiskLevel.HIGH,
+    )
+    # The profile turns the lint on and sets the risk level.
+    assert untreated(on, LintConfig()) == [(DISCLOSURE,)]
+    # The model raises the risk level above the rating.
+    raised = LintConfig(untreated_risk_above=RiskLevel.CRITICAL)
+    assert untreated(on, raised) == []
+    # The profile sets the risk level, the model turns the lint on.
+    level_only = LintConfig(untreated_risk_above=RiskLevel.HIGH)
+    assert untreated(level_only, LintConfig(on.levels)) == [(DISCLOSURE,)]
+
+
 def test_an_extended_profile_keeps_the_lint_defaults() -> None:
     profile = Profile("p", lints=LintConfig({Lint.FLOW_WITHOUT_DATA: LintLevel.DENY}))
     assert profile.extended("q").lints == profile.lints

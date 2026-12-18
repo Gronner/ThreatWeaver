@@ -583,6 +583,69 @@ fn a_residual_equal_to_or_below_the_rating_is_fine() {
     assert!(found(&run(&ir), "residual-above-rating").is_empty());
 }
 
+#[test]
+fn an_explicit_residual_of_a_transfer_or_an_elimination_needs_a_rationale() {
+    // Unlike the computed residual, a residual the user wrote is checked.
+    let mut ir = golden();
+    entry(&mut ir, DISCLOSURE)["treatment"] = json!({"kind": "transfer",
+        "rationale": "The supplier takes it.", "references": [],
+        "residual": rating("LOW", None)});
+    let mut elimination = bare(GONE);
+    elimination["rating"] = rating("HIGH", Some("Was exposed."));
+    elimination["treatment"] = json!({"kind": "eliminate", "rationale": "Removed.",
+        "change_reference": "ADR-12", "residual": rating("LOW", None),
+        "references": []});
+    add_entry(&mut ir, elimination);
+    let analysis = run(&ir);
+    let findings = found(&analysis, "factor-without-rationale");
+    assert_eq!(
+        summary(&findings),
+        [
+            expect(&[DISCLOSURE], &["f-order"], &[]),
+            expect(&[GONE], &[], &[]),
+        ]
+    );
+    for finding in findings {
+        assert!(finding.message.contains("residual"), "{}", finding.message);
+        assert_message_names(finding);
+    }
+}
+
+#[test]
+fn the_residual_of_an_elimination_without_a_threat_is_compared_too() {
+    let mut ir = golden();
+    let mut elimination = bare(GONE);
+    elimination["rating"] = rating("LOW", Some("Hardly exposed."));
+    elimination["treatment"] = json!({"kind": "eliminate", "rationale": "Removed.",
+        "change_reference": "ADR-12",
+        "residual": rating("HIGH", Some("The replacement is worse.")),
+        "references": []});
+    add_entry(&mut ir, elimination);
+    let analysis = run(&ir);
+    let findings = found(&analysis, "residual-above-rating");
+    // The element of an eliminated threat can be gone: the threat only.
+    assert_eq!(summary(&findings), [expect(&[GONE], &[], &[])]);
+    assert_message_names(findings[0]);
+}
+
+#[test]
+fn only_a_mitigation_can_lack_a_control() {
+    // Neither a transfer nor an acceptance references controls.
+    let mut ir = golden();
+    entry(&mut ir, DISCLOSURE)["treatment"] = json!({"kind": "transfer",
+        "rationale": "The supplier takes it.", "references": [], "residual": null});
+    let mut accepted = bare(REPUDIATION);
+    accepted["rating"] = rating("LOW", Some("Logs are a nice-to-have."));
+    accepted["treatment"] = json!({"kind": "accept", "rationale": "Fine.", "references": []});
+    add_entry(&mut ir, accepted);
+    let analysis = run(&ir);
+    assert!(
+        found(&analysis, "mitigation-without-control").is_empty(),
+        "{:?}",
+        analysis.lints
+    );
+}
+
 // -- configuration ------------------------------------------------------------
 
 #[test]
