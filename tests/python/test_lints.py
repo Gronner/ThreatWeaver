@@ -371,6 +371,20 @@ def test_the_order_of_the_model_does_not_change_the_findings() -> None:
     ]
 
 
+def test_an_unassessed_threat_with_an_orphaned_entry_does_not_claim_no_entry() -> None:
+    assessment = fresh()
+    assessment.threat(REPUDIATION).duplicate_of(
+        "STRIDE.T.flow-tampering@f-gone", "Same."
+    )
+    analysis = analyze(web_shop, assessment)
+    [finding] = [
+        f
+        for f in findings_of(analysis, Lint.UNASSESSED_THREAT)
+        if REPUDIATION in f.threats
+    ]
+    assert "has no entry" not in finding.message
+
+
 # -- deny ------------------------------------------------------------------------
 
 
@@ -584,23 +598,6 @@ def test_the_risk_level_must_come_from_the_scale_of_the_scheme() -> None:
         analyze(model, lints=LintConfig(untreated_risk_above=RiskLevel.HIGH))
 
 
-# -- review findings -------------------------------------------------------------
-
-
-def test_an_unassessed_threat_with_an_orphaned_entry_does_not_claim_no_entry() -> None:
-    assessment = fresh()
-    assessment.threat(REPUDIATION).duplicate_of(
-        "STRIDE.T.flow-tampering@f-gone", "Same."
-    )
-    analysis = analyze(web_shop, assessment)
-    [finding] = [
-        f
-        for f in findings_of(analysis, Lint.UNASSESSED_THREAT)
-        if REPUDIATION in f.threats
-    ]
-    assert "has no entry" not in finding.message
-
-
 def test_a_lint_config_does_not_change_with_the_dict_it_was_made_from() -> None:
     levels: dict[Lint | str, LintLevel] = {Lint.FLOW_WITHOUT_DATA: LintLevel.WARN}
     config = LintConfig(levels)
@@ -615,11 +612,6 @@ def test_the_risk_level_is_keyword_only() -> None:
         LintConfig(*arguments)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="LintConfig stores its levels as a MappingProxyType, which can't be "
-    "pickled, so neither a config nor a model or profile can be deep-copied",
-)
 def test_a_lint_config_can_be_copied_and_pickled() -> None:
     config = LintConfig(
         {Lint.FLOW_WITHOUT_DATA: LintLevel.DENY}, untreated_risk_above=RiskLevel.HIGH
