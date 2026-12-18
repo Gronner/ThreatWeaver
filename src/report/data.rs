@@ -747,6 +747,54 @@ mod tests {
     }
 
     #[test]
+    fn eliminated_threats_are_counted_apart_from_the_threats() {
+        let mut ir = golden();
+        let assessment = ir["assessment"].as_array_mut().unwrap();
+        for entry in assessment.iter_mut() {
+            if entry["threat"] == "STRIDE.I.unencrypted-confidential-flow@f-order" {
+                entry["treatment"] = json!({
+                    "kind": "transfer", "rationale": "Insured.", "residual": null,
+                    "references": [],
+                });
+            }
+        }
+        // The element is gone, so the threat is eliminated.
+        assessment.push(json!({
+            "threat": "STRIDE.I.unencrypted-confidential-flow@f-debug-port",
+            "triage": null, "rating": null, "verification": null,
+            "treatment": {
+                "kind": "eliminate", "rationale": "Removed the port.",
+                "change_reference": "ADR-13", "residual": null, "references": [],
+            },
+        }));
+        let data = data_of(&ir);
+        assert_eq!(
+            ids(&data["eliminated"]),
+            ["STRIDE.I.unencrypted-confidential-flow@f-debug-port"]
+        );
+        let statistics = &data["statistics"];
+        assert_eq!(statistics["threats"], 4);
+        assert_eq!(statistics["eliminated"], 1);
+        assert_eq!(statistics["orphans"], 1);
+        assert_eq!(
+            statistics["by_treatment"],
+            json!({"accept": 0, "mitigate": 1, "transfer": 1, "eliminate": 0})
+        );
+        assert_eq!(statistics["by_status"]["treated"], 1);
+        // A transfer without a residual keeps its rating: HIGH stays HIGH.
+        let high = statistics["risk"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|level| level["variant"] == "HIGH")
+            .unwrap();
+        assert_eq!(
+            (&high["initial"], &high["residual"]),
+            (&json!(2), &json!(1))
+        );
+    }
+
+    #[test]
     fn rules_count_their_threats() {
         let data = data_of(&golden());
         let rules: Vec<(&str, u64)> = data["rules"]
