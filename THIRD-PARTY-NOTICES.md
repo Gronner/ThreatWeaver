@@ -34,7 +34,7 @@ contains:
 | Component | License | Text |
 |-----------|---------|------|
 | Graphviz 16.1.0 | EPL-2.0 | `licenses/graphviz-EPL-2.0.txt` |
-| expat | MIT | `licenses/expat-MIT.txt` |
+| expat 2.7.5 | MIT | `licenses/expat-MIT.txt` |
 | Runtime of emscripten (including its C and C++ libraries) | MIT, Apache-2.0 WITH LLVM-exception | `licenses/emscripten.txt`, `licenses/Apache-2.0.txt`, `licenses/LLVM-exception.txt` |
 
 The source code of Graphviz is available at

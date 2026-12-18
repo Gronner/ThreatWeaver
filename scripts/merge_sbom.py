@@ -14,8 +14,8 @@ version or checksum doesn't match the files, or a bundled font isn't listed:
 
 - an `x-files` entry (a path and a SHA-256) must match the file on disk,
 - every font file in `resources/fonts/` must be in some `x-files`,
-- the diagraph version must be the one in its `typst.toml` and its archive
-  checksum the one in its `SOURCE.md`,
+- the diagraph version must be the one in its `typst.toml`, its archive
+  checksum and the versions of what is inside it must be in its `SOURCE.md`,
 - every font version must appear in `resources/fonts/FONTS.md`.
 
 Python 3.11 or newer, no other dependencies.
@@ -85,6 +85,10 @@ def problems_of(components: list[Component]) -> list[str]:
         for entry in diagraph.get("hashes", []):
             if entry["content"] not in source:
                 problems.append("the checksum of diagraph isn't in its SOURCE.md")
+        for nested in diagraph.get("components", []):
+            version = nested.get("version")
+            if version and f"{nested['name']} {version}".lower() not in source.lower():
+                problems.append(f"{nested['name']} {version} isn't in SOURCE.md")
     fonts_text = (FONT_DIRECTORY / "FONTS.md").read_text()
     for name in ("Libertinus Serif", "Source Sans 3", "DejaVu Sans Mono"):
         font = by_name.get(name)

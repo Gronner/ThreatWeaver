@@ -1266,8 +1266,10 @@ request, so a broken audit or SBOM build shows up before merging.
     file is listed, the diagraph version against its `typst.toml` and
     `SOURCE.md`, and the font versions against `FONTS.md`. Upgrading a font or
     diagraph without updating the list fails `just sbom`, which CI runs on
-    every pull request. The versions of expat and emscripten aren't recorded in
-    the WebAssembly module, so their components have none.
+    every pull request. The WebAssembly module records no versions but Graphviz's. The
+    expat version (2.7.5) comes from the diagraph build recipe, as noted in
+    its `SOURCE.md`. The emscripten version isn't known, so its component has
+    none.
   - `THIRD-PARTY-NOTICES.md` says what is bundled, with its license.
     `THIRD-PARTY-LICENSES.md` has the license texts: those of the Rust crates,
     rendered by cargo-about (`about.toml`, `about.hbs`), followed by every file
@@ -1284,8 +1286,8 @@ request, so a broken audit or SBOM build shows up before merging.
     the generated file has. For wasmi, the license files of the upstream
     repository (MIT with its copyright line, and Apache-2.0) are in
     `licenses/wasmi-*.txt`. The Typst crates are covered by the Apache-2.0
-    text and `licenses/typst-NOTICE.txt`. The script lists every crate without
-    a license file that isn't reviewed, and that list is for a human to
-    review. Crates that offer a license without an attribution requirement
+    text and `licenses/typst-NOTICE.txt`. The script warns about every crate
+    without a license file that isn't reviewed (never an error, and an
+    annotation in GitHub Actions), and that list is for a human to review. Crates that offer a license without an attribution requirement
     (`0BSD OR CC0-1.0`, the Unlicense) aren't listed, and the file doesn't
     reproduce those texts.

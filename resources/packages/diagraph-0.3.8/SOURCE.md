@@ -17,6 +17,12 @@ Vendored: `typst.toml`, `lib.typ`, `src/*.typ`,
 `LICENSE`. Left out: the README. Upgrade it together with Typst (risk R1).
 
 The WebAssembly module contains Graphviz 16.1.0 (EPL-2.0, source:
-<https://gitlab.com/graphviz/graphviz/-/tree/16.1.0>), expat (MIT) and the
-runtime of emscripten (MIT, Apache-2.0 WITH LLVM-exception). Their license
+<https://gitlab.com/graphviz/graphviz/-/tree/16.1.0>), expat 2.7.5 (MIT) and
+the runtime of emscripten (MIT, Apache-2.0 WITH LLVM-exception). The module is
+stripped and records none of the versions but Graphviz's. The versions come
+from `graphviz_interface/Makefile` at the tag 0.3.8 of the diagraph repository,
+which downloads `graphviz-16.1.0.tar.gz` and `expat-2.7.5.tar.xz`. The
+emscripten version isn't known: the README of the repository says 3.1.46, but
+it predates the last rebuild, which was for "the new emscripten version"
+(commit 447a50e). Their license
 texts are in `licenses/`, see `THIRD-PARTY-NOTICES.md`.
