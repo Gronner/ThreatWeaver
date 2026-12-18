@@ -7,7 +7,8 @@ The file is the disclaimer that ships in the wheel next to THIRD-PARTY-NOTICES.m
 1. The license texts of the Rust crates in the native module, rendered by
    cargo-about (`about.toml`, `about.hbs`).
 2. The texts in `licenses/` for what isn't a crate (diagraph, Graphviz, expat,
-   emscripten, the fonts, Typst's notice), appended unchanged.
+   emscripten, the fonts, Typst's notice, and Wasmi's upstream license files),
+   appended unchanged.
 
     scripts/notices.py generate   write THIRD-PARTY-LICENSES.md
     scripts/notices.py check      fail if the file is stale or the
