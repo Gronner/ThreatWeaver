@@ -64,7 +64,7 @@ from threatweaver.model import (
 from threatweaver.rating import Rated, Rating, RatingScheme, Residual, Scale
 from threatweaver.rules import Rule
 
-IR_VERSION = 2
+IR_VERSION = 3
 
 IR = dict[str, Any]
 
@@ -219,6 +219,7 @@ class _Lowering:
             "rules": rules,
             "rating_scheme": scheme,
             "assessment": entries,
+            "lints": {"levels": {}, "untreated_risk_above": None},
         }
 
     # -------------------------------------------------------------- collect
