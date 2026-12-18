@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 /// The IR version this core understands.
-pub const IR_VERSION: u32 = 2;
+pub const IR_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -27,6 +27,7 @@ pub struct Ir {
     pub rules: Vec<RuleDefinition>,
     pub rating_scheme: Option<RatingSchemeDefinition>,
     pub assessment: Vec<EntryDefinition>,
+    pub lints: LintsDefinition,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -239,6 +240,26 @@ pub struct RatingSchemeDefinition {
     pub kind: String,
     /// The ID of the enum of the risk levels.
     pub levels: String,
+}
+
+/// The lint configuration: what the model, its profile and the analysis call
+/// changed from the defaults of the core.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LintsDefinition {
+    /// The level of lints by lint ID: `allow`, `warn` or `deny`. Lints that
+    /// aren't listed have the default level. Checked by validation.
+    pub levels: BTreeMap<String, String>,
+    /// The lowest risk level the lint `untreated-risk-above` reports.
+    pub untreated_risk_above: Option<EnumValue>,
+}
+
+/// A member of an enum.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnumValue {
+    pub id: String,
+    pub variant: String,
 }
 
 /// What is decided about one threat. Which combinations are valid is up to

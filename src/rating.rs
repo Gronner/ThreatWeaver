@@ -256,7 +256,7 @@ mod tests {
     fn schemas_with(levels: &[(&str, i64)]) -> Schemas {
         let ir = crate::ir::parse(
             &serde_json::json!({
-                "ir_version": 2,
+                "ir_version": 3,
                 "model": {"id": "m", "name": "M", "description": ""},
                 "profile": null,
                 "enums": [{"id": "e.Levels", "variants": levels.iter()
@@ -264,7 +264,8 @@ mod tests {
                     .collect::<Vec<_>>()}],
                 "schemas": [], "components": [], "boundaries": [], "assets": [],
                 "controls": [], "elements": [], "rules": [], "rating_scheme": null,
-                "assessment": []
+                "assessment": [],
+                "lints": {"levels": {}, "untreated_risk_above": null}
             })
             .to_string(),
         )

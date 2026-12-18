@@ -1,5 +1,5 @@
 {
-  "ir_version": 2,
+  "ir_version": 3,
   "model": {
     "id": "shop",
     "name": "Web shop",
@@ -621,5 +621,9 @@
       "treatment": null,
       "verification": null
     }
-  ]
+  ],
+  "lints": {
+    "levels": {},
+    "untreated_risk_above": null
+  }
 }
