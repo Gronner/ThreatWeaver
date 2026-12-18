@@ -18,12 +18,16 @@ Vendored: `typst.toml`, `lib.typ`, `src/*.typ`,
 
 The WebAssembly module contains Graphviz 16.1.0 (EPL-2.0, source:
 <https://gitlab.com/graphviz/graphviz/-/tree/16.1.0>), expat 2.7.5 (MIT) and
-the runtime of emscripten (MIT, Apache-2.0 WITH LLVM-exception). The module is
-stripped and records none of the versions but Graphviz's. The versions come
-from `graphviz_interface/Makefile` at the tag 0.3.8 of the diagraph repository,
-which downloads `graphviz-16.1.0.tar.gz` and `expat-2.7.5.tar.xz`. The
-version emscripten 3.1.46 is an assumption: it is the one the README of the
-repository names. That is unverified: the README predates the last rebuild of
-the module, which was for "the new emscripten version" (commit 447a50e). If you
-learn the real version, correct it here and in `resources/sbom-components.json`.
-Their license texts are in `licenses/`, see `THIRD-PARTY-NOTICES.md`.
+the runtime of emscripten 3.1.46 (MIT, Apache-2.0 WITH LLVM-exception). The
+module is stripped and records none of these versions but Graphviz's.
+
+- Graphviz and expat: `graphviz_interface/Makefile` at the tag 0.3.8 of the
+  diagraph repository downloads `graphviz-16.1.0.tar.gz` and
+  `expat-2.7.5.tar.xz`.
+- emscripten 3.1.46 is an assumption. It is the version the README of the
+  repository names, but the README predates the last rebuild of the module,
+  which was for "the new emscripten version" (commit 447a50e). If you learn
+  the real version, correct it here and in `resources/sbom-components.json`.
+
+The license texts of all three are in `licenses/`, see
+`THIRD-PARTY-NOTICES.md`.

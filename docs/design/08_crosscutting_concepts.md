@@ -1269,32 +1269,37 @@ request, so a broken audit or SBOM build shows up before merging.
     `scripts/merge_sbom.py`, which appends them to the SBOM and makes them
     dependencies of the root component. Before it merges, it checks the list
     against the repository: the SHA-256 of the files it names, that every font
-    file is listed, the diagraph version against its `typst.toml` and
-    `SOURCE.md`, and the font versions against `FONTS.md`. Upgrading a font or
-    diagraph without updating the list fails `just sbom`, which CI runs on
-    every pull request. The WebAssembly module records no versions but Graphviz's. The
-    expat version (2.7.5) comes from the diagraph build recipe, as noted in
-    its `SOURCE.md`. The emscripten version (3.1.46) is the one the README of
-    diagraph names. The wasm was rebuilt after that README was written, so it
-    is an assumption, and the component says so.
+    file is listed, the diagraph version against its `typst.toml`, the versions
+    of what is inside the module against `SOURCE.md` (as whole versions, `2.7`
+    doesn't match `2.7.5`), and the font versions against `FONTS.md`. The
+    version of a component must also be the same in its `bom-ref`, `purl` and
+    CPE, since Dependency-Track matches on those. Upgrading a font or diagraph
+    without updating the list fails `just sbom`, which CI runs on every pull
+    request.
+  - The WebAssembly module records no versions but Graphviz's. The expat version
+    (2.7.5) comes from the diagraph build recipe, as noted in its `SOURCE.md`.
+    The emscripten version (3.1.46) is the one the README of diagraph names. The
+    wasm was rebuilt after that README was written, so it is an assumption, and
+    the component says so.
   - `THIRD-PARTY-NOTICES.md` says what is bundled, with its license.
     `THIRD-PARTY-LICENSES.md` has the license texts: those of the Rust crates,
     rendered by cargo-about (`about.toml`, `about.hbs`), followed by every file
-    in `licenses/`. `scripts/notices.py` generates it (`just notices`). The
-    CI job `notices` runs `just notices-check`, which fails if the file is
-    stale or if the licenses accepted by `about.toml` and allowed by
-    `deny.toml` differ. The wheel ships both files and `licenses/`.
-  - Some crates ship no license file (the Typst crates, wasmi and a few
-    others). cargo-about then uses the canonical text of their license, which
-    has no copyright line. Each of them was reviewed by hand and is recorded
-    in `REVIEWED` in `scripts/notices.py`, by name. The review holds for every
-    version, so an update doesn't put the crate back on the list. Most of their upstream repositories use
-    the default texts without a copyright line, and the default text is what
-    the generated file has. For wasmi, the license files of the upstream
-    repository (MIT with its copyright line, and Apache-2.0) are in
-    `licenses/wasmi-*.txt`. The Typst crates are covered by the Apache-2.0
-    text and `licenses/typst-NOTICE.txt`. The script warns about every crate
-    without a license file that isn't reviewed (never an error, and an
-    annotation in GitHub Actions), and that list is for a human to review. Crates that offer a license without an attribution requirement
-    (`0BSD OR CC0-1.0`, the Unlicense) aren't listed, and the file doesn't
-    reproduce those texts.
+    in `licenses/`. `scripts/notices.py` generates it (`just notices`). The CI
+    job `notices` runs `just notices-check`, which fails if the file is stale or
+    if the licenses accepted by `about.toml` and allowed by `deny.toml` differ.
+    The wheel ships both files and `licenses/`.
+  - Some crates ship no license file (the Typst crates, wasmi and a few others).
+    cargo-about then uses the canonical text of their license, which has no
+    copyright line. Each of them was reviewed by hand and is recorded in
+    `REVIEWED` in `scripts/notices.py`, by name. The review holds for every
+    version, so an update doesn't put the crate back on the list. Most of their
+    upstream repositories use the default texts without a copyright line, and
+    the default text is what the generated file has. For wasmi, the license
+    files of the upstream repository (MIT with its copyright line, and
+    Apache-2.0) are in `licenses/wasmi-*.txt`. The Typst crates are covered by
+    the Apache-2.0 text and `licenses/typst-NOTICE.txt`. The script warns about
+    every crate without a license file that isn't reviewed (never an error, and
+    an annotation in GitHub Actions), and that list is for a human to review.
+    Crates that offer a license without an attribution requirement (`0BSD OR
+    CC0-1.0`, the Unlicense) aren't listed, and the file doesn't reproduce those
+    texts.
