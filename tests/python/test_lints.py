@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import pytest
 
@@ -577,3 +578,48 @@ def test_the_risk_level_must_come_from_the_scale_of_the_scheme() -> None:
     model, _ = disconnected()
     with pytest.raises(ModelError, match="has no rating scheme"):
         analyze(model, lints=LintConfig(untreated_risk_above=RiskLevel.HIGH))
+
+
+# -- review findings -------------------------------------------------------------
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="unassessed-threat says 'the assessment has no entry' for a threat "
+    "whose entry is an orphaned duplicate",
+)
+def test_an_unassessed_threat_with_an_orphaned_entry_does_not_claim_no_entry() -> None:
+    assessment = fresh()
+    assessment.threat(REPUDIATION).duplicate_of(
+        "STRIDE.T.flow-tampering@f-gone", "Same."
+    )
+    analysis = analyze(web_shop, assessment)
+    [finding] = [
+        f
+        for f in findings_of(analysis, Lint.UNASSESSED_THREAT)
+        if REPUDIATION in f.threats
+    ]
+    assert "has no entry" not in finding.message
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="LintConfig is frozen but keeps the caller's dict, so it changes with it",
+)
+def test_a_lint_config_does_not_change_with_the_dict_it_was_made_from() -> None:
+    levels: dict[Lint | str, LintLevel] = {Lint.FLOW_WITHOUT_DATA: LintLevel.WARN}
+    config = LintConfig(levels)
+    levels[Lint.FLOW_WITHOUT_DATA] = LintLevel.DENY
+    assert config.levels == {Lint.FLOW_WITHOUT_DATA: LintLevel.WARN}
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="8.8 specifies LintConfig(levels, *, untreated_risk_above=None), "
+    "but the risk level can be passed positionally",
+)
+def test_the_risk_level_is_keyword_only() -> None:
+    # A list, so that pyright accepts the call before and after the fix.
+    arguments: list[Any] = [{}, RiskLevel.HIGH]
+    with pytest.raises(TypeError):
+        LintConfig(*arguments)
