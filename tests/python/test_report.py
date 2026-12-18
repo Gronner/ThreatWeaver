@@ -25,9 +25,15 @@ from threatweaver import (
     Eliminate,
     ExternalEntity,
     Flow,
+    Lint,
+    LintConfig,
+    LintError,
+    LintLevel,
     Mitigate,
     Model,
     Process,
+    ProcessProps,
+    Prop,
     Props,
     ReportError,
     RiskLevel,
@@ -37,6 +43,7 @@ from threatweaver import (
     Transfer,
     Verification,
     analyze,
+    prop,
 )
 from threatweaver.profiles import generic
 
@@ -75,10 +82,11 @@ def test_the_m0_report_is_a_pdf(analysis: Analysis) -> None:
     reader = read(pdf)
     assert reader.metadata is not None
     assert reader.metadata.title == "Web shop \u2013 threat model report"
-    assert len(reader.pages) == 9
+    assert len(reader.pages) == 10
     text = text_of(pdf)
     for expected in [
         "Scope",
+        "Lint summary",
         "Orders API",
         "STRIDE.T.flow-tampering@f-order",
         "HIGH → LOW",
@@ -502,3 +510,78 @@ def test_a_model_without_a_profile() -> None:
     assert "Rating scheme: none" in text
     assert "The model has no rules." in text
     assert "No threats were identified." in text
+
+
+class OwnedProps(ProcessProps):
+    owner: Prop[str] = prop(required=True)
+
+
+class OwnedProcess(Process[OwnedProps]):
+    """A process whose owner must be named."""
+
+
+def lint_summary(pdf: bytes) -> str:
+    """The text of the lint summary, without white space (IDs are wrapped)."""
+    text = text_of(pdf)
+    start = text.index("Lint summary")
+    return text[start : text.index("Eliminated threats", start)]
+
+
+def test_the_lint_summary_of_the_shop() -> None:
+    analysis = analyze(web_shop, web_shop_assessment)
+    summary = lint_summary(analysis.report(creation_date=DATE))
+    assert "2 findings: 0 at level deny, 2 at level warn." in summary
+    squeezed = summary.replace(" ", "")
+    assert "orphaned-assessment" in squeezed
+    assert "STRIDE.T.flow-tampering@orders/f-store" in squeezed
+    assert "STRIDE.R.no-audit-logging@orders/api" in squeezed
+
+
+def test_the_lint_summary_without_findings() -> None:
+    config = LintConfig({lint: LintLevel.ALLOW for lint in Lint})
+    summary = lint_summary(analyze(web_shop, lints=config).report(creation_date=DATE))
+    assert "No lint finding." in summary
+    assert summary.count("not evaluated") == len(Lint)
+
+
+def test_the_lint_summary_has_findings_of_every_level() -> None:
+    # A denied finding (a missing required property), warnings (the flow has
+    # no data, the element no flow) and a lint that is off.
+    model = Model(
+        "m",
+        "M",
+        flows=[
+            Flow(
+                "f",
+                "Flow",
+                OwnedProcess("svc", "Service", OwnedProps()),
+                Process("db", "DB"),
+            )
+        ],
+        elements=[Process("lonely", "Lonely")],
+    )
+    with pytest.raises(LintError) as raised:
+        analyze(model)
+    pdf = raised.value.analysis.report(creation_date=DATE)
+    summary = lint_summary(pdf)
+    assert "3 findings: 1 at level deny, 2 at level warn." in summary
+    squeezed = summary.replace(" ", "")
+    for expected in [
+        "missing-required-property",
+        "disconnected-element",
+        "flow-without-data",
+    ]:
+        assert expected in squeezed
+    assert "'owner'" in summary
+    # Findings at level deny come first.
+    findings = summary[summary.index("Concerns") :]
+    assert findings.index("deny") < findings.index("warn")
+    assert pdf == analyze(model, raise_on_deny=False).report(creation_date=DATE)
+
+
+def test_the_lint_summary_counts_one_finding_in_the_singular() -> None:
+    config = LintConfig({Lint.ORPHANED_ASSESSMENT: LintLevel.ALLOW})
+    summary = lint_summary(
+        analyze(web_shop, web_shop_assessment, lints=config).report(creation_date=DATE)
+    )
+    assert "1 finding: 0 at level deny, 1 at level warn." in summary

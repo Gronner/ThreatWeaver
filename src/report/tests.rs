@@ -121,19 +121,133 @@ fn the_m0_report_is_a_pdf_with_every_section() {
         "Threat details",
         "Controls",
         "Mitigation status",
+        "Lint summary",
         "Eliminated threats",
         "Rules used",
     ] {
         assert!(text.contains(heading), "no section {heading}: {text}");
     }
     // Every chapter starts on a page of its own.
-    assert_eq!(pages.len(), 9, "{pages:#?}");
+    assert_eq!(pages.len(), 10, "{pages:#?}");
     assert!(pages[0].contains("Web shop"));
     assert!(text.contains("STRIDE.T.flow-tampering@f-order"));
     assert!(text.contains("HIGH → LOW"));
     assert!(text.contains("Card data, Order data"));
     // The orphaned entry of the example, with its suggestion.
     assert!(text.contains("@orders/f-store"), "{text}");
+}
+
+/// The text of the lint summary of the report of `ir`.
+fn lint_summary_of(ir: &Value) -> String {
+    let text = pages_of(ir, &options()).join(" ");
+    let start = text.find("Lint summary").expect("a lint summary");
+    let end = start
+        + text[start..]
+            .find("Eliminated threats")
+            .expect("a next chapter");
+    text[start..end].to_owned()
+}
+
+/// Without spaces: IDs are wrapped inside the PDF.
+fn compact(text: &str) -> String {
+    text.replace(' ', "")
+}
+
+/// The golden IR without its orphaned entry, and with the one unassessed
+/// threat triaged: no finding at the default levels.
+fn without_findings() -> Value {
+    let mut ir = golden();
+    let entries = ir["assessment"].as_array_mut().unwrap();
+    entries.retain(|entry| entry["threat"] != "STRIDE.T.flow-tampering@orders/f-store");
+    entries.push(json!({"threat": "STRIDE.R.no-audit-logging@orders/api",
+        "triage": {"kind": "not_applicable", "justification": "Not needed."},
+        "rating": null, "treatment": null, "verification": null}));
+    ir
+}
+
+#[test]
+fn the_lint_summary_without_findings_says_so_and_lists_the_lints() {
+    let ir = without_findings();
+    let summary = lint_summary_of(&ir);
+    assert!(summary.contains("No lint finding."), "{summary}");
+    assert!(summary.contains("found nothing"), "{summary}");
+    // Every lint is listed, and those at level allow weren't evaluated.
+    for id in [
+        "unassessed-threat",
+        "missing-required-property",
+        "flow-without-data",
+    ] {
+        assert!(summary.contains(id), "{id}: {summary}");
+    }
+    assert_eq!(summary.matches("not evaluated").count(), 2, "{summary}");
+    assert!(!summary.contains("Concerns"), "{summary}");
+    // The PDF/UA check is on in `options`.
+    assert!(pdf_of(&ir, &options()).starts_with(b"%PDF-"));
+}
+
+#[test]
+fn the_lint_summary_counts_in_singular_and_plural() {
+    let mut one = golden();
+    one["assessment"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|entry| entry["threat"] != "STRIDE.T.flow-tampering@orders/f-store");
+    let summary = lint_summary_of(&one);
+    assert!(
+        summary.contains("1 finding: 0 at level deny, 1 at level warn."),
+        "{summary}"
+    );
+    assert!(
+        compact(&summary).contains("STRIDE.R.no-audit-logging@orders/api"),
+        "{summary}"
+    );
+    let summary = lint_summary_of(&golden());
+    assert!(
+        summary.contains("2 findings: 0 at level deny, 2 at level warn."),
+        "{summary}"
+    );
+    assert!(summary.contains("orphaned-assessment"), "{summary}");
+    assert!(
+        compact(&summary).contains("STRIDE.T.flow-tampering@orders/f-store"),
+        "{summary}"
+    );
+    assert!(pdf_of(&golden(), &options()).starts_with(b"%PDF-"));
+}
+
+#[test]
+fn the_lint_summary_with_findings_at_level_deny() {
+    let mut ir = golden();
+    ir["lints"]["levels"] = json!({"unassessed-threat": "deny",
+                                    "orphaned-assessment": "allow"});
+    let summary = lint_summary_of(&ir);
+    assert!(
+        summary.contains("1 finding: 1 at level deny, 0 at level warn."),
+        "{summary}"
+    );
+    assert!(summary.contains("deny"), "{summary}");
+    assert!(compact(&summary).contains(",orders/api"), "{summary}");
+    assert!(pdf_of(&ir, &options()).starts_with(b"%PDF-"));
+}
+
+#[test]
+fn the_lint_summary_lists_denied_findings_first() {
+    let mut ir = golden();
+    // `orphaned-assessment` sorts before `unassessed-threat`.
+    ir["lints"]["levels"] = json!({"unassessed-threat": "deny"});
+    let summary = lint_summary_of(&ir);
+    assert!(
+        summary.contains("2 findings: 1 at level deny, 1 at level warn."),
+        "{summary}"
+    );
+    let table = summary
+        .split_once("Concerns")
+        .expect("a table of findings")
+        .1;
+    let denied = table.find("no entry for it").expect("the denied finding");
+    let warned = table.find("is orphaned").expect("the warned finding");
+    assert!(denied < warned, "{table}");
+    let bytes = pdf_of(&ir, &options());
+    assert_eq!(bytes, pdf_of(&ir, &options()));
 }
 
 #[test]

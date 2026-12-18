@@ -85,6 +85,7 @@ const PACKAGES: &[Package] = &[
             package_file!("threatweaver-default-report-0.1.0", "sections/details.typ"),
             package_file!("threatweaver-default-report-0.1.0", "sections/controls.typ"),
             package_file!("threatweaver-default-report-0.1.0", "sections/status.typ"),
+            package_file!("threatweaver-default-report-0.1.0", "sections/lints.typ"),
             package_file!(
                 "threatweaver-default-report-0.1.0",
                 "sections/eliminated.typ"

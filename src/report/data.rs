@@ -25,13 +25,14 @@ use crate::ir::{
     AssetDefinition, BoundaryDefinition, ComponentDefinition, ControlDefinition, ElementDefinition,
     RuleDefinition, Value,
 };
+use crate::lint::{Finding, Level};
 use crate::model::{ElementKind, Model};
 use crate::rating::RatingResult;
 use crate::render::props;
 use crate::threat::{Category, Threat};
 
 /// The version of the shape of the data.
-pub const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ReportData {
@@ -49,6 +50,7 @@ pub struct ReportData {
     pub threats: Vec<ThreatData>,
     pub eliminated: Vec<EliminatedThreat>,
     pub orphans: Vec<Orphan>,
+    pub lints: LintsData,
     pub statistics: Statistics,
     pub rules: Vec<RuleData>,
     pub diagram: Diagram,
@@ -176,6 +178,35 @@ pub struct RuleData {
     pub threats: usize,
 }
 
+/// The lint summary (chapters 8.8 and 8.9).
+#[derive(Debug, Clone, Serialize)]
+pub struct LintsData {
+    pub counts: LintCounts,
+    /// Every lint of the core, sorted by ID, also those that are `allow` and
+    /// weren't evaluated.
+    pub by_lint: Vec<LintSummary>,
+    /// All findings, sorted as in the analysis.
+    pub findings: Vec<Finding>,
+}
+
+/// How many findings there are per level. `allow` has none, since those lints
+/// aren't evaluated.
+#[derive(Debug, Clone, Serialize)]
+pub struct LintCounts {
+    pub deny: usize,
+    pub warn: usize,
+    pub total: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LintSummary {
+    pub id: &'static str,
+    pub level: Level,
+    /// The level the core gives the lint without configuration.
+    pub default: Level,
+    pub findings: usize,
+}
+
 /// The overview of the mitigation status (chapter 8.9).
 #[derive(Debug, Clone, Serialize)]
 pub struct Statistics {
@@ -263,9 +294,42 @@ pub fn build(analysis: &Analysis) -> ReportData {
         threats: threats(analysis),
         eliminated: analysis.eliminated.clone(),
         orphans: analysis.orphans.clone(),
+        lints: lints(analysis),
         statistics: statistics(analysis),
         rules: rules(analysis),
         diagram: dot::diagram(model),
+    }
+}
+
+fn lints(analysis: &Analysis) -> LintsData {
+    let count_of = |level: Level| {
+        analysis
+            .lints
+            .iter()
+            .filter(|finding| finding.level == level)
+            .count()
+    };
+    LintsData {
+        counts: LintCounts {
+            deny: count_of(Level::Deny),
+            warn: count_of(Level::Warn),
+            total: analysis.lints.len(),
+        },
+        by_lint: analysis
+            .lint_settings
+            .iter()
+            .map(|setting| LintSummary {
+                id: setting.id,
+                level: setting.level,
+                default: setting.default,
+                findings: analysis
+                    .lints
+                    .iter()
+                    .filter(|finding| finding.lint == setting.id)
+                    .count(),
+            })
+            .collect(),
+        findings: analysis.lints.clone(),
     }
 }
 
@@ -591,7 +655,7 @@ mod tests {
     #[test]
     fn the_model_and_its_scheme() {
         let data = data_of(&golden());
-        assert_eq!(data["format_version"], 1);
+        assert_eq!(data["format_version"], 2);
         assert_eq!(data["model"]["name"], "Web shop");
         assert_eq!(data["profile"], "shop");
         assert_eq!(data["rating_scheme"]["id"], "threatweaver.rating.simple");
@@ -935,5 +999,98 @@ mod tests {
             }
         }
         assert_eq!(data_of(&reversed), expected);
+    }
+
+    fn lint_levels(data: &Value) -> Vec<(&str, &str, u64)> {
+        data["lints"]["by_lint"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|lint| {
+                (
+                    lint["id"].as_str().unwrap(),
+                    lint["level"].as_str().unwrap(),
+                    lint["findings"].as_u64().unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_lint_summary_counts_findings_per_level_and_lint() {
+        let data = data_of(&golden());
+        let lints = &data["lints"];
+        assert_eq!(lints["counts"], json!({"deny": 0, "warn": 2, "total": 2}));
+        assert_eq!(
+            lint_levels(&data),
+            [
+                ("disconnected-element", "warn", 0),
+                ("eliminated-threat-still-present", "warn", 0),
+                ("factor-without-rationale", "warn", 0),
+                ("flow-without-data", "warn", 0),
+                ("missing-required-property", "deny", 0),
+                ("mitigation-without-control", "warn", 0),
+                ("orphaned-assessment", "warn", 1),
+                ("residual-above-rating", "warn", 0),
+                ("unassessed-threat", "warn", 1),
+                ("untreated-risk-above", "allow", 0),
+                ("unverified-treatment", "allow", 0),
+            ]
+        );
+        assert_eq!(lints["by_lint"][0]["default"], "warn");
+        let findings = lints["findings"].as_array().unwrap();
+        assert_eq!(findings.len(), 2);
+        assert_eq!(findings[0]["lint"], "orphaned-assessment");
+        assert_eq!(
+            findings[0]["threats"],
+            json!(["STRIDE.T.flow-tampering@orders/f-store"])
+        );
+        assert_eq!(findings[1]["lint"], "unassessed-threat");
+        assert_eq!(findings[1]["level"], "warn");
+        assert_eq!(findings[1]["elements"], json!(["orders/api"]));
+    }
+
+    #[test]
+    fn the_lint_summary_follows_the_configured_levels() {
+        let mut ir = golden();
+        ir["lints"]["levels"] = json!({
+            "unassessed-threat": "deny",
+            "orphaned-assessment": "allow",
+            "unverified-treatment": "warn",
+        });
+        let data = data_of(&ir);
+        assert_eq!(
+            data["lints"]["counts"],
+            json!({"deny": 1, "warn": 0, "total": 1})
+        );
+        let levels = lint_levels(&data);
+        assert!(levels.contains(&("unassessed-threat", "deny", 1)));
+        // A lint that is off isn't evaluated, so it has no findings.
+        assert!(levels.contains(&("orphaned-assessment", "allow", 0)));
+        assert!(levels.contains(&("unverified-treatment", "warn", 0)));
+    }
+
+    #[test]
+    fn the_lint_data_doesnt_depend_on_the_order_of_the_ir() {
+        let mut base = golden();
+        for id in ["lonely-a", "lonely-b"] {
+            let mut lonely = base["elements"][0].clone();
+            lonely["id"] = json!(id);
+            base["elements"].as_array_mut().unwrap().push(lonely);
+        }
+        let expected = data_of(&base);
+        let disconnected: Vec<&str> = expected["lints"]["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|finding| finding["lint"] == "disconnected-element")
+            .map(|finding| finding["elements"][0].as_str().unwrap())
+            .collect();
+        assert_eq!(disconnected, ["lonely-a", "lonely-b"]);
+        let mut reversed = base.clone();
+        for key in ["elements", "assessment", "rules", "schemas"] {
+            reversed[key].as_array_mut().unwrap().reverse();
+        }
+        assert_eq!(data_of(&reversed)["lints"], expected["lints"]);
     }
 }
