@@ -387,9 +387,16 @@ class _Lowering:
                 self.assumption_ids,
             )
         for threat in self.collected.manual_threats.values():
+            local_id = self._local_id(threat)
+            if "/" in local_id:
+                # The component path is added here, the user doesn't write it.
+                self.problems.append(
+                    f"manual threat '{local_id}': IDs consist of letters, digits,"
+                    " '.', '_' and '-'"
+                )
             register(
                 "manual threat",
-                self._manual_full_id(threat, self._local_id(threat)),
+                self._manual_full_id(threat, local_id),
                 threat,
                 self.manual_threat_ids,
             )

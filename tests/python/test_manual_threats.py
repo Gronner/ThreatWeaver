@@ -708,17 +708,19 @@ def test_a_stray_manual_threat_with_a_non_string_id_is_reported_once() -> None:
     ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the front end prefixes a local ID that has a '/', and the core then"
-    " says 'jobs/jobs/x' must start with 'jobs/'",
-)
 def test_a_slash_in_the_local_id_of_a_manual_threat_is_reported_as_such() -> None:
     plain = shop()
     plain.model.threats.append(ManualThreat("jobs/x", "X", element=plain.worker))
-    # Either the front end or the core may report it.
     with pytest.raises(ModelError) as info:
         analyze(plain.model)
     assert info.value.problems == [
         "manual threat 'jobs/x': IDs consist of letters, digits, '.', '_' and '-'"
+    ]
+
+
+def test_a_slash_in_the_id_of_a_manual_threat_on_a_top_level_element() -> None:
+    plain = shop()
+    plain.model.threats.append(ManualThreat("a/x", "X", element=plain.api))
+    assert lowering_problems(plain.model) == [
+        "manual threat 'a/x': IDs consist of letters, digits, '.', '_' and '-'"
     ]
