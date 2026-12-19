@@ -63,6 +63,15 @@ opt-level = 3
 [profile.release.package.wasmi_collections]
 opt-level = 3
 
+# Wheels that aren't released (pull requests, main): the release profile
+# without LTO. With cached dependencies only this crate is compiled (seconds
+# instead of minutes); the wheel is about 1.4 MB larger. Releases and
+# benchmarks use `release`.
+[profile.release-quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+
 # Dependencies (not this crate) are optimized a little in dev and test builds:
 # Typst's PDF generation unoptimized makes `cargo test` and pytest several times
 # slower. Costs time on a cold build only; CI restores the dependencies.
