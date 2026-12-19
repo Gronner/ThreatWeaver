@@ -1,8 +1,8 @@
 name: build-wheel
 
 # Builds, checks and tests the wheel of one platform (ADR-0026). Called by
-# wheels.yaml for each platform of the matrix. The wheel is uploaded only after
-# its checks and tests have passed.
+# wheels.yaml. The wheel is uploaded only after its checks and tests have
+# passed.
 on:
   workflow_call:
     inputs:
@@ -28,6 +28,15 @@ on:
         description: host (Python 3.12 and 3.15 on the runner), manylinux or musl (containers).
         required: true
         type: string
+      profile:
+        description: Cargo profile, release (shipped wheels) or release-quick.
+        required: true
+        type: string
+      cache:
+        description: Restore the dependencies built on main (written on main only). Never in a release.
+        required: false
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -52,14 +61,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # No caches in the wheel builds: they feed releases, and fat LTO gains
-      # little from a cache.
+      # Releases build from scratch. Other runs may restore the dependencies
+      # that main built (only main writes them), keyed per wheel.
       - name: Setup toolchain
         uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
           target: ${{ inputs.target }}
-          cache: false
+          cache: ${{ inputs.cache }}
+          cache-key: ${{ inputs.name }}
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Setup uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -76,7 +87,8 @@ jobs:
         env:
           COMPAT: ${{ inputs.compat }}
           TARGET: ${{ inputs.target }}
-        run: just wheel "${COMPAT}" "${TARGET}"
+          PROFILE: ${{ inputs.profile }}
+        run: just wheel "${COMPAT}" "${TARGET}" "${PROFILE}"
       - name: Check wheel
         run: just check-dist
       - name: Test wheel (Python 3.12)

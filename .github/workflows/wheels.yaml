@@ -1,10 +1,12 @@
 name: wheels
 
-# Builds, checks and tests the source distribution and the wheels of every
-# platform of the matrix (ADR-0025, ADR-0026). Fast checks gate the slow ones:
-# the source distribution, then the Linux x86_64 wheel, then the other seven
-# wheels and a wheel built from the source distribution. Also called by
-# release.yaml, which publishes the files this workflow uploads.
+# Builds, checks and tests wheels (ADR-0025, ADR-0026). Pull requests, pushes
+# to main and manual runs build one wheel, Linux x86_64 (manylinux), with the
+# release-quick profile and the dependencies restored from a cache that only
+# main writes. release.yaml calls this workflow with `release: true`: then all
+# eight wheels and a wheel from the source distribution are built with the
+# release profile, from scratch, and uploaded for the release. Either way the
+# source distribution and the linters gate the wheel builds.
 on:
   pull_request:
     paths: &build-paths
@@ -29,6 +31,12 @@ on:
     paths: *build-paths
   workflow_dispatch:
   workflow_call:
+    inputs:
+      release:
+        description: All eight wheels and a wheel from the source distribution, release profile, no caches.
+        required: false
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -82,10 +90,47 @@ jobs:
           path: dist/*.tar.gz
           if-no-files-found: error
 
-  # The cheapest wheel first: if it fails, the other seven aren't built.
-  first-wheel:
+  # The same checks as the lint job of ci.yaml, so a lint failure stops the
+  # wheel builds. Caches as in ci.yaml, except in a release.
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      # pyright reads the stubs from python/, so the native module isn't built.
+      UV_NO_SYNC: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          components: clippy, rustfmt
+          cache: ${{ !inputs.release }}
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: ${{ !inputs.release }}
+          cache-python: ${{ !inputs.release }}
+      - name: Setup just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          # Bump by hand, Dependabot only updates the action.
+          just-version: "1.59.0"
+      - name: Install dev tools
+        run: uv sync --no-install-project
+      - name: Lint
+        run: just lint
+
+  # Pull requests, main and manual runs: one wheel, quick to build.
+  quick-wheel:
     name: Linux x86_64 (manylinux)
-    needs: sdist
+    needs: [sdist, lint]
+    if: ${{ !inputs.release }}
     permissions:
       contents: read
     uses: ./.github/workflows/build-wheel.yaml
@@ -95,16 +140,25 @@ jobs:
       compat: manylinux_2_28
       target: x86_64-unknown-linux-gnu
       tests: manylinux
+      profile: release-quick
+      cache: true
 
+  # A release: every platform of the matrix, built from scratch.
   wheels:
     name: Wheels
-    needs: first-wheel
+    needs: [sdist, lint]
+    if: ${{ inputs.release }}
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
         include:
+          - name: manylinux-x86_64
+            runner: ubuntu-24.04
+            compat: manylinux_2_28
+            target: x86_64-unknown-linux-gnu
+            tests: manylinux
           - name: musllinux-x86_64
             runner: ubuntu-24.04
             compat: musllinux_1_2
@@ -140,12 +194,15 @@ jobs:
       compat: ${{ matrix.compat || '' }}
       target: ${{ matrix.target || '' }}
       tests: ${{ matrix.tests }}
+      profile: release
 
   # SR-DIST-10: the source distribution builds a working wheel with a Rust
-  # toolchain, the way pip builds it where no wheel fits.
+  # toolchain, the way pip builds it where no wheel fits. Releases only, since
+  # it is a cold release build.
   sdist-wheel:
     name: Wheel from the source distribution
-    needs: first-wheel
+    needs: [sdist, lint]
+    if: ${{ inputs.release }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -181,6 +238,7 @@ jobs:
   check:
     name: Check all files
     needs: [wheels, sdist-wheel]
+    if: ${{ inputs.release }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
