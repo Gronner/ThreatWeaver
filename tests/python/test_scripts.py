@@ -6,7 +6,10 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import os
+import subprocess
 import sys
+import tempfile
 import venv
 from pathlib import Path
 from types import ModuleType
@@ -247,3 +250,93 @@ def test_the_interpreter_of_a_virtual_environment(tmp_path: Path) -> None:
     python = test_wheel.environment_python(tmp_path / "venv")
     assert python.is_file()
     assert python.name in {"python", "python.exe"}
+
+
+def test_the_tests_see_nothing_of_the_callers_python_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A PYTHONPATH that holds the source tree would import it instead of the
+    # wheel, and the tests would pass for the wrong code.
+    monkeypatch.setenv("PYTHONPATH", str(SCRIPTS.parent / "python"))
+    environment = test_wheel.test_environment()
+    assert "PYTHONPATH" not in environment
+    assert environment["PYTHONDONTWRITEBYTECODE"] == "1"
+    # The caller's own environment stays as it is.
+    assert "PYTHONPATH" in os.environ
+
+
+class Commands:
+    """Records the commands `test_wheel.main` runs instead of running them."""
+
+    def __init__(self, tmp_path: Path, fail_with: int | None = None) -> None:
+        self.recorded: list[tuple[list[str], Path | None]] = []
+        self.work = tmp_path / "work"
+        self.fail_with = fail_with
+
+    def run(
+        self,
+        command: list[str | Path],
+        cwd: Path | None = None,
+        env: dict[str, str] | None = None,
+    ) -> None:
+        self.recorded.append(([str(part) for part in command], cwd))
+        if self.fail_with is not None and "pytest" in command:
+            raise subprocess.CalledProcessError(self.fail_with, command)
+
+    def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        def make_directory(prefix: str) -> str:
+            self.work.mkdir()
+            return str(self.work)
+
+        def imported_from(python: Path, environment: Path) -> Path:
+            return environment
+
+        monkeypatch.setattr(test_wheel, "run", self.run)
+        monkeypatch.setattr(tempfile, "mkdtemp", make_directory)
+        monkeypatch.setattr(test_wheel, "imported_from", imported_from)
+
+
+def wheel_and_requirements(tmp_path: Path) -> list[str]:
+    wheel = tmp_path / "threatweaver-0.1.0-cp312-abi3-win_amd64.whl"
+    wheel.write_bytes(b"")
+    requirements = tmp_path / "requirements.txt"
+    requirements.write_text("")
+    return [str(wheel), "--requirements", str(requirements)]
+
+
+def test_the_wheel_is_installed_without_dependencies_and_tested_from_the_checkout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = Commands(tmp_path)
+    commands.install(monkeypatch)
+    arguments = wheel_and_requirements(tmp_path)
+    assert test_wheel.main(arguments) == 0
+    (_venv, _), (hashed, _), (wheel, _), (pytest_run, cwd) = commands.recorded
+    # The test dependencies come from the lock file, with their hashes; the
+    # wheel must not pull in anything else.
+    assert hashed[-3:] == ["--require-hashes", "-r", arguments[2]]
+    assert wheel[-2:] == ["--no-deps", arguments[0]]
+    assert pytest_run[1:3] == ["-m", "pytest"]
+    assert cwd == test_wheel.ROOT
+    assert not commands.work.exists()
+
+
+def test_a_failing_test_run_is_the_exit_code_and_cleans_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = Commands(tmp_path, fail_with=3)
+    commands.install(monkeypatch)
+    assert test_wheel.main(wheel_and_requirements(tmp_path)) == 3
+    assert not commands.work.exists()
+
+
+def test_a_missing_wheel_is_refused_before_anything_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = Commands(tmp_path)
+    commands.install(monkeypatch)
+    arguments = wheel_and_requirements(tmp_path)
+    arguments[0] = str(tmp_path / "missing.whl")
+    with pytest.raises(SystemExit, match="no such wheel"):
+        test_wheel.main(arguments)
+    assert commands.recorded == []

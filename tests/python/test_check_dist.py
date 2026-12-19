@@ -577,3 +577,163 @@ def test_the_command_line(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     empty.mkdir()
     assert check_dist.main([str(empty)]) == 1
     assert "no wheel or source distribution found" in capsys.readouterr().err
+
+
+# -- parts that only one condition guards ---------------------------------------
+
+
+def record_with(
+    member: str, digest_of: bytes, size: int
+) -> Callable[[list[str]], None]:
+    """Replaces the RECORD line of `member` by one with the hash of `digest_of`
+    and the given size."""
+
+    def change(lines: list[str]) -> None:
+        index = next(i for i, line in enumerate(lines) if line.startswith(member))
+        digest = base64.urlsafe_b64encode(hashlib.sha256(digest_of).digest())
+        lines[index] = f"{member},sha256={digest.rstrip(b'=').decode()},{size}"
+
+    return change
+
+
+def test_record_checks_the_hash_and_the_size_each_on_its_own(tmp_path: Path) -> None:
+    member = "threatweaver/py.typed"
+    data = REPOSITORY.python_modules()[member]
+    problem = f"RECORD has the wrong hash or size for {member}"
+    right_size = tmp_path / "size"
+    right_size.mkdir()
+    wrong_hash = write_wheel(
+        right_size, change_record=record_with(member, b"other", len(data))
+    )
+    right_hash = tmp_path / "hash"
+    right_hash.mkdir()
+    wrong_size = write_wheel(
+        right_hash, change_record=record_with(member, data, len(data) + 1)
+    )
+    assert wheel_problems(wrong_hash) == [problem]
+    assert wheel_problems(wrong_size) == [problem]
+
+
+def without_member(path: Path, member: str) -> None:
+    """Rewrites a wheel without one of its files (RECORD is written last by
+    `write_wheel`, so it can't be removed through `change`)."""
+    with zipfile.ZipFile(path) as archive:
+        members = {
+            info.filename: archive.read(info)
+            for info in archive.infolist()
+            if info.filename != member
+        }
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+
+
+@pytest.mark.parametrize("file", ["WHEEL", "METADATA"])
+def test_a_missing_dist_info_file_is_reported(file: str, tmp_path: Path) -> None:
+    member = f"{DIST_INFO}/{file}"
+    path = write_wheel(tmp_path, change=remove(member))
+    assert wheel_problems(path) == [f"missing {member}"]
+
+
+def test_a_missing_record_is_reported(tmp_path: Path) -> None:
+    path = write_wheel(tmp_path)
+    without_member(path, f"{DIST_INFO}/RECORD")
+    assert wheel_problems(path) == [f"missing {DIST_INFO}/RECORD"]
+
+
+def test_a_wheel_of_another_distribution_is_rejected(tmp_path: Path) -> None:
+    path = write_wheel(
+        tmp_path, name="other-0.1.0-cp312-abi3-manylinux_2_28_x86_64.whl"
+    )
+    assert "distribution name 'other', expected 'threatweaver'" in wheel_problems(path)
+
+
+@pytest.mark.parametrize(
+    ("target", "tag", "accepted"),
+    [
+        ("15", "macosx_15_0_arm64", True),
+        ("15", "macosx_14_0_arm64", False),
+        ("15.0", "macosx_15_0_x86_64", True),
+        ("15.1", "macosx_15_0_x86_64", False),
+    ],
+)
+def test_the_deployment_target_with_and_without_a_minor_version(
+    target: str, tag: str, accepted: bool
+) -> None:
+    assert (check_dist.check_platform(tag, target) == []) is accepted
+
+
+def test_a_stale_top_level_license_file_in_the_sdist_is_reported(
+    tmp_path: Path,
+) -> None:
+    def change(members: Members) -> None:
+        members["THIRD-PARTY-NOTICES.md"] = b"stale"
+
+    assert sdist_problems(write_sdist(tmp_path, change)) == [
+        "THIRD-PARTY-NOTICES.md differs from the repository"
+    ]
+
+
+def test_a_file_that_is_no_tar_archive(tmp_path: Path) -> None:
+    broken = tmp_path / f"threatweaver-{VERSION}.tar.gz"
+    broken.write_bytes(b"no archive")
+    problems = sdist_problems(broken)
+    assert len(problems) == 1
+    assert problems[0].startswith("not a gzip-compressed tar archive")
+
+
+def test_a_file_that_is_neither_wheel_nor_sdist(tmp_path: Path) -> None:
+    other = tmp_path / "notes.txt"
+    other.write_text("x")
+    assert check_dist.check([other], REPOSITORY) == [
+        "notes.txt: neither a wheel nor a source distribution"
+    ]
+
+
+def test_two_source_distributions_are_rejected(tmp_path: Path) -> None:
+    for platform in PLATFORMS:
+        write_wheel(tmp_path, platform)
+    write_sdist(tmp_path)
+    write_sdist(tmp_path, version="0.1.1")
+    problems = check_dist.check_complete(list(tmp_path.glob("*")))
+    assert problems == ["2 source distributions, expected one"]
+
+
+# -- the command line passes every option on -----------------------------------
+
+
+def write_release(directory: Path) -> None:
+    for platform in PLATFORMS:
+        write_wheel(directory, platform)
+    write_sdist(directory)
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        (["--tag", "0.2.0"], "tag '0.2.0' differs from the version in Cargo.toml"),
+        (["--macos-target", "14.0"], "the deployment target is 14.0"),
+        (["--complete"], "no wheel for win_arm64"),
+    ],
+)
+def test_every_command_line_option_changes_the_result(
+    options: list[str],
+    message: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(check_dist.Repository, "cargo_version", cargo_version("0.1.0"))
+    write_release(tmp_path)
+    arguments = [str(tmp_path), "--root", str(ROOT)]
+    good = ["--tag", "0.1.0", "--macos-target", "15.0", "--complete"]
+    assert check_dist.main([*arguments, *good]) == 0
+    capsys.readouterr()
+
+    if options == ["--complete"]:
+        # Completeness needs a missing file; the other options don't.
+        (tmp_path / f"threatweaver-{VERSION}-cp312-abi3-win_arm64.whl").unlink()
+        assert check_dist.main(arguments) == 0
+        capsys.readouterr()
+    assert check_dist.main([*arguments, *options]) == 1
+    assert message in capsys.readouterr().err
