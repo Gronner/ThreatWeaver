@@ -49,3 +49,5 @@ set the old one's status to *Superseded by ...*.
 | [0023](0023-rules-target-the-type-declaring-their-properties.md) | Rules target the type declaring their properties | Accepted |
 | [0024](0024-rating-scales-as-python-enums-with-rationale.md) | Rating scales as Python enums with rationale | Accepted |
 | [0025](0025-wheel-platform-matrix.md) | Wheel platform matrix | Accepted |
+| [0026](0026-wheel-builds-from-just-recipes.md) | Wheel builds and tests from just recipes | Proposed |
+| [0027](0027-releases-on-pypi-with-trusted-publishing.md) | Releases on PyPI with trusted publishing | Proposed |
