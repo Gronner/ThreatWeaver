@@ -139,6 +139,11 @@ wheel-from-sdist:
 changelog version:
     uv run --no-sync git-cliff --tag {{ version }} --output CHANGELOG.md
 
+# Prepare a release in the working copy: CHANGELOG.md, the version in
+# Cargo.toml and Cargo.lock (scripts/prepare_release.py). Commits nothing.
+prepare-release version:
+    uv run --no-project python scripts/prepare_release.py {{ version }}
+
 # Print the section of CHANGELOG.md for a version (the release notes). Fails if
 # there is none.
 release-notes version:
