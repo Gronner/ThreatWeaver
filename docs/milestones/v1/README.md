@@ -3,8 +3,9 @@
 **Status: planned.** This document traces the
 [stakeholder requirements](../../requirements/stakeholder-requirements.md) and
 the [quality scenarios](../../design/10_quality_requirements.md) to the code as
-it is on `main` after the CI wheel builds (December 2026), and plans the work
-that is left until ThreatWeaver 1.0. The [roadmap](../../roadmap.md) links it.
+it is on `main` after the CI wheel builds and the release of 0.1.0-rc.1
+(December 2026), and plans the work that is left until ThreatWeaver 1.0. The
+[roadmap](../../roadmap.md) links it.
 
 Each work package below becomes a task of its own that starts with a plan, as
 the lints, assumptions, manual threats and CI wheels did. Where a package
@@ -203,15 +204,15 @@ the work package that closes the gap.
 
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
-| SR-DIST-01 | partial | abi3 wheels, `wheels.yaml`, `release.yaml`; every wheel tested from a fresh environment (`scripts/test_wheel.py`) | Nothing is published yet. | 9 |
+| SR-DIST-01 | done | abi3 wheels, `wheels.yaml`, `release.yaml`; every wheel tested from a fresh environment (`scripts/test_wheel.py`); 0.1.0-rc.1 on PyPI as `threatweaverlib` and on GitHub, installs with `pip install threatweaverlib` | | |
 | SR-DIST-02 | done | `requires-python >=3.12`, tests on 3.12 and 3.15 | | |
 | SR-DIST-03 | done | bundled fonts and diagraph (`src/report/world.rs`); wheel tests in a bare Alpine image | | |
 | SR-DIST-04 | done | no network code in the world or the dependencies | No test runs the report with the network switched off. | 5 |
 | SR-DIST-06 | done | Apache-2.0, `just audit`, notices, license files checked in wheel and sdist | | |
-| SR-DIST-07 | partial | the six wheels are built and tested on GitHub | Not published yet. | 9 |
-| SR-DIST-08 | partial | Windows arm64 wheel built and tested | Not published yet. | 9 |
-| SR-DIST-09 | partial | macOS x86_64 wheel built and tested | Not published yet. | 9 |
-| SR-DIST-10 | partial | sdist built, a wheel built from it and tested | Not published yet. | 9 |
+| SR-DIST-07 | done | the six wheels are built and tested on GitHub; published with 0.1.0-rc.1 on PyPI as `threatweaverlib` and on GitHub | | |
+| SR-DIST-08 | done | Windows arm64 wheel built, tested and published with 0.1.0-rc.1 | | |
+| SR-DIST-09 | done | macOS x86_64 wheel built, tested and published with 0.1.0-rc.1 | | |
+| SR-DIST-10 | done | sdist built, a wheel built from it and tested; published with 0.1.0-rc.1 | | |
 
 ### Quality scenarios (chapter 10)
 
@@ -226,16 +227,15 @@ the work package that closes the gap.
 | E2 | partial | `test_report.py::test_a_custom_template` | No matrix scheme for the 4×4 matrix. | 1 |
 | A1 | partial | rationales in the report | Needs a scheme with several factors; no test of the original rationale in the report. | 1 |
 | P1 | missing | | No benchmark, no target. | 4 |
-| O1 | partial | wheel tests in bare containers without Rust, Graphviz or TeX | No network isolation in the test; no install from PyPI yet. | 5, 9 |
+| O1 | partial | wheel tests in bare containers without Rust, Graphviz or TeX; 0.1.0-rc.1 installed from PyPI into a fresh environment and run by hand | No network isolation in the test. | 5 |
 
 ## Work packages
 
 The order follows the dependencies: the rating schemes change the IR, and the
-profile builds on the rating schemes and the model features. A first release
-candidate (work package 9) can be published at any time and is worth doing
-early, since the tag-only release jobs haven't run yet. Faster pipelines (work
-package 10) depend on nothing and speed up every other package, so they come
-first.
+profile builds on the rating schemes and the model features. The first release
+candidate, 0.1.0-rc.1, ran the tag-only release jobs; further candidates (work
+package 9) can be published at any time. Faster pipelines (work package 10)
+depend on nothing and speed up every other package, so they come first.
 
 ### 1. Rating schemes
 
@@ -333,7 +333,7 @@ describe the code as it is, so the refactoring can rely on them.
 
 Before 1.0, after the features and before the user documentation, so the guide
 describes the final API. It may change everything, the public Python API
-included, since there is no release yet.
+included, since there is no stable release yet.
 
 It starts with an assessment, not with edits: module sizes, duplication,
 long functions, unclear names, test structure and repeated fixtures (e.g. the
@@ -357,8 +357,11 @@ report bytes as the safety net unless a finding changes them on purpose.
 
 ### 9. Release 1.0
 
-- Release candidates through `release.yaml` (chapter 7.2). The first one
-  checks the tag-only jobs and makes SR-DIST-01 and SR-DIST-07 to 10 true.
+- Release candidates through `release.yaml` (chapter 7.2). The first one,
+  0.1.0-rc.1, is published: it ran the tag-only jobs (PyPI with attestations,
+  the GitHub release, Dependency-Track) and made SR-DIST-01 and SR-DIST-07 to
+  10 true. Its release notes also list four documentation commits that
+  aren't in the release (the changelog was generated on top of them).
 - The stability policy (decision 4), the ADRs still *Proposed* decided, and
   the step from "amended in place" to "superseded" for ADRs.
 

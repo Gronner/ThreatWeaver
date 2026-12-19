@@ -68,8 +68,8 @@ A proposed order of implementation (to be refined):
    ([ADR-0026](adr/0026-wheel-builds-from-just-recipes.md)), and releases go to
    PyPI with trusted publishing
    ([ADR-0027](adr/0027-releases-on-pypi-with-trusted-publishing.md), chapter
-   7.2). All eight wheels pass their tests on GitHub; the first release is
-   still to come.
+   7.2). All eight wheels pass their tests on GitHub, and the first release
+   candidate, 0.1.0-rc.1, is published on PyPI as `threatweaverlib`.
 
 The rest of v1, in the order of the
 [v1 milestone](milestones/v1/README.md):

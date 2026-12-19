@@ -13,12 +13,11 @@ implemented in Rust.
 > `analysis.report("report.pdf")`. The lints run in `analyze` and are summarized
 > in the report. Assumptions, which treatments can rely on, and manual threats
 > are part of the model, the lints and the report. Further rating schemes are
-> not implemented. The CI workflows that build, test and publish wheels exist,
-> but no version has been published yet. The design documents describe the
-> planned v1. See the [roadmap](docs/roadmap.md)
-> for what M0 covers and what comes next, and the [M0 example
-> model](docs/milestones/m0/example-model.md) for what it does. Everything may
-> still change before 1.0.
+> not implemented. A first release candidate, 0.1.0-rc.1, is on PyPI as
+> `threatweaverlib`. The design documents describe the planned v1. See the
+> [roadmap](docs/roadmap.md) for what M0 covers and what comes next, and the [M0
+> example model](docs/milestones/m0/example-model.md) for what it does.
+> Everything may still change before 1.0.
 
 ## Features
 
@@ -78,14 +77,15 @@ implemented in Rust.
 
 ## Installation and building
 
-ThreatWeaver is not on PyPI yet. Once a version is released, it installs with
-`pip install threatweaverlib` (or `uv add threatweaverlib`) and is imported as
-`threatweaver`. The package is named ThreatWeaverLib on PyPI, because PyPI
-doesn't accept a name that close to the existing project `threat-weaver`. It
-comes as prebuilt wheels for Python 3.12 and newer on Linux (glibc and musl),
-macOS and Windows, on x86_64 and arm64. Users need no Rust toolchain, and
-report generation needs no system dependencies or network access. Other
-platforms build the source distribution, which needs a stable Rust toolchain.
+ThreatWeaver is on PyPI as a pre-release (0.1.0-rc.1). It installs with `pip
+install --pre threatweaverlib` (or `uv add --prerelease allow threatweaverlib`)
+and is imported as `threatweaver`. The package is named ThreatWeaverLib on PyPI,
+because PyPI doesn't accept a name that close to the existing project
+`threat-weaver`. It comes as prebuilt wheels for Python 3.12 and newer on Linux
+(glibc and musl), macOS and Windows, on x86_64 and arm64. Users need no Rust
+toolchain, and report generation needs no system dependencies or network access.
+Other platforms build the source distribution, which needs a stable Rust
+toolchain.
 
 ThreatWeaver is a mixed Python/Rust project built with
 [maturin](https://www.maturin.rs). Contributors need a stable Rust toolchain,
