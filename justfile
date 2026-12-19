@@ -11,7 +11,7 @@ setup:
     uv sync
 
 # Run all linters.
-lint: lint-rust lint-python
+lint: lint-rust lint-python lint-workflows
 
 lint-rust:
     cargo fmt --check
@@ -21,6 +21,11 @@ lint-python:
     uv run ruff check
     uv run ruff format --check
     uv run pyright
+
+# Lint the GitHub workflows (actionlint, and zizmor for security problems).
+lint-workflows:
+    uv run actionlint
+    uv run zizmor --offline .github
 
 # Apply automatic formatting.
 fmt:
