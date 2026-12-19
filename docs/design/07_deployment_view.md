@@ -9,9 +9,9 @@ developer machine or a CI runner. There are no servers or services.
 
 ```text
 ┌───────────── CI (build) ─────────────┐        ┌──────── package index ─────────┐
-│ maturin build matrix (abi3, cp312)   │ wheels │ threatweaver-<ver>-cp312-abi3- │
-│ Linux x86_64, aarch64:               │───────▶│   <platform>.whl               │
-│   manylinux_2_28, musllinux_1_2      │        │ threatweaver-<ver>.tar.gz      │
+│ maturin build matrix (abi3, cp312)   │ wheels │ threatweaverlib-<ver>-cp312-   │
+│ Linux x86_64, aarch64:               │───────▶│   abi3-<platform>.whl          │
+│   manylinux_2_28, musllinux_1_2      │        │ threatweaverlib-<ver>.tar.gz   │
 │ macOS arm64, x86_64                  │        └────────────────────────────────┘
 │ Windows x86_64, arm64                │
 │ source distribution                  │
@@ -72,7 +72,7 @@ threatweaver/
                                default template       resources/templates/default/
                                                       resources/packages/threatweaver-default-report-0.1.0/
   _core.pyi, py.typed
-threatweaver-<version>.dist-info/
+threatweaverlib-<version>.dist-info/
   METADATA, WHEEL, RECORD
   licenses/LICENSE           Apache-2.0
   licenses/THIRD-PARTY-NOTICES.md
@@ -242,8 +242,11 @@ against its attestation.
 One-time setup before the first release, done by the maintainer:
 
 - On PyPI and TestPyPI, add a pending trusted publisher for the project
-  `threatweaver`: owner `Gronner`, repository `ThreatWeaver`, workflow
-  `release.yaml`, environment `pypi` (on TestPyPI: `testpypi`).
+  `ThreatWeaverLib`, the name in `pyproject.toml`
+  ([ADR-0027](../adr/0027-releases-on-pypi-with-trusted-publishing.md); the
+  import package stays `threatweaver`): owner `Gronner`, repository
+  `ThreatWeaver`, workflow `release.yaml`, environment `pypi` (on TestPyPI:
+  `testpypi`).
 - In the GitHub repository, create the environments `pypi` (required reviewer:
   the maintainer; deployment tags matching `[0-9]*.[0-9]*.[0-9]*`) and
   `testpypi` (deployment branch `main`).

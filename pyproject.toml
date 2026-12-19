@@ -3,7 +3,9 @@ requires = ["maturin>=1.7,<2"]
 build-backend = "maturin"
 
 [project]
-name = "threatweaver"
+# The import package is `threatweaver`. PyPI rejects the distribution name
+# `threatweaver` as too similar to the existing project `threat-weaver`.
+name = "ThreatWeaverLib"
 description = "Threat modeling as code"
 readme = "README.md"
 requires-python = ">=3.12"

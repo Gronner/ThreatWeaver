@@ -48,7 +48,7 @@ PLATFORMS = [
     "win_arm64",
 ]
 VERSION = "0.1.0"
-DIST_INFO = f"threatweaver-{VERSION}.dist-info"
+DIST_INFO = f"threatweaverlib-{VERSION}.dist-info"
 SBOM = json.dumps({"bomFormat": "CycloneDX", "specVersion": "1.5"}).encode()
 
 Members = dict[str, bytes]
@@ -60,7 +60,7 @@ def record_line(member: str, data: bytes) -> str:
 
 
 def wheel_members(platform: str, version: str = VERSION) -> Members:
-    dist_info = f"threatweaver-{version}.dist-info"
+    dist_info = f"threatweaverlib-{version}.dist-info"
     members: Members = dict(REPOSITORY.python_modules())
     native = "_core.pyd" if platform.startswith("win_") else "_core.abi3.so"
     members[f"threatweaver/{native}"] = b"\x7fELF not really"
@@ -72,7 +72,7 @@ def wheel_members(platform: str, version: str = VERSION) -> Members:
         f"Root-Is-Purelib: false\nTag: cp312-abi3-{platform}\n"
     ).encode()
     members[f"{dist_info}/METADATA"] = (
-        "Metadata-Version: 2.4\nName: threatweaver\n"
+        "Metadata-Version: 2.4\nName: ThreatWeaverLib\n"
         f"Version: {version}\nRequires-Python: >=3.12\n"
         "License-Expression: Apache-2.0\n"
     ).encode()
@@ -92,13 +92,13 @@ def write_wheel(
     members = wheel_members(platform, version)
     if change is not None:
         change(members)
-    dist_info = f"threatweaver-{version}.dist-info"
+    dist_info = f"threatweaverlib-{version}.dist-info"
     lines = [record_line(member, data) for member, data in members.items()]
     lines.append(f"{dist_info}/RECORD,,")
     if change_record is not None:
         change_record(lines)
     members[f"{dist_info}/RECORD"] = ("\n".join(lines) + "\n").encode()
-    path = directory / (name or f"threatweaver-{version}-cp312-abi3-{platform}.whl")
+    path = directory / (name or f"threatweaverlib-{version}-cp312-abi3-{platform}.whl")
     with zipfile.ZipFile(path, "w") as archive:
         for member, data in members.items():
             archive.writestr(member, data)
@@ -111,7 +111,9 @@ def sdist_members(version: str = VERSION) -> Members:
         members[name] = (ROOT / name).read_bytes()
     for name in check_dist.TOP_LICENSE_FILES:
         members[name] = (ROOT / name).read_bytes()
-    members["PKG-INFO"] = f"Metadata-Version: 2.4\nVersion: {version}\n".encode()
+    members["PKG-INFO"] = (
+        f"Metadata-Version: 2.4\nName: ThreatWeaverLib\nVersion: {version}\n"
+    ).encode()
     return members
 
 
@@ -124,8 +126,8 @@ def write_sdist(
     members = sdist_members(version)
     if change is not None:
         change(members)
-    path = directory / f"threatweaver-{version}.tar.gz"
-    prefix = top if top is not None else f"threatweaver-{version}"
+    path = directory / f"threatweaverlib-{version}.tar.gz"
+    prefix = top if top is not None else f"threatweaverlib-{version}"
     with tarfile.open(path, "w:gz") as archive:
         for member, data in members.items():
             info = tarfile.TarInfo(f"{prefix}/{member}")
@@ -180,7 +182,7 @@ def test_a_good_wheel_has_no_problem(platform: str, tmp_path: Path) -> None:
 )
 def test_the_wheel_must_be_cp312_abi3(tag: str, problem: str, tmp_path: Path) -> None:
     platform = "manylinux_2_28_x86_64"
-    path = write_wheel(tmp_path, name=f"threatweaver-{VERSION}-{tag}-{platform}.whl")
+    path = write_wheel(tmp_path, name=f"threatweaverlib-{VERSION}-{tag}-{platform}.whl")
     problems = wheel_problems(path)
     assert problem in problems
     # WHEEL still says cp312-abi3, so its tag disagrees with the file name.
@@ -350,8 +352,8 @@ def test_wheel_metadata_is_checked(tmp_path: Path) -> None:
             "METADATA Version is '9.9.9', expected '0.1.0'",
         ),
         "name": (
-            edit("METADATA", "Name: threatweaver", "Name: other"),
-            "METADATA Name is 'other', expected 'threatweaver'",
+            edit("METADATA", "Name: ThreatWeaverLib", "Name: threatweaver"),
+            "METADATA Name is 'threatweaver', expected 'ThreatWeaverLib'",
         ),
     }
     for case, (change, problem) in cases.items():
@@ -377,7 +379,7 @@ def test_a_wheel_above_the_size_limit_is_rejected(tmp_path: Path) -> None:
 
 
 def test_a_file_that_is_no_wheel(tmp_path: Path) -> None:
-    broken = tmp_path / f"threatweaver-{VERSION}-cp312-abi3-win_amd64.whl"
+    broken = tmp_path / f"threatweaverlib-{VERSION}-cp312-abi3-win_amd64.whl"
     broken.write_bytes(b"no zip")
     problems = wheel_problems(broken)
     assert len(problems) == 1 and problems[0].startswith("not a zip file")
@@ -439,20 +441,25 @@ def test_sdist_files_must_be_those_of_the_repository(tmp_path: Path) -> None:
     ]
 
 
-def test_the_sdist_version_is_checked(tmp_path: Path) -> None:
+def test_the_sdist_name_and_version_are_checked(tmp_path: Path) -> None:
     def change(members: Members) -> None:
-        members["PKG-INFO"] = b"Metadata-Version: 2.4\nVersion: 0.0.9\n"
+        members["PKG-INFO"] = (
+            b"Metadata-Version: 2.4\nName: threatweaver\nVersion: 0.0.9\n"
+        )
 
     assert sdist_problems(write_sdist(tmp_path, change), "0.2.0") == [
         "version 0.1.0, expected 0.2.0",
+        "PKG-INFO Name is 'threatweaver', expected 'ThreatWeaverLib'",
         "PKG-INFO Version is '0.0.9', expected '0.1.0'",
     ]
 
 
 def test_sdist_files_must_be_in_one_top_directory(tmp_path: Path) -> None:
     problems = sdist_problems(write_sdist(tmp_path, top="other"))
-    assert "Cargo.toml is outside the top directory threatweaver-0.1.0/" not in problems
-    assert "other/Cargo.toml is outside the top directory threatweaver-0.1.0/" in (
+    assert (
+        "Cargo.toml is outside the top directory threatweaverlib-0.1.0/" not in problems
+    )
+    assert "other/Cargo.toml is outside the top directory threatweaverlib-0.1.0/" in (
         problems
     )
     assert "missing Cargo.toml" in problems
@@ -503,10 +510,12 @@ def test_the_tag_must_be_the_cargo_version(
         problems[0] == "tag '0.1.0' differs from the version in Cargo.toml (0.1.0-rc.1)"
     )
     assert (
-        "threatweaver-0.1.0rc1-cp312-abi3-manylinux_2_28_x86_64.whl: version "
+        "threatweaverlib-0.1.0rc1-cp312-abi3-manylinux_2_28_x86_64.whl: version "
         "0.1.0rc1, expected 0.1.0" in problems
     )
-    assert "threatweaver-0.1.0rc1.tar.gz: version 0.1.0rc1, expected 0.1.0" in problems
+    assert (
+        "threatweaverlib-0.1.0rc1.tar.gz: version 0.1.0rc1, expected 0.1.0" in problems
+    )
 
 
 def test_a_tag_without_a_pep440_form_is_rejected(
@@ -531,9 +540,9 @@ def test_a_complete_release_has_all_eight_wheels_and_one_sdist(tmp_path: Path) -
     write_sdist(tmp_path)
     assert check_dist.check([tmp_path], REPOSITORY, complete=True) == []
 
-    (tmp_path / f"threatweaver-{VERSION}-cp312-abi3-win_arm64.whl").unlink()
-    (tmp_path / f"threatweaver-{VERSION}-cp312-abi3-macosx_15_0_x86_64.whl").unlink()
-    (tmp_path / f"threatweaver-{VERSION}.tar.gz").unlink()
+    (tmp_path / f"threatweaverlib-{VERSION}-cp312-abi3-win_arm64.whl").unlink()
+    (tmp_path / f"threatweaverlib-{VERSION}-cp312-abi3-macosx_15_0_x86_64.whl").unlink()
+    (tmp_path / f"threatweaverlib-{VERSION}.tar.gz").unlink()
     assert check_dist.check([tmp_path], REPOSITORY, complete=True) == [
         "no wheel for win_arm64",
         "no wheel for macOS x86_64",
@@ -551,7 +560,7 @@ def test_two_wheels_for_one_platform_are_rejected(tmp_path: Path) -> None:
     ]
     duplicate = tmp_path / "duplicate"
     duplicate.mkdir()
-    write_wheel(duplicate, name=f"threatweaver-{VERSION}-cp312-abi3-win_amd64.whl")
+    write_wheel(duplicate, name=f"threatweaverlib-{VERSION}-cp312-abi3-win_amd64.whl")
     problems = check_dist.check_complete([*tmp_path.glob("*"), *duplicate.glob("*")])
     assert any(
         problem.startswith("more than one wheel per platform") for problem in problems
@@ -561,15 +570,15 @@ def test_two_wheels_for_one_platform_are_rejected(tmp_path: Path) -> None:
 def test_the_command_line(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     write_wheel(tmp_path)
     assert check_dist.main([str(tmp_path), "--root", str(ROOT)]) == 0
-    assert "ok: threatweaver-0.1.0-cp312-abi3-manylinux_2_28_x86_64.whl" in (
+    assert "ok: threatweaverlib-0.1.0-cp312-abi3-manylinux_2_28_x86_64.whl" in (
         capsys.readouterr().out
     )
     write_wheel(tmp_path, "linux_x86_64")
     assert check_dist.main([str(tmp_path)]) == 1
     error = capsys.readouterr().err
     assert (
-        "threatweaver-0.1.0-cp312-abi3-linux_x86_64.whl: platform tag 'linux_x86_64' "
-        "is not in the platform matrix" in error
+        "threatweaverlib-0.1.0-cp312-abi3-linux_x86_64.whl: "
+        "platform tag 'linux_x86_64' is not in the platform matrix" in error
     )
     assert error.endswith("1 problem(s)\n")
     empty = tmp_path / "empty"
@@ -644,7 +653,9 @@ def test_a_wheel_of_another_distribution_is_rejected(tmp_path: Path) -> None:
     path = write_wheel(
         tmp_path, name="other-0.1.0-cp312-abi3-manylinux_2_28_x86_64.whl"
     )
-    assert "distribution name 'other', expected 'threatweaver'" in wheel_problems(path)
+    assert "distribution name 'other', expected 'threatweaverlib'" in wheel_problems(
+        path
+    )
 
 
 @pytest.mark.parametrize(
@@ -674,7 +685,7 @@ def test_a_stale_top_level_license_file_in_the_sdist_is_reported(
 
 
 def test_a_file_that_is_no_tar_archive(tmp_path: Path) -> None:
-    broken = tmp_path / f"threatweaver-{VERSION}.tar.gz"
+    broken = tmp_path / f"threatweaverlib-{VERSION}.tar.gz"
     broken.write_bytes(b"no archive")
     problems = sdist_problems(broken)
     assert len(problems) == 1
@@ -731,7 +742,7 @@ def test_every_command_line_option_changes_the_result(
 
     if options == ["--complete"]:
         # Completeness needs a missing file; the other options don't.
-        (tmp_path / f"threatweaver-{VERSION}-cp312-abi3-win_arm64.whl").unlink()
+        (tmp_path / f"threatweaverlib-{VERSION}-cp312-abi3-win_arm64.whl").unlink()
         assert check_dist.main(arguments) == 0
         capsys.readouterr()
     assert check_dist.main([*arguments, *options]) == 1
@@ -773,7 +784,7 @@ def test_a_pkg_info_that_is_no_text_is_reported(tmp_path: Path) -> None:
 
 
 def test_a_file_that_doesnt_exist_is_reported(tmp_path: Path) -> None:
-    missing = tmp_path / f"threatweaver-{VERSION}-cp312-abi3-win_amd64.whl"
+    missing = tmp_path / f"threatweaverlib-{VERSION}-cp312-abi3-win_amd64.whl"
     problems = check_dist.check([missing], REPOSITORY)
     assert problems
     assert all(problem.startswith(missing.name) for problem in problems)

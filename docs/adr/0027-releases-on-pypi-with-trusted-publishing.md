@@ -24,6 +24,10 @@ as the M0 tag `0.0.1-m0`, have no PEP 440 form.
 The SBOM workflow already names the Dependency-Track version of a release after
 its tag. The commit messages follow Conventional Commits.
 
+PyPI refuses new project names that are too similar to existing ones, ignoring
+case and the separators `-`, `_` and `.`. The project `threat-weaver` (an
+attack graph tool) exists, so `threatweaver` can't be registered.
+
 ## Decision
 
 We will publish releases to PyPI with trusted publishing, from a GitHub
@@ -31,6 +35,9 @@ environment `pypi` that needs the maintainer's approval. A manual run of the
 release workflow can publish to TestPyPI instead (environment `testpypi`), or
 publish nothing (dry run, the default).
 
+- The distribution name is `ThreatWeaverLib` (`pip install threatweaverlib`;
+  file names carry it as `threatweaverlib`). The import package stays
+  `threatweaver`, and so does the name of the project everywhere else.
 - The version lives in `Cargo.toml` (and `Cargo.lock`). The maintainer bumps it
   in a reviewed change. A release tag is exactly that version, without a `v`
   prefix (`0.1.0`, `0.1.0-rc.1`). Pre-releases use `-alpha.N`, `-beta.N` or
@@ -52,8 +59,12 @@ publish nothing (dry run, the default).
 ## Consequences
 
 - No publishing secret exists. The trusted publishers on PyPI and TestPyPI name
-  the repository, the workflow file `release.yaml` and the environment, so
-  renaming the file requires updating them.
+  the project `ThreatWeaverLib`, the repository, the workflow file
+  `release.yaml` and the environment, so renaming any of them requires
+  updating them. A project name that doesn't match the package metadata fails
+  the upload ("Non-user identities cannot create new projects").
+- Users install a package whose name differs from the one they import, as with
+  Pillow and `PIL`. The README and the user guide say so.
 - Every file on PyPI and on the GitHub release can be traced to the workflow run
   that built it. The SBOM uploaded to Dependency-Track is the same file that is
   attached to the release.
