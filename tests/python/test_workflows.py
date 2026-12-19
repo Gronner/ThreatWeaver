@@ -12,8 +12,10 @@ from __future__ import annotations
 import importlib.util
 import re
 import sys
+import tomllib
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -243,3 +245,124 @@ def test_every_profile_the_workflows_build_with_is_a_cargo_profile() -> None:
     used = set(values_in_workflows(r"^\s+profile: ([\w-]+)$").get("wheels.yaml", set()))
     assert used == {"release", "release-quick"}
     assert used <= profiles
+
+
+def all_jobs() -> list[tuple[str, str, str]]:
+    """(workflow, job ID, text) of every job of every workflow."""
+    return [
+        (path.name, job, text)
+        for path in WORKFLOWS
+        for job, text in jobs_of(path).items()
+    ]
+
+
+def test_only_main_writes_the_rust_cache() -> None:
+    # A pull request that could write the cache could poison the wheel build of
+    # every other pull request (ADR-0026).
+    main_only = "${{ github.ref == 'refs/heads/main' }}"
+    workflows = ROOT / ".github" / "workflows"
+    for name in ("wheels.yaml", "build-wheel.yaml"):
+        text = text_of(workflows / name)
+        toolchains = re.findall(
+            r"setup-rust-toolchain@.*\n\s+with:\n((?:\s+.*\n)+?)\s+- name:", text
+        )
+        assert toolchains, name
+        for settings in toolchains:
+            if re.search(r"^\s+cache: false$", settings, re.MULTILINE):
+                continue
+            saves = re.findall(r"^\s+cache-save-if: (.+)$", settings, re.MULTILINE)
+            assert saves == [main_only], (name, settings)
+
+
+def test_the_wheel_builds_wait_for_the_source_distribution_and_the_lint() -> None:
+    jobs = jobs_of(ROOT / ".github" / "workflows" / "wheels.yaml")
+    for job in ("quick-wheel", "wheels", "sdist-wheel"):
+        assert "needs: [sdist, lint]" in jobs[job], job
+    assert re.search(r"run: just lint$", jobs["lint"], re.MULTILINE)
+    # The last job of a release waits for every file it checks.
+    assert "needs: [wheels, sdist-wheel]" in jobs["check"]
+
+
+def test_the_cargo_tools_come_from_the_cache_on_the_runner_that_writes_it() -> None:
+    # The cache key contains the glibc version, so a job on another image
+    # compiles the tool again, in the release only.
+    installing = [
+        (workflow, job, text)
+        for workflow, job, text in all_jobs()
+        if "cache-cargo-install-action" in text
+    ]
+    assert {workflow for workflow, _, _ in installing} == {
+        "ci.yaml",
+        "sbom.yaml",
+        "release.yaml",
+    }
+    for workflow, job, text in installing:
+        assert re.search(r"^    runs-on: ubuntu-latest$", text, re.MULTILINE), (
+            workflow,
+            job,
+        )
+    for workflow, job, text in all_jobs():
+        assert not re.search(r"run:.*\bcargo install\b", text), (workflow, job)
+
+
+def test_cargo_about_is_installed_with_its_cli_feature_everywhere() -> None:
+    # Without the feature the crate installs a library and no binary.
+    found = [
+        (workflow, job, "features: cli" in text)
+        for workflow, job, text in all_jobs()
+        if "tool: cargo-about@" in text
+    ]
+    assert {workflow for workflow, _, _ in found} == {"ci.yaml", "release.yaml"}
+    assert [item for item in found if not item[2]] == []
+
+
+def cargo_manifest() -> dict[str, Any]:
+    return tomllib.loads(text_of(ROOT / "Cargo.toml"))
+
+
+def test_the_quick_profile_is_release_without_lto() -> None:
+    # With LTO the core is linked from scratch each time and the quick wheel
+    # takes minutes, which is what the profile exists to avoid.
+    profiles = cargo_manifest()["profile"]
+    assert profiles["release-quick"]["inherits"] == "release"
+    assert profiles["release-quick"]["lto"] is False
+    # What a release ships is not weakened by the profile that it inherits from.
+    assert profiles["release"].get("lto") in ("fat", True)
+
+
+def test_dependencies_are_optimized_in_dev_builds() -> None:
+    packages = cargo_manifest()["profile"]["dev"]["package"]
+    assert packages["*"]["opt-level"] == 1
+    # The WebAssembly interpreter keeps its own, higher setting.
+    assert packages["wasmi"]["opt-level"] == 3
+
+
+def test_the_editable_install_is_built_with_the_dev_profile() -> None:
+    config = tomllib.loads(text_of(ROOT / "pyproject.toml"))
+    assert config["tool"]["maturin"]["editable-profile"] == "dev"
+    # `editable-profile` is unknown to older maturin versions.
+    requirement = next(
+        item for item in config["build-system"]["requires"] if "maturin" in item
+    )
+    match = re.search(r">=1\.(\d+)", requirement)
+    assert match is not None
+    assert int(match.group(1)) >= 10
+
+
+def test_the_wheel_recipe_takes_the_profile_the_workflow_passes() -> None:
+    justfile = text_of(ROOT / "justfile")
+    # The workflow passes compat, target and profile by position.
+    assert re.search(
+        r'^wheel compat="" target="" profile="release":$', justfile, re.MULTILINE
+    )
+    recipe = re.search(r"^wheel [^\n]*:\n    ([^\n]+)", justfile, re.MULTILINE)
+    assert recipe is not None
+    assert "--profile {{ profile }}" in recipe.group(1)
+    assert "--release" not in recipe.group(1)
+    call = re.search(
+        r"run: just wheel (.+)$",
+        text_of(ROOT / ".github" / "workflows" / "build-wheel.yaml"),
+        re.MULTILINE,
+    )
+    assert call is not None
+    assert call.group(1) == '"${COMPAT}" "${TARGET}" "${PROFILE}"'
