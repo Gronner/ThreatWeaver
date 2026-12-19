@@ -222,7 +222,7 @@ class KeyStore(DataStore[KeyStoreProps]):
   ID and the element ID, so they stay valid when a rule's wording or condition
   is revised
   ([ADR-0007](../adr/0007-canonical-human-readable-threat-ids.md)). A manual
-  threat has one target, so its ID alone is unique in the model. The element
+  threat has one target, so its full ID alone is unique in the model. The element
   part keeps the format of generated threats.
 - Short IDs (e.g. `TM-0042`) backed by a lock file are postponed (see the
   [roadmap](../roadmap.md)).
@@ -1254,7 +1254,7 @@ Required properties are not checked here. That is the lint
 | `assumptions` | `id`, `name`, `description`, `status` (`unvalidated`, `validated` or `invalid`, a string checked by validation), the IDs it relates to split by namespace (`elements` with components, `boundaries`, `assets`, `controls`) and `evidence` |
 | `elements` | DFD elements and flows: full `id`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`, `controls` (IDs). Flows add `flow`: `source`, `destination`, `data` and `pair`. Data stores add `store`: `data`. |
 | `rules` | `id`, `category` (an enum value), `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `references` |
-| `manual_threats` | Manual threats: `id`, `element` (the full ID of its target), `title`, `description` (both plain text), `category` (an enum value or `null`) and `references`, sorted by ID |
+| `manual_threats` | Manual threats: `id` (the full ID, with the component path), `element` (the full ID of its target), `title`, `description` (both plain text), `category` (an enum value or `null`) and `references`, sorted by ID |
 | `rating_scheme` | `null`, or `id`, `kind` (`simple`) and `levels` (the enum ID of the level scale). The single factor of the simple scheme is `level`, on the level scale. |
 | `assessment` | Assessment entries: `threat` (the threat ID), `triage`, `rating`, `treatment`, `verification` |
 | `lints` | The lint levels (8.8): `levels` (lint ID to `allow`, `warn` or `deny`, only the ones the profile, the model or the call set, sorted by ID) and `untreated_risk_above` (`null`, or `id` and `variant` of a member of the level scale) |
