@@ -5,7 +5,7 @@ messages (Conventional Commits) with git-cliff. Versions follow Semantic
 Versioning; the Python package uses the PEP 440 form of pre-releases (`0.1.0rc1`
 for `0.1.0-rc.1`).
 
-## Unreleased
+## [0.1.0-rc.1](https://github.com/Gronner/ThreatWeaver/releases/tag/0.1.0-rc.1) - 2026-12-19
 
 ### Features
 
@@ -44,6 +44,7 @@ for `0.1.0-rc.1`).
 - copy the evidence of an assumption, deduplicate wrong items by message
 - prefix manual threat IDs with the component of their element, report non-string IDs once
 - report a '/' in the local ID of a manual threat as an ID syntax problem
+- **scripts:** report broken files instead of raising, and take pytest arguments only after --
 
 ### Documentation
 
@@ -62,6 +63,13 @@ for `0.1.0-rc.1`).
 - specify manual threats
 - **adr:** add ADR-0026 (wheel builds) and ADR-0027 (releases on PyPI)
 - **design:** document wheel builds, the release process and the wheel layout
+- generate CHANGELOG.md from the Conventional Commits with git-cliff
+- describe installation and building in the README
+- **design:** list the actions the repository allows
+- **requirements:** require a user guide with examples that run (SR-USE-03)
+- **milestones:** add the v1 milestone with the state of every requirement
+- **roadmap:** plan the rest of v1 in work packages and link the v1 milestone
+- record the v1 decisions on Sphinx, GitHub Pages, profile templates and boundary crossings
 
 ### Refactoring
 
@@ -82,6 +90,10 @@ for `0.1.0-rc.1`).
 - more manual threat tests
 - a manual threat with a non-string ID is reported once (xfail)
 - a slash in the local ID of a manual threat is reported as such (xfail)
+- measure the main thread's longest pause instead of counting sleeps in the GIL test
+- cover the dist checker's options and each of its conditions, the wheel test script's steps and the agreement of workflows, justfile and docs
+- expect the dist checker to report broken files and the wheel test script to refuse several wheels
+- drop assertions that only restate the code
 
 ### Build and CI
 
@@ -96,6 +108,8 @@ for `0.1.0-rc.1`).
 - warn about crates without a license file in CI
 - assume emscripten 3.1.46 and review crates by name
 - limit the source distribution, check out text with LF, add build and test dependency groups
+- build, test and release the wheels on GitHub Actions
+- publish as ThreatWeaverLib, since PyPI rejects threatweaver as too similar to threat-weaver
 
 ### Maintenance
 

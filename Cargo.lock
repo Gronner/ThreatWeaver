@@ -2119,7 +2119,7 @@ dependencies = [
 
 [[package]]
 name = "threatweaver-core"
-version = "0.0.0"
+version = "0.1.0-rc.1"
 dependencies = [
  "minijinja",
  "pyo3",
