@@ -222,19 +222,26 @@ def test_reports_in_parallel_threads_are_the_same(analysis: Analysis) -> None:
 
 
 def test_the_interpreter_lock_is_released(analysis: Analysis) -> None:
+    # The main thread notes the time as often as it can while the worker writes
+    # the report. With the lock held for the whole native call, the main thread
+    # can't run during it, so its longest pause would be about as long as the
+    # report. Counting sleeps instead depends on the timer resolution, which is
+    # coarse on the macOS runners.
     done = threading.Event()
     worker = threading.Thread(
         target=lambda: (analysis.report(creation_date=DATE), done.set())
     )
-    ticks = 0
+    start = previous = time.perf_counter()
+    longest_pause = 0.0
     worker.start()
     while not done.is_set():
-        ticks += 1
-        time.sleep(0.001)
+        now = time.perf_counter()
+        longest_pause = max(longest_pause, now - previous)
+        previous = now
     worker.join()
-    # With the lock held for the whole report, the loop would only tick when
-    # the worker lets go, i.e. a handful of times.
-    assert ticks > 30
+    end = time.perf_counter()
+    longest_pause = max(longest_pause, end - previous)
+    assert longest_pause < (end - start) / 2
 
 
 # -- hostile text -------------------------------------------------------------
