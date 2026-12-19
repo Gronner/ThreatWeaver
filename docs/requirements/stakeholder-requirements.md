@@ -190,6 +190,7 @@ architecture documentation in [`docs/design`](../design/README.md) and the
 | SR-USE-02 | The library's public interfaces shall be documented in an API documentation. | Must |
 | SR-USE-02.1 | The Python interface shall be documented, including its extension points (rules, element types, properties, rating schemes, profiles, templates). | Must |
 | SR-USE-02.2 | The Rust interface shall be documented for contributors. | Must |
+| SR-USE-03 | The library shall have a user guide that introduces modeling, assessment, rating, lints and reports with examples that run. | Must |
 
 ### Performance (PERF)
 
