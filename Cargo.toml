@@ -6,6 +6,20 @@ description = "Native core of ThreatWeaver (threat modeling as code)"
 license = "Apache-2.0"
 repository = "https://github.com/Gronner/ThreatWeaver"
 publish = false
+# What the source distribution contains (maturin builds it from the crate's
+# file list): the code, the bundled resources and the license texts. Without
+# this list it would also take docs/, tests/, .github/ and untracked files.
+include = [
+    "/src/**",
+    "/resources/**",
+    "/licenses/**",
+    "/Cargo.toml",
+    "/Cargo.lock",
+    "/LICENSE",
+    "/README.md",
+    "/THIRD-PARTY-NOTICES.md",
+    "/THIRD-PARTY-LICENSES.md",
+]
 
 [lib]
 name = "_core"

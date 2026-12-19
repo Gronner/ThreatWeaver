@@ -23,12 +23,24 @@ Repository = "https://github.com/Gronner/ThreatWeaver"
 
 [dependency-groups]
 dev = [
-    "maturin>=1.7,<2",
+    { include-group = "build" },
+    { include-group = "test" },
+    "actionlint-py",
+    "git-cliff",
     "pip-audit",
-    "pypdf>=7.4.1",
     "pyright",
-    "pytest",
     "ruff",
+    "zizmor",
+]
+# What a wheel build needs (`just wheel`, `just sdist`). zig links the Linux
+# wheels for manylinux and musllinux.
+build = [
+    "maturin[zig]>=1.7,<2",
+]
+# What the tests need next to an installed wheel (`just test-wheel`).
+test = [
+    "pypdf>=7.4.1",
+    "pytest",
 ]
 
 [tool.maturin]
