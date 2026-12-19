@@ -143,9 +143,10 @@ Setup time is kept low with caches:
   that `main` compiled (one cache per wheel, written on `main` only) and build
   with the `release-quick` profile, so only the core itself is compiled.
 - A release restores no Rust or uv cache: the shipped wheels and the source
-  distribution are built from scratch with the release profile. Nothing
-  another run wrote can reach a shipped file, apart from the cargo tools
-  above.
+  distribution are built from scratch with the release profile. No build
+  output of another run reaches a shipped file. Only the cargo tools above
+  come from a cache, and one of them, `cargo-cyclonedx`, writes the SBOM that
+  is attached to the release.
 
 Every workflow starts with no permissions (`permissions: {}`) and gives each
 job only what it needs. Checkouts don't keep the token
