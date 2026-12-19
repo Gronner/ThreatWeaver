@@ -12,8 +12,8 @@ developer machine or a CI runner. There are no servers or services.
 │ maturin build matrix (abi3, cp312)   │ wheels │ threatweaver-<ver>-cp312-abi3- │
 │ Linux x86_64, aarch64:               │───────▶│   <platform>.whl               │
 │   manylinux_2_28, musllinux_1_2      │        │ threatweaver-<ver>.tar.gz      │
-│ macOS arm64 (x86_64 optional)        │        └────────────────────────────────┘
-│ Windows x86_64 (arm64 optional)      │
+│ macOS arm64, x86_64                  │        └────────────────────────────────┘
+│ Windows x86_64, arm64                │
 │ source distribution                  │
 └──────────────────────────────────────┘
                                                                  │ pip / uv install
@@ -31,7 +31,7 @@ developer machine or a CI runner. There are no servers or services.
 | Node | Mapped building blocks | Notes |
 |------|------------------------|-------|
 | CI build | The whole code base | Builds and tests abi3 wheels and a source distribution for the platform matrix below. CI runs on GitHub Actions (see 7.2). |
-| Package index | Wheels | Publishing target (e.g. PyPI) still to be decided. |
+| Package index | Wheels, source distribution | PyPI, uploaded with trusted publishing ([ADR-0027](../adr/0027-releases-on-pypi-with-trusted-publishing.md)). TestPyPI for trial runs. |
 | User environment | Python front end, native core, bundled resources | Works offline. Needs no system dependencies. |
 
 ### Platform matrix
@@ -42,15 +42,16 @@ developer machine or a CI runner. There are no servers or services.
 |----------|--------------|-----------|----------|
 | Linux (glibc 2.28+, e.g. RHEL 8+, Debian 10+, Ubuntu 20.04+) | x86_64, aarch64 | `manylinux_2_28` | Must |
 | Linux (musl, e.g. Alpine) | x86_64, aarch64 | `musllinux_1_2` | Must |
-| macOS | arm64 | `macosx_11_0_arm64` or newer (minimum: the oldest macOS release that still receives security updates from Apple when the version is released) | Must |
+| macOS | arm64 | `macosx_15_0_arm64` (minimum: the oldest macOS release that still receives security updates from Apple when the version is released, macOS 15 in December 2026) | Must |
 | Windows | x86_64 | `win_amd64` | Must |
 | Windows | arm64 | `win_arm64` | Should |
-| macOS | x86_64 | `macosx_*_x86_64` | Could |
+| macOS | x86_64 | `macosx_15_0_x86_64` (same minimum as arm64) | Could |
 | Any other | — | source distribution (needs a Rust toolchain) | Should |
 
 All wheels are abi3 wheels (`cp312-abi3`), so the matrix varies by platform
-only. Free-threaded CPython builds would need separate wheels (see the
-[roadmap](../roadmap.md)).
+only. All eight wheels are built, the Should and Could platforms included,
+since native runners make them cheap (7.2). Free-threaded CPython builds would
+need separate wheels (see the [roadmap](../roadmap.md)).
 
 ## 7.2 Infrastructure Level 2
 
@@ -64,17 +65,21 @@ nothing to install next to the wheel:
 ```text
 threatweaver/
   __init__.py, ...           the Python front end
-  _core.abi3.so              native module (Rust core, Typst, and as data:)
+  _core.abi3.so              native module (`_core.pyd` on Windows): Rust core,
+                             Typst, and as data:
                                fonts                  resources/fonts/
                                diagraph 0.3.8         resources/packages/diagraph-0.3.8/
                                default template       resources/templates/default/
                                                       resources/packages/threatweaver-default-report-0.1.0/
   _core.pyi, py.typed
 threatweaver-<version>.dist-info/
+  METADATA, WHEEL, RECORD
   licenses/LICENSE           Apache-2.0
   licenses/THIRD-PARTY-NOTICES.md
-  licenses/licenses/*        the texts of the third-party licenses
-  sboms/                     the Cargo SBOM that maturin adds
+  licenses/THIRD-PARTY-LICENSES.md
+  licenses/licenses/*        the files of licenses/ (third-party license texts)
+  sboms/threatweaver-core.cyclonedx.json
+                             the Cargo SBOM that maturin adds
 ```
 
 - The fonts (Libertinus Serif, Source Sans 3 and DejaVu Sans Mono) and the
@@ -82,15 +87,23 @@ threatweaver-<version>.dist-info/
   native module. `THIRD-PARTY-NOTICES.md` at the root of the repository lists
   every bundled component.
 - Measured on Linux x86_64 with the release profile of `Cargo.toml` (fat LTO,
-  `opt-level = "s"`, `3` for the WebAssembly interpreter): the wheel is 15.7 MB
-  (M0: 1.4 MB), the native module 34.8 MB. Almost all of the growth is Typst's
-  own code.
+  `opt-level = "s"`, `3` for the WebAssembly interpreter) and Rust 1.100.1: the
+  `manylinux_2_28` wheel is 15.8 MB, the `musllinux_1_2` wheel 15.7 MB (M0:
+  1.4 MB), the native module 35.0 MB. Almost all of the growth is Typst's own
+  code. `scripts/check_dist.py` rejects a wheel above 25 MB, which would most
+  likely bundle something by accident.
 - A directory with a custom template and extra fonts is the only data the user
   supplies at run time (8.9).
 - The Typst packages are virtual: Typst finds them under `@preview/diagraph`
   and `@threatweaver/default-report` without a package cache or network access.
-- The source distribution contains the same files, since they are part of the
-  crate.
+- The source distribution contains what a build needs and nothing else: `src/`,
+  `resources/`, `licenses/`, `python/threatweaver/`, `Cargo.toml`, `Cargo.lock`,
+  `pyproject.toml`, `README.md` and the license files. The `include` list in
+  `Cargo.toml` keeps out the docs, the tests, the workflows and untracked files.
+- `scripts/check_dist.py` (`just check-dist`) checks every wheel and source
+  distribution against this layout: the tags, the metadata, `RECORD`, every
+  module and license text with the bytes of the repository, the SBOM, no other
+  file, and the size.
 
 ### CI pipeline
 
@@ -100,8 +113,11 @@ workflows pin every action to a commit SHA.
 
 | Workflow | Trigger | Content |
 |----------|---------|---------|
-| `ci.yaml` | Pull request, push to `main` | `lint`, `test` (Python 3.12 and 3.14, to exercise the abi3 build) and `audit` jobs |
-| `sbom.yaml` | Pull request, push to `main`, release | Generates the CycloneDX SBOM. On `main` and for releases it also uploads the SBOM to Dependency-Track (see 8.13). |
+| `ci.yaml` | Pull request, push to `main` | `lint` (including the workflows, with actionlint and zizmor), `test` (Python 3.12 and 3.15, to exercise the abi3 build), `audit` and `notices` jobs |
+| `sbom.yaml` | Pull request, push to `main` | Generates the CycloneDX SBOM. On `main` it also uploads the SBOM to Dependency-Track (see 8.13). |
+| `wheels.yaml` | Pull request and push to `main` that change the build (code, resources, tests, manifests, lock files, `justfile`, the wheel scripts and workflows), manual, called by `release.yaml` | Builds, checks and tests the source distribution and all eight wheels (see "Wheel builds") |
+| `build-wheel.yaml` | Called by `wheels.yaml` | Builds, checks and tests the wheel of one platform |
+| `release.yaml` | Tag that equals the version, manual (dry run or TestPyPI) | Checks, `wheels.yaml`, SBOM, checksums and attestations, draft GitHub release, PyPI, Dependency-Track (see "Release process") |
 
 Setup time is kept low with caches:
 
@@ -113,6 +129,96 @@ Setup time is kept low with caches:
   requests can read the caches written by `main`.
 - The lint and audit jobs skip the native build. pyright reads the stubs in
   `python/`, and `pip-audit` reads `uv.lock`.
+- `wheels.yaml`, `build-wheel.yaml` and `release.yaml` use no caches at all, and
+  `release.yaml` compiles `cargo-deny`, `cargo-about` and `cargo-cyclonedx`
+  instead of restoring them. Nothing written by another run can reach a
+  release, and the fat LTO build gains little from a cache.
+
+Every workflow starts with no permissions (`permissions: {}`) and gives each
+job only what it needs. Checkouts don't keep the token
+(`persist-credentials: false`). `just lint-workflows` runs actionlint and zizmor
+(configured in `.github/zizmor.yml`).
+
+### Wheel builds
+
+([ADR-0026](../adr/0026-wheel-builds-from-just-recipes.md))
+
+Each wheel is built on a native runner of its platform with `just wheel`
+(`maturin build --release --locked`). The Linux wheels are linked with zig
+(`maturin[zig]`, locked in `uv.lock`), which targets glibc 2.28 and musl from
+the runner. macOS wheels get `MACOSX_DEPLOYMENT_TARGET` from the `justfile`.
+The Rust toolchain of the wheel builds is pinned in the workflows (1.100.1).
+
+| Wheel | Runner | Tests (Python 3.12 and 3.15) |
+|-------|--------|------------------------------|
+| `manylinux_2_28_x86_64` | `ubuntu-24.04` | manylinux_2_28 image (glibc 2.28) |
+| `musllinux_1_2_x86_64` | `ubuntu-24.04` | `python:*-alpine` images (bare Alpine) |
+| `manylinux_2_28_aarch64` | `ubuntu-24.04-arm` | manylinux_2_28 image (glibc 2.28) |
+| `musllinux_1_2_aarch64` | `ubuntu-24.04-arm` | `python:*-alpine` images (bare Alpine) |
+| `macosx_15_0_arm64` | `macos-15` | runner |
+| `macosx_15_0_x86_64` | `macos-15-intel` | runner |
+| `win_amd64` | `windows-2025` | runner |
+| `win_arm64` | `windows-11-arm` | runner |
+
+- Each job checks its wheel with `just check-dist`. Then `scripts/test_wheel.py`
+  installs it into a fresh virtual environment, with the test dependencies
+  pinned in `uv.lock` (dependency group `test`), checks that `threatweaver` is
+  imported from that environment, and runs the whole Python test suite from the
+  checkout. The container tests mount the repository read-only. The wheel is
+  uploaded only after its tests have passed.
+- Fast checks gate the slow ones: the source distribution first, then the
+  Linux x86_64 wheel, then the other seven wheels and a wheel built from the
+  source distribution with a Rust toolchain (`just wheel-from-sdist`,
+  SR-DIST-10), which is tested, too. A last job checks the complete set
+  (`just check-dist --complete`).
+- The container images of the tests are pinned by digest in the `justfile`, the
+  Rust toolchain in the workflows. Dependabot doesn't see either: they are
+  bumped by hand, like the tool versions in the workflow inputs.
+- The Linux wheels can be built and tested locally the same way (the container
+  tests need Docker). macOS and Windows wheels can only be built there.
+
+### Release process
+
+([ADR-0027](../adr/0027-releases-on-pypi-with-trusted-publishing.md))
+
+A release tag is the version in `Cargo.toml`, without a `v` (`0.1.0`,
+`0.1.0-rc.1`). The Python package has its PEP 440 form (`0.1.0rc1`). The
+maintainer releases a version like this:
+
+1. On a release branch: check that `macos_target` in the `justfile` is still
+   the oldest macOS release with security updates, and raise it if not. Run
+   `just changelog <version>` and review `CHANGELOG.md`. Set the version in
+   `Cargo.toml` and run `cargo update -p threatweaver-core --offline` for
+   `Cargo.lock`. Commit as `chore(release): <version>`, review and merge.
+2. Optionally, run `release.yaml` manually on `main` (dry run, or `testpypi`).
+3. Tag the merge commit with the version and push the tag.
+4. `release.yaml` checks the tag against `Cargo.toml` and the source
+   distribution, the changelog section, the audit and the notices. It builds
+   and tests everything (`wheels.yaml`), generates `sbom-<version>.json`,
+   checks the complete set against the tag, writes `SHA256SUMS` and attests the
+   build provenance of all files. It creates a draft GitHub release with these
+   files and the changelog section as notes (marked as a pre-release for
+   `-alpha`, `-beta` and `-rc` versions).
+5. The maintainer approves the `pypi` environment. The workflow uploads the
+   wheels and the source distribution to PyPI (with PEP 740 attestations), then
+   the SBOM to Dependency-Track.
+6. The maintainer publishes the draft GitHub release.
+
+Publishing jobs run only for tags of this repository. A manual run never
+attests or creates a release, and it publishes only to TestPyPI, if asked to.
+`gh attestation verify <file> --repo Gronner/ThreatWeaver` checks a file
+against its attestation.
+
+One-time setup before the first release, done by the maintainer:
+
+- On PyPI and TestPyPI, add a pending trusted publisher for the project
+  `threatweaver`: owner `Gronner`, repository `ThreatWeaver`, workflow
+  `release.yaml`, environment `pypi` (on TestPyPI: `testpypi`).
+- In the GitHub repository, create the environments `pypi` (required reviewer:
+  the maintainer; deployment tags matching `[0-9]*.[0-9]*.[0-9]*`) and
+  `testpypi` (deployment branch `main`).
+- The secret `DEPENDENCYTRACK_APIKEY` and the variable `DEPENDENCYTRACK_PARENT`
+  that `sbom.yaml` used for releases are now read by `release.yaml`.
 
 ### Dependency updates
 
@@ -129,4 +235,6 @@ New releases wait seven days before Dependabot proposes them (security updates
 excepted). Dependabot doesn't see the tool versions in the workflow inputs
 (`cargo-deny`, `cargo-cyclonedx`). They are bumped by hand.
 
-The wheel build matrix and publishing are not part of the pipeline yet.
+Dependabot's `github-actions` entry also covers the actions of the wheel and
+release workflows. The pinned `just` version, the Rust toolchain of the wheel
+builds and the container images of the wheel tests are bumped by hand, too.
