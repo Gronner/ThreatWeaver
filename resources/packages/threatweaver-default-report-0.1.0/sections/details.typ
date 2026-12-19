@@ -32,6 +32,9 @@
         terms.item[ID][#id-text(threat.id)],
         terms.item[Element][#threat.element_name #id-text(threat.element_id)],
       )
+      if threat.manual {
+        items.push(terms.item[Source][Added manually])
+      }
       if threat.category != none {
         items.push(terms.item[Category][#nice(threat.category.variant)])
       }

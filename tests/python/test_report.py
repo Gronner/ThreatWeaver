@@ -31,6 +31,7 @@ from threatweaver import (
     LintConfig,
     LintError,
     LintLevel,
+    ManualThreat,
     Mitigate,
     Model,
     Process,
@@ -682,3 +683,32 @@ def test_an_assumption_without_relations_or_threats_gets_dashes() -> None:
     )
     # ID, name, status, then a dash for the relations and one for the threats.
     assert "lonely Lonely unvalidated \u2013 \u2013" in scope_text
+
+
+def test_a_manual_threat_is_in_the_report_and_the_model_still_passes_pdf_ua() -> None:
+    fresh = fresh_web_shop()
+    supply_chain = ManualThreat(
+        "supply-chain",
+        "Compromised {{ dependency }}",
+        element=fresh.model.flows[0],
+        description="A malicious update of the build.",
+        category=Stride.TAMPERING,
+        references=["CAPEC-538"],
+    )
+    fresh.model.threats.append(supply_chain)
+    assessment = fresh.assessment
+    assessment.threat(supply_chain).rate(SimpleRating(level=RiskLevel.MEDIUM))
+    with_threat = analyze(fresh.model, assessment, raise_on_deny=False)
+    pdf = with_threat.report(creation_date=DATE)
+    assert pdf == with_threat.report(creation_date=DATE)
+    compact = text_of(pdf).replace(" ", "")
+    for expected in [
+        "supply-chain@",
+        "Compromised{{dependency}}",
+        "Addedmanually",
+        "CAPEC-538",
+        "addedmanually",
+    ]:
+        assert expected in compact, expected
+    plain = analyze(web_shop, web_shop_assessment).report(creation_date=DATE)
+    assert "manual" not in text_of(plain)

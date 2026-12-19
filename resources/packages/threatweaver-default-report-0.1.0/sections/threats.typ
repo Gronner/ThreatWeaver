@@ -15,7 +15,7 @@
         ..element.threats.map(threat-id => {
           let threat = threats.at(threat-id)
           (
-            id-text(threat.rule_id),
+            [#id-text(threat.rule_id)#if threat.manual [ \ manual threat]],
             if threat.title == "" [–] else [#threat.title],
             [#nice(threat.status)#if threat.undecided [ (undecided)]],
             risk-text(threat),
