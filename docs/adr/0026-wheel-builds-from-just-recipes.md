@@ -60,9 +60,10 @@ a Rust or uv cache. Pull requests and pushes to `main` build only the Linux
 x86_64 wheel (`manylinux_2_28`), with the `release-quick` profile (the release
 profile without LTO), and restore the compiled dependencies from a cache that
 only `main` writes. The wheel is checked and tested like a release wheel.
-Measured on two cores: the Linux wheel takes 9 s to build with cached
-dependencies against 327 s for a cold release build. The core has no system
-dependencies, so a failure on one platform only is unlikely.
+Measured on two cores: with cached dependencies the quick Linux wheel takes
+9 s to build and a release wheel 154 s; a cold release build takes 305 s. The
+core has no system dependencies, so a failure on one platform only is
+unlikely.
 
 ## Consequences
 
@@ -84,7 +85,7 @@ dependencies, so a failure on one platform only is unlikely.
   none. Anything that runs on `main` could tamper with the cache and make the
   wheel of a pull request pass or fail wrongly, but it is never shipped. The
   cargo tools of the release checks (cargo-deny, cargo-about,
-  cargo-cyclonedx) are build tools, not shipped files, and do come from a
-  cache.
+  cargo-cyclonedx) are build tools and do come from a cache, so a tampered
+  cargo-cyclonedx could write a wrong SBOM into a release.
 - The macOS deployment target must be raised when Apple stops updating the
   oldest release (a step of the release process).
