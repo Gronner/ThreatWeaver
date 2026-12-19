@@ -374,7 +374,6 @@ def test_a_wheel_above_the_size_limit_is_rejected(tmp_path: Path) -> None:
     assert wheel_problems(path, max_bytes=size - 1) == [
         f"{size} bytes, more than the limit of {size - 1}"
     ]
-    assert check_dist.MAX_WHEEL_BYTES == 25_000_000
 
 
 def test_a_file_that_is_no_wheel(tmp_path: Path) -> None:

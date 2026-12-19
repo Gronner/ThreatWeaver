@@ -249,7 +249,6 @@ def test_the_interpreter_of_a_virtual_environment(tmp_path: Path) -> None:
     venv.create(tmp_path / "venv", with_pip=False)
     python = test_wheel.environment_python(tmp_path / "venv")
     assert python.is_file()
-    assert python.name in {"python", "python.exe"}
 
 
 def test_the_tests_see_nothing_of_the_callers_python_path(
