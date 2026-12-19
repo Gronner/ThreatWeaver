@@ -1,0 +1,6 @@
+# zizmor configuration (`just lint-workflows`).
+rules:
+  # GitHub's self-repository syntax (`uses: $/...`) isn't understood by
+  # actionlint yet, so the reusable workflows keep the `./` form.
+  self-repository:
+    disable: true

@@ -1,36 +1,30 @@
 name: sbom
 
-# Pushes to main and releases upload the SBOM to Dependency-Track. Pull requests
-# only generate it, so a broken SBOM build is noticed before merging.
+# Pushes to main upload the SBOM to Dependency-Track. Pull requests only
+# generate it, so a broken SBOM build is noticed before merging. The SBOM of a
+# release is generated, attached and uploaded by release.yaml.
 on:
   workflow_dispatch:
   pull_request:
   push:
     branches:
       - main
-  release:
-    types: [published]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   gen:
     name: Generate and Upload SBOM
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set version
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          TAG_NAME: ${{ github.event.release.tag_name }}
-        run: |
-          if [[ "${EVENT_NAME}" == "release" ]]; then
-            echo "VERSION=${TAG_NAME}" >> "$GITHUB_ENV"
-          else
-            echo "VERSION=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
-          fi
+        run: echo "VERSION=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
       - name: Setup toolchain
         uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
@@ -42,6 +36,9 @@ jobs:
           tool: cargo-cyclonedx@0.5.10
       - name: Setup just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          # Bump by hand, Dependabot only updates the action.
+          just-version: "1.59.0"
       - name: Generate SBOM
         run: just sbom "sbom-${VERSION}"
       - name: Archive SBOM
@@ -61,17 +58,4 @@ jobs:
           api-key: ${{ secrets.DEPENDENCYTRACK_APIKEY }}
           project: ${{ vars.DEPENDENCYTRACK_PROJECT }}
           project-version: ${{ env.VERSION }}
-          bom-filename: sbom-${{ env.VERSION }}.json
-      # Tracks the latest release as a new version below the parent project.
-      - name: Upload Release SBOM
-        uses: DependencyTrack/gh-upload-sbom@331f980a6eba119842052f447c54b09e4888b4c6 # v4.3.0
-        if: github.event_name == 'release'
-        with:
-          server-hostname: 'back.vulns.gronner.dev'
-          api-key: ${{ secrets.DEPENDENCYTRACK_APIKEY }}
-          parent: ${{ vars.DEPENDENCYTRACK_PARENT }}
-          project-name: ThreatWeaver
-          project-version: ${{ env.VERSION }}
-          auto-create: true
-          is-latest: true
           bom-filename: sbom-${{ env.VERSION }}.json

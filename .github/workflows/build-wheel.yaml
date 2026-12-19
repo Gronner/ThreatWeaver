@@ -1,0 +1,99 @@
+name: build-wheel
+
+# Builds, checks and tests the wheel of one platform (ADR-0026). Called by
+# wheels.yaml for each platform of the matrix. The wheel is uploaded only after
+# its checks and tests have passed.
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: Artifact suffix, e.g. manylinux-x86_64.
+        required: true
+        type: string
+      runner:
+        description: Runner label of the platform.
+        required: true
+        type: string
+      compat:
+        description: Linux only, manylinux_2_28 or musllinux_1_2 (linked with zig).
+        required: false
+        type: string
+        default: ""
+      target:
+        description: Rust target triple, empty for the runner's own.
+        required: false
+        type: string
+        default: ""
+      tests:
+        description: host (Python 3.12 and 3.15 on the runner), manylinux or musl (containers).
+        required: true
+        type: string
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+  # Fail if uv.lock is out of date.
+  UV_LOCKED: "1"
+  # Rust toolchain of the wheel builds. Bump it by hand.
+  RUST_TOOLCHAIN: "1.100.1"
+
+jobs:
+  wheel:
+    name: Wheel (${{ inputs.name }})
+    runs-on: ${{ inputs.runner }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No caches in the wheel builds: they feed releases, and fat LTO gains
+      # little from a cache.
+      - name: Setup toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          target: ${{ inputs.target }}
+          cache: false
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Setup just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          # Bump by hand, Dependabot only updates the action.
+          just-version: "1.59.0"
+      - name: Install build tools
+        # maturin and zig only, the native module is built by `just wheel`.
+        run: uv sync --no-install-project --only-group build
+      - name: Build wheel
+        env:
+          COMPAT: ${{ inputs.compat }}
+          TARGET: ${{ inputs.target }}
+        run: just wheel "${COMPAT}" "${TARGET}"
+      - name: Check wheel
+        run: just check-dist
+      - name: Test wheel (Python 3.12)
+        if: inputs.tests == 'host'
+        run: just test-wheel 'dist/*.whl' 3.12
+      - name: Test wheel (Python 3.15)
+        if: inputs.tests == 'host'
+        run: just test-wheel 'dist/*.whl' 3.15
+      - name: Test wheel (manylinux image, glibc 2.28)
+        if: inputs.tests == 'manylinux'
+        run: just test-wheel-manylinux 'dist/*.whl'
+      - name: Test wheel (Alpine)
+        if: inputs.tests == 'musl'
+        run: just test-wheel-musl 'dist/*.whl'
+      - name: Upload wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel-${{ inputs.name }}
+          path: dist/*.whl
+          if-no-files-found: error

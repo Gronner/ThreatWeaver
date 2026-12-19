@@ -7,8 +7,7 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -23,12 +22,16 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       # pyright reads the stubs from python/, so the native module isn't built.
       UV_NO_SYNC: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Setup toolchain
         uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
@@ -41,6 +44,9 @@ jobs:
           cache-python: true
       - name: Setup just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          # Bump by hand, Dependabot only updates the action.
+          just-version: "1.59.0"
       - name: Install dev tools
         run: uv sync --no-install-project
       - name: Lint
@@ -49,16 +55,20 @@ jobs:
   test:
     name: Test (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         # Lowest supported version and a newer one, to exercise the abi3 build.
-        python: ["3.12", "3.14"]
+        python: ["3.12", "3.15"]
     env:
       UV_PYTHON: ${{ matrix.python }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Setup toolchain
         uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
       - name: Setup uv
@@ -69,6 +79,9 @@ jobs:
           cache-python: true
       - name: Setup just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          # Bump by hand, Dependabot only updates the action.
+          just-version: "1.59.0"
       - name: Install dev environment
         run: just setup
       - name: Test
@@ -77,9 +90,13 @@ jobs:
   audit:
     name: Audit dependencies
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Setup toolchain
         uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
@@ -97,6 +114,9 @@ jobs:
           cache-python: true
       - name: Setup just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          # Bump by hand, Dependabot only updates the action.
+          just-version: "1.59.0"
       - name: Install dev tools
         # No native build needed, the audit reads uv.lock.
         run: uv sync --no-install-project
@@ -106,9 +126,13 @@ jobs:
   notices:
     name: Check third-party notices
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Setup toolchain
         uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
@@ -122,6 +146,9 @@ jobs:
           features: cli
       - name: Setup just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          # Bump by hand, Dependabot only updates the action.
+          just-version: "1.59.0"
       - name: Check
         # Needs only Python from the runner, the script has no dependencies.
         run: just notices-check
