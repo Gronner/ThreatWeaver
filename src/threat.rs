@@ -16,7 +16,10 @@ pub struct Category {
 pub struct Threat {
     /// `<rule-id>@<full-element-id>`
     pub id: String,
+    /// The ID of the rule, or of the manual threat if `manual` is set.
     pub rule_id: String,
+    /// The user added the threat by hand, no rule produced it.
+    pub manual: bool,
     pub element_id: String,
     pub category: Option<Category>,
     /// The title of the rule, rendered for the element.

@@ -58,7 +58,7 @@ from threatweaver.props import (
     Props,
 )
 from threatweaver.rating import Rated, RiskLevel, Scale, SimpleRating
-from threatweaver.rules import Rule, Stride
+from threatweaver.rules import ManualThreat, Rule, Stride
 
 __version__ = version()
 
@@ -96,6 +96,7 @@ __all__ = [
     "LintFinding",
     "LintLevel",
     "ListExpr",
+    "ManualThreat",
     "Mitigate",
     "Model",
     "ModelError",

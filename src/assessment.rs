@@ -739,6 +739,7 @@ mod tests {
         Threat {
             id: format!("{rule_id}@{element_id}"),
             rule_id: rule_id.into(),
+            manual: false,
             element_id: element_id.into(),
             category: None,
             title: String::new(),

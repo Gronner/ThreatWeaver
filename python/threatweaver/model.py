@@ -24,6 +24,7 @@ from threatweaver.props import (
 
 if TYPE_CHECKING:
     from threatweaver.profiles import Profile
+    from threatweaver.rules import ManualThreat
 
 PropsT = TypeVar("PropsT", bound=Props, covariant=True, default=Props)
 ExternalEntityPropsT = TypeVar(
@@ -474,8 +475,8 @@ class Model:
 
     Everything reachable from the given flows, elements, components and
     boundaries is part of the model: flow endpoints, carried data assets,
-    boundary children and complete components. Assumptions are part of it only
-    if they are passed in `assumptions`.
+    boundary children and complete components. Assumptions and manual threats
+    are part of it only if they are passed in `assumptions` and `threats`.
     """
 
     def __init__(
@@ -489,6 +490,7 @@ class Model:
         components: Sequence[Component] = (),
         boundaries: Sequence[Boundary] = (),
         assumptions: Sequence[Assumption] = (),
+        threats: Sequence[ManualThreat] = (),
         description: str = "",
         lints: LintConfig | None = None,
     ) -> None:
@@ -502,3 +504,4 @@ class Model:
         self.components = as_items(components)
         self.boundaries = as_items(boundaries)
         self.assumptions = as_items(assumptions)
+        self.threats = as_items(threats)

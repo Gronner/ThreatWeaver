@@ -66,9 +66,9 @@ from threatweaver.model import (
     element_schema,
 )
 from threatweaver.rating import Rated, Rating, RatingScheme, Residual, Scale
-from threatweaver.rules import Rule
+from threatweaver.rules import ManualThreat, Rule
 
-IR_VERSION = 4
+IR_VERSION = 5
 
 IR = dict[str, Any]
 
@@ -147,6 +147,7 @@ class _Collected:
     assets: dict[int, DataAsset] = field(default_factory=lambda: {})
     controls: dict[int, Control] = field(default_factory=lambda: {})
     assumptions: dict[int, Assumption] = field(default_factory=lambda: {})
+    manual_threats: dict[int, ManualThreat] = field(default_factory=lambda: {})
 
 
 class _Lowering:
@@ -168,6 +169,7 @@ class _Lowering:
         self.boundary_ids: dict[int, str] = {}
         self.control_ids: dict[int, str] = {}
         self.assumption_ids: dict[int, str] = {}
+        self.manual_threat_ids: dict[int, str] = {}
         self.schemas: dict[type[Any], IR | None] = {}
         self.enums: dict[type[Enum], IR] = {}
         self._hints: dict[type[Any], dict[str, Any]] = {}
@@ -216,6 +218,10 @@ class _Lowering:
             for assumption in self.collected.assumptions.values()
         ]
         rules = self._rules()
+        manual_threats = [
+            self._manual_threat(threat)
+            for threat in self.collected.manual_threats.values()
+        ]
         scheme = self._rating_scheme()
         entries = self._assessment()
         lints = self._lints()
@@ -242,6 +248,7 @@ class _Lowering:
             "assumptions": sorted(assumptions, key=lambda assumption: assumption["id"]),
             "elements": sorted(elements, key=lambda element: element["id"]),
             "rules": rules,
+            "manual_threats": sorted(manual_threats, key=lambda threat: threat["id"]),
             "rating_scheme": scheme,
             "assessment": entries,
             "lints": lints,
@@ -293,6 +300,16 @@ class _Lowering:
                 collected.assumptions[object_id(assumption)] = assumption
             else:
                 self.problems.append(f"{assumption!r} is not an assumption")
+        # By message, so a wrong item's own `__eq__` never runs.
+        reported: set[str] = set()
+        for threat in self.model.threats:
+            if isinstance(threat, ManualThreat):
+                collected.manual_threats[object_id(threat)] = threat
+                continue
+            problem = f"{threat!r} is not a manual threat"
+            if problem not in reported:
+                reported.add(problem)
+                self.problems.append(problem)
 
     def _add_component_tree(self, root: Component, pending: list[Any]) -> None:
         self.collected.components[object_id(root)] = root
@@ -368,6 +385,13 @@ class _Lowering:
                 self._local_id(assumption),
                 assumption,
                 self.assumption_ids,
+            )
+        for threat in self.collected.manual_threats.values():
+            register(
+                "manual threat",
+                self._local_id(threat),
+                threat,
+                self.manual_threat_ids,
             )
 
     # ---------------------------------------------------------------- ports
@@ -1005,6 +1029,30 @@ class _Lowering:
                     f" got {member!r}"
                 )
         return {"levels": levels, "untreated_risk_above": threshold}
+
+    def _manual_threat(self, threat: ManualThreat) -> IR:
+        threat_id = self.manual_threat_ids[object_id(threat)]
+        subject = f"manual threat '{threat_id}'"
+        element = threat.element
+        element_id = ""
+        if not isinstance(element, Element):
+            self.problems.append(f"{subject}: {element!r} is not an element")
+        elif object_id(element) not in self.element_ids:
+            self.problems.append(
+                f"{subject}: element '{self._element_path_id(element)}'"
+                " is not part of the model"
+            )
+        else:
+            element_id = self.element_ids[object_id(element)]
+        category = threat.category
+        return {
+            "id": threat_id,
+            "element": element_id,
+            "title": threat.title,
+            "description": threat.description,
+            "category": None if category is None else self._literal(category, subject),
+            "references": self._strings(threat.references, subject, "references"),
+        }
 
     # ----------------------------------------------------------- assessment
 
