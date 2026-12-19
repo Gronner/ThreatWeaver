@@ -1,15 +1,20 @@
-"""The checks of the build scripts in `scripts/` (SBOM merge, notices)."""
+"""The checks of the build scripts in `scripts/` (SBOM merge, notices, wheel
+tests)."""
 
 from __future__ import annotations
 
 import copy
 import importlib.util
 import json
+import sys
+import venv
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 import pytest
+
+import threatweaver
 
 SCRIPTS = Path(__file__).resolve().parent.parent.parent / "scripts"
 
@@ -24,6 +29,7 @@ def load(name: str) -> ModuleType:
 
 merge_sbom = load("merge_sbom")
 notices = load("notices")
+test_wheel = load("test_wheel")
 
 
 # -- merge_sbom: the versions inside the diagraph module -----------------------
@@ -217,3 +223,27 @@ def test_without_unreviewed_crates_nothing_is_printed(
     monkeypatch.setattr(notices, "crates_without_license_file", list)
     notices.report_missing_files()
     assert capsys.readouterr() == ("", "")
+
+
+# -- test_wheel: the package under test comes from the test environment --------
+
+
+def test_a_package_from_outside_the_test_environment_is_refused(
+    tmp_path: Path,
+) -> None:
+    # The interpreter running these tests imports threatweaver from somewhere
+    # else than an empty directory, so the check must refuse it.
+    python = Path(sys.executable)
+    with pytest.raises(SystemExit, match="not from the test environment"):
+        test_wheel.imported_from(python, tmp_path)
+    location = Path(threatweaver.__file__).resolve()
+    assert test_wheel.imported_from(python, location.parent.parent) == location
+
+
+def test_the_interpreter_of_a_virtual_environment(tmp_path: Path) -> None:
+    # The interpreter of a real environment, on the platform the tests run on
+    # (Windows has `Scripts/python.exe`, the others `bin/python`).
+    venv.create(tmp_path / "venv", with_pip=False)
+    python = test_wheel.environment_python(tmp_path / "venv")
+    assert python.is_file()
+    assert python.name in {"python", "python.exe"}

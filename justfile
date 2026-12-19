@@ -67,3 +67,68 @@ notices-check:
 
 # Everything CI runs.
 ci: lint test audit sbom notices-check
+
+# --- Wheels and releases (ADR-0026, ADR-0027, chapter 7.2) ---
+
+# Where `wheel` and `sdist` put their files.
+dist := "dist"
+
+# The oldest macOS release that still receives security updates from Apple
+# (ADR-0025). Raise it when Apple stops updating it (release process, 7.2).
+macos_target := "15.0"
+
+# Container images of the wheel tests, pinned by digest. Dependabot doesn't see
+# them: bump them by hand.
+alpine_312 := "python:3.12.16-alpine3.25@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc"
+alpine_315 := "python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b"
+manylinux_x86_64 := "quay.io/pypa/manylinux_2_28_x86_64:2026.12.19-1@sha256:70ef1f19865cfe172f19bc340a8937d119f29a00822803ae3f1880a6e5ae4de7"
+manylinux_aarch64 := "quay.io/pypa/manylinux_2_28_aarch64:2026.12.19-1@sha256:1f465d74b21124b939ef162897c89b92d97d287e3e82480618edd5a9ae5126a6"
+manylinux_image := if arch() == "aarch64" { manylinux_aarch64 } else { manylinux_x86_64 }
+
+# Build the release wheel for this machine into dist/. On Linux, `compat` is
+# manylinux_2_28 or musllinux_1_2 (linked with zig), `target` a Rust target.
+wheel compat="" target="":
+    MACOSX_DEPLOYMENT_TARGET={{ macos_target }} uv run --no-sync maturin build --release --locked --out {{ dist }} {{ if compat != "" { "--zig --compatibility " + compat } else { "" } }} {{ if target != "" { "--target " + target } else { "" } }}
+
+# Build the source distribution into dist/.
+sdist:
+    uv run --no-sync maturin sdist --out {{ dist }}
+
+# Check wheels and source distributions (scripts/check_dist.py), by default all
+# in dist/. Pass `--tag <version>` for a release, `--complete` for the matrix.
+check-dist *args:
+    uv run --no-project python scripts/check_dist.py --macos-target {{ macos_target }} {{ args }}
+
+# Run the Python tests against a wheel, installed into a fresh environment of
+# the given Python, managed by uv (scripts/test_wheel.py; distribution Pythons
+# may lack ensurepip). The wheel path may be a glob.
+test-wheel wheel python="3.12": requirements-test
+    uv run --managed-python --no-project --python {{ python }} python scripts/test_wheel.py {{ wheel }} --requirements target/requirements-test.txt
+
+# Test a musllinux wheel on bare Alpine with Python 3.12 and 3.15 (needs Docker).
+test-wheel-musl wheel: (test-wheel-container alpine_312 wheel) (test-wheel-container alpine_315 wheel)
+
+# Test a manylinux wheel with Python 3.12 and 3.15 on glibc 2.28, the oldest
+# glibc of its tag (the manylinux image of this machine's architecture).
+test-wheel-manylinux wheel: (test-wheel-container manylinux_image wheel "/opt/python/cp312-cp312/bin/python") (test-wheel-container manylinux_image wheel "/opt/python/cp315-cp315/bin/python")
+
+# Test a wheel inside a container. The repository is mounted read-only, so the
+# wheel must be inside it (e.g. in dist/).
+test-wheel-container image wheel python="python3": requirements-test
+    docker run --rm --volume "$PWD:/src:ro" --workdir /src {{ image }} {{ python }} scripts/test_wheel.py {{ wheel }} --requirements target/requirements-test.txt
+
+# The pinned test dependencies (pytest, pypdf, typing_extensions) with hashes.
+[private]
+requirements-test:
+    mkdir -p target
+    uv export --locked --no-emit-project --no-default-groups --group test --format requirements-txt --quiet --output-file target/requirements-test.txt
+
+# Build a wheel from the source distribution in dist/ the way a user without a
+# prebuilt wheel would (SR-DIST-10), into target/sdist-wheel/.
+wheel-from-sdist:
+    rm -rf target/sdist-wheel
+    uv build --wheel --out-dir target/sdist-wheel {{ dist }}/*.tar.gz
+
+# Write dist/SHA256SUMS for the files of a release (check: `sha256sum -c`).
+checksums:
+    cd {{ dist }} && sha256sum -- *.whl *.tar.gz *.json > SHA256SUMS
