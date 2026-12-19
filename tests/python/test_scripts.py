@@ -340,3 +340,21 @@ def test_a_missing_wheel_is_refused_before_anything_runs(
     with pytest.raises(SystemExit, match="no such wheel"):
         test_wheel.main(arguments)
     assert commands.recorded == []
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="a second wheel (a glob that matches two files) becomes a pytest "
+    "argument, and the first wheel is tested alone",
+)
+def test_a_glob_that_matches_two_wheels_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = Commands(tmp_path)
+    commands.install(monkeypatch)
+    arguments = wheel_and_requirements(tmp_path)
+    second = tmp_path / "threatweaver-0.1.0-cp312-abi3-win_arm64.whl"
+    second.write_bytes(b"")
+    with pytest.raises(SystemExit):
+        test_wheel.main([arguments[0], str(second), *arguments[1:]])
+    assert commands.recorded == []
