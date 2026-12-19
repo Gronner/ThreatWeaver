@@ -1,0 +1,8 @@
+# Text files are checked out with LF on every platform (Windows runners default
+# to CRLF). The templates and notices compiled into the native module and the
+# files compared by the tests are then the same bytes on every system.
+* text=auto eol=lf
+
+*.otf binary
+*.ttf binary
+*.wasm binary
