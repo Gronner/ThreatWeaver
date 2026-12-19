@@ -141,6 +141,10 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/wheels.yaml
+    with:
+      # All eight wheels and the wheel from the source distribution, release
+      # profile, no caches.
+      release: true
 
   sbom:
     name: SBOM

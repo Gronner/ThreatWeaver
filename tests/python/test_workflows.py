@@ -42,6 +42,13 @@ def text_of(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def jobs_of(path: Path) -> dict[str, str]:
+    """The jobs of a workflow as text, by job ID."""
+    body = text_of(path).split("\njobs:\n", 1)[1]
+    parts = re.split(r"^  ([\w-]+):\n", body, flags=re.MULTILINE)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
 def used_actions() -> dict[str, set[str]]:
     """The actions (not the local ones) of every workflow, by workflow name."""
     pattern = re.compile(r"^\s*(?:- )?uses:\s*([\w.-]+/[\w.-]+)@", re.MULTILINE)
@@ -159,7 +166,7 @@ def test_a_version_bumped_by_hand_is_the_same_in_every_workflow(pattern: str) ->
 def test_the_wheel_matrix_is_the_one_the_checker_expects() -> None:
     # A leg that is added or dropped here must change the checker too, or the
     # last job of the pipeline fails after all the wheels are built.
-    wheels = text_of(ROOT / ".github" / "workflows" / "wheels.yaml")
+    wheels = jobs_of(ROOT / ".github" / "workflows" / "wheels.yaml")["wheels"]
     linux = {
         f"{compat}_{target.split('-')[0]}"
         for compat, target in re.findall(
@@ -172,3 +179,67 @@ def test_the_wheel_matrix_is_the_one_the_checker_expects() -> None:
     windows = [runner for runner in runners if runner.startswith("windows-")]
     assert len(windows) == len(check_dist.WINDOWS_PLATFORMS)
     assert len(runners) == check_dist.MATRIX_SIZE
+
+
+# A release builds the shipped wheels from scratch (7.2, ADR-0026). The jobs of
+# wheels.yaml that run in a release are the ones without this condition.
+QUICK_ONLY = "if: ${{ !inputs.release }}"
+CACHE_SETTING = re.compile(
+    r"^\s+(cache|enable-cache|cache-python): (.+)$", re.MULTILINE
+)
+
+
+def test_a_release_restores_no_rust_or_uv_cache() -> None:
+    workflows = ROOT / ".github" / "workflows"
+    assert re.search(
+        r"uses: \./\.github/workflows/wheels\.yaml\n\s+with:\n"
+        r"(\s+#.*\n)*\s+release: true\n",
+        text_of(workflows / "release.yaml"),
+    )
+    settings = [
+        ("release.yaml", job, value)
+        for job, text in jobs_of(workflows / "release.yaml").items()
+        for _, value in CACHE_SETTING.findall(text)
+    ] + [
+        ("wheels.yaml", job, value)
+        for job, text in jobs_of(workflows / "wheels.yaml").items()
+        if QUICK_ONLY not in text
+        for _, value in CACHE_SETTING.findall(text)
+    ]
+    assert ("wheels.yaml", "lint", "${{ !inputs.release }}") in settings
+    allowed = {"false", "${{ !inputs.release }}"}
+    assert [setting for setting in settings if setting[2] not in allowed] == []
+    # build-wheel.yaml caches only when asked to.
+    build_wheel = text_of(workflows / "build-wheel.yaml")
+    assert re.search(
+        r"\n      cache:\n(.*\n){2}\s+type: boolean\n\s+default: false\n", build_wheel
+    )
+    assert CACHE_SETTING.findall(build_wheel) == [
+        ("cache", "${{ inputs.cache }}"),
+        ("enable-cache", "false"),
+    ]
+
+
+def test_only_the_quick_wheel_uses_a_cache_and_the_quick_profile() -> None:
+    jobs = jobs_of(ROOT / ".github" / "workflows" / "wheels.yaml")
+    using = {
+        job: re.findall(r"^\s+(cache: true|profile: [\w-]+)$", text, re.MULTILINE)
+        for job, text in jobs.items()
+    }
+    assert {job: found for job, found in using.items() if found} == {
+        "quick-wheel": ["profile: release-quick", "cache: true"],
+        "wheels": ["profile: release"],
+    }
+    assert QUICK_ONLY in jobs["quick-wheel"]
+    assert "if: ${{ inputs.release }}" in jobs["wheels"]
+
+
+def test_every_profile_the_workflows_build_with_is_a_cargo_profile() -> None:
+    profiles = {"release"} | set(
+        re.findall(
+            r"^\[profile\.([\w-]+)\]$", text_of(ROOT / "Cargo.toml"), re.MULTILINE
+        )
+    )
+    used = set(values_in_workflows(r"^\s+profile: ([\w-]+)$").get("wheels.yaml", set()))
+    assert used == {"release", "release-quick"}
+    assert used <= profiles
