@@ -661,3 +661,24 @@ def test_a_report_with_assumptions_is_tagged_and_the_same_for_the_same_input() -
     assert first == shop_with_assumptions().report(creation_date=DATE, pdf_ua=True)
     root = read(first).trailer["/Root"]
     assert root["/MarkInfo"]["/Marked"]  # pyright: ignore[reportIndexIssue]
+
+
+def test_a_report_without_assumptions_has_no_relies_on_lines(
+    analysis: Analysis,
+) -> None:
+    text = text_of(analysis.report(creation_date=DATE))
+    assert "Relies on" not in text
+    assert "reliesonaninvalidassumption" not in text.replace(" ", "")
+
+
+def test_an_assumption_without_relations_or_threats_gets_dashes() -> None:
+    shop = fresh_web_shop()
+    shop.model.assumptions.append(Assumption("lonely", "Lonely"))
+    analysis = analyze(shop.model, shop.assessment, raise_on_deny=False)
+    text = text_of(analysis.report(creation_date=DATE))
+    scope_text = text[: text.index("System overview")]
+    assert "Assumptions: 1 assumption: 1 unvalidated, 0 validated, 0 invalid" in (
+        scope_text
+    )
+    # ID, name, status, then a dash for the relations and one for the threats.
+    assert "lonely Lonely unvalidated \u2013 \u2013" in scope_text
