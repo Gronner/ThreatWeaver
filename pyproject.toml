@@ -1,5 +1,6 @@
 [build-system]
-requires = ["maturin>=1.7,<2"]
+# 1.10 added `editable-profile`.
+requires = ["maturin>=1.10,<2"]
 build-backend = "maturin"
 
 [project]
@@ -49,6 +50,10 @@ test = [
 python-source = "python"
 module-name = "threatweaver._core"
 features = ["pyo3/extension-module"]
+# `uv sync` (`just setup`) installs the package editable. Build that with the
+# dev profile, like `maturin develop`, which then reuses the build; the release
+# profile (fat LTO) is for wheels.
+editable-profile = "dev"
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
