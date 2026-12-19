@@ -42,6 +42,32 @@ pub fn with_assumptions() -> Value {
     ir
 }
 
+/// The golden IR with two manual threats: one on the flow `f-order` that is
+/// rated, with a category, references and text that looks like a template, and
+/// one on the data store that has no entry.
+pub fn with_manual_threats() -> Value {
+    let mut ir = golden();
+    ir["manual_threats"] = json!([
+        {"id": "audit-trail", "element": "orders/db",
+         "title": "Audit trail can be rewritten", "description": "",
+         "category": null, "references": []},
+        {"id": "supply-chain", "element": "f-order",
+         "title": "Compromised {{ dependency }} in the order service",
+         "description": "A malicious update of {% a package ends up in the build.",
+         "category": {"type": "enum", "id": "threatweaver.rules.Stride",
+                      "variant": "TAMPERING"},
+         "references": ["CAPEC-538", "CWE-1357"]},
+    ]);
+    ir["assessment"].as_array_mut().unwrap().push(json!({
+        "threat": "supply-chain@f-order", "triage": null, "treatment": null,
+        "verification": null,
+        "rating": {"factors": {"level": {
+            "value": {"type": "enum", "id": "threatweaver.rating.RiskLevel",
+                      "variant": "MEDIUM"},
+            "rationale": "Dependencies are pinned."}}}}));
+    ir
+}
+
 pub fn analysis_of(ir: &Value) -> Analysis {
     analyze(&ir.to_string()).unwrap_or_else(|problems| panic!("invalid IR: {problems:?}"))
 }

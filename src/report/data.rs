@@ -32,7 +32,7 @@ use crate::render::props;
 use crate::threat::{Category, Threat};
 
 /// The version of the shape of the data.
-pub const FORMAT_VERSION: u32 = 3;
+pub const FORMAT_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ReportData {
@@ -213,6 +213,8 @@ pub struct LintSummary {
 #[derive(Debug, Clone, Serialize)]
 pub struct Statistics {
     pub threats: usize,
+    /// How many of the threats the user added by hand.
+    pub manual: usize,
     pub by_status: StatusCounts,
     pub by_treatment: TreatmentCounts,
     /// Threats that need nothing more: verified ones, and accepted ones, which
@@ -596,6 +598,11 @@ fn statistics(analysis: &Analysis) -> Statistics {
     }
     Statistics {
         threats: analysis.threats.len(),
+        manual: analysis
+            .threats
+            .iter()
+            .filter(|threat| threat.manual)
+            .count(),
         by_status,
         by_treatment,
         complete,
@@ -663,7 +670,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::report::testing::{analysis_of, golden, with_assumptions};
+    use crate::report::testing::{analysis_of, golden, with_assumptions, with_manual_threats};
 
     fn data_of(ir: &Value) -> Value {
         serde_json::to_value(build(&analysis_of(ir))).unwrap()
@@ -680,7 +687,7 @@ mod tests {
     #[test]
     fn the_model_and_its_scheme() {
         let data = data_of(&golden());
-        assert_eq!(data["format_version"], 3);
+        assert_eq!(data["format_version"], 4);
         assert_eq!(data["model"]["name"], "Web shop");
         assert_eq!(data["profile"], "shop");
         assert_eq!(data["rating_scheme"]["id"], "threatweaver.rating.simple");
@@ -691,6 +698,109 @@ mod tests {
             .map(|level| level["variant"].as_str().unwrap())
             .collect();
         assert_eq!(levels, ["NONE", "LOW", "MEDIUM", "HIGH", "CRITICAL"]);
+    }
+
+    #[test]
+    fn manual_threats_are_flagged_and_counted() {
+        let data = data_of(&with_manual_threats());
+        let flags: Vec<(&str, bool)> = data["threats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|threat| {
+                (
+                    threat["id"].as_str().unwrap(),
+                    threat["manual"].as_bool().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            flags,
+            [
+                ("STRIDE.S.external-entity@customer", false),
+                ("STRIDE.I.unencrypted-confidential-flow@f-order", false),
+                ("STRIDE.T.flow-tampering@f-order", false),
+                ("supply-chain@f-order", true),
+                ("STRIDE.R.no-audit-logging@orders/api", false),
+                ("audit-trail@orders/db", true),
+            ]
+        );
+        assert_eq!(data["statistics"]["threats"], 6);
+        assert_eq!(data["statistics"]["manual"], 2);
+        // The manual threats are listed with their element, and are no rules.
+        let element = data["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|element| element["id"] == "f-order")
+            .unwrap();
+        assert!(
+            element["threats"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("supply-chain@f-order"))
+        );
+        assert_eq!(data["rules"].as_array().unwrap().len(), 4);
+        assert!(
+            ids(&data["rules"])
+                .iter()
+                .all(|id| id.starts_with("STRIDE."))
+        );
+        let rule_threats: u64 = data["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|rule| rule["threats"].as_u64().unwrap())
+            .sum();
+        assert_eq!(rule_threats, 4);
+    }
+
+    #[test]
+    fn a_manual_threat_carries_its_text_as_written() {
+        let data = data_of(&with_manual_threats());
+        let threat = data["threats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|threat| threat["id"] == "supply-chain@f-order")
+            .unwrap();
+        assert_eq!(threat["rule_id"], "supply-chain");
+        assert_eq!(
+            threat["title"],
+            "Compromised {{ dependency }} in the order service"
+        );
+        assert_eq!(threat["category"]["variant"], "TAMPERING");
+        assert_eq!(threat["references"], json!(["CAPEC-538", "CWE-1357"]));
+        assert_eq!(
+            threat["affected_assets"],
+            json!(["card-data", "order-data"])
+        );
+        assert_eq!(threat["status"], "rated");
+        assert_eq!(threat["undecided"], false);
+        assert_eq!(threat["element_kind"], "flow");
+    }
+
+    #[test]
+    fn without_manual_threats_the_count_is_zero() {
+        let data = data_of(&golden());
+        assert_eq!(data["statistics"]["manual"], 0);
+        assert!(
+            data["threats"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|threat| threat["manual"] == false)
+        );
+    }
+
+    #[test]
+    fn the_data_of_manual_threats_does_not_depend_on_the_order_of_the_ir() {
+        let mut ir = with_manual_threats();
+        let expected = data_of(&ir);
+        for key in ["manual_threats", "assessment", "elements", "rules"] {
+            ir[key].as_array_mut().unwrap().reverse();
+        }
+        assert_eq!(data_of(&ir), expected);
     }
 
     #[test]

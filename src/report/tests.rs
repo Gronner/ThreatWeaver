@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use typst::World;
 use typst::layout::{Frame, FrameItem};
 
-use super::testing::{analysis_of, generated, golden, with_assumptions};
+use super::testing::{analysis_of, generated, golden, with_assumptions, with_manual_threats};
 use super::world::{Environment, ReportWorld};
 use super::*;
 
@@ -272,6 +272,14 @@ fn the_same_input_with_assumptions_gives_the_same_bytes() {
     );
 }
 
+#[test]
+fn the_same_input_with_manual_threats_gives_the_same_bytes() {
+    assert_eq!(
+        pdf_of(&with_manual_threats(), &options()),
+        pdf_of(&with_manual_threats(), &options())
+    );
+}
+
 /// The text of the scope section of the report of `ir`.
 fn scope_of(ir: &Value) -> String {
     let text = pages_of(ir, &options()).join(" ");
@@ -331,6 +339,111 @@ fn one_assumption_is_counted_in_the_singular() {
         compact(&scope).contains("Assumptions:1assumption:0unvalidated,0validated,1invalid"),
         "{scope}"
     );
+}
+
+#[test]
+fn the_scope_counts_the_manual_threats() {
+    let scope = scope_of(&with_manual_threats());
+    assert!(
+        compact(&scope).contains("Threats:6threats:4identifiedby4rules,2addedmanually"),
+        "{scope}"
+    );
+}
+
+#[test]
+fn one_manual_threat_is_counted_in_the_singular() {
+    let mut ir = with_manual_threats();
+    ir["manual_threats"].as_array_mut().unwrap().remove(0);
+    let scope = scope_of(&ir);
+    assert!(
+        compact(&scope).contains("Threats:5threats:4identifiedby4rules,1addedmanually"),
+        "{scope}"
+    );
+}
+
+#[test]
+fn without_manual_threats_the_scope_doesnt_mention_them() {
+    let scope = scope_of(&golden());
+    assert!(
+        compact(&scope).contains("Threats:4threatsidentifiedby4rules"),
+        "{scope}"
+    );
+    assert!(!scope.contains("manually"), "{scope}");
+    let mut ir = golden();
+    ir["rules"] = json!([]);
+    ir["assessment"] = json!([]);
+    ir["manual_threats"] = json!([{"id": "only", "element": "f-order", "title": "Only",
+        "description": "", "category": null, "references": []}]);
+    let scope = scope_of(&ir);
+    assert!(
+        compact(&scope).contains("Threats:1threat:0identifiedby0rules,1addedmanually"),
+        "{scope}"
+    );
+}
+
+/// The text between two chapters of the report of `ir`.
+fn between(ir: &Value, start: &str, end: &str) -> String {
+    let text = pages_of(ir, &options()).join(" ");
+    let from = text.find(start).expect("a chapter");
+    let to = from + text[from..].find(end).expect("a next chapter");
+    text[from..to].to_owned()
+}
+
+#[test]
+fn the_threats_of_an_element_mark_manual_threats() {
+    let text = between(
+        &with_manual_threats(),
+        "Threats per element",
+        "Threat details",
+    );
+    let squeezed = compact(&text);
+    for expected in [
+        "supply-chain",
+        "audit-trail",
+        "Compromised{{dependency}}intheorderservice",
+        "Audittrailcanberewritten",
+    ] {
+        assert!(squeezed.contains(expected), "no {expected}: {text}");
+    }
+    // The two manual threats are marked, the others aren't.
+    assert_eq!(text.matches("manual").count(), 2, "{text}");
+}
+
+#[test]
+fn the_details_show_a_manual_threat_as_written() {
+    let text = between(
+        &with_manual_threats(),
+        "Threat details",
+        "Mitigation status",
+    );
+    let squeezed = compact(&text);
+    for expected in [
+        "Compromised{{dependency}}intheorderservice",
+        "Amaliciousupdateof{%apackageendsupinthebuild.",
+        "Addedmanually",
+        "Tampering",
+        "CAPEC-538,CWE-1357",
+        "Affectedassets",
+        "Dependenciesarepinned.",
+    ] {
+        assert!(squeezed.contains(expected), "no {expected}: {text}");
+    }
+    assert_eq!(text.matches("Added manually").count(), 2, "{text}");
+}
+
+#[test]
+fn without_manual_threats_the_report_doesnt_mention_them() {
+    let text = pages_of(&golden(), &options()).join(" ");
+    assert!(!text.contains("manual"), "{text}");
+    assert!(!text.contains("Added manually"), "{text}");
+}
+
+#[test]
+fn the_rules_section_lists_rules_only() {
+    let text = pages_of(&with_manual_threats(), &options()).join(" ");
+    let rules = &text[text.find("Rules used").expect("the rules section")..];
+    assert!(!rules.contains("supply-chain"), "{rules}");
+    assert!(!rules.contains("audit-trail"), "{rules}");
 }
 
 #[test]
@@ -394,6 +507,7 @@ fn the_default_template_conforms_to_pdf_ua() {
     for ir in [
         golden(),
         with_assumptions(),
+        with_manual_threats(),
         generated(0, &[], json!([]), |_| None),
         generated(101, &[(0, 1)], json!([]), |_| None),
     ] {
@@ -423,7 +537,7 @@ fn a_template_without_a_title_fails_the_pdf_ua_check_unless_it_is_off() {
 const HOSTILE: [&str; 3] = ["a*b_c #x $", "#panic(\"injected\")", "$#panic(\"x\")$"];
 
 /// The golden IR with `text` in the name of an element, a boundary and a
-/// flow, and in the title of a rule.
+/// flow, and in the title of a rule, and in a manual threat.
 fn hostile(text: &str) -> Value {
     let mut ir = golden();
     ir["boundaries"][0]["name"] = json!(format!("B {text}"));
@@ -435,6 +549,9 @@ fn hostile(text: &str) -> Value {
         }
     }
     ir["rules"][1]["title"] = json!(format!("R {text} {{{{ target.name }}}}"));
+    ir["manual_threats"] = json!([{"id": "manual", "element": "customer",
+        "title": format!("M {text}"), "description": format!("D {text}"),
+        "category": null, "references": [format!("X {text}")]}]);
     ir
 }
 
@@ -449,6 +566,12 @@ fn hostile_names_appear_verbatim_and_run_nothing() {
             );
         }
         assert!(pages.contains(&format!("R {text} Orders API")), "{pages}");
+        for prefix in ["M", "D", "X"] {
+            assert!(
+                pages.contains(&format!("{prefix} {text}")),
+                "'{prefix} {text}' is missing in: {pages}"
+            );
+        }
         assert!(pdf_of(&hostile(text), &options()).starts_with(b"%PDF-"));
     }
 }
