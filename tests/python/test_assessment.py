@@ -109,7 +109,7 @@ def test_triage_records_its_kind_and_target() -> None:
     assert triage.of.rule is generic.flow_tampering
     assert triage.of.element is f_order
     with pytest.raises(TypeError):
-        by_string.duplicate_of(generic.spoofing, "Same.")  # pyright: ignore[reportArgumentType]
+        by_string.duplicate_of(generic.spoofing, "Same.")  # pyright: ignore[reportArgumentType, reportCallIssue]
 
 
 def test_a_method_called_twice_keeps_both_calls() -> None:
@@ -448,7 +448,9 @@ def test_a_typo_in_the_rule_id() -> None:
         if orphan.threat_id.startswith("STRIDE.T.flow-tamper@")
     )
     assert orphan.reason is OrphanReason.UNKNOWN_RULE
-    assert orphan.message == "there is no rule 'STRIDE.T.flow-tamper'"
+    assert orphan.message == (
+        "there is no rule or manual threat 'STRIDE.T.flow-tamper'"
+    )
     assert orphan.suggestions == (f"{TAMPERING}@f-order", f"{DISCLOSURE}@f-order")
 
 

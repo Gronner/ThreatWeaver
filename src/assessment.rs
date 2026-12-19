@@ -12,8 +12,8 @@ use serde::Serialize;
 
 use crate::ids::parse_threat_id;
 use crate::ir::{
-    ElementDefinition, EntryDefinition, RuleDefinition, TreatmentDefinition, TriageDefinition,
-    VerificationDefinition,
+    ElementDefinition, EntryDefinition, ManualThreatDefinition, RuleDefinition,
+    TreatmentDefinition, TriageDefinition, VerificationDefinition,
 };
 use crate::model::{AssumptionStatus, Model};
 use crate::rating::{RatingResult, Scheme};
@@ -593,14 +593,29 @@ struct Explanation {
     suggestions: Vec<String>,
 }
 
+/// What a threat ID names besides the element. Rules and manual threats share
+/// one namespace, so at most one of them has the ID.
+enum Definition<'a> {
+    Rule(&'a RuleDefinition),
+    Manual(&'a ManualThreatDefinition),
+}
+
 fn explain(model: &Model, threats: &[Threat], rule_id: &str, element_id: &str) -> Explanation {
     let element = model.element(element_id);
-    let rule: Option<&RuleDefinition> = model.ir.rules.iter().find(|rule| rule.id == rule_id);
-    match (element, rule) {
-        (None, rule) => Explanation {
+    let definition = model
+        .ir
+        .rules
+        .iter()
+        .find(|rule| rule.id == rule_id)
+        .map(Definition::Rule)
+        .or_else(|| model.manual_threat(rule_id).map(Definition::Manual));
+    match (element, definition) {
+        (None, definition) => Explanation {
             reason: OrphanReason::UnknownElement,
-            message: if rule.is_none() {
-                format!("there is no element '{element_id}' and no rule '{rule_id}'")
+            message: if definition.is_none() {
+                format!(
+                    "there is no element '{element_id}' and no rule or manual threat '{rule_id}'"
+                )
             } else {
                 format!("there is no element '{element_id}'")
             },
@@ -614,7 +629,7 @@ fn explain(model: &Model, threats: &[Threat], rule_id: &str, element_id: &str) -
         },
         (Some(_), None) => Explanation {
             reason: OrphanReason::UnknownRule,
-            message: format!("there is no rule '{rule_id}'"),
+            message: format!("there is no rule or manual threat '{rule_id}'"),
             suggestions: suggest(
                 threats
                     .iter()
@@ -623,9 +638,18 @@ fn explain(model: &Model, threats: &[Threat], rule_id: &str, element_id: &str) -
                 rule_id,
             ),
         },
-        (Some(element), Some(rule)) => Explanation {
+        (Some(element), Some(Definition::Rule(rule))) => Explanation {
             reason: OrphanReason::NoMatch,
             message: no_match(element, rule),
+            suggestions: Vec::new(),
+        },
+        // The manual threat has another element, or the threat would exist.
+        (Some(_), Some(Definition::Manual(manual))) => Explanation {
+            reason: OrphanReason::NoMatch,
+            message: format!(
+                "manual threat '{}' targets '{}', not '{element_id}'",
+                manual.id, manual.element
+            ),
             suggestions: Vec::new(),
         },
     }

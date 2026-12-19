@@ -10,6 +10,7 @@ import pytest
 
 from threatweaver import (
     Analysis,
+    Assessment,
     Boundary,
     Component,
     DataAsset,
@@ -20,12 +21,17 @@ from threatweaver import (
     ManualThreat,
     Model,
     ModelError,
+    OrphanReason,
     Process,
+    SimpleRating,
+    Status,
     Stride,
     analyze,
 )
 from threatweaver._lower import IR, lower
+from threatweaver.assessment import Eliminate
 from threatweaver.profiles import generic
+from threatweaver.rating import RiskLevel
 
 TAMPERING = "STRIDE.T.flow-tampering@f-order"
 
@@ -402,3 +408,149 @@ def test_text_lists_manual_threats_like_any_other() -> None:
     plain = shop()
     plain.model.threats.append(ManualThreat("x", "X", element=plain.api))
     assert "x@api: identified" in analyze(plain.model).text().splitlines()
+
+
+# -- the assessment ------------------------------------------------------------
+
+
+def assessed(
+    plain: Shop, *threats: ManualThreat
+) -> tuple[Assessment, list[ManualThreat]]:
+    plain.model.threats.extend(threats)
+    return Assessment(plain.model), list(threats)
+
+
+def test_an_entry_names_a_manual_threat_by_object() -> None:
+    plain = shop()
+    threat = supply_chain(plain)
+    assessment, _ = assessed(plain, threat)
+    assessment.threat(threat).rate(SimpleRating(level=RiskLevel.HIGH))
+    analysis = analyze(plain.model, assessment)
+    assert analysis.threat("supply-chain@f-order").status is Status.RATED
+    assert analysis.orphans == ()
+
+
+def test_by_object_and_by_string_give_the_same_ir() -> None:
+    plain = shop()
+    threat = supply_chain(plain)
+    by_object, _ = assessed(plain, threat)
+    by_object.threat(threat).rate(SimpleRating(level=RiskLevel.HIGH))
+    by_string = Assessment(plain.model)
+    by_string.threat("supply-chain@f-order").rate(SimpleRating(level=RiskLevel.HIGH))
+    assert json.dumps(lower(plain.model, by_object)) == json.dumps(
+        lower(plain.model, by_string)
+    )
+
+
+def test_a_manual_threat_in_a_component_is_named_with_its_full_id() -> None:
+    plain = shop()
+    threat = ManualThreat("x", "X", element=plain.worker)
+    assessment, _ = assessed(plain, threat)
+    assessment.threat(threat).not_applicable("No jobs.")
+    assert lower(plain.model, assessment)["assessment"][0]["threat"] == "x@jobs/worker"
+    assert analyze(plain.model, assessment).threat("x@jobs/worker").status is (
+        Status.TRIAGED
+    )
+
+
+def test_two_entries_for_one_manual_threat_are_a_problem() -> None:
+    plain = shop()
+    threat = supply_chain(plain)
+    assessment, _ = assessed(plain, threat)
+    assessment.threat(threat).not_applicable("a")
+    assessment.threat("supply-chain@f-order").not_applicable("b")
+    with pytest.raises(ModelError) as info:
+        analyze(plain.model, assessment)
+    assert info.value.problems == ["duplicate assessment entry 'supply-chain@f-order'"]
+
+
+def test_a_manual_threat_that_is_not_part_of_the_model() -> None:
+    plain = shop()
+    loose = ManualThreat("loose", "Loose", element=plain.api)
+    assessment = Assessment(plain.model)
+    assessment.threat(loose).not_applicable("a")
+    assert lowering_problems_of(plain.model, assessment) == [
+        "assessment entry 'loose@api': manual threat 'loose' is not part of the model"
+    ]
+
+
+def lowering_problems_of(model: Model, assessment: Assessment) -> list[str]:
+    with pytest.raises(ModelError) as info:
+        lower(model, assessment)
+    return info.value.problems
+
+
+def test_a_manual_threat_that_is_not_part_of_the_model_is_reported_once_per_use() -> (
+    None
+):
+    plain = shop()
+    loose = ManualThreat("loose", "Loose", element=plain.api)
+    assessment = Assessment(plain.model)
+    assessment.threat(supply_chain(plain)).not_applicable("a")
+    assessment.threat("STRIDE.T.flow-tampering@f-order").duplicate_of(loose, "same")
+    assert lowering_problems_of(plain.model, assessment) == [
+        "assessment entry 'supply-chain@f-order': manual threat 'supply-chain'"
+        " is not part of the model",
+        "assessment entry 'STRIDE.T.flow-tampering@f-order', duplicate target:"
+        " manual threat 'loose' is not part of the model",
+    ]
+
+
+def test_a_manual_threat_may_be_a_duplicate_and_the_target_of_one() -> None:
+    plain = shop()
+    threat = supply_chain(plain)
+    other = ManualThreat("other", "Other", element=plain.api)
+    assessment, _ = assessed(plain, threat, other)
+    assessment.threat(threat).duplicate_of(generic.flow_tampering, plain.f_order, "a")
+    assessment.threat("STRIDE.S.external-entity@customer").duplicate_of(other, "b")
+    analysis = analyze(plain.model, assessment)
+    assert analysis.threat("supply-chain@f-order").status is Status.TRIAGED
+    spoofing = analysis.threat("STRIDE.S.external-entity@customer")
+    assert spoofing.triage is not None
+    assert spoofing.triage.of == "other@api"
+    assert analysis.orphans == ()
+
+
+def test_a_removed_manual_threat_is_an_orphan_of_its_entry() -> None:
+    plain = shop()
+    assessment = Assessment(plain.model)
+    assessment.threat("supply-chain@f-order").not_applicable("a")
+    analysis = analyze(plain.model, assessment)
+    (orphan,) = analysis.orphans
+    assert orphan.reason is OrphanReason.UNKNOWN_RULE
+    assert orphan.message == "there is no rule or manual threat 'supply-chain'"
+
+
+def test_a_manual_threat_on_another_element_is_no_match() -> None:
+    plain = shop()
+    plain.model.threats.append(ManualThreat("x", "X", element=plain.api))
+    assessment = Assessment(plain.model)
+    assessment.threat("x@f-order").not_applicable("a")
+    (orphan,) = analyze(plain.model, assessment).orphans
+    assert orphan.reason is OrphanReason.NO_MATCH
+    assert orphan.message == "manual threat 'x' targets 'api', not 'f-order'"
+
+
+def test_a_renamed_element_orphans_the_entry_and_suggests_the_new_threat() -> None:
+    plain = shop()
+    plain.model.threats.append(ManualThreat("x", "X", element=plain.api))
+    assessment = Assessment(plain.model)
+    assessment.threat("x@gateway").not_applicable("a")
+    (orphan,) = analyze(plain.model, assessment).orphans
+    assert orphan.reason is OrphanReason.UNKNOWN_ELEMENT
+    assert orphan.suggestions == ("x@api",)
+
+
+def test_the_entry_of_a_removed_manual_threat_may_eliminate_it() -> None:
+    plain = shop()
+    assessment = Assessment(plain.model)
+    assessment.threat("supply-chain@f-order").treat(
+        Eliminate("Dependencies are vendored.", change_reference="ADR-12")
+    )
+    analysis = analyze(plain.model, assessment)
+    (eliminated,) = analysis.eliminated
+    assert (eliminated.id, eliminated.rule_id) == (
+        "supply-chain@f-order",
+        "supply-chain",
+    )
+    assert analysis.orphans == ()
