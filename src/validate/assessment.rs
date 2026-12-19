@@ -251,20 +251,23 @@ impl Checker<'_> {
                 }
             }
         }
+        // Each problem is reported once, however often the ID is repeated.
         let mut seen: Vec<&str> = Vec::new();
+        let mut repeated: Vec<&str> = Vec::new();
         for assumption in treatment.assumptions() {
-            if self.model.assumption(assumption).is_none() {
-                self.problems
-                    .push(format!("{subject}: unknown assumption '{assumption}'"));
-            } else if seen.contains(&assumption.as_str()) {
-                // Reported once, however often it is repeated.
-                if seen.iter().filter(|id| **id == assumption).count() == 1 {
-                    self.problems.push(format!(
-                        "{subject}: assumption '{assumption}' is listed twice"
-                    ));
+            let id = assumption.as_str();
+            if !seen.contains(&id) {
+                seen.push(id);
+                if self.model.assumption(id).is_none() {
+                    self.problems
+                        .push(format!("{subject}: unknown assumption '{id}'"));
                 }
+            } else if !repeated.contains(&id) && self.model.assumption(id).is_some() {
+                // An unknown one is reported as unknown only.
+                repeated.push(id);
+                self.problems
+                    .push(format!("{subject}: assumption '{id}' is listed twice"));
             }
-            seen.push(assumption);
         }
         if let Some(residual) = residual {
             self.rating(subject, "residual", residual);

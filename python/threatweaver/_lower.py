@@ -1165,18 +1165,33 @@ class _Lowering:
     def _assumption_references(self, assumptions: Any, subject: str) -> list[str]:
         """The IDs of assumptions of the model, sorted.
 
-        An assumption listed twice stays twice, so the core reports it.
+        An assumption listed twice stays twice, so the core reports it. A plain
+        `str` is a problem, though it is a `Sequence`. Each wrong item is
+        reported once.
         """
+        if isinstance(assumptions, str):
+            self.problems.append(
+                f"{subject}: assumptions must be a list of assumptions,"
+                f" got {assumptions!r}"
+            )
+            return []
         found: list[str] = []
+        reported: list[object] = []
         for assumption in assumptions:
+            if isinstance(assumption, Assumption) and (
+                object_id(assumption) in self.assumption_ids
+            ):
+                found.append(self.assumption_ids[object_id(assumption)])
+                continue
+            if any(assumption is item or assumption == item for item in reported):
+                continue
+            reported.append(assumption)
             if not isinstance(assumption, Assumption):
                 self.problems.append(f"{subject}: {assumption!r} is not an assumption")
-            elif object_id(assumption) not in self.assumption_ids:
+            else:
                 self.problems.append(
                     f"{subject}: assumption '{assumption.id}' is not part of the model"
                 )
-            else:
-                found.append(self.assumption_ids[object_id(assumption)])
         return sorted(found)
 
     def _controls(self, controls: Any, subject: str) -> list[str]:

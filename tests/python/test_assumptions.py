@@ -573,3 +573,29 @@ def test_a_model_without_an_assessment_lists_assumptions_nothing_relies_on() -> 
     assert not any(threat.relies_on_invalid_assumption for threat in analysis.threats)
     # No treatment relies on the invalid one, so nothing is denied.
     assert analysis.eliminated == ()
+
+
+# -- review findings ---------------------------------------------------------------
+
+
+def test_a_stray_assumption_listed_twice_is_reported_once() -> None:
+    plain = shop()
+    stray = Assumption("stray", "Stray")
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=[stray, stray, cast("Any", "x"), cast("Any", "x")])
+    )
+    assert lowering_problems(plain.model, plain.assessment) == [
+        f"assessment entry '{TAMPERING}': assumption 'stray' is not part of the model",
+        f"assessment entry '{TAMPERING}': 'x' is not an assumption",
+    ]
+
+
+def test_a_string_instead_of_a_list_of_assumptions() -> None:
+    plain = shop(Assumption("vpn", "VPN"))
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=cast("Any", "vpn"))
+    )
+    assert lowering_problems(plain.model, plain.assessment) == [
+        f"assessment entry '{TAMPERING}': assumptions must be a list of assumptions,"
+        " got 'vpn'"
+    ]

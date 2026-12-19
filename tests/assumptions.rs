@@ -439,3 +439,15 @@ fn the_order_of_the_ir_does_not_change_the_results() {
         ]
     );
 }
+
+#[test]
+fn an_unknown_assumption_listed_twice_is_reported_once() {
+    let mut ir = golden();
+    rely_on(&mut ir, TAMPERING, &["ghost", "ghost", "ghost"]);
+    assert_eq!(
+        problems(&ir),
+        [format!(
+            "assessment entry '{TAMPERING}': unknown assumption 'ghost'"
+        )]
+    );
+}
