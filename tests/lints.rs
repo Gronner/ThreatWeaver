@@ -961,3 +961,118 @@ fn assumption_findings_do_not_depend_on_the_order_of_the_ir() {
         .collect();
     assert_eq!(ids, [vec!["a".to_owned()], vec!["c".to_owned()]]);
 }
+
+// -- manual threats ------------------------------------------------------------
+
+const SUPPLY_CHAIN: &str = "supply-chain@f-order";
+
+fn rated(threat: &str, variant: &str) -> Value {
+    let mut entry = bare(threat);
+    entry["rating"] = rating(variant, Some("Rated."));
+    entry
+}
+
+fn add_manual(ir: &mut Value, id: &str, element: &str) {
+    ir["manual_threats"].as_array_mut().unwrap().push(json!({
+        "id": id, "element": element, "title": "A manual threat", "description": "",
+        "category": null, "references": []}));
+}
+
+#[test]
+fn an_unassessed_manual_threat_is_reported_like_any_other() {
+    let mut ir = golden();
+    add_manual(&mut ir, "supply-chain", "f-order");
+    let analysis = run(&ir);
+    let findings = found(&analysis, "unassessed-threat");
+    assert_eq!(findings.len(), 2);
+    let finding = findings
+        .iter()
+        .find(|finding| finding.threats == [SUPPLY_CHAIN])
+        .expect("a finding for the manual threat");
+    assert_eq!(finding.elements, ["f-order"]);
+    assert_eq!(finding.level, Level::Warn);
+    assert_message_names(finding);
+}
+
+#[test]
+fn an_assessed_manual_threat_is_not_unassessed() {
+    let mut ir = golden();
+    add_manual(&mut ir, "supply-chain", "f-order");
+    let mut triaged = bare(SUPPLY_CHAIN);
+    triaged["triage"] = json!({"kind": "not_applicable", "justification": "No dependencies."});
+    add_entry(&mut ir, triaged);
+    let analysis = run(&ir);
+    assert!(
+        found(&analysis, "unassessed-threat")
+            .iter()
+            .all(|finding| finding.threats != [SUPPLY_CHAIN])
+    );
+}
+
+#[test]
+fn the_entry_of_a_removed_manual_threat_is_an_orphan_finding_naming_the_threat_only() {
+    let mut ir = without_orphan();
+    add_entry(&mut ir, rated(SUPPLY_CHAIN, "LOW"));
+    let analysis = run(&ir);
+    let findings = found(&analysis, "orphaned-assessment");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].threats, [SUPPLY_CHAIN]);
+    assert!(findings[0].elements.is_empty());
+    assert!(findings[0].message.contains("manual threat 'supply-chain'"));
+}
+
+#[test]
+fn eliminating_a_manual_threat_that_is_still_there_is_reported() {
+    let mut ir = without_orphan();
+    add_manual(&mut ir, "supply-chain", "f-order");
+    let mut elimination = bare(SUPPLY_CHAIN);
+    elimination["treatment"] = json!({"kind": "eliminate", "assumptions": [],
+        "rationale": "Vendored.", "change_reference": "ADR-12", "residual": null,
+        "references": []});
+    add_entry(&mut ir, elimination);
+    let analysis = run(&ir);
+    let findings = found(&analysis, "eliminated-threat-still-present");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].threats, [SUPPLY_CHAIN]);
+    assert_eq!(findings[0].elements, ["f-order"]);
+}
+
+#[test]
+fn a_manual_threat_whose_treatment_relies_on_an_invalid_assumption_is_denied() {
+    let mut ir = golden();
+    add_assumption(&mut ir, "pki", "invalid");
+    add_manual(&mut ir, "supply-chain", "f-order");
+    let mut accepted = rated(SUPPLY_CHAIN, "LOW");
+    accepted["treatment"] = json!({"kind": "accept", "assumptions": ["pki"],
+        "rationale": "Fine.", "references": []});
+    add_entry(&mut ir, accepted);
+    let analysis = run(&ir);
+    let findings = found(&analysis, "treatment-relies-on-invalid-assumption");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].level, Level::Deny);
+    assert_eq!(findings[0].threats, [SUPPLY_CHAIN]);
+    assert_eq!(findings[0].elements, ["f-order"]);
+    assert_eq!(findings[0].assumptions, ["pki"]);
+}
+
+#[test]
+fn findings_on_manual_threats_do_not_depend_on_the_order_of_the_ir() {
+    let mut forward = golden();
+    add_manual(&mut forward, "supply-chain", "f-order");
+    add_manual(&mut forward, "aa", "customer");
+    add_entry(&mut forward, rated("gone@f-order", "LOW"));
+    let mut backward = forward.clone();
+    for key in ["manual_threats", "assessment"] {
+        backward[key].as_array_mut().unwrap().reverse();
+    }
+    let analysis = run(&forward);
+    assert_eq!(analysis.lints, run(&backward).lints);
+    let threats: Vec<&str> = found(&analysis, "unassessed-threat")
+        .iter()
+        .map(|finding| finding.threats[0].as_str())
+        .collect();
+    let mut sorted = threats.clone();
+    sorted.sort();
+    assert_eq!(threats, sorted);
+    assert!(threats.contains(&"aa@customer") && threats.contains(&SUPPLY_CHAIN));
+}
