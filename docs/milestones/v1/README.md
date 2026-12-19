@@ -1,0 +1,411 @@
+# v1 Milestone
+
+**Status: planned.** This document traces the
+[stakeholder requirements](../../requirements/stakeholder-requirements.md) and
+the [quality scenarios](../../design/10_quality_requirements.md) to the code as
+it is on `main` after the CI wheel builds (December 2026), and plans the work
+that is left until ThreatWeaver 1.0. The [roadmap](../../roadmap.md) links it.
+
+Each work package below becomes a task of its own that starts with a plan, as
+the lints, assumptions, manual threats and CI wheels did. Where a package
+needs design work first, it says so.
+
+## Scope
+
+v1 contains every **Must** requirement, and the **Should** and **Could**
+requirements that are already done or listed here:
+
+- in v1: SR-ASM-12, SR-CHK-04, SR-RPT-08, SR-DIST-08, SR-DIST-09, SR-DIST-10;
+- after v1, as planned in the roadmap: SR-RAT-05 (ISO/SAE 21434), SR-RAT-06
+  (IEC 62443) and SR-RPT-07 (structured export). They stay in the
+  requirements, since they are planned and not postponed.
+
+Two steps aren't requirements but are part of v1 all the same: a refactoring
+before 1.0 as a quality step (work package 7), and benchmarks that fix the
+performance target of scenario P1 (work package 4).
+
+## State of the requirements
+
+Status: *done* (implemented and tested), *partial* (the gap says what is
+missing), *missing*, *after v1*. Evidence names the module and one or more
+tests; Python modules are in `python/threatweaver/`, Python tests in
+`tests/python/`, Rust tests in `tests/` and in the modules under `src/`. WP is
+the work package that closes the gap.
+
+### Modeling (MOD)
+
+| ID | Status | Evidence | Gap | WP |
+|----|--------|----------|-----|----|
+| SR-MOD-01 | done | `model.py` `Model`, `analysis.py` `analyze`; `test_analysis.py::test_the_m0_example_yields_exactly_the_four_expected_threats` | | |
+| SR-MOD-02 | done | `model.py` `ExternalEntity`, `Process`, `DataStore`, `Flow`; `test_lowering.py::test_m0_type_chains_and_schemas` | | |
+| SR-MOD-03 | done | plain constructors, no registry; `test_lowering.py::test_the_same_component_twice_gets_distinct_prefixes`, `::test_the_ir_does_not_depend_on_the_order_of_the_model_inputs` | | |
+| SR-MOD-04 | done | `Flow(source, destination)`; `m0.rs::nested_boundaries_count_as_crossings` | | |
+| SR-MOD-04.1 | done | `Flow` has one source and one destination | | |
+| SR-MOD-04.2 | done | `Flow(pair=...)`, `pair_with`, core checks in `src/validate.rs`; `test_model.py::test_flow_pairing_is_symmetric`, `m0.rs::a_flow_must_be_paired_back_and_not_with_itself` | The requirement is met. The spec around it isn't: see the pair items in WP2. | 2 |
+| SR-MOD-05 | done | `Boundary`; `test_lowering.py::test_m0_boundaries_and_pairs` | | |
+| SR-MOD-05.1 | done | nested boundaries, cycle checks; `test_lowering.py::test_nested_boundaries_give_the_innermost`, `m0.rs::boundary_cycles_are_reported_once` | | |
+| SR-MOD-05.2 | done | `Flow.crosses_boundary`, `src/model.rs`; `rules.rs::a_flow_between_elements_outside_any_boundary_does_not_cross` | Rules get a boolean only, not which boundaries are crossed (8.1 says the core derives them). | 2 |
+| SR-MOD-06 | partial | `Asset` exists and is exported | Only `DataAsset`s reached through `data=` become part of a model. `Model` has no `assets=`, elements can't reference affected assets (8.1, ADR-0017), and a plain `Asset` in `relates_to` or a property is "not part of the model". | 2 |
+| SR-MOD-07 | done | `DataAsset`, `Flow.data`, `DataStore.data`; `test_lowering.py::test_data_stores_list_the_assets_they_store` | | |
+| SR-MOD-08 | done | `Component` with ports; `test_lowering.py::test_nested_components_get_nested_prefixes`, `m0.rs::components_are_validated` | | |
+| SR-MOD-09 | done | `Element[PropsT]`, type chains in the IR; `rules.rs::a_rule_matches_subtypes_of_its_target_but_not_parents` | | |
+| SR-MOD-10 | done | `Assumption`, `AssumptionStatus`; `test_assumptions.py`, `assumptions.rs` | `relates_to` can't name non-data assets (SR-MOD-06). | 2 |
+| SR-MOD-11 | done | `Control`, `controls=[...]`; `test_lowering.py::test_controls_are_lowered_by_id_and_attached_by_id` | Minimal control: no kinds, no component namespace (SR-GEN-07, SR-ID-02). | 2 |
+
+### Properties (PROP)
+
+| ID | Status | Evidence | Gap | WP |
+|----|--------|----------|-----|----|
+| SR-PROP-01 | done | `Prop[T]` descriptors, `Props` with `dataclass_transform`; `test_typing.py::check_misuse_is_rejected` (pyright), `test_props.py::test_unknown_property_is_rejected` | | |
+| SR-PROP-02 | done | `Props` subclasses, `element_schema`; `test_props.py::test_inherited_property_keeps_its_defining_schema` | | |
+| SR-PROP-03 | done | `prop(default=..., required=...)`, `src/schema.rs`; `test_lowering.py::test_schema_ir_describes_types_defaults_and_required` | | |
+| SR-PROP-03.1 | done | defaults; `test_props.py::test_default_applies_until_overridden`, `rules.rs::a_default_is_used_and_a_set_value_wins_over_it` | | |
+| SR-PROP-03.2 | done | lint `missing-required-property`; `test_lints.py::test_a_missing_required_property_is_denied_by_default` | | |
+| SR-PROP-04 | done | value checks in lowering and `src/validate.rs`; `m0.rs::property_values_are_checked_against_the_schema` | | |
+
+### Identifiers (ID)
+
+| ID | Status | Evidence | Gap | WP |
+|----|--------|----------|-----|----|
+| SR-ID-01 | done | duplicate checks in `_lower.py`, `src/ids.rs`; `m0.rs::duplicate_ids_are_reported_per_kind`, `::id_syntax_is_checked` | | |
+| SR-ID-02 | partial | component prefixes for elements; `test_lowering.py::test_the_same_component_twice_gets_distinct_prefixes` | Controls and data assets that a component function creates collide when it is instantiated twice (8.1, 8.3 say so for controls). | 2 |
+| SR-ID-03 | done | `src/ids.rs` `threat_id`; `test_assessment.py::test_threat_takes_a_rule_and_an_element_or_an_id` | | |
+| SR-ID-03.1 | done | `<rule-id>@<element-id>`; `test_analysis.py::test_a_threat_has_its_rule_data` | | |
+| SR-ID-03.2 | done | `test_analysis.py::test_the_analysis_is_deterministic`, `m0.rs::the_same_input_gives_the_same_json_every_time` | | |
+| SR-ID-03.3 | partial | met by construction (the ID depends on the rule ID and the element ID only); reordering is tested | No test revises a rule's text or condition, or adds and removes unrelated elements, and checks that the IDs stay (scenario T1). | 5 |
+| SR-ID-03.4 | done | orphans with suggestions in `src/assessment.rs`; `m0.rs::renaming_an_element_changes_its_threat_ids`, `test_assessment.py::test_a_renamed_element_orphans_the_entry_and_suggests_the_new_id` | | |
+| SR-ID-04 | done | `ManualThreat`; `test_manual_threats.py`, `manual_threats.rs` | | |
+
+### Threat generation (GEN)
+
+| ID | Status | Evidence | Gap | WP |
+|----|--------|----------|-----|----|
+| SR-GEN-01 | done | `Rule(target, when)`, `src/engine.rs`; `rules.rs` (one test per operator) | | |
+| SR-GEN-02 | done | `Expr` operators; `test_analysis.py::test_every_operator_of_the_rule_language_reaches_the_core` | Conditions can't navigate to the counterpart of a paired flow (8.4, ADR-0019). | 2 |
+| SR-GEN-03 | done | `Rule.id`, `src/ids.rs`; `m0.rs::id_syntax_is_checked` | | |
+| SR-GEN-04 | done | `Threat.affected_assets`; `m0.rs::threats_carry_their_rule_data_and_affected_assets` | Affected assets come from carried and stored data only; referenced assets need SR-MOD-06. | 2 |
+| SR-GEN-05 | partial | `profiles/generic.py` | Three rules (spoofing of external entities, tampering and disclosure on flows). STRIDE per element needs rules for every element type and category. | 3 |
+| SR-GEN-06 | done | `Rule`, `ManualThreat`, `Profile.extended`; `test_manual_threats.py::test_manual_threats_work_without_a_profile` | | |
+| SR-GEN-07 | partial | controls never hide threats | No control kinds and no `addressed_by` on rules (8.4), so a threat shows every control of its element, not the relevant ones. | 2 |
+| SR-GEN-07.1 | done | the engine never reads controls; `assessment.rs::a_control_may_come_from_another_element` | | |
+| SR-GEN-07.2 | done | control states planned/implemented; `assessment.rs::an_unverified_mitigation_makes_the_control_planned` | | |
+
+### Assessment (ASM)
+
+| ID | Status | Evidence | Gap | WP |
+|----|--------|----------|-----|----|
+| SR-ASM-01 | done | `Assessment`, `src/assessment.rs` `merge`; `assessment.rs::the_example_gives_the_expected_statuses_and_order` | | |
+| SR-ASM-01.1 | done | `Assessment`, `Entry`; `test_assessment.py::test_methods_record_and_return_the_entry` | | |
+| SR-ASM-01.2 | done | `analyze(model, assessment)`; `test_assessment.py::test_an_assessment_of_another_model` | | |
+| SR-ASM-01.3 | done | `tests/python/m0_web_shop.py` has both | | |
+| SR-ASM-02 | done | `Entry.rate`, `Entry.treat`; `test_assessment.py::test_the_views_of_the_mitigated_threat` | | |
+| SR-ASM-03 | done | `Triage`; `test_assessment.py::test_triage_records_its_kind_and_target` | | |
+| SR-ASM-03.1 | done | `Entry.not_applicable`; `validate/assessment.rs::empty_text_is_a_problem` | | |
+| SR-ASM-03.2 | done | `Entry.duplicate_of`; `test_assessment.py::test_a_duplicate_of_the_right_target_is_triaged` | | |
+| SR-ASM-04 | done | `Entry.treat`; `test_assessment.py::test_treatments_have_a_kind_and_keyword_fields` | | |
+| SR-ASM-04.1 | done | `Accept`, `Mitigate`, `Transfer`, `Eliminate`; `assessment.rs::a_transfer_without_a_residual_keeps_the_rating` | | |
+| SR-ASM-04.2 | done | required rationale; `validate/assessment.rs::empty_text_is_a_problem` | | |
+| SR-ASM-05 | done | residuals, `src/rating.rs`; `assessment.rs::the_mitigation_has_a_computed_residual_and_keeps_its_verification` | Tested with the one-factor simple scheme only. | 1 |
+| SR-ASM-06 | done | eliminations; `assessment.rs::an_elimination_survives_its_threat_and_other_entries_do_not`, `test_report.py::test_the_assessment_branches_of_the_default_template` | | |
+| SR-ASM-07 | done | `Mitigate(controls=...)`; `assessment.rs::one_verified_mitigation_is_enough_to_implement_a_control` | | |
+| SR-ASM-08 | done | `assumptions=` on all treatments; `test_assumptions.py::test_every_treatment_kind_flags_a_threat_that_relies_on_an_invalid_one` | | |
+| SR-ASM-08.1 | done | `TreatmentView.assumptions`; `assumption_results.rs` | | |
+| SR-ASM-08.2 | done | flag and lint; `test_assumptions.py::test_an_eliminated_threat_carries_the_flag` | | |
+| SR-ASM-09 | done | derived status; `assessment.rs::the_status_follows_the_entry_when_the_threat_is_generated` | | |
+| SR-ASM-11 | done | `Analysis.orphans`; `assessment.rs::a_renamed_element_orphans_its_entry_with_a_suggestion` | | |
+| SR-ASM-11.1 | done | `assessment.rs::a_duplicate_of_a_misspelled_target_is_orphaned_and_the_threat_stays_identified` | | |
+| SR-ASM-12 | done | `references` on treatments, `evidence` on assumptions; `test_assessment.py::test_treatment_views_keep_their_rationale_and_references` | | |
+| SR-ASM-13 | done | `Verification`; `validate/assessment.rs::verification_needs_evidence_and_a_valid_date` | | |
+
+### Rating (RAT)
+
+| ID | Status | Evidence | Gap | WP |
+|----|--------|----------|-----|----|
+| SR-RAT-01 | partial | `RatingScheme` in `rating.py`, `Profile(rating_scheme=...)` | The core knows the kind `simple` only; there is no combination vocabulary (8.6). `RatingScheme` isn't exported. | 1 |
+| SR-RAT-02 | partial | `RatingView.level`, risk counts in the report | One scheme only, and `RatingView.level` is typed `RiskLevel`. | 1 |
+| SR-RAT-02.1 | done | ordered levels by weight; `test_rating.py::test_risk_level_weights_order_the_levels` | Simple scheme only. | 1 |
+| SR-RAT-02.2 | missing | | No scheme computes the level from likelihood and impact. | 1 |
+| SR-RAT-02.3 | missing | | No numeric risk value in the IR, the views or the report. | 1 |
+| SR-RAT-03 | done | `SimpleRating`, `rating.simple`; `test_rating.py::test_the_simple_scheme_describes_itself` | | |
+| SR-RAT-04 | missing | | No matrix scheme. | 1 |
+| SR-RAT-05 | after v1 | | Roadmap: ISO/SAE 21434 profile. | |
+| SR-RAT-06 | after v1 | | Roadmap: IEC 62443 profile. | |
+| SR-RAT-07 | missing | | No CVSS. | 1 |
+| SR-RAT-07.1 | missing | | CVSS v3.1. | 1 |
+| SR-RAT-07.2 | missing | | CVSS v4.0. | 1 |
+| SR-RAT-08 | partial | a `RatingScheme` of kind `simple` with another level scale | Custom factors and their combination don't exist, and no test runs a custom scheme end to end. | 1 |
+| SR-RAT-09 | partial | one scheme per model through its profile | A model can't choose another scheme than its profile's (ADR-0012, 8.6). | 1 |
+| SR-RAT-10 | partial | residual recomputed by the core, factors and rationales in the report | With one factor the residual is in effect set directly, so "follows from changed inputs" can't be shown; no test checks the original rationale in the report (scenario A1). | 1 |
+| SR-RAT-11 | done | `Scale.because`, lint `factor-without-rationale`; `test_rating.py::test_because_pairs_a_member_with_its_rationale` | | |
+| SR-RAT-12 | partial | factor values typed by scale; `test_typing.py` | pyright doesn't reject a rating class of another scheme; lowering does (ADR-0024; 8.6 plans the generic classes with the matrix scheme). | 1 |
+
+### Profiles (PRF)
+
+| ID | Status | Evidence | Gap | WP |
+|----|--------|----------|-----|----|
+| SR-PRF-01 | done | optional profile; `test_lowering.py::test_a_model_without_a_profile_has_no_rules` | | |
+| SR-PRF-02 | partial | `Profile(rules, rating_scheme, lints)` | 8.7 lists element types, property schemas, asset types and report templates as well; see decision 3. | 3 |
+| SR-PRF-03 | done | public `Profile`, `extended`; `test_lowering.py::test_a_wrong_rule_in_a_profile_is_a_problem` | Overriding parts of a profile (8.7, ADR-0013) works only by building a new `Profile`. | 3 |
+| SR-PRF-04 | done | `Model(profile=...)` takes one profile | | |
+
+### Lints (CHK)
+
+| ID | Status | Evidence | Gap | WP |
+|----|--------|----------|-----|----|
+| SR-CHK-01 | done | `src/lint.rs`, `Analysis.lints`; `lints.rs::every_lint_finds_what_it_is_for_and_names_the_ids` | | |
+| SR-CHK-02 | done | `LintConfig` layers; `test_lints.py::test_the_layers_are_the_profile_then_the_model_then_the_call` | | |
+| SR-CHK-02.1 | done | `test_lints.py::test_allow_runs_nothing` | | |
+| SR-CHK-02.2 | done | `LintLevel`; `lints.rs::every_level_can_be_set` | | |
+| SR-CHK-03 | done | 13 lints, the same as the table in 8.8; `lints.rs::the_registry_has_stable_ids_and_the_documented_default_levels` | | |
+| SR-CHK-03.1 | done | `unassessed-threat` | | |
+| SR-CHK-03.2 | done | `missing-required-property` | | |
+| SR-CHK-03.3 | done | `orphaned-assessment` | | |
+| SR-CHK-03.4 | done | `unvalidated-assumption`, `treatment-relies-on-invalid-assumption` | | |
+| SR-CHK-03.5 | done | `disconnected-element` | | |
+| SR-CHK-03.6 | done | `flow-without-data` | | |
+| SR-CHK-04 | done | `LintError`; `test_lints.py::test_deny_raises_with_all_findings_and_the_analysis` | | |
+
+### Reporting (RPT)
+
+| ID | Status | Evidence | Gap | WP |
+|----|--------|----------|-----|----|
+| SR-RPT-01 | done | `Analysis.report`, `src/report/`; `test_report.py::test_the_m0_report_is_a_pdf` | | |
+| SR-RPT-02 | done | `src/report/dot.rs`, `sections/diagram.typ`; `test_report.py::test_the_diagram_text_is_in_the_pdf` | Above 100 elements or 200 flows there is a notice instead of the diagram, as specified (8.9); hierarchical diagrams are planned after v1. | |
+| SR-RPT-03 | done | sections `threats`, `details`, `eliminated` | | |
+| SR-RPT-03.1 | done | `test_report.py::test_the_m0_report_is_a_pdf` | | |
+| SR-RPT-03.2 | done | `test_report.py::test_hostile_text_in_descriptions_and_the_assessment` | A rating with several factors is untested until WP1. | 1 |
+| SR-RPT-03.3 | done | `test_report.py::test_the_assessment_branches_of_the_default_template`, `::test_the_report_lists_the_assumptions_and_what_relies_on_them` | | |
+| SR-RPT-04 | done | `sections/status.typ`; `test_report.py::test_the_status_section_counts_complete_closed_and_open_threats` | No test asserts the "Verified" and "Treated, not verified" rows. | 5 |
+| SR-RPT-05 | done | `template=`, `fonts=`, `language=` | | |
+| SR-RPT-05.1 | done | custom template directory in `src/report/world.rs`; `test_report.py::test_a_custom_template` | | |
+| SR-RPT-05.2 | done | `resources/templates/default`, the default report package | Its role as an example isn't explained to users yet (SR-USE-03). | 8 |
+| SR-RPT-07 | after v1 | | Roadmap: structured result export. | |
+| SR-RPT-08 | done | PDF/UA-1; `report/tests.rs::the_default_template_conforms_to_pdf_ua`, `test_report.py::test_the_pdf_is_tagged_and_has_a_language` | Typst's own checker only; no external validator. | |
+
+### Usage (USE)
+
+| ID | Status | Evidence | Gap | WP |
+|----|--------|----------|-----|----|
+| SR-USE-01 | done | `analyze`, `LintError`, `Analysis.report` | No test runs a model file as `python model.py`. | 5 |
+| SR-USE-02 | missing | | No generated API documentation, no docs build. | 8 |
+| SR-USE-02.1 | missing | docstrings on 57 of 62 exported names and 34 of 44 public methods | No rendered reference; the four `*Props` base classes have no docstrings; `RatingScheme` isn't public yet (WP1). | 8 |
+| SR-USE-02.2 | missing | `//!` docs on every Rust module, `///` on about 130 of 203 `pub` items | No `cargo doc` build and no `missing_docs` lint. | 8 |
+| SR-USE-03 | missing | | No user guide. | 8 |
+
+### Performance (PERF)
+
+| ID | Status | Evidence | Gap | WP |
+|----|--------|----------|-----|----|
+| SR-PERF-01 | partial | parallel evaluation with the GIL released (`src/engine.rs`, `src/bindings.rs`) | No benchmark; the target of scenario P1 is open. | 4 |
+
+### Distribution and licensing (DIST)
+
+| ID | Status | Evidence | Gap | WP |
+|----|--------|----------|-----|----|
+| SR-DIST-01 | partial | abi3 wheels, `wheels.yaml`, `release.yaml`; every wheel tested from a fresh environment (`scripts/test_wheel.py`) | Nothing is published yet. | 9 |
+| SR-DIST-02 | done | `requires-python >=3.12`, tests on 3.12 and 3.15 | | |
+| SR-DIST-03 | done | bundled fonts and diagraph (`src/report/world.rs`); wheel tests in a bare Alpine image | | |
+| SR-DIST-04 | done | no network code in the world or the dependencies | No test runs the report with the network switched off. | 5 |
+| SR-DIST-06 | done | Apache-2.0, `just audit`, notices, license files checked in wheel and sdist | | |
+| SR-DIST-07 | partial | the six wheels are built and tested on GitHub | Not published yet. | 9 |
+| SR-DIST-08 | partial | Windows arm64 wheel built and tested | Not published yet. | 9 |
+| SR-DIST-09 | partial | macOS x86_64 wheel built and tested | Not published yet. | 9 |
+| SR-DIST-10 | partial | sdist built, a wheel built from it and tested | Not published yet. | 9 |
+
+### Quality scenarios (chapter 10)
+
+| ID | Status | Evidence | Gap | WP |
+|----|--------|----------|-----|----|
+| U1 | done | `test_typing.py::check_misuse_is_rejected`, `test_lowering.py::test_values_of_the_wrong_type_are_reported` | | |
+| U2 | done | `test_lowering.py::test_the_same_component_twice_gets_distinct_prefixes` | | |
+| U3 | partial | `m0.rs::problems_are_collected_not_stopped_at_the_first`, `::duplicate_ids_are_reported_per_kind` | No test with three duplicates and one dangling reference in one run. | 5 |
+| T1 | partial | IDs by construction | No test revises a rule and checks IDs and attached entries. | 5 |
+| T2 | done | `assessment.rs::a_renamed_element_orphans_its_entry_with_a_suggestion`, `::an_elimination_survives_its_threat_and_other_entries_do_not` | | |
+| E1 | partial | `WebApp(Process[WebAppProps])` in the M0 example | No `DataStore` subclass (the scenario's `KeyStore`). | 5 |
+| E2 | partial | `test_report.py::test_a_custom_template` | No matrix scheme for the 4×4 matrix. | 1 |
+| A1 | partial | rationales in the report | Needs a scheme with several factors; no test of the original rationale in the report. | 1 |
+| P1 | missing | | No benchmark, no target. | 4 |
+| O1 | partial | wheel tests in bare containers without Rust, Graphviz or TeX | No network isolation in the test; no install from PyPI yet. | 5, 9 |
+
+## Work packages
+
+The order follows the dependencies: the rating schemes change the IR, and the
+profile builds on the rating schemes and the model features. A first release
+candidate (work package 9) can be published at any time and is worth doing
+early, since the tag-only release jobs haven't run yet.
+
+### 1. Rating schemes
+
+The likelihood × impact matrix (SR-RAT-04), then CVSS v3.1 and v4.0
+(SR-RAT-07), with the numeric risk value (SR-RAT-02.3), residuals that change
+single factors, the lints and the report. Also the remaining items of 8.6: a
+model that chooses another scheme than its profile's (SR-RAT-09), custom
+schemes from the combination vocabulary (SR-RAT-08), and `Profile`, `Model`
+and `Assessment` generic over the rating class, which 8.6 plans together with
+the matrix scheme (SR-RAT-12). IR version 6.
+
+**Design first.** Chapter 8.6 specifies the simple scheme only. Not specified
+yet:
+
+- the configuration of a matrix (scales, cells, level mapping) and the scheme
+  object;
+- the combination vocabulary (Sum, Max, Min, Lookup, Matrix, Thresholds):
+  semantics, rounding, boundaries, IR encoding (8.10 defers it to "the next
+  version bump");
+- CVSS: metrics and scales, input as fields or as a vector string, the score,
+  the score-to-level thresholds, which metric groups of v4.0 count, which
+  metrics a residual may change, and how the Python enums are generated from
+  the core (8.6);
+- where the numeric value goes in the result, the views and the report data;
+- the level of an elimination for schemes that compute their level;
+- whether schemes share one level scale (8.6 expects `RiskLevel` to be
+  reworked) and how report statistics compare levels;
+- the type parameters of the generic classes and how the views type `level`.
+
+So the package starts with a design change to 8.6, 8.10 and a worked example
+in this folder, reviewed before the code, as the assessment was for M0.
+
+### 2. Model and rule features
+
+- Assets outside the diagram (SR-MOD-06, SR-GEN-04, ADR-0017): `Asset`s in the
+  model, referenced by elements as affected assets, usable in `relates_to` and
+  in properties.
+- Controls: control kinds and `addressed_by` on rules (8.4, SR-GEN-07), and
+  component namespaces for control IDs and for data assets created in a
+  component function (SR-ID-02, 8.1, 8.3).
+- Request/response pairs (ADR-0019): the helper that creates both flows,
+  navigation to the counterpart in rule conditions (8.4), a lint for pairs
+  whose flows don't run in opposite directions, and pairs shown together in
+  the report (8.1).
+- Boundaries: 8.1 says the core derives which boundaries a flow crosses; rules
+  only get `crosses_boundary`. See decision 4.
+
+Chapter 8 specifies most of these; the plan of the package lists what is still
+open (e.g. the shape of control kinds).
+
+### 3. Profiles and the v1 example
+
+- The `generic` profile with STRIDE per element (SR-GEN-05, 8.7): rules for
+  every element type and the STRIDE categories that apply to it, with the
+  matrix or simple scheme and lint defaults.
+- What a `Profile` carries (SR-PRF-02, decision 3), and overriding parts of a
+  profile (8.7, ADR-0013).
+- A v1 example model in this folder, like the M0 web shop: the generic
+  profile, a component used twice, a request/response pair, assets outside the
+  diagram, a control with a kind, an assumption, a manual threat and an
+  assessment with the matrix scheme, with its expected threats and report. It
+  is the acceptance test of v1 and the running example of the user guide.
+
+### 4. Benchmarks
+
+A benchmark of `analyze` for about 2,000 elements and 500 rules (scenario P1),
+and one of the report: 100 elements with the diagram and 2,000 without it (the
+diagram limit of 8.9 applies to the overview diagram only). The measurement
+sets the target in chapter 10, and a recipe runs the benchmark. Whether CI
+guards against regressions is decided in the package (shared runners are
+noisy).
+
+### 5. Acceptance tests
+
+Tests for the gaps the trace found, where no other package closes them:
+
+- T1 and SR-ID-03.3: revising a rule's title, description or condition, and
+  adding or removing unrelated elements, keeps the IDs and the attached
+  entries;
+- U3: three duplicate IDs and one dangling reference in one run;
+- E1: a `DataStore` subclass with its own properties is matched by the
+  existing `DataStore` rules;
+- SR-USE-01: a model file runs as `python model.py`;
+- SR-RPT-04: the "Verified" and "Treated, not verified" rows of the status
+  section;
+- SR-DIST-04 and O1: the wheel test of one Linux image runs without network.
+
+They can go into the packages they touch or into one change.
+
+### 6. Missing design sections
+
+Chapter 5.3 and 8.11 (error handling) are marked "Not yet documented". They
+describe the code as it is, so the refactoring can rely on them.
+
+### 7. Refactoring (quality step)
+
+Before 1.0, after the features and before the user documentation, so the guide
+describes the final API. It may change everything, the public Python API
+included, since there is no release yet.
+
+It starts with an assessment, not with edits: module sizes, duplication,
+long functions, unclear names, test structure and repeated fixtures (e.g. the
+hand-written IR), in Python and Rust. The result is a list of findings with
+cost and benefit, and the maintainer picks the ones to do. Rules for the
+edits: one finding per change, every change green, the golden files and the
+report bytes as the safety net unless a finding changes them on purpose.
+
+### 8. User documentation
+
+- A user guide in Markdown (SR-USE-03, chapter 2): getting started, concepts
+  (model, rules, assessment, rating, lints, report), how-tos (element types,
+  rules, rating schemes, profiles, templates, lints in CI), built on the v1
+  example. Its examples run as tests.
+- A Python API reference generated from the docstrings and stubs
+  (SR-USE-02.1); see decision 1. Missing docstrings are written first.
+- Rust API documentation with `cargo doc` for contributors (SR-USE-02.2), with
+  the `missing_docs` lint.
+- A docs build in CI, and hosting (decision 2).
+
+### 9. Release 1.0
+
+- Release candidates through `release.yaml` (chapter 7.2). The first one
+  checks the tag-only jobs and makes SR-DIST-01 and SR-DIST-07 to 10 true.
+- The stability policy (decision 5), the ADRs still *Proposed* decided, and
+  the step from "amended in place" to "superseded" for ADRs.
+
+## Done when
+
+- every requirement in scope is *done* in the tables above;
+- every quality scenario is shown by a test, P1 against its target;
+- the v1 example gives its expected threats, statuses and report, from an
+  installed wheel on every platform of the matrix;
+- the refactoring findings the maintainer chose are applied;
+- the user guide and both API references build in CI, and the guide's
+  examples run as tests;
+- chapter 5.3 and 8.11 are written, and the open decisions below are decided;
+- a release candidate is published on PyPI and installs and runs on a machine
+  without Rust, Graphviz, TeX and network access beyond the package index.
+
+## Open decisions
+
+1. **Tool for the Python API reference.** Generated reference documentation
+   is what users expect; the guide stays Markdown.
+   - Sphinx with MyST for the Markdown pages: mature and widespread, with
+     cross-references (`objects.inv`). Its autodoc reads reStructuredText
+     docstrings, and ours use Markdown conventions (single backticks), so
+     either the docstrings change or a MyST docstring extension is needed.
+   - mkdocstrings (Griffe): reads Markdown docstrings and `.pyi` stubs as
+     they are. It runs on Zensical, still at 0.0.x, or on MkDocs, whose 1.x
+     line has had no release since 2024 (the fork MkDocs NG continues it);
+     Material for MkDocs reaches its end of life in May 2027.
+
+   Recommendation: a spike in work package 8 that builds the reference of one
+   module with both, then an ADR. The current leaning is Sphinx, for its
+   stability over the years 1.0 has to last.
+2. **Hosting the documentation.** GitHub Pages from a workflow (adds three
+   actions to the allow list) or Read the Docs (versioned docs built outside
+   our CI). Recommendation: decide with decision 1.
+3. **What a profile carries (SR-PRF-02).** 8.7 says a profile bundles element
+   types, property schemas, asset types, rules, a rating scheme, lint defaults
+   and report templates; the `Profile` object has rules, a scheme and lint
+   defaults. Element types, schemas and asset types are classes a profile
+   package exports, which may be all "bundling" needs; a report template could
+   be a `Profile` field that `Analysis.report` uses by default.
+   Recommendation: a `template` on `Profile`, the types stay package exports,
+   and 8.7 and ADR-0013 say so. Decided in work package 3.
+4. **Which boundaries a flow crosses.** 8.1 says the core derives them; rules
+   get a boolean. Recommendation: keep the boolean and reword 8.1, unless work
+   package 2 or 3 needs a rule over a specific boundary.
+5. **Stability policy for 1.0**, decided in work package 9: semantic
+   versioning of the Python API; which formats are public (the report data
+   and the template interface; the IR stays internal); how deprecations work;
+   accepted ADRs are superseded instead of amended from 1.0 on.
+6. **mypy.** The typing spike left mypy support open (roadmap item 1).
+   Recommendation: decide in work package 1, when the typing of the rating
+   classes changes anyway.
