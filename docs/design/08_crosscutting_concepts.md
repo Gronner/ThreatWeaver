@@ -634,7 +634,7 @@ always a mistake, while the same threat written as a string is an orphan:
 | Something that isn't a `Control` in `controls`, or a treatment or rating of a type the front end doesn't know | `'tls' is not a control` (for an element: `'orders/api': 'tls' is not a control`), `assessment entry 'X': <object> is not a treatment` |
 | A rule object in a model without a profile | `assessment entry 'X': rule 'R' is not in a profile, the model has none` |
 | A verification date that is neither a `datetime.date` nor a string | `assessment entry 'X', verification: the date must be a datetime.date, got 3` |
-| An assumption the model doesn't have, something that isn't an `Assumption` in `assumptions`, or a string instead of a list (each reported once) | `assessment entry 'X': assumption 'pki-managed' is not part of the model`, `assessment entry 'X': 'pki' is not an assumption`, `assessment entry 'X': assumptions must be a list of assumptions, got 'pki'` |
+| An assumption the model doesn't have, or something that isn't an `Assumption` in `assumptions` (each reported once) | `assessment entry 'X': assumption 'pki-managed' is not part of the model`, `assessment entry 'X': 'pki' is not an assumption` |
 
 The core reports the rest. These come before rule evaluation:
 
@@ -1122,6 +1122,12 @@ component instances, and reports as `ModelError` (all problems at once):
   `Rule(references="CWE-319")`. Such parameters stay typed `Sequence[str]`,
   which accepts a `str`, because a string is a sequence of one-character
   strings. pyright can't catch it, so lowering does;
+- a string where a list of objects is expected, e.g. `controls="tls"`. pyright
+  rejects it. At runtime the string is one wrong item, not one per character,
+  so it is reported once (`'orders/api': 'tls' is not a control`). This holds
+  for `controls` of elements and of `Mitigate`, `assumptions` of treatments
+  and of `Model`, `relates_to`, the children of a boundary and the lists of
+  `Model`;
 - the assessment problems that need the Python objects (8.5): an assessment of
   another model, rule and element objects that aren't part of it, a method
   called twice on an entry, a rating class of another

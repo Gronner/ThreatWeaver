@@ -596,6 +596,5 @@ def test_a_string_instead_of_a_list_of_assumptions() -> None:
         Accept("Fine.", assumptions=cast("Any", "vpn"))
     )
     assert lowering_problems(plain.model, plain.assessment) == [
-        f"assessment entry '{TAMPERING}': assumptions must be a list of assumptions,"
-        " got 'vpn'"
+        f"assessment entry '{TAMPERING}': 'vpn' is not an assumption"
     ]

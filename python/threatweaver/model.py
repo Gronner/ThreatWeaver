@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Generic, cast
 import typing_extensions
 from typing_extensions import TypeVar
 
-from threatweaver._fields import Derived, Prop, Rel, Schema, object_id, prop
+from threatweaver._fields import Derived, Prop, Rel, Schema, as_items, object_id, prop
 from threatweaver.errors import ModelError
 from threatweaver.lints import LintConfig
 from threatweaver.props import (
@@ -119,7 +119,7 @@ class Element(Generic[PropsT]):
         self.id = id
         self.name = name
         self.description = description
-        self.controls = list(controls)
+        self.controls = as_items(controls)
         self._props = props
         self._component: Component | None = None
 
@@ -395,7 +395,7 @@ class Boundary:
         self.id = id
         self.name = name
         self.description = description
-        self.children = list(children)
+        self.children = as_items(children)
 
     def __repr__(self) -> str:
         return f"Boundary({self.id!r})"
@@ -442,7 +442,7 @@ class Assumption:
         self.name = name
         self.status = status
         self.description = description
-        self.relates_to = list(relates_to)
+        self.relates_to = as_items(relates_to)
         self.evidence = evidence
 
     def __repr__(self) -> str:
@@ -482,8 +482,8 @@ class Model:
         self.description = description
         self.profile = profile
         self.lints = LintConfig() if lints is None else lints
-        self.flows = list(flows)
-        self.elements = list(elements)
-        self.components = list(components)
-        self.boundaries = list(boundaries)
-        self.assumptions = list(assumptions)
+        self.flows = as_items(flows)
+        self.elements = as_items(elements)
+        self.components = as_items(components)
+        self.boundaries = as_items(boundaries)
+        self.assumptions = as_items(assumptions)
