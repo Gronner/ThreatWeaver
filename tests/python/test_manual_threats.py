@@ -255,17 +255,8 @@ def test_an_element_in_a_component_that_isnt_in_the_model() -> None:
     Component("loose", "Loose", elements=[stray])
     plain.model.threats.append(ManualThreat("x", "X", element=stray))
     assert lowering_problems(plain.model) == [
-        "manual threat 'x': element 'loose/stray' is not part of the model"
+        "manual threat 'loose/x': element 'loose/stray' is not part of the model"
     ]
-
-
-def test_a_manual_threat_doesnt_add_its_element_to_the_model() -> None:
-    plain = shop()
-    other = Process("other", "Other")
-    plain.model.threats.append(ManualThreat("x", "X", element=other))
-    with pytest.raises(ModelError):
-        lower(plain.model)
-    assert other not in plain.model.elements
 
 
 def test_references_must_be_a_list_of_strings() -> None:
@@ -367,7 +358,7 @@ def test_a_manual_threat_in_a_component_has_the_full_element_id() -> None:
     plain = shop()
     plain.model.threats.append(ManualThreat("x", "X", element=plain.worker))
     analysis = analyze(plain.model)
-    assert analysis.threat("x@jobs/worker").element_id == "jobs/worker"
+    assert analysis.threat("jobs/x@jobs/worker").element_id == "jobs/worker"
 
 
 def test_manual_threats_work_without_a_profile() -> None:
@@ -452,8 +443,11 @@ def test_a_manual_threat_in_a_component_is_named_with_its_full_id() -> None:
     threat = ManualThreat("x", "X", element=plain.worker)
     assessment, _ = assessed(plain, threat)
     assessment.threat(threat).not_applicable("No jobs.")
-    assert lower(plain.model, assessment)["assessment"][0]["threat"] == "x@jobs/worker"
-    assert analyze(plain.model, assessment).threat("x@jobs/worker").status is (
+    assert (
+        lower(plain.model, assessment)["assessment"][0]["threat"]
+        == "jobs/x@jobs/worker"
+    )
+    assert analyze(plain.model, assessment).threat("jobs/x@jobs/worker").status is (
         Status.TRIAGED
     )
 
@@ -485,9 +479,7 @@ def lowering_problems_of(model: Model, assessment: Assessment) -> list[str]:
     return info.value.problems
 
 
-def test_a_manual_threat_that_is_not_part_of_the_model_is_reported_once_per_use() -> (
-    None
-):
+def test_a_manual_threat_that_is_not_part_of_the_model_is_reported_per_entry() -> None:
     plain = shop()
     loose = ManualThreat("loose", "Loose", element=plain.api)
     assessment = Assessment(plain.model)
@@ -575,9 +567,9 @@ def test_a_manual_threat_in_a_nested_component_names_the_full_path() -> None:
     assessment.threat(threat).not_applicable("Nothing runs there.")
     ir = lower(plain, assessment)
     assert manual_ir(ir)[0]["element"] == "outer/inner/deep"
-    assert ir["assessment"][0]["threat"] == "x@outer/inner/deep"
+    assert ir["assessment"][0]["threat"] == "outer/inner/x@outer/inner/deep"
     analysis = analyze(plain, assessment)
-    assert analysis.threat("x@outer/inner/deep").status is Status.TRIAGED
+    assert analysis.threat("outer/inner/x@outer/inner/deep").status is Status.TRIAGED
 
 
 class Owasp(Enum):
@@ -626,11 +618,6 @@ def test_a_manual_threat_has_the_controls_of_its_element_and_can_set_their_state
     assert state(planned) is ControlState.IMPLEMENTED
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="_manual_threat_id calls _local_id again, so a non-string ID is"
-    " reported once for the model and once for the entry",
-)
 def test_a_manual_threat_with_a_non_string_id_named_in_an_entry_is_reported_once() -> (
     None
 ):
@@ -641,4 +628,81 @@ def test_a_manual_threat_with_a_non_string_id_named_in_an_entry_is_reported_once
     assessment.threat(threat).not_applicable("a")
     assert lowering_problems_of(plain.model, assessment) == [
         "ManualThreat(3) has an ID that is not a string: 3"
+    ]
+
+
+def test_the_id_of_a_manual_threat_is_prefixed_by_the_component_of_its_element() -> (
+    None
+):
+    plain = shop()
+    top = ManualThreat("top", "Top", element=plain.api)
+    inner = ManualThreat("inner", "Inner", element=plain.worker)
+    plain.model.threats.extend([top, inner])
+    ids = [threat["id"] for threat in manual_ir(lower(plain.model))]
+    assert ids == ["jobs/inner", "top"]
+
+
+def test_the_same_manual_threat_function_can_be_used_for_two_components() -> None:
+    def backend(name: str) -> tuple[Component, ManualThreat]:
+        api = Process("api", "API")
+        return (
+            Component(name, name.upper(), elements=[api]),
+            ManualThreat("supply-chain", "Supply chain", element=api),
+        )
+
+    eu, eu_threat = backend("ota-eu")
+    us, us_threat = backend("ota-us")
+    plain = Model("m", "M", components=[eu, us], threats=[eu_threat, us_threat])
+    assert [threat.id for threat in analyze(plain).threats] == [
+        "ota-eu/supply-chain@ota-eu/api",
+        "ota-us/supply-chain@ota-us/api",
+    ]
+
+
+def test_two_manual_threats_with_one_id_in_one_component_are_a_problem() -> None:
+    first, second = Process("a", "A"), Process("b", "B")
+    plain = Model(
+        "m",
+        "M",
+        components=[Component("c", "C", elements=[first, second])],
+        threats=[
+            ManualThreat("x", "X", element=first),
+            ManualThreat("x", "X", element=second),
+        ],
+    )
+    assert lowering_problems(plain) == ["duplicate manual threat ID 'c/x'"]
+
+
+def test_one_stray_manual_threat_named_in_two_entries_is_reported_per_entry() -> None:
+    plain = shop()
+    loose = ManualThreat("loose", "Loose", element=plain.api)
+    assessment = Assessment(plain.model)
+    assessment.threat("STRIDE.T.flow-tampering@f-order").duplicate_of(loose, "a")
+    assessment.threat("STRIDE.S.external-entity@customer").duplicate_of(loose, "b")
+    assert lowering_problems_of(plain.model, assessment) == [
+        "assessment entry 'STRIDE.T.flow-tampering@f-order', duplicate target:"
+        " manual threat 'loose' is not part of the model",
+        "assessment entry 'STRIDE.S.external-entity@customer', duplicate target:"
+        " manual threat 'loose' is not part of the model",
+    ]
+
+
+def test_a_stray_manual_threat_in_a_component_is_named_with_its_full_id() -> None:
+    plain = shop()
+    stray = ManualThreat("loose", "Loose", element=plain.worker)
+    assessment = Assessment(plain.model)
+    assessment.threat(stray).not_applicable("a")
+    assert lowering_problems_of(plain.model, assessment) == [
+        "assessment entry 'jobs/loose@jobs/worker': manual threat 'loose'"
+        " is not part of the model"
+    ]
+
+
+def test_a_stray_manual_threat_with_a_non_string_id_is_reported_once() -> None:
+    plain = shop()
+    stray = ManualThreat(cast("Any", 3), "Loose", element=plain.api)
+    assessment = Assessment(plain.model)
+    assessment.threat(stray).not_applicable("a")
+    assert lowering_problems_of(plain.model, assessment) == [
+        "assessment entry '3@api': manual threat '3' is not part of the model"
     ]

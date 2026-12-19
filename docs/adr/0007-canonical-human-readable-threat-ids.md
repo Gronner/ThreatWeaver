@@ -23,7 +23,9 @@ We will derive threat IDs deterministically as
 Manual threats use their user-provided ID in the same format
 (`<threat-id>@<full-element-id>`). The ID depends only on the rule (or manual
 threat) ID and the element ID, not on the rule's content. A manual threat has
-one target element, and its ID is unique among manual threats and rules.
+one target element. The front end puts the component path of that element in
+front of the user's ID, as for elements (`ota-eu/supply-chain@ota-eu/api`), and
+the full ID is unique among manual threats and rules.
 
 No lock file is used. Short IDs backed by a lock file are on the roadmap.
 

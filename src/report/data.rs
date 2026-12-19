@@ -722,7 +722,7 @@ mod tests {
                 ("STRIDE.T.flow-tampering@f-order", false),
                 ("supply-chain@f-order", true),
                 ("STRIDE.R.no-audit-logging@orders/api", false),
-                ("audit-trail@orders/db", true),
+                ("orders/audit-trail@orders/db", true),
             ]
         );
         assert_eq!(data["statistics"]["threats"], 6);
