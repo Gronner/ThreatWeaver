@@ -33,6 +33,7 @@ from threatweaver import (
     FlowProps,
     Level,
     ListExpr,
+    ManualThreat,
     Mitigate,
     Model,
     Orphan,
@@ -168,6 +169,13 @@ def check_assessment() -> None:
         evidence=["NET-1"],
     )
     assert_type(Model("m", "M", assumptions=[vpn]), Model)
+    supply_chain = ManualThreat(
+        "supply-chain", "Compromised dependency", element=f_order, references=["CWE-1"]
+    )
+    assert_type(supply_chain, ManualThreat)
+    assert_type(Model("m", "M", threats=[supply_chain]), Model)
+    assert_type(assessment.threat(supply_chain), Entry)
+    assert_type(entry.duplicate_of(supply_chain, "same"), Entry)
     assert_type(entry.treat(Accept("fine", assumptions=[vpn])), Entry)
     assert_type(
         entry.treat(Mitigate("done", residual=residual, assumptions=[vpn])), Entry
@@ -251,7 +259,7 @@ def check_misuse_is_rejected() -> None:
     SimpleRating(level=Level.HIGH)  # pyright: ignore[reportArgumentType]
     RiskLevel.HIGH.because(3)  # pyright: ignore[reportArgumentType]
     assessment.threat(generic.flow_tampering, entity)  # pyright: ignore[reportArgumentType]
-    assessment.threat(generic.flow_tampering)  # pyright: ignore[reportArgumentType]
+    assessment.threat(generic.flow_tampering)  # pyright: ignore[reportArgumentType, reportCallIssue]
     entry = assessment.threat(generic.flow_tampering, f_order)
     entry.rate(RiskLevel.HIGH)  # pyright: ignore[reportArgumentType]
     entry.rate(residual)  # pyright: ignore[reportArgumentType]
@@ -262,6 +270,12 @@ def check_misuse_is_rejected() -> None:
     entry.verify(Verification(evidence=["T-1"], date="2027-01-01"))  # pyright: ignore[reportArgumentType]
     entry.duplicate_of(generic.flow_tampering, entity, "same")  # pyright: ignore[reportArgumentType]
 
+    ManualThreat("m", "M", element="api")  # pyright: ignore[reportArgumentType]
+    ManualThreat("m", "M")  # pyright: ignore[reportCallIssue]
+    ManualThreat("m", "M", element=api, category="tampering")  # pyright: ignore[reportArgumentType]
+    Model("m", "M", threats=[entity])  # pyright: ignore[reportArgumentType]
+    assessment.threat(ManualThreat("m", "M", element=api), api)  # pyright: ignore[reportArgumentType]
+    entry.duplicate_of(f_order, "same")  # pyright: ignore[reportArgumentType, reportCallIssue]
     Assumption("a", "A", status="invalid")  # pyright: ignore[reportArgumentType]
     Assumption("a", "A", relates_to=["api"])  # pyright: ignore[reportArgumentType]
     Assumption("a", "A", relates_to=[rating])  # pyright: ignore[reportArgumentType]

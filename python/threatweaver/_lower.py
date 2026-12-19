@@ -1078,10 +1078,27 @@ class _Lowering:
         ]
         return "/".join([*path, self._local_id(element)])
 
+    def _manual_threat_id(self, threat: ManualThreat, subject: str) -> str:
+        """The threat ID of a manual threat, which must be part of the model."""
+        element = threat.element
+        element_id = (
+            self._element_path_id(element) if isinstance(element, Element) else ""
+        )
+        threat_id = f"{self._local_id(threat)}@{element_id}"
+        if subject == "":
+            subject = f"assessment entry '{threat_id}'"
+        if object_id(threat) not in self.manual_threat_ids:
+            self.problems.append(
+                f"{subject}: manual threat '{threat.id}' is not part of the model"
+            )
+        return threat_id
+
     def _threat_id(self, reference: ThreatReference, subject: str) -> str:
         """The threat ID of a reference. `subject` starts the problem messages."""
         if reference.id is not None:
             return reference.id
+        if reference.manual is not None:
+            return self._manual_threat_id(reference.manual, subject)
         rule, element = reference.rule, reference.element
         assert rule is not None and element is not None
         element_id = self._element_path_id(element)

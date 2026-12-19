@@ -299,7 +299,7 @@ fn a_typo_in_the_rule_suggests_the_threats_of_the_same_element_nearest_first() {
     assert_eq!(
         found[0],
         json!({"threat_id": "STRIDE.T.flow-tamper@f-order", "reason": "unknown_rule",
-               "message": "there is no rule 'STRIDE.T.flow-tamper'",
+               "message": "there is no rule or manual threat 'STRIDE.T.flow-tamper'",
                "suggestions": [TAMPERING, DISCLOSURE]})
     );
 }
@@ -316,7 +316,7 @@ fn both_ids_unknown_is_an_unknown_element_that_names_both() {
     assert_eq!(orphan["reason"], "unknown_element");
     assert_eq!(
         orphan["message"],
-        "there is no element 'nowhere' and no rule 'nope'"
+        "there is no element 'nowhere' and no rule or manual threat 'nope'"
     );
     assert_eq!(orphan["suggestions"], json!([]));
 }

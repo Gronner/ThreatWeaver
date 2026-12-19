@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, overload
 
 from threatweaver.model import Assumption, Control, Element
 from threatweaver.rating import Rating, Residual
-from threatweaver.rules import Rule
+from threatweaver.rules import ManualThreat, Rule
 
 if TYPE_CHECKING:
     from threatweaver.model import Model
@@ -110,11 +110,12 @@ class Verification:
 
 @dataclass(frozen=True, slots=True)
 class ThreatReference:
-    """A threat named by a rule and an element, or by its ID string."""
+    """A threat named by a rule and an element, a manual threat, or an ID string."""
 
     rule: Rule[Any] | None = None
     element: Element[Any] | None = None
     id: str | None = None
+    manual: ManualThreat | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,14 +128,18 @@ class Triage:
 
 
 def _reference(arguments: Sequence[object]) -> ThreatReference:
-    """The threat named by `(threat_id)` or `(rule, element)`."""
+    """The threat named by `(threat_id)`, `(manual_threat)` or `(rule, element)`."""
     match arguments:
         case [str() as threat_id]:
             return ThreatReference(id=threat_id)
+        case [ManualThreat() as manual]:
+            return ThreatReference(manual=manual)
         case [Rule() as rule, Element() as element]:
             return ThreatReference(rule=rule, element=element)
         case _:
-            raise TypeError("expected a threat ID string, or a rule and an element")
+            raise TypeError(
+                "expected a threat ID string, a manual threat, or a rule and an element"
+            )
 
 
 class Entry:
@@ -176,12 +181,14 @@ class Entry:
         self, rule: Rule[E], element: E, justification: str, /
     ) -> Self: ...
     @overload
+    def duplicate_of(self, threat: ManualThreat, justification: str, /) -> Self: ...
+    @overload
     def duplicate_of(self, threat_id: str, justification: str, /) -> Self: ...
     def duplicate_of(self, *arguments: Any) -> Self:
         """Triage: another threat covers this one.
 
-        The other threat is an ID string, or a rule and an element as for
-        `Assessment.threat`.
+        The other threat is an ID string, a manual threat, or a rule and an
+        element as for `Assessment.threat`.
         """
         *target, justification = arguments
         self.triages.append(Triage("duplicate", justification, _reference(target)))
@@ -201,9 +208,12 @@ class Assessment:
     @overload
     def threat[E: Element[Any]](self, rule: Rule[E], element: E, /) -> Entry: ...
     @overload
+    def threat(self, threat: ManualThreat, /) -> Entry: ...
+    @overload
     def threat(self, threat_id: str, /) -> Entry: ...
     def threat(self, *arguments: Any) -> Entry:
-        """The entry for a threat, named by a rule and an element or by its ID.
+        """The entry for a threat, named by a rule and an element, by a manual
+        threat or by its ID.
 
         pyright checks that the element has the target type of the rule. An ID
         string `<rule-id>@<element-id>` is for ports, elements inside
