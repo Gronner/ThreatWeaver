@@ -29,8 +29,8 @@ source tree.
 
 ## Decision
 
-We will build the wheels with plain `maturin build --release --locked`, called
-from `just` recipes, on a native runner of each platform:
+We will build the wheels with plain `maturin build --locked`, called from
+`just` recipes, on a native runner of each platform:
 
 - Linux wheels are linked with zig (`maturin[zig]`, pinned in `uv.lock`) for
   `manylinux_2_28` and `musllinux_1_2`. maturin checks the result against the
@@ -50,8 +50,19 @@ manylinux wheels on the glibc 2.28 manylinux image. The source distribution is
 checked the same way, and a wheel built from it with a Rust toolchain is
 tested, too.
 
-Fast checks gate the slow ones: the source distribution and the Linux x86_64
-wheel are built and tested first, and only then the other platforms.
+Fast checks gate the slow ones: the source distribution and the linters run
+first, and only then the wheel builds.
+
+Only releases build every platform. A release (a version tag, or a manual dry
+run of the release workflow) builds all eight wheels and a wheel from the
+source distribution with the release profile (fat LTO), from scratch, without
+a Rust or uv cache. Pull requests and pushes to `main` build only the Linux
+x86_64 wheel (`manylinux_2_28`), with the `release-quick` profile (the release
+profile without LTO), and restore the compiled dependencies from a cache that
+only `main` writes. The wheel is checked and tested like a release wheel.
+Measured on two cores: the Linux wheel takes 9 s to build with cached
+dependencies against 327 s for a cold release build. The core has no system
+dependencies, so a failure on one platform only is unlikely.
 
 ## Consequences
 
@@ -64,7 +75,16 @@ wheel are built and tested first, and only then the other platforms.
   workflows and the `justfile` and bumped by hand.
 - If zig can't link a future dependency, the fallback is the official manylinux
   and musllinux images (maturin-action or `docker run` from a recipe).
-- A failing platform shows up on the pull request that breaks it. A pull
-  request that touches native code waits for all eight wheels.
+- A pull request gets feedback from one wheel within minutes. A failure that
+  shows only on another platform (macOS, Windows, musl, aarch64), or only with
+  the release profile, shows up in the next release run or a manual dry run of
+  the release workflow, after the merge. The dry run is therefore a step of the
+  release process before the tag.
+- A cache written on `main` can't reach a release, since releases restore
+  none. Anything that runs on `main` could tamper with the cache and make the
+  wheel of a pull request pass or fail wrongly, but it is never shipped. The
+  cargo tools of the release checks (cargo-deny, cargo-about,
+  cargo-cyclonedx) are build tools, not shipped files, and do come from a
+  cache.
 - The macOS deployment target must be raised when Apple stops updating the
   oldest release (a step of the release process).

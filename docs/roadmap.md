@@ -87,7 +87,9 @@ The rest of v1, in the order of the
 14. User guide and generated API documentation.
 15. Release candidates and 1.0, with the stability policy.
 16. Faster CI pipelines (wheel builds and tests above all). It depends on
-    nothing and speeds up the rest, so it comes first.
+    nothing and speeds up the rest, so it comes first. Implemented: pull
+    requests build one cached quick wheel, releases all eight from scratch
+    (7.2); the times on GitHub are measured after the merge.
 
 ### M0: vertical slice
 

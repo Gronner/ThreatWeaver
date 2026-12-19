@@ -381,7 +381,7 @@ a release takes about 45 minutes. Medians of the last six successful runs
 | Wheels Linux (four) | 6–7 min | about 5 min build, 1–1.5 min test in the container |
 | Wheel from the sdist | 5.6 min | |
 | `ci.yaml` Test (Python 3.12) | 6.7 min | 3.2 min `just setup`, 3.0 min `just test` |
-| `release.yaml`, wall clock | 45 min | |
+| `release.yaml`, wall clock | 45 min | 26 min for the tag run of 0.1.0-rc.1; the two manual dry runs (46 and 53 min) waited about 17 min for the wheels run of the push to `main` (same concurrency group) |
 
 The time goes into compiling: the release profile uses fat LTO, one codegen
 unit and `opt-level = "s"`, the wheel workflows use no cache (7.2), and the
@@ -407,6 +407,45 @@ in confidence or supply-chain safety, for example:
 The target is set in the plan, e.g. pull-request feedback in about 10 minutes.
 Each measure is measured before and after on GitHub, and chapter 7.2 and the
 affected ADRs are updated with it.
+
+Measured locally (Rust 1.100.1, two cores per build, close to a GitHub
+runner: the cold release build took 5.1 min against 4.8 min there), the
+causes were:
+
+- `just setup` built the editable install with the release profile, a full
+  fat-LTO build, before `just test` built the module again in debug.
+- The debug tests ran unoptimized Typst: 110 s of Rust unit tests and 68 s of
+  pytest.
+- In the release build of the Linux wheel (305 s), the dependencies take
+  142 s and the core with fat LTO 161 s. One codegen unit costs nothing under
+  fat LTO (298 s with 16); thin LTO takes 208 s, no LTO about 224 s. Without
+  LTO and with cached dependencies only the core is compiled: 9 s.
+- macOS x86_64 was the slowest runner on its own (12.9 min build).
+
+Decided by the maintainer and implemented (7.2,
+[ADR-0026](../../adr/0026-wheel-builds-from-just-recipes.md), R11 in chapter
+11):
+
+- release builds only for releases (and later the benchmarks); pull requests
+  and pushes to `main` build the Linux x86_64 wheel only, with the
+  `release-quick` profile and the dependencies cached (written on `main`), so
+  failures on other platforms show up in a release run or the manual dry run
+  before the tag, which the release process now asks for;
+- the source distribution and `just lint` gate the wheel builds;
+- the editable install uses the dev profile, and dependencies are built with
+  `opt-level = 1` in dev builds (locally: unit tests 110 to 16 s, pytest 68 to
+  35 s);
+- the notices check caches the downloaded crates, and a release restores its
+  cargo tools from the cache instead of compiling them.
+
+Merge queues need a repository owned by an organization, and larger runners
+a paid plan, so neither is used.
+
+Target: on pull requests with a warm cache, `wheels.yaml` takes at most
+10 minutes and `ci.yaml` at most 4 (wall clock), the median of the first five
+pull-request runs after the merge, read from the GitHub API. Runs after a
+`Cargo.lock` change (partial cache) are reported separately. The estimate is
+about 5 and 3 minutes; it is not measured yet.
 
 ## Done when
 
