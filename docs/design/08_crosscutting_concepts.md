@@ -64,8 +64,15 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
   be part of the model, and relating to them doesn't add them to it.
   `evidence` are plain strings (documents, tickets, decision records) in the
   user's order. Treatments reference the assumptions they rely on (8.5).
-- **Manual threats** are threats the user identifies by hand. They have a
-  user-provided ID and a target element.
+- **Manual threats** are threats the user identifies by hand, for what no
+  rule can express (ADR-0005). `ManualThreat("supply-chain", "Compromised
+  dependency", element=api, category=Stride.TAMPERING,
+  references=["CAPEC-538"])` has a user-provided ID, a title, exactly one
+  target element (which may be a flow), and optionally a description, a
+  category and references. Several manual threats may target the same
+  element. Title and description are plain text: they are shown as written
+  and are not templates. Like any threat, a manual threat is assessed through
+  its threat ID (8.5), and it is never *undecided*.
 
 ### Building a model
 
@@ -74,10 +81,13 @@ passed to it. Everything reachable from those (flow endpoints, carried data
 assets, controls, the complete component an element belongs to) is collected
 automatically. Boundaries, elements and components that no flow reaches,
 assumptions and manual threats are passed explicitly. A boundary brings its
-children along. Assumptions are only collected from `Model(assumptions=...)`:
-neither a component nor a treatment that references one adds it. A component
-function that needs an assumption returns it next to the component, or takes
-it as an argument. There is no global
+children along. Assumptions and manual threats are only collected from
+`Model(assumptions=...)` and `Model(threats=...)`: neither a component nor a
+treatment that references one adds it. A component function that needs an
+assumption or a manual threat returns it next to the component, or takes it as
+an argument. A manual threat names its element by object, also one inside a
+component (the full ID, `ota-eu/api`, comes from the component path), and the
+element must be part of the model. There is no global
 registry ([ADR-0003](../adr/0003-explicit-model-without-global-registry.md)).
 
 ```python
@@ -198,7 +208,7 @@ class KeyStore(DataStore[KeyStoreProps]):
 | Control ID | Like a local element ID. Not namespaced by component yet, so it must be unique in the whole model | User-provided |
 | Assumption ID | Like a local element ID. Not namespaced by component, unique in the whole model, like control IDs | User-provided |
 | Rule ID | `[A-Za-z0-9][A-Za-z0-9._-]*`, e.g. `STRIDE.T.flow-tampering` | Rule author |
-| Manual threat ID | Same character set as rule IDs | User-provided |
+| Manual threat ID | Same character set as rule IDs. Unique among manual threats, and not the ID of a rule of the profile, because rules and manual threats share the namespace of threat IDs | User-provided |
 | Threat ID | `<rule-or-threat-id>@<full-element-id>`, e.g. `STRIDE.T.flow-tampering@ota-eu/f-sign` | Derived |
 
 - IDs are unique within their kind. Duplicates are a validation error. Reusing
@@ -207,7 +217,9 @@ class KeyStore(DataStore[KeyStoreProps]):
 - Threat IDs are deterministic. They depend only on the rule (or manual threat)
   ID and the element ID, so they stay valid when a rule's wording or condition
   is revised
-  ([ADR-0007](../adr/0007-canonical-human-readable-threat-ids.md)).
+  ([ADR-0007](../adr/0007-canonical-human-readable-threat-ids.md)). A manual
+  threat has one target, so its ID alone is unique in the model. The element
+  part keeps the format of generated threats.
 - Short IDs (e.g. `TM-0042`) backed by a lock file are postponed (see the
   [roadmap](../roadmap.md)).
 - Renaming an element ID changes the IDs of its threats. Their assessment
@@ -292,6 +304,17 @@ Evaluation:
 - Rules over multi-hop paths are postponed indefinitely (see the
   [roadmap](../roadmap.md)).
 
+### Manual threats
+
+A manual threat becomes a threat after the rules were evaluated (06), one per
+`ManualThreat`, on its element. It has the ID `<manual-id>@<full-element-id>`,
+its title and description as written (no template is rendered), its category
+and references, and the assets of its element as affected assets (the data of
+a flow or a data store, like the threats of rules). It is never *undecided*.
+The threat view marks it with `manual`. Its `rule_id` is the ID of the manual
+threat, since rules and manual threats share one namespace of IDs (8.3).
+Threats are sorted as before, by element ID and then by that ID.
+
 ### Expression syntax
 
 An expression has the type `Expr[T]`, where `T` is the type of the value it
@@ -360,7 +383,7 @@ analysis = analyze(model, a)
 
 ### Referencing threats
 
-An entry names its threat in one of two ways. Both give the same threat ID, so
+An entry names its threat in one of three ways. All give the same threat ID, so
 the IR doesn't depend on the form.
 
 - **By rule and element**: `a.threat(generic.flow_tampering, f_order)`. The ID
@@ -368,6 +391,9 @@ the IR doesn't depend on the form.
   path. pyright checks that the element has the rule's target type
   (`a.threat(generic.flow_tampering, customer)` is a type error), and a
   misspelled name fails as an unknown name. This is the recommended form.
+- **By manual threat**: `a.threat(supply_chain)`. The ID is built from the
+  ID of the manual threat and its element. The manual threat must be part of
+  the model.
 - **By ID string**: `a.threat("STRIDE.T.flow-tampering@orders/f-store")`. It's
   needed where no suitable Python object is at hand: elements inside a
   component that aren't exposed as ports, ports (`Component.port()` returns
@@ -390,7 +416,7 @@ and return the entry, so calls can be chained:
 | `treat(treatment)` | One of the treatments below |
 | `verify(Verification(evidence=[...], date=..., by=...))` | That the treatment is implemented: evidence references (at least one), optionally a `datetime.date` and who verified it |
 | `not_applicable(justification)` | Triage: the threat doesn't apply |
-| `duplicate_of(threat, justification)` | Triage: another threat covers it. `threat` is an ID string, or a rule and an element as for `a.threat`, so the call is `duplicate_of("<rule-id>@<element-id>", justification)` or `duplicate_of(rule, element, justification)` |
+| `duplicate_of(threat, justification)` | Triage: another threat covers it. `threat` is an ID string, a manual threat, or a rule and an element as for `a.threat`, so the call is `duplicate_of("<rule-id>@<element-id>", justification)`, `duplicate_of(manual_threat, justification)` or `duplicate_of(rule, element, justification)` |
 
 - **Triage** closes a threat without a rating.
 - **Treatments** ([ADR-0011](../adr/0011-treatment-decisions-and-documented-eliminations.md))
@@ -516,19 +542,21 @@ Each orphan has one reason, checked in this order:
 | Reason | Condition | Message, e.g. |
 |--------|-----------|---------------|
 | `unknown_element` | No element has the element ID, typically after a rename or because of a typo | `there is no element 'orders/web'` |
-| `unknown_rule` | The profile has no rule with the rule ID | `there is no rule 'STRIDE.T.flow-tamper'` |
-| `no_match` | Rule and element exist, but the rule produces no threat on the element: the element doesn't have the target type, or the condition is false | `the condition of rule 'STRIDE.T.flow-tampering' is false for 'orders/f-store'`, `rule 'STRIDE.T.flow-tampering' targets Flow, but 'orders/db' is a DataStore` |
+| `unknown_rule` | The profile has no rule and the model no manual threat with the ID | `there is no rule or manual threat 'STRIDE.T.flow-tamper'` |
+| `no_match` | Rule or manual threat and element exist, but no threat results: the rule produces none on the element (the element doesn't have the target type, or the condition is false), or the manual threat targets another element | `the condition of rule 'STRIDE.T.flow-tampering' is false for 'orders/f-store'`, `rule 'STRIDE.T.flow-tampering' targets Flow, but 'orders/db' is a DataStore`, `manual threat 'supply-chain' targets 'orders/api', not 'orders/db'` |
 | `unknown_duplicate_target` | The entry's threat is generated, but its `duplicate_of` target isn't. The rest of the message is one of the three reasons above, applied to the target | `duplicate of 'STRIDE.R.no-audit-logging@orders/api', which is not a threat of the model: there is no element 'orders/api'` |
 
 If both IDs are unknown, the reason is `unknown_element` and the message names
-both (`there is no element 'orders/web' and no rule 'STRIDE.T.flow-tamper'`).
+both (`there is no element 'orders/web' and no rule or manual threat
+'STRIDE.T.flow-tamper'`).
 The message explains the reason. The text output puts the threat
 ID in front of it.
 
 To help with renames and typos, an orphan carries up to three suggestions:
-current threats of the same rule (for `unknown_element`) or on the same element
-(for `unknown_rule`), ranked by the edit distance (Levenshtein) between the old
-and the new element or rule ID, ties broken by the threat order (8.10). For
+current threats of the same rule or manual threat (for `unknown_element`) or
+on the same element (for `unknown_rule`), ranked by the edit distance
+(Levenshtein) between the old and the new element or rule ID, ties broken by
+the threat order (8.10). For
 `unknown_duplicate_target`, the suggestions are computed the same way for the
 target ID. `no_match` has no suggestions, and neither has
 `unknown_duplicate_target` if the target fails with `no_match`. After renaming
@@ -563,7 +591,9 @@ returns one threat and raises `KeyError` for an unknown ID. The core hands the
 results over as JSON (`threats_json`, `eliminated_json`, `orphans_json`,
 `assumptions_json`, `lints_json`), parsed on first access.
 
-- `analysis.threats`: each `Threat` adds `status` (a `Status` enum), `controls`
+- `analysis.threats`: each `Threat` adds `manual` (`True` for a manual threat,
+  whose `rule_id` is the ID of the manual threat; users rarely need it),
+  `status` (a `Status` enum), `controls`
   (the controls on its element, each with its ID and its state, *planned* or
   *implemented*), `relies_on_invalid_assumption`, `triage`, `rating`,
   `treatment`, `residual` and `verification`. Each of the last five is `None`
@@ -635,6 +665,7 @@ always a mistake, while the same threat written as a string is an orphan:
 | A rule object in a model without a profile | `assessment entry 'X': rule 'R' is not in a profile, the model has none` |
 | A verification date that is neither a `datetime.date` nor a string | `assessment entry 'X', verification: the date must be a datetime.date, got 3` |
 | An assumption the model doesn't have, or something that isn't an `Assumption` in `assumptions` (each reported once) | `assessment entry 'X': assumption 'pki-managed' is not part of the model`, `assessment entry 'X': 'pki' is not an assumption` |
+| A manual threat the model doesn't have | `assessment entry 'supply-chain@api': manual threat 'supply-chain' is not part of the model` |
 
 The core reports the rest. These come before rule evaluation:
 
@@ -662,6 +693,7 @@ The core reports the rest. These come before rule evaluation:
 | A rating scheme the core doesn't know | `rating scheme 'S': unknown kind 'matrix'`, `rating scheme 'S': unknown level scale 'E'`, `rating scheme 'S': the level scale 'E' has no variants` |
 | A control that an element lists but the model doesn't define, or a control ID with the wrong syntax | `element 'f-order': unknown control 'tls'`, `control 'Tls': IDs consist of lowercase letters, digits and '-'` |
 | An assumption ID with the wrong syntax, an unknown status, a related ID the model doesn't define, an empty evidence entry | `assumption 'Vpn': IDs consist of lowercase letters, digits and '-'`, `assumption 'vpn-only': unknown status 'maybe', expected unvalidated, validated or invalid`, `assumption 'vpn-only': unknown element 'backend'` (likewise boundary, asset and control), `assumption 'vpn-only': an evidence entry is empty` |
+| A manual threat ID with the wrong syntax, the ID of another manual threat or of a rule, an unknown target element, an empty title, a category that isn't an enum value | `manual threat 'a b': IDs consist of letters, digits, '.', '_' and '-'`, `duplicate manual threat ID 'supply-chain'`, `manual threat 'X': a rule has this ID`, `manual threat 'X': unknown element 'api'`, `manual threat 'X': the title is empty`, `manual threat 'X': the category must be an enum value, got str` |
 
 This one needs the generated threats and is only checked for entries whose
 threat and target are generated. The target counts as a duplicate if its own
@@ -873,6 +905,10 @@ assumption is reported through the treatments that rely on it (SR-ASM-08.2).
 One that no treatment references has no lint, since nothing depends on it.
 The report shows the status of every assumption (8.9).
 
+Manual threats are threats like any other for the lints: `unassessed-threat`,
+`orphaned-assessment` and the others treat them the same way, and a finding
+names the threat and its element as usual. No lint is specific to them.
+
 ### Levels
 
 - A level is `allow`, `warn` or `deny`. A lint at `allow` isn't evaluated at
@@ -974,7 +1010,7 @@ analysis.report(
   it holds facts and no presentation, with one exception (the diagram below).
   Every list is sorted by ID, and threats, eliminated threats and orphans keep
   the order of the analysis, so the data doesn't depend on the order of the IR.
-  The shape (`src/report/data.rs`, `format_version` 3):
+  The shape (`src/report/data.rs`, `format_version` 4):
 
   | Key | Content |
   |-----|---------|
@@ -983,16 +1019,17 @@ analysis.report(
   | `elements` | Elements and flows: `kind` (`external_entity`, `process`, `data_store`, `flow` or `other`), `types`, `props` (all properties of the schema, `null` if unset), `component`, `boundary`, `controls`, the IDs of its `threats`. Flows add `flow` (`source`, `destination`, `data`, `pair`, `crosses_boundary`), data stores their `store` assets |
   | `controls` | `id`, `name`, `description`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` |
   | `assumptions` | As in 8.10: `id`, `name`, `description`, `status`, the related `elements`, `boundaries`, `assets` and `controls`, `evidence` and the `threats` whose treatment relies on it |
-  | `threats` | The threats as in 8.10 (rule, rendered title and description, status, controls, `relies_on_invalid_assumption`, triage, rating, treatment with its assumptions, residual, verification) plus `element_name` and `element_kind` |
+  | `threats` | The threats as in 8.10 (rule, `manual`, rendered title and description, status, controls, `relies_on_invalid_assumption`, triage, rating, treatment with its assumptions, residual, verification) plus `element_name` and `element_kind` |
   | `eliminated`, `orphans` | As in 8.10 |
   | `lints` | The lint summary, facts only: `counts` (`deny`, `warn` and `total` findings), `by_lint` (every lint of the core sorted by ID, with `level`, `default` and the number of `findings`; a lint at `allow` wasn't evaluated and has none) and the `findings` as in 8.10 (`lint`, `level`, `message`, `elements`, `assets`, `assumptions`, `threats`) |
-  | `statistics` | Threats by status and by treatment, how many are `complete` (verified, or accepted, which can't be verified), `closed_by_triage` (triaged) and `open` (the rest, so the three add up to the threats), the undecided ones, the counts of eliminated threats and orphans, for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating), and the assumptions by status (`unvalidated`, `validated`, `invalid`) |
-  | `rules` | The rules of the profile with category, target type, the unrendered title and description templates, references and how many threats each produced |
+  | `statistics` | Threats by status and by treatment, how many threats are `manual`, how many are `complete` (verified, or accepted, which can't be verified), `closed_by_triage` (triaged) and `open` (the rest, so the three add up to the threats), the undecided ones, the counts of eliminated threats and orphans, for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating), and the assumptions by status (`unvalidated`, `validated`, `invalid`) |
+  | `rules` | The rules of the profile with category, target type, the unrendered title and description templates, references and how many threats each produced. Manual threats aren't rules and aren't listed here |
   | `diagram` | See below |
 
   Version 2 added `lints`, version 3 `assumptions`, the assumptions of
   treatments, `relies_on_invalid_assumption`, the `assumptions` of findings and
-  the assumption counts of `statistics`.
+  the assumption counts of `statistics`, version 4 `manual` on threats and
+  `statistics.manual`.
 - The core generates the **DOT** text of the overview diagram (boundaries as
   nested clusters, element types as shapes: box for external entities, ellipse
   for processes, cylinder for data stores, hexagon for other types, flows as
@@ -1037,11 +1074,11 @@ analysis.report(
 
   | Section function | Content |
   |------------------|---------|
-  | `scope-section` | Title, model, profile, rating scheme, size, the number of threats, and the assumptions: their number by status and a table with ID, name, status, what they relate to and the threats that rely on them |
+  | `scope-section` | Title, model, profile, rating scheme, size, the number of threats (and how many of them were added manually), and the assumptions: their number by status and a table with ID, name, status, what they relate to and the threats that rely on them |
   | `diagram-section` | The system overview diagram, or the notice |
   | `elements-section` | Tables of trust boundaries, elements, flows and data assets |
-  | `threats-section` | The threats of each element with status and risk |
-  | `details-section` | Per threat: rating, treatment with the assumptions it relies on (an invalid one is marked), controls, residual risk, verification, triage |
+  | `threats-section` | The threats of each element with status and risk. Manual threats are marked |
+  | `details-section` | Per threat: rating, treatment with the assumptions it relies on (an invalid one is marked), controls, residual risk, verification, triage. A manual threat says so |
   | `controls-section` | Controls with state, where they are attached and what they mitigate |
   | `status-section` | Mitigation status: how many threats are settled (complete or closed by triage) and how many are open, counts by status and treatment, risk before and after treatment |
   | `lints-section` | Lint summary: the number of findings per level, every lint with its level (a lint at `allow` is marked as not evaluated) and the findings, those at level `deny` first, with the IDs they concern (threats, elements, data assets and assumptions) |
@@ -1095,7 +1132,7 @@ analysis.report(
 ### Lowering and the IR
 
 `threatweaver._lower.lower(model, assessment=None, lints=None)` converts a
-model, its profile, the assessment and the lint levels into the IR (version 4),
+model, its profile, the assessment and the lint levels into the IR (version 5),
 a JSON-compatible dict. Everything that needs Python object identity happens
 here, so the core only sees IDs.
 
@@ -1103,8 +1140,8 @@ Lowering collects what the model reaches, builds the full IDs from the
 component instances, and reports as `ModelError` (all problems at once):
 
 - two different objects with the same ID in the same kind (element or
-  component, asset, boundary, control, assumption, rule). Using the same
-  object twice is fine;
+  component, asset, boundary, control, assumption, manual threat, rule). Using
+  the same object twice is fine;
 - two different classes with the same type ID, and IDs that aren't strings;
 - flow endpoints that aren't exposed as ports, or that are flows themselves;
 - an element in boundaries that don't contain each other, flows or boundaries
@@ -1127,7 +1164,8 @@ component instances, and reports as `ModelError` (all problems at once):
   so it is reported once (`'orders/api': 'tls' is not a control`). This holds
   for `controls` of elements and of `Mitigate`, `assumptions` of treatments
   and of `Model`, `relates_to`, the children of a boundary, `data` of flows
-  and data stores, the rules of a profile and the lists of `Model`;
+  and data stores, the rules of a profile, the manual threats of `Model` and
+  the lists of `Model`;
 - items of the wrong type in `data` (`'f-order': 3 is not a data asset`) and
   in the rules of a profile (`profile 'p': 3 is not a rule`). A `Component`
   checks its `elements`, `flows` and `components` when it is created and
@@ -1143,6 +1181,10 @@ component instances, and reports as `ModelError` (all problems at once):
   `Assumption`, a status that isn't an `AssumptionStatus`, and a related
   object that isn't part of the model or isn't a model element
   (`assumption 'vpn-only': element 'backend' is not part of the model`);
+- manual threats: something in `Model(threats=...)` that isn't a
+  `ManualThreat` (`3 is not a manual threat`), a target that isn't an element
+  or isn't part of the model (`manual threat 'X': element 'api' is not part of
+  the model`), and references that aren't a list of strings;
 - the lint configuration: a level that isn't a `LintLevel`, and a risk level
   that isn't a member of a `Scale`.
 
@@ -1151,11 +1193,14 @@ together:
 
 - an IR version it doesn't understand (checked first), unknown keys, a document
   that isn't valid JSON;
-- the syntax of element, component, control, assumption and rule IDs, and
-  elements whose ID doesn't match their component;
-- duplicate IDs per kind, and references to unknown elements, assets,
-  boundaries, components, controls, assumptions, schemas and enums;
-- the status of assumptions and empty evidence entries;
+- the syntax of element, component, control, assumption, manual threat and rule
+  IDs, and elements whose ID doesn't match their component;
+- duplicate IDs per kind, a manual threat with the ID of a rule, and references
+  to unknown elements, assets, boundaries, components, controls, assumptions,
+  schemas and enums (a manual threat's element too);
+- the status of assumptions and empty evidence entries, an empty title of a
+  manual threat and its category, which must be an enum value like that of a
+  rule;
 - property values that don't match their schema (type, enum variant, reference
   target), properties a schema doesn't have, and defaults of the wrong type;
 - flows that end at flows, pairs that aren't mutual, boundary cycles;
@@ -1178,7 +1223,8 @@ together:
   enabled without a risk level.
 
 Evaluation of a validated IR doesn't fail. The errors the engine still has are
-a safety net. After evaluation, the core merges the assessment: statuses,
+a safety net. After evaluation, the core adds the manual threats (06), then
+merges the assessment: statuses,
 residual risks, control states, eliminations, orphans, and which treatments
 rely on an invalid assumption. The only problem the
 merge can report is a duplicate of a duplicate (8.5). The lints run last, on the
@@ -1200,6 +1246,7 @@ Required properties are not checked here. That is the lint
 | `assumptions` | `id`, `name`, `description`, `status` (`unvalidated`, `validated` or `invalid`, a string checked by validation), the IDs it relates to split by namespace (`elements` with components, `boundaries`, `assets`, `controls`) and `evidence` |
 | `elements` | DFD elements and flows: full `id`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`, `controls` (IDs). Flows add `flow`: `source`, `destination`, `data` and `pair`. Data stores add `store`: `data`. |
 | `rules` | `id`, `category` (an enum value), `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `references` |
+| `manual_threats` | Manual threats: `id`, `element` (the full ID of its target), `title`, `description` (both plain text), `category` (an enum value or `null`) and `references`, sorted by ID |
 | `rating_scheme` | `null`, or `id`, `kind` (`simple`) and `levels` (the enum ID of the level scale). The single factor of the simple scheme is `level`, on the level scale. |
 | `assessment` | Assessment entries: `threat` (the threat ID), `triage`, `rating`, `treatment`, `verification` |
 | `lints` | The lint levels (8.8): `levels` (lint ID to `allow`, `warn` or `deny`, only the ones the profile, the model or the call set, sorted by ID) and `untreated_risk_above` (`null`, or `id` and `variant` of a member of the level scale) |
@@ -1218,6 +1265,7 @@ Required properties are not checked here. That is the lint
   The defaults of the lints live in the core only.
 - Version 4 added `assumptions` and the `assumptions` of every treatment kind.
   Both are always present (`[]` if there are none).
+- Version 5 added `manual_threats`, always present (`[]` if there are none).
 - IDs of types and schemas are `module.QualName` of the Python class. Lists are
   sorted by ID, so the IR is deterministic. A script run as `python model.py`
   has the module name `__main__`. Its classes get the module name of the file
@@ -1264,7 +1312,9 @@ Required properties are not checked here. That is the lint
   a boundary nested in it crosses, too. Evaluation of `any` and `all` over
   `Flow.data` and `DataStore.data` follows three-valued logic (8.2): unknown
   items only decide the result if nothing else does.
-- Threats are sorted by element ID, then rule ID. A threat carries `undecided`
+- Threats are sorted by element ID, then rule ID (the ID of the manual threat
+  for a manual threat). A threat carries `manual`, true for a manual threat
+  (never undecided), and `undecided`
   if its condition was *unknown* because a value is missing: a property is
   unset, or an optional one is `none` and the rule compares it by order (`>=`).
   Reviewers can find threats that exist only because data is missing. Equality
@@ -1358,6 +1408,16 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
   - Each lint test was checked by mutation: it fails if the lint is removed or
     its condition is broken, and the sorting, the check for `allow` and the
     layer order were checked the same way.
+- Manual threats are tested on the same levels. `tests/manual_threats.rs` edits
+  the golden IR (every validation problem, the threats they produce, the sort
+  order, the order of the IR), `tests/manual_threat_results.rs` covers the
+  merge (statuses, duplicates in both directions, orphans with their reasons,
+  eliminations) and `tests/lints.rs` the findings on them.
+  `tests/python/test_manual_threats.py` runs a small model through lowering
+  and the public API (also an element inside a component and the three ways
+  to name a threat), and `test_manual_threat_lints.py` the lints. The report
+  tests build the report with and without manual threats, since Typst only
+  reports errors in the branches that run. Each test was checked by mutation.
 - Reports are tested on four levels:
   - The report data model and the DOT are unit tests of the core against the
     golden IR (`src/report/data.rs`, `src/report/dot.rs`). The DOT is compared as
