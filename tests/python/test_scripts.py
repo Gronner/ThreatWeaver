@@ -342,11 +342,6 @@ def test_a_missing_wheel_is_refused_before_anything_runs(
     assert commands.recorded == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="a second wheel (a glob that matches two files) becomes a pytest "
-    "argument, and the first wheel is tested alone",
-)
 def test_a_glob_that_matches_two_wheels_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -358,3 +353,15 @@ def test_a_glob_that_matches_two_wheels_is_refused(
     with pytest.raises(SystemExit):
         test_wheel.main([arguments[0], str(second), *arguments[1:]])
     assert commands.recorded == []
+
+
+def test_only_the_arguments_after_a_double_dash_go_to_pytest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = Commands(tmp_path)
+    commands.install(monkeypatch)
+    arguments = [*wheel_and_requirements(tmp_path), "--", "-k", "report"]
+    assert test_wheel.main(arguments) == 0
+    pytest_run, _cwd = commands.recorded[-1]
+    assert pytest_run[-2:] == ["-k", "report"]
+    assert "--" not in pytest_run

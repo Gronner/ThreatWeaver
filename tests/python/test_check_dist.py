@@ -741,10 +741,7 @@ def test_every_command_line_option_changes_the_result(
 
 # -- broken input is a problem, not a traceback --------------------------------
 
-CRASH = "the checker must report the file, not raise"
 
-
-@pytest.mark.xfail(strict=True, reason=CRASH)
 def test_a_record_line_that_is_no_csv_row_is_reported(tmp_path: Path) -> None:
     def change(lines: list[str]) -> None:
         lines.append("not a record line")
@@ -753,7 +750,6 @@ def test_a_record_line_that_is_no_csv_row_is_reported(tmp_path: Path) -> None:
     assert any("RECORD" in problem for problem in problems)
 
 
-@pytest.mark.xfail(strict=True, reason=CRASH)
 @pytest.mark.parametrize("file", ["WHEEL", "METADATA"])
 def test_metadata_that_is_no_text_is_reported(file: str, tmp_path: Path) -> None:
     def change(members: Members) -> None:
@@ -763,7 +759,12 @@ def test_metadata_that_is_no_text_is_reported(file: str, tmp_path: Path) -> None
     assert any(file in problem for problem in problems)
 
 
-@pytest.mark.xfail(strict=True, reason=CRASH)
+def test_a_record_that_is_no_text_is_reported() -> None:
+    record = f"{DIST_INFO}/RECORD"
+    problems = check_dist.check_record({record: b"\xff\xfe"}, DIST_INFO)
+    assert problems == [f"{record} is not UTF-8 text"]
+
+
 def test_a_pkg_info_that_is_no_text_is_reported(tmp_path: Path) -> None:
     def change(members: Members) -> None:
         members["PKG-INFO"] = b"\xff\xfe"
@@ -772,7 +773,6 @@ def test_a_pkg_info_that_is_no_text_is_reported(tmp_path: Path) -> None:
     assert any("PKG-INFO" in problem for problem in problems)
 
 
-@pytest.mark.xfail(strict=True, reason=CRASH)
 def test_a_file_that_doesnt_exist_is_reported(tmp_path: Path) -> None:
     missing = tmp_path / f"threatweaver-{VERSION}-cp312-abi3-win_amd64.whl"
     problems = check_dist.check([missing], REPOSITORY)
