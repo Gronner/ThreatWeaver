@@ -49,8 +49,9 @@ developer machine or a CI runner. There are no servers or services.
 | Any other | — | source distribution (needs a Rust toolchain) | Should |
 
 All wheels are abi3 wheels (`cp312-abi3`), so the matrix varies by platform
-only. All eight wheels are built, the Should and Could platforms included,
-since native runners make them cheap (7.2). Free-threaded CPython builds would
+only. All eight wheels are built for every release, the Should and Could
+platforms included, since native runners make them cheap (7.2). Pull requests
+build the Linux x86_64 wheel only. Free-threaded CPython builds would
 need separate wheels (see the [roadmap](../roadmap.md)).
 
 ## 7.2 Infrastructure Level 2
@@ -115,7 +116,7 @@ workflows pin every action to a commit SHA.
 |----------|---------|---------|
 | `ci.yaml` | Pull request, push to `main` | `lint` (including the workflows, with actionlint and zizmor), `test` (Python 3.12 and 3.15, to exercise the abi3 build), `audit` and `notices` jobs |
 | `sbom.yaml` | Pull request, push to `main` | Generates the CycloneDX SBOM. On `main` it also uploads the SBOM to Dependency-Track (see 8.13). |
-| `wheels.yaml` | Pull request and push to `main` that change the build (code, resources, tests, manifests, lock files, `justfile`, the wheel scripts and workflows), manual, called by `release.yaml` | Builds, checks and tests the source distribution and all eight wheels (see "Wheel builds") |
+| `wheels.yaml` | Pull request and push to `main` that change the build (code, resources, tests, manifests, lock files, `justfile`, the wheel scripts and workflows), manual, called by `release.yaml` | Checks the source distribution and runs the linters, then builds, checks and tests the Linux x86_64 wheel, or in a release all eight wheels and a wheel from the source distribution (see "Wheel builds") |
 | `build-wheel.yaml` | Called by `wheels.yaml` | Builds, checks and tests the wheel of one platform |
 | `release.yaml` | Tag that equals the version, manual (dry run or TestPyPI) | Checks, `wheels.yaml`, SBOM, checksums and attestations, draft GitHub release, PyPI, Dependency-Track (see "Release process") |
 
@@ -123,16 +124,28 @@ Setup time is kept low with caches:
 
 - Rust dependencies and build output (`setup-rust-toolchain`, keyed on the
   lock file and the compiler version), and the uv cache and downloaded Python
-  builds (`setup-uv`, keyed on `uv.lock`).
-- `cargo-deny` and `cargo-cyclonedx` are compiled once per tool version
-  (`cache-cargo-install-action`) and restored from the cache after that. Pull
-  requests can read the caches written by `main`.
+  builds (`setup-uv`, keyed on `uv.lock`). The notices check caches only the
+  downloaded crates, whose license files cargo-about reads.
+- `cargo-deny`, `cargo-about` and `cargo-cyclonedx` are compiled once per tool
+  version (`cache-cargo-install-action`) and restored from the cache after
+  that, also in `release.yaml`: they are build tools, not shipped files. Pull
+  requests and releases can read the caches written by `main`. The key
+  contains the glibc version, so the jobs that use a tool run on
+  `ubuntu-latest` in every workflow.
 - The lint and audit jobs skip the native build. pyright reads the stubs in
   `python/`, and `pip-audit` reads `uv.lock`.
-- `wheels.yaml`, `build-wheel.yaml` and `release.yaml` use no caches at all, and
-  `release.yaml` compiles `cargo-deny`, `cargo-about` and `cargo-cyclonedx`
-  instead of restoring them. Nothing written by another run can reach a
-  release, and the fat LTO build gains little from a cache.
+- The editable install of the dev environment (`just setup`) is built with the
+  dev profile (`editable-profile` in `pyproject.toml`), and `maturin develop`
+  in `just test` reuses that build. Dependencies are built with
+  `opt-level = 1` in dev builds, so the debug tests don't run unoptimized
+  Typst code.
+- The wheel builds of pull requests and of `main` restore the dependencies
+  that `main` compiled (one cache per wheel, written on `main` only) and build
+  with the `release-quick` profile, so only the core itself is compiled.
+- A release restores no Rust or uv cache: the shipped wheels and the source
+  distribution are built from scratch with the release profile. Nothing
+  another run wrote can reach a shipped file, apart from the cargo tools
+  above.
 
 Every workflow starts with no permissions (`permissions: {}`) and gives each
 job only what it needs. Checkouts don't keep the token
@@ -159,7 +172,7 @@ the allow list extended before it is merged.
 | `astral-sh/setup-uv@*` | All workflows that run uv |
 | `extractions/setup-just@*` | All workflows |
 | `extractions/setup-crate@*` | Called by `setup-just` |
-| `taiki-e/cache-cargo-install-action@*` | `ci.yaml`, `sbom.yaml` (cargo tools) |
+| `taiki-e/cache-cargo-install-action@*` | `ci.yaml`, `sbom.yaml`, `release.yaml` (cargo tools) |
 | `actions/cache@*` | Called by `cache-cargo-install-action` |
 | `pypa/gh-action-pypi-publish@*` | `release.yaml` (PyPI, TestPyPI) |
 | `actions/setup-python@*` | Called by `gh-action-pypi-publish` |
@@ -174,10 +187,24 @@ its container. Local actions need no entry. Our reusable workflows
 ([ADR-0026](../adr/0026-wheel-builds-from-just-recipes.md))
 
 Each wheel is built on a native runner of its platform with `just wheel`
-(`maturin build --release --locked`). The Linux wheels are linked with zig
-(`maturin[zig]`, locked in `uv.lock`), which targets glibc 2.28 and musl from
-the runner. macOS wheels get `MACOSX_DEPLOYMENT_TARGET` from the `justfile`.
-The Rust toolchain of the wheel builds is pinned in the workflows (1.100.1).
+(`maturin build --profile <profile> --locked`). The Linux wheels are linked
+with zig (`maturin[zig]`, locked in `uv.lock`), which targets glibc 2.28 and
+musl from the runner. macOS wheels get `MACOSX_DEPLOYMENT_TARGET` from the
+`justfile`. The Rust toolchain of the wheel builds is pinned in the workflows
+(1.100.1).
+
+`wheels.yaml` runs in one of two modes:
+
+| Run | Wheels | Profile | Rust cache |
+|-----|--------|---------|------------|
+| Pull request, push to `main`, manual | `manylinux_2_28_x86_64` | `release-quick` (the release profile without LTO) | Dependencies restored, written on `main` only |
+| Release (`release.yaml`, tag or manual dry run) | All eight below, and a wheel from the source distribution | `release` (fat LTO) | None |
+
+With the dependencies cached, the quick wheel takes seconds to build instead
+of minutes, and it is 17.2 MB instead of 15.8 MB. It is checked and tested
+like a release wheel. A failure on another platform, or with the release
+profile only, shows up in the next release run, so the release process does a
+dry run before the tag.
 
 | Wheel | Runner | Tests (Python 3.12 and 3.15) |
 |-------|--------|------------------------------|
@@ -196,11 +223,12 @@ The Rust toolchain of the wheel builds is pinned in the workflows (1.100.1).
   imported from that environment, and runs the whole Python test suite from the
   checkout. The container tests mount the repository read-only. The wheel is
   uploaded only after its tests have passed.
-- Fast checks gate the slow ones: the source distribution first, then the
-  Linux x86_64 wheel, then the other seven wheels and a wheel built from the
-  source distribution with a Rust toolchain (`just wheel-from-sdist`,
-  SR-DIST-10), which is tested, too. A last job checks the complete set
-  (`just check-dist --complete`).
+- Fast checks gate the slow ones: the source distribution and the linters
+  (`just lint`) first, then the wheel builds. In a release these are the eight
+  wheels and a wheel built from the source distribution with a Rust toolchain
+  (`just wheel-from-sdist`, SR-DIST-10), which is tested, too, and a last job
+  checks the complete set (`just check-dist --complete`). The matrices keep
+  `fail-fast: false`, so one run shows every platform that fails.
 - The container images of the tests are pinned by digest in the `justfile`, the
   Rust toolchain in the workflows. Dependabot doesn't see either: they are
   bumped by hand, like the tool versions in the workflow inputs.
@@ -224,7 +252,10 @@ maintainer releases a version like this:
    in the `justfile` is still the oldest macOS release with security updates
    (raise it if not). Commit as `chore(release): <version>` on a bookmark,
    review and merge.
-2. Optionally, run `release.yaml` manually on `main` (dry run, or `testpypi`).
+2. Run `release.yaml` manually on `main` (dry run, or `testpypi`). Pull
+   requests build only the Linux x86_64 wheel, so this is the first build of
+   all eight wheels with the release profile since the last release. Fix
+   failures before tagging (it also works on a branch, to debug them).
 3. Tag the merge commit with the version and push the tag (`jj tag set
    <version> -r main`, `jj git push --tag <version>`).
 4. `release.yaml` checks the tag against `Cargo.toml` and the source
