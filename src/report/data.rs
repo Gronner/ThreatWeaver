@@ -781,6 +781,34 @@ mod tests {
     }
 
     #[test]
+    fn a_manual_threat_has_the_controls_of_its_element_and_may_mitigate_with_them() {
+        let mut ir = with_manual_threats();
+        for entry in ir["assessment"].as_array_mut().unwrap() {
+            if entry["threat"] == "supply-chain@f-order" {
+                entry["treatment"] = json!({"kind": "mitigate", "rationale": "Signed.",
+                    "residual": {"factors": {"level": {"value": {"type": "enum",
+                        "id": "threatweaver.rating.RiskLevel", "variant": "LOW"},
+                        "rationale": null}}},
+                    "controls": ["order-signing"], "references": [],
+                    "assumptions": []});
+            }
+        }
+        let data = data_of(&ir);
+        assert_eq!(
+            data["controls"][0]["mitigates"],
+            json!(["STRIDE.T.flow-tampering@f-order", "supply-chain@f-order"])
+        );
+        let threat = data["threats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|threat| threat["id"] == "supply-chain@f-order")
+            .unwrap();
+        assert_eq!(threat["controls"][0]["id"], "order-signing");
+        assert_eq!(threat["treatment"]["controls"][0]["id"], "order-signing");
+    }
+
+    #[test]
     fn without_manual_threats_the_count_is_zero() {
         let data = data_of(&golden());
         assert_eq!(data["statistics"]["manual"], 0);

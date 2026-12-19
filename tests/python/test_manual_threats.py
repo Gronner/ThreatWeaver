@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from enum import Enum
 from typing import Any, cast
 
 import pytest
@@ -13,12 +14,15 @@ from threatweaver import (
     Assessment,
     Boundary,
     Component,
+    Control,
+    ControlState,
     DataAsset,
     ExternalEntity,
     Flow,
     FlowProps,
     Level,
     ManualThreat,
+    Mitigate,
     Model,
     ModelError,
     OrphanReason,
@@ -26,6 +30,7 @@ from threatweaver import (
     SimpleRating,
     Status,
     Stride,
+    Verification,
     analyze,
 )
 from threatweaver._lower import IR, lower
@@ -554,3 +559,68 @@ def test_the_entry_of_a_removed_manual_threat_may_eliminate_it() -> None:
         "supply-chain",
     )
     assert analysis.orphans == ()
+
+
+# -- more cases ----------------------------------------------------------------
+
+
+def test_a_manual_threat_in_a_nested_component_names_the_full_path() -> None:
+    deep = Process("deep", "Deep")
+    outer = Component(
+        "outer", "Outer", components=[Component("inner", "Inner", elements=[deep])]
+    )
+    threat = ManualThreat("x", "X", element=deep)
+    plain = Model("m", "M", components=[outer], threats=[threat])
+    assessment = Assessment(plain)
+    assessment.threat(threat).not_applicable("Nothing runs there.")
+    ir = lower(plain, assessment)
+    assert manual_ir(ir)[0]["element"] == "outer/inner/deep"
+    assert ir["assessment"][0]["threat"] == "x@outer/inner/deep"
+    analysis = analyze(plain, assessment)
+    assert analysis.threat("x@outer/inner/deep").status is Status.TRIAGED
+
+
+class Owasp(Enum):
+    BROKEN_ACCESS_CONTROL = "A01"
+
+
+def test_a_manual_threat_may_have_a_category_of_its_own_enum() -> None:
+    plain = shop(profile=False)
+    plain.model.threats.append(
+        ManualThreat("x", "X", element=plain.api, category=Owasp.BROKEN_ACCESS_CONTROL)
+    )
+    found = analyze(plain.model).threat("x@api")
+    assert found.category is not None
+    assert found.category.enum_id == f"{__name__}.Owasp"
+    assert found.category.variant == "BROKEN_ACCESS_CONTROL"
+
+
+def test_a_manual_threat_has_the_controls_of_its_element_and_can_set_their_state() -> (
+    None
+):
+    signing = Control("signing", "Signing")
+    customer = ExternalEntity("customer", "Customer")
+    api = Process("api", "API", controls=[signing])
+    flow = Flow("f", "F", customer, api)
+    threat = ManualThreat("x", "X", element=api)
+    plain = Model("m", "M", profile=generic.profile, flows=[flow], threats=[threat])
+
+    def state(assessment: Assessment | None) -> ControlState:
+        (control,) = analyze(plain, assessment).threat("x@api").controls
+        assert control.id == "signing"
+        return control.state
+
+    # No mitigation references the control, so it counts as implemented.
+    assert state(None) is ControlState.IMPLEMENTED
+    planned = Assessment(plain)
+    entry = planned.threat(threat).rate(SimpleRating(level=RiskLevel.HIGH))
+    entry.treat(
+        Mitigate(
+            "Signed.",
+            controls=[signing],
+            residual=SimpleRating.residual(level=RiskLevel.LOW),
+        )
+    )
+    assert state(planned) is ControlState.PLANNED
+    entry.verify(Verification(evidence=["TEST-1"]))
+    assert state(planned) is ControlState.IMPLEMENTED
