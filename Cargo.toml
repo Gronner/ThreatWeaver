@@ -63,6 +63,12 @@ opt-level = 3
 [profile.release.package.wasmi_collections]
 opt-level = 3
 
+# Dependencies (not this crate) are optimized a little in dev and test builds:
+# Typst's PDF generation unoptimized makes `cargo test` and pytest several times
+# slower. Costs time on a cold build only; CI restores the dependencies.
+[profile.dev.package."*"]
+opt-level = 1
+
 # Diagram layout runs in WebAssembly. Without optimization, the tests of large
 # diagrams take minutes.
 [profile.dev.package.wasmi]
