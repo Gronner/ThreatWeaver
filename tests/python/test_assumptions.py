@@ -23,6 +23,10 @@ from threatweaver import (
     Flow,
     FlowProps,
     Level,
+    Lint,
+    LintConfig,
+    LintError,
+    LintLevel,
     Mitigate,
     Model,
     ModelError,
@@ -472,3 +476,100 @@ def test_assumption_views_are_sorted_and_list_the_relying_threats_in_order() -> 
     assert all(
         isinstance(view.status, AssumptionStatus) for view in analysis.assumptions
     )
+
+
+# -- gaps: every treatment kind, present threats, lint levels ---------------------
+
+
+@pytest.mark.parametrize("kind", ["accept", "mitigate", "transfer", "eliminate"])
+def test_every_treatment_kind_flags_a_threat_that_relies_on_an_invalid_one(
+    kind: str,
+) -> None:
+    pki = Assumption("pki", "PKI", status=AssumptionStatus.INVALID)
+    plain = shop(pki)
+    treatment = next(
+        item
+        for item in [
+            Accept("a", assumptions=[pki]),
+            Mitigate("m", residual=SimpleRating.residual(), assumptions=[pki]),
+            Transfer("t", assumptions=[pki]),
+            Eliminate("e", change_reference="ADR-1", assumptions=[pki]),
+        ]
+        if item.kind == kind
+    )
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        treatment
+    )
+    analysis = run(plain)
+    threat = analysis.threat(TAMPERING)
+    assert threat.treatment is not None
+    assert threat.treatment.kind == kind
+    assert threat.relies_on_invalid_assumption
+    assert analysis.assumptions[0].threats == (TAMPERING,)
+    (finding,) = [
+        finding
+        for finding in analysis.lints
+        if finding.lint is Lint.TREATMENT_RELIES_ON_INVALID_ASSUMPTION
+    ]
+    assert (finding.threats, finding.assumptions) == ((TAMPERING,), ("pki",))
+    assert f"the '{kind}' treatment" in finding.message
+
+
+def test_eliminating_a_threat_that_still_exists_is_a_threat_not_an_elimination() -> (
+    None
+):
+    pki = Assumption("pki", "PKI", status=AssumptionStatus.INVALID)
+    plain = shop(pki)
+    plain.assessment.threat(TAMPERING).treat(
+        Eliminate("Removed.", change_reference="ADR-12", assumptions=[pki])
+    )
+    analysis = run(plain)
+    assert analysis.eliminated == ()
+    assert analysis.threat(TAMPERING).relies_on_invalid_assumption
+    assert analysis.assumptions[0].threats == (TAMPERING,)
+    with pytest.raises(LintError) as info:
+        analyze(plain.model, plain.assessment)
+    assert [finding.threats for finding in info.value.findings] == [(TAMPERING,)]
+
+
+def test_a_lookalike_with_the_same_id_is_not_the_assumption_of_the_model() -> None:
+    # References are objects, not IDs: the model's own object has to be used.
+    plain = shop(Assumption("vpn", "VPN"))
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=[Assumption("vpn", "VPN")])
+    )
+    assert lowering_problems(plain.model, plain.assessment) == [
+        f"assessment entry '{TAMPERING}': assumption 'vpn' is not part of the model"
+    ]
+
+
+def test_the_flag_does_not_depend_on_the_level_of_the_lint() -> None:
+    pki = Assumption("pki", "PKI", status=AssumptionStatus.INVALID)
+    plain = shop(pki)
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=[pki])
+    )
+    config = LintConfig(
+        levels={Lint.TREATMENT_RELIES_ON_INVALID_ASSUMPTION: LintLevel.ALLOW}
+    )
+    analysis = analyze(plain.model, plain.assessment, lints=config)
+    assert analysis.threat(TAMPERING).relies_on_invalid_assumption
+    assert not any(
+        finding.lint is Lint.TREATMENT_RELIES_ON_INVALID_ASSUMPTION
+        for finding in analysis.lints
+    )
+
+
+def test_a_model_without_an_assessment_lists_assumptions_nothing_relies_on() -> None:
+    plain = shop(
+        Assumption("vpn", "VPN", status=AssumptionStatus.INVALID),
+        Assumption("pki", "PKI"),
+    )
+    analysis = analyze(plain.model)
+    assert [(view.id, view.threats) for view in analysis.assumptions] == [
+        ("pki", ()),
+        ("vpn", ()),
+    ]
+    assert not any(threat.relies_on_invalid_assumption for threat in analysis.threats)
+    # No treatment relies on the invalid one, so nothing is denied.
+    assert analysis.eliminated == ()
