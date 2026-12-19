@@ -1126,8 +1126,13 @@ component instances, and reports as `ModelError` (all problems at once):
   rejects it. At runtime the string is one wrong item, not one per character,
   so it is reported once (`'orders/api': 'tls' is not a control`). This holds
   for `controls` of elements and of `Mitigate`, `assumptions` of treatments
-  and of `Model`, `relates_to`, the children of a boundary and the lists of
-  `Model`;
+  and of `Model`, `relates_to`, the children of a boundary, `data` of flows
+  and data stores, the rules of a profile and the lists of `Model`;
+- items of the wrong type in `data` (`'f-order': 3 is not a data asset`) and
+  in the rules of a profile (`profile 'p': 3 is not a rule`). A `Component`
+  checks its `elements`, `flows` and `components` when it is created and
+  raises `ModelError` with all its problems, like its other checks
+  (`component 'c': 3 is not an element`);
 - the assessment problems that need the Python objects (8.5): an assessment of
   another model, rule and element objects that aren't part of it, a method
   called twice on an entry, a rating class of another

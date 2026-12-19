@@ -277,13 +277,13 @@ class _Lowering:
                 collected.elements[object_id(obj)] = obj
                 if obj.component is not None:
                     pending.append(obj.component)
-                if isinstance(obj, DataStore):
+                if isinstance(obj, (DataStore, Flow)):
+                    # Wrong items are reported once the element has its ID.
                     for asset in obj.data:
-                        collected.assets[object_id(asset)] = asset
+                        if isinstance(asset, DataAsset):
+                            collected.assets[object_id(asset)] = asset
                 if isinstance(obj, Flow):
                     pending.extend((obj.source, obj.destination))
-                    for asset in obj.data:
-                        collected.assets[object_id(asset)] = asset
                     if obj.pair is not None:
                         pending.append(obj.pair)
             else:
@@ -348,6 +348,14 @@ class _Lowering:
                         f"'{self.element_ids[object_id(element)]}': {control!r}"
                         " is not a control"
                     )
+        for element in self.collected.elements.values():
+            if isinstance(element, (DataStore, Flow)):
+                for asset in element.data:
+                    if not isinstance(asset, DataAsset):
+                        self.problems.append(
+                            f"'{self.element_ids[object_id(element)]}': {asset!r}"
+                            " is not a data asset"
+                        )
         for control in self.collected.controls.values():
             register("control", self._local_id(control), control, self.control_ids)
         for asset in self.collected.assets.values():
@@ -550,7 +558,11 @@ class _Lowering:
             result["flow"] = {
                 "source": self._endpoint(flow.source, element_id),
                 "destination": self._endpoint(flow.destination, element_id),
-                "data": sorted(self.asset_ids[object_id(asset)] for asset in flow.data),
+                "data": sorted(
+                    self.asset_ids[object_id(asset)]
+                    for asset in flow.data
+                    if isinstance(asset, DataAsset)
+                ),
                 "pair": None
                 if flow.pair is None
                 else self.element_ids[object_id(flow.pair)],
@@ -558,7 +570,9 @@ class _Lowering:
         if isinstance(element, DataStore):
             result["store"] = {
                 "data": sorted(
-                    self.asset_ids[object_id(asset)] for asset in element.data
+                    self.asset_ids[object_id(asset)]
+                    for asset in element.data
+                    if isinstance(asset, DataAsset)
                 )
             }
         return result
@@ -899,6 +913,9 @@ class _Lowering:
         seen: dict[str, Rule[Any]] = {}
         lowered: list[IR] = []
         for rule in profile.rules:
+            if not isinstance(rule, Rule):
+                self.problems.append(f"profile '{profile.id}': {rule!r} is not a rule")
+                continue
             other = seen.setdefault(rule.id, rule)
             if other is not rule:
                 self.problems.append(f"duplicate rule ID '{rule.id}'")
