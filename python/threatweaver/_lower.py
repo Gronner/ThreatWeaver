@@ -1187,22 +1187,23 @@ class _Lowering:
         wrong item is reported once.
         """
         found: list[str] = []
-        reported: list[object] = []
+        # By message, so a wrong item's own `__eq__` never runs.
+        reported: set[str] = set()
         for assumption in as_items(assumptions):
             if isinstance(assumption, Assumption) and (
                 object_id(assumption) in self.assumption_ids
             ):
                 found.append(self.assumption_ids[object_id(assumption)])
                 continue
-            if any(assumption is item or assumption == item for item in reported):
-                continue
-            reported.append(assumption)
             if not isinstance(assumption, Assumption):
-                self.problems.append(f"{subject}: {assumption!r} is not an assumption")
+                problem = f"{subject}: {assumption!r} is not an assumption"
             else:
-                self.problems.append(
+                problem = (
                     f"{subject}: assumption '{assumption.id}' is not part of the model"
                 )
+            if problem not in reported:
+                reported.add(problem)
+                self.problems.append(problem)
         return sorted(found)
 
     def _controls(self, controls: Any, subject: str) -> list[str]:

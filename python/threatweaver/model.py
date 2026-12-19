@@ -457,7 +457,8 @@ class Assumption:
         self.status = status
         self.description = description
         self.relates_to = as_items(relates_to)
-        self.evidence = evidence
+        # A plain `str` is kept, so lowering can reject it.
+        self.evidence = evidence if isinstance(evidence, str) else list(evidence)
 
     def __repr__(self) -> str:
         return f"Assumption({self.id!r})"

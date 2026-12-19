@@ -598,3 +598,33 @@ def test_a_string_instead_of_a_list_of_assumptions() -> None:
     assert lowering_problems(plain.model, plain.assessment) == [
         f"assessment entry '{TAMPERING}': 'vpn' is not an assumption"
     ]
+
+
+def test_evidence_is_copied() -> None:
+    evidence = ["a"]
+    assumption = Assumption("vpn", "VPN", evidence=evidence)
+    evidence.append("b")
+    assert list(assumption.evidence) == ["a"]
+
+
+class Awkward:
+    """An object whose comparison fails."""
+
+    def __eq__(self, other: object) -> bool:
+        raise RuntimeError("no comparison")
+
+    __hash__ = object.__hash__
+
+    def __repr__(self) -> str:
+        return "Awkward()"
+
+
+def test_wrong_items_are_not_compared_with_their_eq() -> None:
+    plain = shop()
+    first, second = cast("Any", Awkward()), cast("Any", Awkward())
+    plain.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=[first, second])
+    )
+    assert lowering_problems(plain.model, plain.assessment) == [
+        f"assessment entry '{TAMPERING}': Awkward() is not an assumption"
+    ]
