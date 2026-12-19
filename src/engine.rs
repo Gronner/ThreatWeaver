@@ -12,7 +12,7 @@ use rayon::prelude::*;
 
 use crate::assessment::Assessed;
 use crate::ids::threat_id;
-use crate::ir::{ElementDefinition, Expr, RefKind, RuleDefinition, Value};
+use crate::ir::{ElementDefinition, Expr, ManualThreatDefinition, RefKind, RuleDefinition, Value};
 use crate::model::{Derived, Model, Relation};
 use crate::threat::{Category, Threat};
 
@@ -138,10 +138,47 @@ pub fn run(model: &Model) -> Result<Vec<Threat>, Vec<String>> {
     if !problems.is_empty() {
         return Err(problems);
     }
+    for manual in &model.ir.manual_threats {
+        match model.element(&manual.element) {
+            Some(element) => threats.push(manual_threat(manual, element)),
+            // Validation found it, this is the safety net.
+            None => problems.push(format!(
+                "manual threat '{}': unknown element '{}'",
+                manual.id, manual.element
+            )),
+        }
+    }
+    if !problems.is_empty() {
+        return Err(problems);
+    }
     threats.sort_by(|left, right| {
         (&left.element_id, &left.rule_id).cmp(&(&right.element_id, &right.rule_id))
     });
     Ok(threats)
+}
+
+/// The threat a manual threat produces on its element. Title and description
+/// are plain text.
+fn manual_threat(manual: &ManualThreatDefinition, element: &ElementDefinition) -> Threat {
+    Threat {
+        id: threat_id(&manual.id, &element.id),
+        rule_id: manual.id.clone(),
+        manual: true,
+        element_id: element.id.clone(),
+        category: match &manual.category {
+            Some(Value::Enum { id, variant }) => Some(Category {
+                enum_id: id.clone(),
+                variant: variant.clone(),
+            }),
+            _ => None,
+        },
+        title: manual.title.clone(),
+        description: manual.description.clone(),
+        affected_assets: related_assets(element),
+        references: manual.references.clone(),
+        undecided: false,
+        assessment: Assessed::default(),
+    }
 }
 
 fn evaluate(
@@ -180,6 +217,7 @@ fn evaluate(
     Ok(Some(Threat {
         id: threat_id(&rule.id, &element.id),
         rule_id: rule.id.clone(),
+        manual: false,
         element_id: element.id.clone(),
         category: match &rule.category {
             Some(Value::Enum { id, variant }) => Some(Category {

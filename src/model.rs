@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use crate::ids::index_by;
 use crate::ir::{
     AssetDefinition, AssumptionDefinition, ComponentDefinition, ControlDefinition,
-    ElementDefinition, Ir,
+    ElementDefinition, Ir, ManualThreatDefinition,
 };
 use crate::rating::Scheme;
 use crate::render::Templates;
@@ -139,6 +139,7 @@ pub struct Model {
     assets: HashMap<String, usize>,
     controls: HashMap<String, usize>,
     assumptions: HashMap<String, usize>,
+    manual_threats: HashMap<String, usize>,
     components: HashMap<String, usize>,
     boundary_parents: HashMap<String, Option<String>>,
 }
@@ -170,6 +171,12 @@ impl Model {
             |assumption| &assumption.id,
             problems,
         );
+        let manual_threats = index_by(
+            "manual threat",
+            &ir.manual_threats,
+            |threat| &threat.id,
+            problems,
+        );
         // Problems of the scheme are reported by validation.
         let scheme = ir
             .rating_scheme
@@ -193,6 +200,7 @@ impl Model {
             assets,
             controls,
             assumptions,
+            manual_threats,
             components,
             boundary_parents,
         }
@@ -214,6 +222,12 @@ impl Model {
         self.assumptions
             .get(id)
             .map(|&index| &self.ir.assumptions[index])
+    }
+
+    pub fn manual_threat(&self, id: &str) -> Option<&ManualThreatDefinition> {
+        self.manual_threats
+            .get(id)
+            .map(|&index| &self.ir.manual_threats[index])
     }
 
     /// The status of an assumption, if it is known and valid.

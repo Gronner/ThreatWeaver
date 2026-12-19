@@ -1,5 +1,5 @@
 {
-  "ir_version": 4,
+  "ir_version": 5,
   "model": {
     "id": "shop",
     "name": "Web shop",
@@ -527,6 +527,7 @@
       "references": []
     }
   ],
+  "manual_threats": [],
   "rating_scheme": {
     "id": "threatweaver.rating.simple",
     "kind": "simple",

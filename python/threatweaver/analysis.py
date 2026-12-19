@@ -274,15 +274,21 @@ _INVALID_ASSUMPTION = " (relies on an invalid assumption)"
 
 @dataclass(frozen=True, slots=True)
 class Threat:
-    """A threat a rule produced on an element, with what the assessment says."""
+    """A threat on an element, with what the assessment says.
+
+    A rule produced it, or the user added it as a `ManualThreat`.
+    """
 
     id: str
-    """`<rule-id>@<full-element-id>`."""
+    """`<rule-id>@<full-element-id>`, or `<manual-threat-id>@<full-element-id>`."""
     rule_id: str
+    """The ID of the rule, or of the manual threat if `manual` is set."""
+    manual: bool
+    """The user added the threat by hand, no rule produced it."""
     element_id: str
     category: Category | None
     title: str
-    """The title template of the rule. Templates aren't rendered yet."""
+    """The title, rendered for the element. A manual threat's title is as written."""
     description: str
     affected_assets: tuple[str, ...]
     references: tuple[str, ...]
@@ -407,6 +413,7 @@ class Analysis:
                 Threat(
                     id=record["id"],
                     rule_id=record["rule_id"],
+                    manual=record["manual"],
                     element_id=record["element_id"],
                     category=None
                     if record["category"] is None

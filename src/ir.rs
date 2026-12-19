@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 /// The IR version this core understands.
-pub const IR_VERSION: u32 = 4;
+pub const IR_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -26,6 +26,7 @@ pub struct Ir {
     pub assumptions: Vec<AssumptionDefinition>,
     pub elements: Vec<ElementDefinition>,
     pub rules: Vec<RuleDefinition>,
+    pub manual_threats: Vec<ManualThreatDefinition>,
     pub rating_scheme: Option<RatingSchemeDefinition>,
     pub assessment: Vec<EntryDefinition>,
     pub lints: LintsDefinition,
@@ -246,6 +247,21 @@ pub struct RuleDefinition {
     pub when: Option<Expr>,
     pub title: String,
     pub description: String,
+    pub references: Vec<String>,
+}
+
+/// A threat the user identified by hand, on one element. Title and
+/// description are plain text, not templates.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManualThreatDefinition {
+    pub id: String,
+    /// The full ID of the target element.
+    pub element: String,
+    pub title: String,
+    pub description: String,
+    /// An enum value. Checked by validation, like the category of a rule.
+    pub category: Option<Value>,
     pub references: Vec<String>,
 }
 

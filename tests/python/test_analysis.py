@@ -177,7 +177,7 @@ def test_the_core_rejects_other_ir_versions_and_garbage() -> None:
     with pytest.raises(_core.ValidationError) as info:
         _core.analyze('{"ir_version": 99}')
     assert info.value.args[0] == [
-        "unsupported IR version 99, this core understands version 4"
+        "unsupported IR version 99, this core understands version 5"
     ]
     with pytest.raises(_core.ValidationError):
         _core.analyze("not json")

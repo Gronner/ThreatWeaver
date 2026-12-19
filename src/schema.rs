@@ -200,7 +200,7 @@ mod tests {
     }
 
     const IR: &str = r#"{
-        "ir_version": 4,
+        "ir_version": 5,
         "model": {"id": "m", "name": "M", "description": ""},
         "profile": null,
         "enums": [{"id": "e.Level", "variants": [
@@ -215,7 +215,7 @@ mod tests {
                 {"name": "x", "type": {"type": "str"}, "required": false}]}
         ],
         "components": [], "boundaries": [], "assets": [], "controls": [], "assumptions": [],
-        "elements": [], "rules": [], "rating_scheme": null, "assessment": [],
+        "elements": [], "rules": [], "manual_threats": [], "rating_scheme": null, "assessment": [],
         "lints": {"levels": {}, "untreated_risk_above": null}
     }"#;
 
@@ -344,7 +344,7 @@ mod tests {
         // Diamond(Left, Right) with Right redeclaring `tag`. Python's MRO is
         // Diamond, Left, Right, Base.
         let ir = r#"{
-            "ir_version": 4,
+            "ir_version": 5,
             "model": {"id": "m", "name": "M", "description": ""},
             "profile": null, "enums": [],
             "schemas": [
@@ -356,7 +356,7 @@ mod tests {
                 {"id": "Diamond", "mro": ["Diamond", "Left", "Right", "Base"], "fields": []}
             ],
             "components": [], "boundaries": [], "assets": [], "controls": [], "assumptions": [],
-        "elements": [], "rules": [], "rating_scheme": null, "assessment": [],
+        "elements": [], "rules": [], "manual_threats": [], "rating_scheme": null, "assessment": [],
         "lints": {"levels": {}, "untreated_risk_above": null}
         }"#;
         let schemas = parse_schemas(ir);

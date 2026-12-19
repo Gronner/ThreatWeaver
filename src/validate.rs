@@ -140,6 +140,7 @@ impl Checker<'_> {
         self.assumptions();
         self.elements();
         self.rules();
+        self.manual_threats();
         // Rendering needs a model without broken references, or the problems
         // would only repeat what is reported already.
         if self.problems.is_empty() {
@@ -528,12 +529,9 @@ impl Checker<'_> {
         }
     }
 
-    fn rule(&mut self, subject: &str, rule: &RuleDefinition) {
-        if self.model.schemas.get(&rule.schema).is_none() {
-            self.problems
-                .push(format!("{subject}: unknown schema '{}'", rule.schema));
-        }
-        match &rule.category {
+    /// The category of a rule or a manual threat is an enum value that exists.
+    fn category(&mut self, subject: &str, category: Option<&Value>) {
+        match category {
             None => {}
             Some(Value::Enum { id, variant }) => {
                 if self.model.schemas.enum_number(id, variant).is_none() {
@@ -547,6 +545,38 @@ impl Checker<'_> {
                 kind(other)
             )),
         }
+    }
+
+    fn manual_threats(&mut self) {
+        let model = self.model;
+        for threat in &model.ir.manual_threats {
+            let subject = format!("manual threat '{}'", threat.id);
+            if !is_rule_id(&threat.id) {
+                self.problems.push(format!(
+                    "{subject}: IDs consist of letters, digits, '.', '_' and '-'"
+                ));
+            }
+            // Rules and manual threats share the namespace of threat IDs.
+            if model.ir.rules.iter().any(|rule| rule.id == threat.id) {
+                self.problems.push(format!("{subject}: a rule has this ID"));
+            }
+            if model.element(&threat.element).is_none() {
+                self.problems
+                    .push(format!("{subject}: unknown element '{}'", threat.element));
+            }
+            if threat.title.trim().is_empty() {
+                self.problems.push(format!("{subject}: the title is empty"));
+            }
+            self.category(&subject, threat.category.as_ref());
+        }
+    }
+
+    fn rule(&mut self, subject: &str, rule: &RuleDefinition) {
+        if self.model.schemas.get(&rule.schema).is_none() {
+            self.problems
+                .push(format!("{subject}: unknown schema '{}'", rule.schema));
+        }
+        self.category(subject, rule.category.as_ref());
         if let Some(when) = &rule.when {
             let scope = Scope {
                 schema: rule.schema.clone(),

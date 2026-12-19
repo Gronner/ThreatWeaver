@@ -73,7 +73,7 @@ fn base(props: Value, levels: &[Option<&str>]) -> Value {
     let mut store = element("db", DATA_STORE, "t.Empty", json!({}));
     store["store"] = json!({"data": data});
     json!({
-        "ir_version": 4,
+        "ir_version": 5,
         "model": {"id": "m", "name": "M", "description": ""},
         "profile": null,
         "enums": [{"id": "t.Level", "variants": [
@@ -99,6 +99,7 @@ fn base(props: Value, levels: &[Option<&str>]) -> Value {
         "assets": assets,
         "controls": [],
         "assumptions": [],
+        "manual_threats": [],
         "elements": [
             element("a", EXTERNAL, "t.Empty", json!({})),
             element("b", EXTERNAL, "t.Empty", json!({})),

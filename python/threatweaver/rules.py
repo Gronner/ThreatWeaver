@@ -9,7 +9,7 @@ from typing import Any
 from threatweaver._expr import Expr, ListExpr
 from threatweaver.model import Element
 
-__all__ = ["Expr", "ListExpr", "Rule", "Stride"]
+__all__ = ["Expr", "ListExpr", "ManualThreat", "Rule", "Stride"]
 
 
 class Stride(Enum):
@@ -21,6 +21,42 @@ class Stride(Enum):
     INFORMATION_DISCLOSURE = "I"
     DENIAL_OF_SERVICE = "D"
     ELEVATION_OF_PRIVILEGE = "E"
+
+
+class ManualThreat:
+    """A threat the user identified by hand, passed with `Model(threats=[...])`.
+
+    It has one target `element`, which must be part of the model (also one
+    inside a component), and the threat ID `<id>@<full element ID>`. Several
+    manual threats may target one element. The ID is unique among manual
+    threats and is not the ID of a rule of the profile. `title` and
+    `description` are plain text, not templates. `references` are plain
+    strings, e.g. CAPEC or CWE IDs: `Sequence[str]` accepts a `str`, which
+    lowering rejects.
+    """
+
+    def __init__(
+        self,
+        id: str,
+        title: str,
+        *,
+        element: Element[Any],
+        description: str = "",
+        category: Enum | None = None,
+        references: Sequence[str] = (),
+    ) -> None:
+        self.id = id
+        self.title = title
+        self.element = element
+        self.description = description
+        self.category = category
+        # A plain string is kept as given, so lowering can report it.
+        self.references: Sequence[str] = (
+            references if isinstance(references, str) else list(references)
+        )
+
+    def __repr__(self) -> str:
+        return f"ManualThreat({self.id!r})"
 
 
 class Rule[E: Element[Any]]:
