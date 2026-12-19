@@ -20,9 +20,10 @@ requirements that are already done or listed here:
   (IEC 62443) and SR-RPT-07 (structured export). They stay in the
   requirements, since they are planned and not postponed.
 
-Two steps aren't requirements but are part of v1 all the same: a refactoring
-before 1.0 as a quality step (work package 7), and benchmarks that fix the
-performance target of scenario P1 (work package 4).
+Three steps aren't requirements but are part of v1 all the same: a refactoring
+before 1.0 as a quality step (work package 7), benchmarks that fix the
+performance target of scenario P1 (work package 4), and faster CI pipelines
+(work package 10).
 
 ## State of the requirements
 
@@ -232,7 +233,9 @@ the work package that closes the gap.
 The order follows the dependencies: the rating schemes change the IR, and the
 profile builds on the rating schemes and the model features. A first release
 candidate (work package 9) can be published at any time and is worth doing
-early, since the tag-only release jobs haven't run yet.
+early, since the tag-only release jobs haven't run yet. Faster pipelines (work
+package 10) depend on nothing and speed up every other package, so they come
+first.
 
 ### 1. Rating schemes
 
@@ -359,6 +362,49 @@ report bytes as the safety net unless a finding changes them on purpose.
 - The stability policy (decision 4), the ADRs still *Proposed* decided, and
   the step from "amended in place" to "superseded" for ADRs.
 
+### 10. Faster CI pipelines
+
+The pipelines slow down testing and merging: a pull request that touches the
+native code waits about 22 minutes for `wheels.yaml` and 7 for `ci.yaml`, and
+a release takes about 45 minutes. Medians of the last six successful runs
+(December 2026):
+
+| Workflow / job | Time | Of which |
+| --- | --- | --- |
+| `wheels.yaml`, wall clock | 22 min | sdist, then the Linux x86_64 wheel, then the other seven in parallel |
+| Wheel macOS x86_64 | 14.5 min | 12.4 min build |
+| Wheel Windows x86_64 / arm64 | 11.7 / 10.6 min | 9.2 / 7.9 min build |
+| Wheel macOS arm64 | 8.5 min | 7.1 min build |
+| Wheels Linux (four) | 6–7 min | about 5 min build, 1–1.5 min test in the container |
+| Wheel from the sdist | 5.6 min | |
+| `ci.yaml` Test (Python 3.12) | 6.7 min | 3.2 min `just setup`, 3.0 min `just test` |
+| `release.yaml`, wall clock | 45 min | |
+
+The time goes into compiling: the release profile uses fat LTO, one codegen
+unit and `opt-level = "s"`, the wheel workflows use no cache (7.2), and the
+staged gate puts one Linux build before the slowest ones. The tests of a wheel
+take about a minute.
+
+The package starts with a plan that weighs the options against what they cost
+in confidence or supply-chain safety, for example:
+
+- a faster profile for wheels on pull requests (thin LTO, more codegen units),
+  with the release profile kept for `main` and tags;
+- a Rust cache for wheel builds on pull requests, never in `release.yaml`
+  (7.2 and ADR-0026 exclude caches today, so this amends them);
+- fewer platforms on pull requests (e.g. one per operating system) and the
+  full matrix on `main`, before a merge or for tags, which touches ADR-0025 and
+  ADR-0026;
+- a different gate: all wheels at once, or gated on lint and the tests instead
+  of a first wheel;
+- in `ci.yaml`, not building the native module twice (`just setup` and
+  `maturin develop` in `just test`), and caching the dev environment;
+- faster runners or a merge queue, if the free ones aren't enough.
+
+The target is set in the plan, e.g. pull-request feedback in about 10 minutes.
+Each measure is measured before and after on GitHub, and chapter 7.2 and the
+affected ADRs are updated with it.
+
 ## Done when
 
 - every requirement in scope is *done* in the tables above;
@@ -371,7 +417,8 @@ report bytes as the safety net unless a finding changes them on purpose.
 - chapter 5.3 and 8.11 are written, and the decisions left to work packages
   are made;
 - a release candidate is published on PyPI and installs and runs on a machine
-  without Rust, Graphviz, TeX and network access beyond the package index.
+  without Rust, Graphviz, TeX and network access beyond the package index;
+- the pipelines meet the time target set in work package 10.
 
 ## Decisions
 

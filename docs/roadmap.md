@@ -35,6 +35,7 @@ the Should and Could requirements the
 - Benchmarks that set the performance target
 - A user guide, and API documentation generated for Python and Rust
 - A refactoring before 1.0 as a quality step
+- Faster CI pipelines
 
 [The v1 milestone](milestones/v1/README.md) traces every requirement to the
 code and plans the work that is left in work packages.
@@ -85,6 +86,8 @@ The rest of v1, in the order of the
 13. Refactoring as a quality step, before the user documentation.
 14. User guide and generated API documentation.
 15. Release candidates and 1.0, with the stability policy.
+16. Faster CI pipelines (wheel builds and tests above all). It depends on
+    nothing and speeds up the rest, so it comes first.
 
 ### M0: vertical slice
 
