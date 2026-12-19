@@ -14,7 +14,16 @@ pub fn threat_id(rule_id: &str, element_id: &str) -> String {
 /// these IDs exists is not checked.
 pub fn parse_threat_id(id: &str) -> Option<(&str, &str)> {
     let (rule_id, element_id) = id.split_once('@')?;
-    (is_rule_id(rule_id) && is_full_id(element_id)).then_some((rule_id, element_id))
+    (is_threat_name(rule_id) && is_full_id(element_id)).then_some((rule_id, element_id))
+}
+
+/// The ID of a rule or of a manual threat: a manual threat inside a component
+/// has the component path in front, `ota-eu/supply-chain`.
+pub fn is_threat_name(id: &str) -> bool {
+    match id.rsplit_once('/') {
+        Some((path, name)) => is_full_id(path) && is_rule_id(name),
+        None => is_rule_id(id),
+    }
 }
 
 /// A local element or component ID: `[a-z0-9][a-z0-9-]*`.

@@ -60,9 +60,9 @@ fn a_manual_threat_may_target_every_kind_of_element() {
     for (id, element) in [
         ("a", "customer"),
         ("b", "f-order"),
-        ("c", "orders/api"),
-        ("d", "orders/db"),
-        ("e", "orders/f-store"),
+        ("orders/c", "orders/api"),
+        ("orders/d", "orders/db"),
+        ("orders/e", "orders/f-store"),
     ] {
         add(&mut ir, manual(id, element));
     }
@@ -169,6 +169,55 @@ fn all_problems_of_manual_threats_are_collected() {
 }
 
 #[test]
+fn the_id_starts_with_the_component_path_of_the_element() {
+    let mut ir = golden();
+    add(&mut ir, manual("api-risk", "orders/api"));
+    add(&mut ir, manual("orders/loose", "f-order"));
+    add(&mut ir, manual("other/risk", "orders/db"));
+    add(&mut ir, manual("orders/orders/deep", "orders/f-store"));
+    assert_eq!(
+        problems(&ir),
+        [
+            "manual threat 'api-risk': the ID must start with 'orders/', the component of \
+             its element",
+            "manual threat 'orders/loose': the ID must have no component path",
+            "manual threat 'other/risk': the ID must start with 'orders/', the component of \
+             its element",
+            "manual threat 'orders/orders/deep': the ID must start with 'orders/', the \
+             component of its element",
+        ]
+    );
+}
+
+#[test]
+fn an_id_with_a_component_path_that_is_not_an_id_is_a_problem() {
+    let mut ir = golden();
+    add(&mut ir, manual("Orders/x", "orders/api"));
+    add(&mut ir, manual("orders//x", "orders/api"));
+    let found = problems(&ir);
+    assert!(
+        found.iter().any(|problem| problem.contains("'Orders/x'")),
+        "{found:?}"
+    );
+    assert!(
+        found.iter().any(|problem| problem.contains("'orders//x'")),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_threat_id_with_a_component_path_is_parsed_and_sorted_by_its_element() {
+    let mut ir = golden();
+    add(&mut ir, manual("orders/zz", "orders/api"));
+    let analysis = run(&ir);
+    let found = threat(&analysis, "orders/zz@orders/api");
+    assert_eq!(found.rule_id, "orders/zz");
+    assert_eq!(found.element_id, "orders/api");
+    let position = |id: &str| analysis.threats.iter().position(|t| t.id == id).unwrap();
+    assert!(position("orders/zz@orders/api") > position("STRIDE.R.no-audit-logging@orders/api"));
+}
+
+#[test]
 fn a_model_without_rules_may_have_manual_threats() {
     let mut ir = golden();
     ir["rules"] = json!([]);
@@ -223,9 +272,9 @@ fn a_manual_threat_becomes_a_threat() {
 #[test]
 fn a_manual_threat_without_category_has_none_and_keeps_the_assets_of_a_store() {
     let mut ir = golden();
-    add(&mut ir, manual("leak", "orders/db"));
+    add(&mut ir, manual("orders/leak", "orders/db"));
     let analysis = run(&ir);
-    let found = threat(&analysis, "leak@orders/db");
+    let found = threat(&analysis, "orders/leak@orders/db");
     assert!(found.category.is_none());
     assert_eq!(found.affected_assets, ["order-data"]);
     // An element without assets has none.
@@ -298,9 +347,9 @@ fn every_kind_of_element_gets_its_manual_threat() {
     let targets = [
         ("a", "customer", vec![]),
         ("b", "f-order", vec!["card-data", "order-data"]),
-        ("c", "orders/api", vec![]),
-        ("d", "orders/db", vec!["order-data"]),
-        ("e", "orders/f-store", vec!["order-data"]),
+        ("orders/c", "orders/api", vec![]),
+        ("orders/d", "orders/db", vec!["order-data"]),
+        ("orders/e", "orders/f-store", vec!["order-data"]),
     ];
     for (id, element, _) in &targets {
         add(&mut ir, manual(id, element));

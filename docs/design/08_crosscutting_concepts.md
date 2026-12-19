@@ -87,7 +87,10 @@ treatment that references one adds it. A component function that needs an
 assumption or a manual threat returns it next to the component, or takes it as
 an argument. A manual threat names its element by object, also one inside a
 component (the full ID, `ota-eu/api`, comes from the component path), and the
-element must be part of the model. There is no global
+element must be part of the model. The ID of a manual threat gets the same
+component path (8.3), so a component function used twice, as
+`ota_backend("ota-eu")` and `ota_backend("ota-us")`, may return a manual
+threat with the same local ID both times. There is no global
 registry ([ADR-0003](../adr/0003-explicit-model-without-global-registry.md)).
 
 ```python
@@ -208,7 +211,8 @@ class KeyStore(DataStore[KeyStoreProps]):
 | Control ID | Like a local element ID. Not namespaced by component yet, so it must be unique in the whole model | User-provided |
 | Assumption ID | Like a local element ID. Not namespaced by component, unique in the whole model, like control IDs | User-provided |
 | Rule ID | `[A-Za-z0-9][A-Za-z0-9._-]*`, e.g. `STRIDE.T.flow-tampering` | Rule author |
-| Manual threat ID | Same character set as rule IDs. Unique among manual threats, and not the ID of a rule of the profile, because rules and manual threats share the namespace of threat IDs | User-provided |
+| Manual threat ID (local) | Same character set as rule IDs. Not the ID of a rule of the profile, because rules and manual threats share the namespace of threat IDs | User-provided |
+| Manual threat ID (full) | The local ID, with the component path of its element in front, like an element: `ota-eu/supply-chain` for a threat on `ota-eu/api`, `supply-chain` for a top-level element. Unique in the whole model | Derived |
 | Threat ID | `<rule-or-threat-id>@<full-element-id>`, e.g. `STRIDE.T.flow-tampering@ota-eu/f-sign` | Derived |
 
 - IDs are unique within their kind. Duplicates are a validation error. Reusing
@@ -307,7 +311,11 @@ Evaluation:
 ### Manual threats
 
 A manual threat becomes a threat after the rules were evaluated (06), one per
-`ManualThreat`, on its element. It has the ID `<manual-id>@<full-element-id>`,
+`ManualThreat`, on its element. The user gives it a local ID; the front end
+puts the component path of its element in front (`supply-chain` on
+`ota-eu/api` becomes `ota-eu/supply-chain`), as for elements, so the same
+function can create it in two components. The core checks that the prefix
+matches the element. The threat has the ID `<manual-id>@<full-element-id>`,
 its title and description as written (no template is rendered), its category
 and references, and the assets of its element as affected assets (the data of
 a flow or a data store, like the threats of rules). It is never *undecided*.
@@ -693,7 +701,7 @@ The core reports the rest. These come before rule evaluation:
 | A rating scheme the core doesn't know | `rating scheme 'S': unknown kind 'matrix'`, `rating scheme 'S': unknown level scale 'E'`, `rating scheme 'S': the level scale 'E' has no variants` |
 | A control that an element lists but the model doesn't define, or a control ID with the wrong syntax | `element 'f-order': unknown control 'tls'`, `control 'Tls': IDs consist of lowercase letters, digits and '-'` |
 | An assumption ID with the wrong syntax, an unknown status, a related ID the model doesn't define, an empty evidence entry | `assumption 'Vpn': IDs consist of lowercase letters, digits and '-'`, `assumption 'vpn-only': unknown status 'maybe', expected unvalidated, validated or invalid`, `assumption 'vpn-only': unknown element 'backend'` (likewise boundary, asset and control), `assumption 'vpn-only': an evidence entry is empty` |
-| A manual threat ID with the wrong syntax, the ID of another manual threat or of a rule, an unknown target element, an empty title, a category that isn't an enum value | `manual threat 'a b': IDs consist of letters, digits, '.', '_' and '-'`, `duplicate manual threat ID 'supply-chain'`, `manual threat 'X': a rule has this ID`, `manual threat 'X': unknown element 'api'`, `manual threat 'X': the title is empty`, `manual threat 'X': the category must be an enum value, got str` |
+| A manual threat ID with the wrong syntax, the ID of another manual threat or of a rule, an unknown target element, an empty title, a category that isn't an enum value | `manual threat 'a b': IDs consist of letters, digits, '.', '_' and '-'`, `manual threat 'api-risk': the ID must start with 'orders/', the component of its element` (or `the ID must have no component path` on a top-level element), `duplicate manual threat ID 'supply-chain'`, `manual threat 'X': a rule has this ID`, `manual threat 'X': unknown element 'api'`, `manual threat 'X': the title is empty`, `manual threat 'X': the category must be an enum value, got str` |
 
 This one needs the generated threats and is only checked for entries whose
 threat and target are generated. The target counts as a duplicate if its own

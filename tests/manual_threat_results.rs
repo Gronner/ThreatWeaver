@@ -143,7 +143,7 @@ fn a_manual_threat_may_be_a_duplicate_of_a_generated_one_and_the_other_way_round
 fn a_duplicate_of_a_missing_manual_threat_is_an_orphan_that_says_so() {
     let mut ir = golden();
     let mut entry = bare(TAMPERING);
-    entry["triage"] = json!({"kind": "duplicate", "of": "supply-chain@f-order",
+    entry["triage"] = json!({"kind": "duplicate", "of": "orders/supply-chain@f-order",
                              "justification": "Same."});
     ir["assessment"]
         .as_array_mut()
@@ -155,8 +155,8 @@ fn a_duplicate_of_a_missing_manual_threat_is_an_orphan_that_says_so() {
     assert_eq!(found[0]["reason"], "unknown_duplicate_target");
     assert_eq!(
         found[0]["message"],
-        "duplicate of 'supply-chain@f-order', which is not a threat of the model: \
-         there is no rule or manual threat 'supply-chain'"
+        "duplicate of 'orders/supply-chain@f-order', which is not a threat of the model: \
+         there is no rule or manual threat 'orders/supply-chain'"
     );
 }
 
@@ -211,27 +211,27 @@ fn a_removed_manual_threat_orphans_its_entry_with_suggestions() {
 #[test]
 fn a_renamed_element_orphans_the_entry_of_its_manual_threat_and_suggests_the_new_one() {
     let mut ir = golden();
-    add_manual(&mut ir, manual("supply-chain", "orders/api"));
-    add_entry(&mut ir, rated("supply-chain@orders/web", "LOW"));
+    add_manual(&mut ir, manual("orders/supply-chain", "orders/api"));
+    add_entry(&mut ir, rated("orders/supply-chain@orders/web", "LOW"));
     let found = orphans(&run(&ir));
     assert_eq!(
         found[0],
-        json!({"threat_id": "supply-chain@orders/web", "reason": "unknown_element",
+        json!({"threat_id": "orders/supply-chain@orders/web", "reason": "unknown_element",
                "message": "there is no element 'orders/web'",
-               "suggestions": ["supply-chain@orders/api"]})
+               "suggestions": ["orders/supply-chain@orders/api"]})
     );
 }
 
 #[test]
 fn a_manual_threat_on_another_element_is_no_match() {
     let mut ir = golden();
-    add_manual(&mut ir, manual("supply-chain", "orders/api"));
-    add_entry(&mut ir, rated("supply-chain@orders/db", "LOW"));
+    add_manual(&mut ir, manual("orders/supply-chain", "orders/api"));
+    add_entry(&mut ir, rated("orders/supply-chain@orders/db", "LOW"));
     let found = orphans(&run(&ir));
     assert_eq!(
         found[0],
-        json!({"threat_id": "supply-chain@orders/db", "reason": "no_match",
-               "message": "manual threat 'supply-chain' targets 'orders/api', not 'orders/db'",
+        json!({"threat_id": "orders/supply-chain@orders/db", "reason": "no_match",
+               "message": "manual threat 'orders/supply-chain' targets 'orders/api', not 'orders/db'",
                "suggestions": []})
     );
 }
@@ -304,9 +304,9 @@ fn the_order_of_the_ir_doesnt_change_the_results() {
 #[test]
 fn a_duplicate_of_a_manual_threat_on_another_element_is_no_match_without_suggestions() {
     let mut ir = golden();
-    add_manual(&mut ir, manual("supply-chain", "orders/api"));
+    add_manual(&mut ir, manual("orders/supply-chain", "orders/api"));
     let mut entry = bare(TAMPERING);
-    entry["triage"] = json!({"kind": "duplicate", "of": "supply-chain@f-order",
+    entry["triage"] = json!({"kind": "duplicate", "of": "orders/supply-chain@f-order",
                              "justification": "Same."});
     ir["assessment"]
         .as_array_mut()
@@ -318,10 +318,50 @@ fn a_duplicate_of_a_manual_threat_on_another_element_is_no_match_without_suggest
         found,
         [
             json!({"threat_id": TAMPERING, "reason": "unknown_duplicate_target",
-                "message": "duplicate of 'supply-chain@f-order', which is not a threat of \
-                            the model: manual threat 'supply-chain' targets 'orders/api', \
+                "message": "duplicate of 'orders/supply-chain@f-order', which is not a threat of \
+                            the model: manual threat 'orders/supply-chain' targets 'orders/api', \
                             not 'f-order'",
                 "suggestions": []})
         ]
     );
+}
+
+#[test]
+fn an_entry_names_a_manual_threat_inside_a_component_by_its_prefixed_id() {
+    let mut ir = golden();
+    add_manual(&mut ir, manual("orders/zz", "orders/api"));
+    let mut entry = bare("orders/zz@orders/api");
+    entry["triage"] = json!({"kind": "not_applicable", "justification": "No."});
+    add_entry(&mut ir, entry);
+    let analysis = run(&ir);
+    assert_eq!(status(&analysis, "orders/zz@orders/api"), "triaged");
+    assert!(orphans(&analysis).is_empty());
+    // Without the prefix the entry is an orphan that suggests the right ID.
+    let mut ir = golden();
+    add_manual(&mut ir, manual("orders/zz", "orders/api"));
+    add_entry(&mut ir, rated("zz@orders/api", "LOW"));
+    let found = orphans(&run(&ir));
+    assert_eq!(found[0]["threat_id"], "zz@orders/api");
+    assert_eq!(found[0]["reason"], "unknown_rule");
+    assert_eq!(found[0]["suggestions"][0], "orders/zz@orders/api");
+}
+
+#[test]
+fn a_threat_id_with_a_wrong_component_path_is_not_a_threat_id() {
+    for id in [
+        "Orders/x@orders/api",
+        "orders//x@orders/api",
+        "/x@orders/api",
+        "orders/@orders/api",
+    ] {
+        let mut ir = golden();
+        add_entry(&mut ir, rated(id, "LOW"));
+        assert_eq!(
+            problems(&ir),
+            [format!(
+                "assessment entry '{id}': not a threat ID, expected '<rule-id>@<element-id>'"
+            )],
+            "{id}"
+        );
+    }
 }

@@ -551,10 +551,29 @@ impl Checker<'_> {
         let model = self.model;
         for threat in &model.ir.manual_threats {
             let subject = format!("manual threat '{}'", threat.id);
-            if !is_rule_id(&threat.id) {
+            // The ID starts with the component path of the element, like the
+            // ID of the element itself.
+            let (prefix, name) = threat
+                .id
+                .rsplit_once('/')
+                .map_or(("", &*threat.id), |(path, name)| {
+                    (&threat.id[..=path.len()], name)
+                });
+            if !is_rule_id(name) {
                 self.problems.push(format!(
                     "{subject}: IDs consist of letters, digits, '.', '_' and '-'"
                 ));
+            }
+            let expected = threat
+                .element
+                .rsplit_once('/')
+                .map_or(String::new(), |(path, _)| format!("{path}/"));
+            if model.element(&threat.element).is_some() && prefix != expected {
+                self.problems.push(if expected.is_empty() {
+                    format!("{subject}: the ID must have no component path")
+                } else {
+                    format!("{subject}: the ID must start with '{expected}', the component of its element")
+                });
             }
             // Rules and manual threats share the namespace of threat IDs.
             if model.ir.rules.iter().any(|rule| rule.id == threat.id) {

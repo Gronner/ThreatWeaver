@@ -48,7 +48,7 @@ pub fn with_assumptions() -> Value {
 pub fn with_manual_threats() -> Value {
     let mut ir = golden();
     ir["manual_threats"] = json!([
-        {"id": "audit-trail", "element": "orders/db",
+        {"id": "orders/audit-trail", "element": "orders/db",
          "title": "Audit trail can be rewritten", "description": "",
          "category": null, "references": []},
         {"id": "supply-chain", "element": "f-order",

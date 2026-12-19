@@ -11,7 +11,7 @@
       heading(level: 2)[#element.name #h(0.4em) #id-text(element.id)]
       table(
         columns: (1.6fr, 3fr, auto, auto),
-        table.header[Rule][Threat][Status][Risk],
+        table.header[Rule or threat][Threat][Status][Risk],
         ..element.threats.map(threat-id => {
           let threat = threats.at(threat-id)
           (

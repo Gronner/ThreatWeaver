@@ -389,7 +389,7 @@ class _Lowering:
         for threat in self.collected.manual_threats.values():
             register(
                 "manual threat",
-                self._local_id(threat),
+                self._manual_full_id(threat, self._local_id(threat)),
                 threat,
                 self.manual_threat_ids,
             )
@@ -1078,13 +1078,28 @@ class _Lowering:
         ]
         return "/".join([*path, self._local_id(element)])
 
+    def _manual_full_id(self, threat: ManualThreat, local_id: str) -> str:
+        """The ID of a manual threat: the component path of its element, then
+        the ID the user gave it. Same namespacing as for elements."""
+        element = threat.element
+        if not isinstance(element, Element):
+            return local_id
+        path = [
+            self._local_id(part) for part in self._component_path(element.component)
+        ]
+        return "/".join([*path, local_id])
+
     def _manual_threat_id(self, threat: ManualThreat, subject: str) -> str:
         """The threat ID of a manual threat, which must be part of the model."""
         element = threat.element
         element_id = (
             self._element_path_id(element) if isinstance(element, Element) else ""
         )
-        threat_id = f"{self._local_id(threat)}@{element_id}"
+        # A wrong ID was reported when the IDs were assigned.
+        full_id = self.manual_threat_ids.get(object_id(threat))
+        if full_id is None:
+            full_id = self._manual_full_id(threat, str(threat.id))
+        threat_id = f"{full_id}@{element_id}"
         if subject == "":
             subject = f"assessment entry '{threat_id}'"
         if object_id(threat) not in self.manual_threat_ids:
