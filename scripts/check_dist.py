@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import csv
 import hashlib
 import json
 import re
@@ -35,7 +36,7 @@ import sys
 import tarfile
 import tomllib
 import zipfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from email.message import Message
 from email.parser import Parser
@@ -154,6 +155,15 @@ def parse_metadata(text: str) -> Message:
     return Parser().parsestr(text)
 
 
+def decode(member: str, data: bytes, problems: list[str]) -> str | None:
+    """The text of a metadata file, or None after noting that it isn't UTF-8."""
+    try:
+        return data.decode()
+    except UnicodeDecodeError:
+        problems.append(f"{member} is not UTF-8 text")
+        return None
+
+
 @dataclass(frozen=True)
 class WheelName:
     name: str
@@ -267,22 +277,27 @@ def check_wheel_metadata(
     members: dict[str, bytes], dist_info: str, name: WheelName
 ) -> list[str]:
     problems: list[str] = []
-    wheel = members.get(f"{dist_info}/WHEEL")
+    wheel_name = f"{dist_info}/WHEEL"
+    wheel = members.get(wheel_name)
     if wheel is None:
-        problems.append(f"missing {dist_info}/WHEEL")
-    else:
-        fields = parse_metadata(wheel.decode())
+        problems.append(f"missing {wheel_name}")
+    elif (text := decode(wheel_name, wheel, problems)) is not None:
+        fields = parse_metadata(text)
         tags = fields.get_all("Tag") or []
         expected_tag = f"{name.python}-{name.abi}-{name.platform}"
         if tags != [expected_tag]:
             problems.append(f"WHEEL tags {tags}, expected ['{expected_tag}']")
         if fields.get("Root-Is-Purelib") != "false":
             problems.append("WHEEL must have 'Root-Is-Purelib: false'")
-    metadata = members.get(f"{dist_info}/METADATA")
+    metadata_name = f"{dist_info}/METADATA"
+    metadata = members.get(metadata_name)
     if metadata is None:
-        problems.append(f"missing {dist_info}/METADATA")
+        problems.append(f"missing {metadata_name}")
         return problems
-    fields = parse_metadata(metadata.decode())
+    text = decode(metadata_name, metadata, problems)
+    if text is None:
+        return problems
+    fields = parse_metadata(text)
     for field, expected in (
         ("Name", NAME),
         ("Version", name.version),
@@ -302,11 +317,17 @@ def check_record(members: dict[str, bytes], dist_info: str) -> list[str]:
     if record is None:
         return [f"missing {record_name}"]
     problems: list[str] = []
+    text = decode(record_name, record, problems)
+    if text is None:
+        return problems
     listed: set[str] = set()
-    for line in record.decode().splitlines():
-        if not line.strip():
+    for number, row in enumerate(csv.reader(text.splitlines()), start=1):
+        if not row:
             continue
-        member, digest, size = line.rsplit(",", 2)
+        if len(row) != 3:
+            problems.append(f"RECORD line {number} is not 'path,hash,size'")
+            continue
+        member, digest, size = row
         listed.add(member)
         if member == record_name:
             continue
@@ -366,8 +387,9 @@ def check_sdist(
 
     pkg_info = relative.get("PKG-INFO")
     if pkg_info is not None:
-        fields = parse_metadata(pkg_info.decode())
-        if fields.get("Version") != version:
+        text = decode("PKG-INFO", pkg_info, problems)
+        fields = parse_metadata(text) if text is not None else None
+        if fields is not None and fields.get("Version") != version:
             problems.append(
                 f"PKG-INFO Version is {fields.get('Version')!r}, expected {version!r}"
             )
@@ -388,7 +410,7 @@ def check_sdist(
     return problems
 
 
-def check_complete(paths: Iterable[Path]) -> list[str]:
+def check_complete(paths: Sequence[Path]) -> list[str]:
     wheels = [parse_wheel_name(path.name) for path in paths if path.suffix == ".whl"]
     platforms = sorted(name.platform for name in wheels if name is not None)
     sdists = [path for path in paths if path.name.endswith(".tar.gz")]
@@ -448,7 +470,9 @@ def check(
     if not files:
         problems.append("no wheel or source distribution found")
     for file in files:
-        if file.name.endswith(".whl"):
+        if not file.is_file():
+            found = ["no such file"]
+        elif file.name.endswith(".whl"):
             found = check_wheel(file, repository, expected_version, macos_target)
         elif file.name.endswith(".tar.gz"):
             found = check_sdist(file, repository, expected_version)

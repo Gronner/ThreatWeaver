@@ -1,6 +1,6 @@
 """Run the Python test suite against an installed wheel.
 
-Usage: python scripts/test_wheel.py <wheel> --requirements <file> [pytest args]
+Usage: python scripts/test_wheel.py <wheel> --requirements <file> [-- pytest args]
 
 The Python that runs this script is the one under test. The script creates a
 fresh virtual environment from it (standard library `venv`, so it also works in
@@ -78,11 +78,18 @@ def test_environment() -> dict[str, str]:
 
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Run the Python test suite against an installed wheel."
+        description="Run the Python test suite against an installed wheel.",
+        usage="%(prog)s wheel --requirements FILE [-- pytest arguments]",
     )
     parser.add_argument("wheel", type=Path)
     parser.add_argument("--requirements", type=Path, required=True)
-    parser.add_argument("pytest_args", nargs="*")
+    # Arguments for pytest only after `--`, so a glob that matches a second
+    # wheel is an error instead of a pytest argument.
+    arguments = sys.argv[1:] if arguments is None else arguments
+    pytest_args: list[str] = []
+    if "--" in arguments:
+        separator = arguments.index("--")
+        arguments, pytest_args = arguments[:separator], arguments[separator + 1 :]
     options = parser.parse_args(arguments)
     wheel: Path = options.wheel.resolve()
     if not wheel.is_file():
@@ -105,7 +112,7 @@ def main(arguments: list[str] | None = None) -> int:
                 "pytest",
                 "-p",
                 "no:cacheprovider",
-                *options.pytest_args,
+                *pytest_args,
             ],
             cwd=ROOT,
             env=test_environment(),
