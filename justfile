@@ -129,6 +129,16 @@ wheel-from-sdist:
     rm -rf target/sdist-wheel
     uv build --wheel --out-dir target/sdist-wheel {{ dist }}/*.tar.gz
 
+# Write CHANGELOG.md from the Conventional Commits, with `version` as the
+# newest release (git-cliff, cliff.toml). Run it before the version bump.
+changelog version:
+    uv run --no-sync git-cliff --tag {{ version }} --output CHANGELOG.md
+
+# Print the section of CHANGELOG.md for a version (the release notes). Fails if
+# there is none.
+release-notes version:
+    @awk -v version='{{ version }}' 'index($0, "## [" version "]") == 1 { found = 1; next } found && /^## / { exit } found { print } END { if (!found) { print "CHANGELOG.md has no section for " version > "/dev/stderr"; exit 1 } }' CHANGELOG.md
+
 # Write dist/SHA256SUMS for the files of a release (check: `sha256sum -c`).
 checksums:
     cd {{ dist }} && sha256sum -- *.whl *.tar.gz *.json > SHA256SUMS
