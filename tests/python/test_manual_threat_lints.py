@@ -6,11 +6,14 @@ import pytest
 
 from test_manual_threats import shop, supply_chain
 from threatweaver import (
+    Assessment,
     Lint,
     LintConfig,
     LintError,
     LintLevel,
     ManualThreat,
+    RiskLevel,
+    SimpleRating,
     analyze,
 )
 
@@ -41,3 +44,26 @@ def test_an_unassessed_manual_threat_fails_the_analysis_at_level_deny() -> None:
     assert "x@api" in {
         threat for finding in info.value.findings for threat in finding.threats
     }
+
+
+def test_a_rated_untreated_manual_threat_is_above_the_risk_threshold() -> None:
+    plain = shop()
+    threat = supply_chain(plain)
+    plain.model.threats.append(threat)
+    assessment = Assessment(plain.model)
+    assessment.threat(threat).rate(SimpleRating(level=RiskLevel.HIGH))
+    analysis = analyze(
+        plain.model,
+        assessment,
+        lints=LintConfig(
+            {Lint.UNTREATED_RISK_ABOVE: LintLevel.WARN},
+            untreated_risk_above=RiskLevel.MEDIUM,
+        ),
+    )
+    (finding,) = (
+        finding
+        for finding in analysis.lints
+        if finding.lint is Lint.UNTREATED_RISK_ABOVE
+    )
+    assert finding.threats == ("supply-chain@f-order",)
+    assert finding.elements == ("f-order",)

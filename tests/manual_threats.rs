@@ -291,3 +291,25 @@ fn threats_of_rules_keep_their_data_next_to_manual_ones() {
         .collect();
     assert_eq!(Value::Array(kept), without.take());
 }
+
+#[test]
+fn every_kind_of_element_gets_its_manual_threat() {
+    let mut ir = golden();
+    let targets = [
+        ("a", "customer", vec![]),
+        ("b", "f-order", vec!["card-data", "order-data"]),
+        ("c", "orders/api", vec![]),
+        ("d", "orders/db", vec!["order-data"]),
+        ("e", "orders/f-store", vec!["order-data"]),
+    ];
+    for (id, element, _) in &targets {
+        add(&mut ir, manual(id, element));
+    }
+    let analysis = run(&ir);
+    for (id, element, assets) in targets {
+        let found = threat(&analysis, &format!("{id}@{element}"));
+        assert!(found.manual, "{id}");
+        assert_eq!(found.element_id, element);
+        assert_eq!(found.affected_assets, assets, "{id}");
+    }
+}

@@ -300,3 +300,28 @@ fn the_order_of_the_ir_doesnt_change_the_results() {
     }
     assert_eq!(read(&ir), expected);
 }
+
+#[test]
+fn a_duplicate_of_a_manual_threat_on_another_element_is_no_match_without_suggestions() {
+    let mut ir = golden();
+    add_manual(&mut ir, manual("supply-chain", "orders/api"));
+    let mut entry = bare(TAMPERING);
+    entry["triage"] = json!({"kind": "duplicate", "of": "supply-chain@f-order",
+                             "justification": "Same."});
+    ir["assessment"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|entry| entry["threat"] != TAMPERING);
+    add_entry(&mut ir, entry);
+    let found = orphans(&run(&ir));
+    assert_eq!(
+        found,
+        [
+            json!({"threat_id": TAMPERING, "reason": "unknown_duplicate_target",
+                "message": "duplicate of 'supply-chain@f-order', which is not a threat of \
+                            the model: manual threat 'supply-chain' targets 'orders/api', \
+                            not 'f-order'",
+                "suggestions": []})
+        ]
+    );
+}
