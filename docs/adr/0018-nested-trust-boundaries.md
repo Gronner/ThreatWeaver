@@ -19,9 +19,9 @@ children, which are elements and other boundaries. This is the only place that
 records membership. Elements don't reference their boundary. Each element
 belongs to at most one innermost boundary, so listing an element in two
 boundaries is a validation error. Component instances don't imply boundaries.
-The core derives the boundaries a flow crosses from the boundary tree, and
-rules can match on boundary crossings. Diagrams render boundaries as nested
-clusters.
+The core derives from the boundary tree whether a flow crosses a boundary (the
+innermost boundaries of its endpoints differ), and rules can match on that.
+Diagrams render boundaries as nested clusters.
 
 ## Consequences
 

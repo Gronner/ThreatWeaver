@@ -35,8 +35,9 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
   ([ADR-0019](../adr/0019-one-way-flows-with-request-response-pairing.md)).
 - **Boundaries** are nested containers that list their children (DFD elements
   and other boundaries). Every DFD element belongs to at most one innermost
-  boundary. Component instances don't imply boundaries. The core derives which boundaries a flow crosses from the
-  boundary tree ([ADR-0018](../adr/0018-nested-trust-boundaries.md)).
+  boundary. Component instances don't imply boundaries. The core derives from
+  the boundary tree whether a flow crosses a boundary, which rules read as
+  `crosses_boundary` ([ADR-0018](../adr/0018-nested-trust-boundaries.md)).
 - **Assets** are the things worth protecting. `DataAsset`s can be carried by
   flows and stored in data stores. Other assets (user safety, firmware IP,
   reputation) don't appear in the diagram, but elements can reference them as
