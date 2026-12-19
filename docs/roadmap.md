@@ -11,7 +11,10 @@ scheduled.
 
 The scope of v1 is defined by the
 [stakeholder requirements](requirements/stakeholder-requirements.md) and the
-[architecture documentation](design/README.md). In short:
+[architecture documentation](design/README.md): every Must requirement, and
+the Should and Could requirements the
+[v1 milestone](milestones/v1/README.md) lists. The Should requirements in
+"Planned after v1" below are not part of v1. In short:
 
 - Python front end: elements, typed property schemas, components, assets,
   controls, assumptions, manual threats
@@ -29,6 +32,12 @@ The scope of v1 is defined by the
 - abi3 wheels for Python ≥ 3.12 built in CI: Linux x86_64/aarch64 (glibc and
   musl), macOS arm64 and Windows x86_64; Windows arm64 and macOS x86_64 if CI
   makes them cheap ([ADR-0025](adr/0025-wheel-platform-matrix.md))
+- Benchmarks that set the performance target
+- A user guide, and API documentation generated for Python and Rust
+- A refactoring before 1.0 as a quality step
+
+[The v1 milestone](milestones/v1/README.md) traces every requirement to the
+code and plans the work that is left in work packages.
 
 A proposed order of implementation (to be refined):
 
@@ -43,7 +52,8 @@ A proposed order of implementation (to be refined):
    skeleton.
 2. Front end data model, lowering to the IR, validation.
 3. Rule expressions and engine, threat IDs, `generic` profile.
-4. Assessment merge, status, ratings (including CVSS) and residual risk.
+4. Assessment merge, status, ratings and residual risk. Done for the simple
+   scheme; the matrix and CVSS are item 8.
 5. Lints. Done, including the two lints about assumptions
    (`unvalidated-assumption`, `treatment-relies-on-invalid-assumption`,
    chapter 8.8).
@@ -57,8 +67,24 @@ A proposed order of implementation (to be refined):
    ([ADR-0026](adr/0026-wheel-builds-from-just-recipes.md)), and releases go to
    PyPI with trusted publishing
    ([ADR-0027](adr/0027-releases-on-pypi-with-trusted-publishing.md), chapter
-   7.2). The Linux x86_64 wheels were tested locally. The other platforms are
-   tested by the first CI run, and the first release is still to come.
+   7.2). All eight wheels pass their tests on GitHub; the first release is
+   still to come.
+
+The rest of v1, in the order of the
+[v1 milestone](milestones/v1/README.md):
+
+8. Rating schemes: the likelihood × impact matrix and CVSS v3.1 and v4.0,
+   designed first, since chapter 8.6 specifies the simple scheme only.
+9. Model and rule features: assets outside the diagram, control kinds and
+   `addressed_by`, component namespaces for controls and data assets, and the
+   request/response pair helper, navigation and lint.
+10. The `generic` profile with STRIDE per element, and a v1 example model.
+11. Benchmarks, and the performance target of scenario P1.
+12. Acceptance tests for the gaps the milestone lists, and the missing design
+    sections 5.3 and 8.11.
+13. Refactoring as a quality step, before the user documentation.
+14. User guide and generated API documentation.
+15. Release candidates and 1.0, with the stability policy.
 
 ### M0: vertical slice
 
@@ -97,7 +123,9 @@ Out of scope: PDF report and Typst, CVSS and matrix rating schemes, lints,
 profiles beyond a minimal `generic` stub, controls beyond what the example
 needs, CI wheel builds.
 
-Parts of v1 that M0 leaves out and that still need to be done:
+Parts of v1 that M0 left out. The
+[v1 milestone](milestones/v1/README.md) tracks them, with the gaps found
+since:
 
 - a helper that creates both flows of a request/response pair, and rule
   navigation to the counterpart of a flow
@@ -109,8 +137,8 @@ Parts of v1 that M0 leaves out and that still need to be done:
   pyright rejects a rating class of another scheme
   ([ADR-0024](adr/0024-rating-scales-as-python-enums-with-rationale.md)). M0
   checks this during lowering;
-- `addressed_by` and references on rules. (Rule titles and descriptions are
-  rendered from templates, as specified in chapter 8.4.)
+- `addressed_by` on rules. (References on rules exist, and rule titles and
+  descriptions are rendered from templates, as specified in chapter 8.4.)
 
 The Typst and diagraph spike ran separately and didn't block M0. Its result
 is in [ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md).
