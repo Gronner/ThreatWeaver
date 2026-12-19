@@ -136,8 +136,11 @@ jobs:
       - name: Setup toolchain
         uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
-          # Nothing is built here, cargo-about has its own cache below.
-          cache: false
+          # cargo-about reads the license files of every crate: cache the
+          # downloaded crates, not build output (nothing is built here) or
+          # cargo-about (cached below).
+          cache-targets: false
+          cache-bin: false
       - name: Setup cargo-about
         uses: taiki-e/cache-cargo-install-action@9ee83daaa7b96a6fab930949ecf1122bba04a389 # v3.0.8
         with:
