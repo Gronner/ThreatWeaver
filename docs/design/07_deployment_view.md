@@ -139,6 +139,36 @@ job only what it needs. Checkouts don't keep the token
 (`persist-credentials: false`). `just lint-workflows` runs actionlint and zizmor
 (configured in `.github/zizmor.yml`).
 
+The repository allows only the actions listed below (setting "Allow Gronner,
+and select non-Gronner, actions and reusable workflows"). The allow list takes
+every version (`@*`), so updates need no change. It also applies to the actions
+that composite actions call, which are listed with the action that calls them.
+An action that isn't listed fails the run at startup, before any job runs, and
+such a run doesn't show up in the checks of a pull request. A change that adds
+an action, or an update whose composite action calls a new one, therefore needs
+the allow list extended before it is merged.
+
+| Allowed action | Used by |
+|----------------|---------|
+| `actions/checkout@*` | All workflows |
+| `actions/upload-artifact@*` | `sbom.yaml`, `build-wheel.yaml`, `wheels.yaml`, `release.yaml` |
+| `actions/download-artifact@*` | `wheels.yaml`, `release.yaml` |
+| `actions/attest@*` | `release.yaml` (build provenance) |
+| `actions-rust-lang/setup-rust-toolchain@*` | All workflows that build Rust code |
+| `Swatinem/rust-cache@*` | Called by `setup-rust-toolchain` |
+| `astral-sh/setup-uv@*` | All workflows that run uv |
+| `extractions/setup-just@*` | All workflows |
+| `extractions/setup-crate@*` | Called by `setup-just` |
+| `taiki-e/cache-cargo-install-action@*` | `ci.yaml`, `sbom.yaml` (cargo tools) |
+| `actions/cache@*` | Called by `cache-cargo-install-action` |
+| `pypa/gh-action-pypi-publish@*` | `release.yaml` (PyPI, TestPyPI) |
+| `actions/setup-python@*` | Called by `gh-action-pypi-publish` |
+| `DependencyTrack/gh-upload-sbom@*` | `sbom.yaml`, `release.yaml` |
+
+`gh-action-pypi-publish` also generates a local action at run time that starts
+its container. Local actions need no entry. Our reusable workflows
+(`./.github/workflows/...`) are covered by the "Gronner" part of the setting.
+
 ### Wheel builds
 
 ([ADR-0026](../adr/0026-wheel-builds-from-just-recipes.md))
