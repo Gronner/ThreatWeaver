@@ -90,10 +90,12 @@ manylinux_x86_64 := "quay.io/pypa/manylinux_2_28_x86_64:2026.12.19-1@sha256:70ef
 manylinux_aarch64 := "quay.io/pypa/manylinux_2_28_aarch64:2026.12.19-1@sha256:1f465d74b21124b939ef162897c89b92d97d287e3e82480618edd5a9ae5126a6"
 manylinux_image := if arch() == "aarch64" { manylinux_aarch64 } else { manylinux_x86_64 }
 
-# Build the release wheel for this machine into dist/. On Linux, `compat` is
-# manylinux_2_28 or musllinux_1_2 (linked with zig), `target` a Rust target.
-wheel compat="" target="":
-    MACOSX_DEPLOYMENT_TARGET={{ macos_target }} uv run --no-sync maturin build --release --locked --out {{ dist }} {{ if compat != "" { "--zig --compatibility " + compat } else { "" } }} {{ if target != "" { "--target " + target } else { "" } }}
+# Build a wheel for this machine into dist/, with the release profile unless
+# `profile` says otherwise (release-quick for wheels that aren't released). On
+# Linux, `compat` is manylinux_2_28 or musllinux_1_2 (linked with zig),
+# `target` a Rust target.
+wheel compat="" target="" profile="release":
+    MACOSX_DEPLOYMENT_TARGET={{ macos_target }} uv run --no-sync maturin build --profile {{ profile }} --locked --out {{ dist }} {{ if compat != "" { "--zig --compatibility " + compat } else { "" } }} {{ if target != "" { "--target " + target } else { "" } }}
 
 # Build the source distribution into dist/.
 sdist:
