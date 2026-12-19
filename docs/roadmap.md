@@ -97,8 +97,7 @@ Parts of v1 that M0 leaves out and that still need to be done:
   navigation to the counterpart of a flow
   ([ADR-0019](adr/0019-one-way-flows-with-request-response-pairing.md));
 - a lint for pairs whose flows don't run in opposite directions;
-- manual threats in the model (assumptions are done, chapter 8.1), and
-  controls beyond the minimal `Control` (e.g. control kinds for
+- controls beyond the minimal `Control` (e.g. control kinds for
   `addressed_by`, component namespaces for control IDs);
 - `Profile`, `Model` and `Assessment` generic over the rating class, so that
   pyright rejects a rating class of another scheme
