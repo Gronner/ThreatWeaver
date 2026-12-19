@@ -1,0 +1,219 @@
+"""Preparing a release (`scripts/prepare_release.py`, `just prepare-release`)."""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+
+
+def load(name: str) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    # Registered first: dataclasses look their module up by name, and
+    # `prepare_release` imports its sibling `check_dist` by name.
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+check_dist = load("check_dist")
+prepare_release = load("prepare_release")
+
+CARGO_TOML = """\
+[package]
+name = "threatweaver-core"
+version = "0.1.0-rc.1"
+edition = "2024"
+
+[dependencies]
+pyo3 = { version = "0.28", features = ["abi3-py312"] }
+
+[dev-dependencies.serde]
+version = "1"
+"""
+
+CHANGELOG = """\
+# Changelog
+
+## [{version}](https://example.org/{version}) - 2026-12-20
+
+### Features
+
+- something
+"""
+
+
+class Commands:
+    """Records the commands instead of running them, and plays git-cliff and
+    cargo on the files."""
+
+    def __init__(self, changelog_version: str | None = None) -> None:
+        self.recorded: list[list[str]] = []
+        self.changelog_version = changelog_version
+
+    def __call__(self, command: Sequence[str], cwd: Path) -> None:
+        self.recorded.append(list(command))
+        if list(command[:2]) == ["just", "changelog"]:
+            version = self.changelog_version or command[2]
+            (cwd / "CHANGELOG.md").write_text(CHANGELOG.format(version=version))
+
+
+def on_main(root: Path, revision: str) -> str:
+    return "1dc0ac5b5f615729c97fcc6510a220df038fa848"
+
+
+def repository(tmp_path: Path) -> Path:
+    (tmp_path / "Cargo.toml").write_text(CARGO_TOML)
+    (tmp_path / "CHANGELOG.md").write_text(CHANGELOG.format(version="0.1.0-rc.1"))
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("older", "newer"),
+    [
+        ("0.1.0-alpha.1", "0.1.0-alpha.2"),
+        ("0.1.0-alpha.9", "0.1.0-beta.1"),
+        ("0.1.0-beta.2", "0.1.0-rc.1"),
+        ("0.1.0-rc.9", "0.1.0-rc.10"),
+        ("0.1.0-rc.2", "0.1.0"),
+        ("0.1.0", "0.1.1-alpha.1"),
+        ("0.9.0", "0.10.0"),
+        ("0.10.3", "1.0.0"),
+    ],
+)
+def test_versions_are_ordered_the_semver_way(older: str, newer: str) -> None:
+    assert prepare_release.sort_key(older) < prepare_release.sort_key(newer)
+    assert prepare_release.problems_of(newer, older) == []
+    assert prepare_release.problems_of(older, newer) == [
+        f"{older} is not newer than the version in Cargo.toml ({newer})"
+    ]
+
+
+def test_the_same_version_is_not_newer() -> None:
+    assert prepare_release.problems_of("0.1.0", "0.1.0") == [
+        "0.1.0 is not newer than the version in Cargo.toml (0.1.0)"
+    ]
+
+
+@pytest.mark.parametrize(
+    "version", ["v0.1.0", "0.1", "0.1.0-rc1", "0.1.0rc1", "0.1.0-dev.1", "0.1.0 "]
+)
+def test_a_version_that_is_not_a_release_tag_is_refused(version: str) -> None:
+    assert prepare_release.problems_of(version, "0.0.0") == [
+        f"'{version}' is not a release version "
+        "(X.Y.Z or X.Y.Z-alpha.N, -beta.N, -rc.N, without a 'v')"
+    ]
+
+
+def test_only_the_version_of_the_package_changes() -> None:
+    changed = prepare_release.with_version(CARGO_TOML, "0.1.0")
+    assert changed == CARGO_TOML.replace('version = "0.1.0-rc.1"', 'version = "0.1.0"')
+
+
+def test_the_version_of_the_real_cargo_toml_is_set() -> None:
+    text = (ROOT / "Cargo.toml").read_text()
+    changed = prepare_release.with_version(text, "99.0.0")
+    old_lines, new_lines = text.splitlines(), changed.splitlines()
+    differences = [
+        (old, new) for old, new in zip(old_lines, new_lines, strict=True) if old != new
+    ]
+    assert len(differences) == 1
+    assert differences[0][1] == 'version = "99.0.0"'
+
+
+def test_a_cargo_toml_without_a_package_version_is_refused() -> None:
+    with pytest.raises(ValueError, match="0 version lines"):
+        prepare_release.with_version(
+            '[package]\nname = "x"\n\n[dependencies]\n', "1.0.0"
+        )
+
+
+def test_a_release_is_prepared(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repository(tmp_path)
+    commands = Commands()
+    assert prepare_release.main(["0.1.0"], root, commands, on_main) == 0
+    assert commands.recorded == [
+        ["just", "changelog", "0.1.0"],
+        ["cargo", "update", "-p", "threatweaver-core", "--offline"],
+    ]
+    assert 'version = "0.1.0"\n' in (root / "Cargo.toml").read_text()
+    output = capsys.readouterr().out
+    assert "Commit as 'chore(release): 0.1.0'" in output
+    assert "jj tag set 0.1.0 -r main && jj git push --tag 0.1.0" in output
+
+
+def test_a_refused_version_writes_and_runs_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repository(tmp_path)
+    commands = Commands()
+    assert prepare_release.main(["0.1.0-rc.1"], root, commands, on_main) == 1
+    assert commands.recorded == []
+    assert (root / "Cargo.toml").read_text() == CARGO_TOML
+    assert "is not newer" in capsys.readouterr().err
+
+
+def test_without_a_changelog_section_the_version_is_left_alone(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repository(tmp_path)
+    # git-cliff leaves out a release without commits it lists.
+    commands = Commands(changelog_version="0.1.0-rc.1")
+    assert prepare_release.main(["0.1.0"], root, commands, on_main) == 1
+    assert commands.recorded == [["just", "changelog", "0.1.0"]]
+    assert (root / "Cargo.toml").read_text() == CARGO_TOML
+    assert (root / "CHANGELOG.md").read_text() == CHANGELOG.format(version="0.1.0-rc.1")
+    assert "CHANGELOG.md has no section for 0.1.0" in capsys.readouterr().err
+
+
+def test_a_failing_command_is_the_exit_code(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repository(tmp_path)
+
+    def fail(command: Sequence[str], cwd: Path) -> None:
+        raise subprocess.CalledProcessError(3, list(command))
+
+    assert prepare_release.main(["0.1.0"], root, fail, on_main) == 3
+    assert (root / "Cargo.toml").read_text() == CARGO_TOML
+    assert "error: just changelog 0.1.0 failed" in capsys.readouterr().err
+
+
+def test_the_section_is_found_like_the_release_notes_recipe_finds_it() -> None:
+    text = CHANGELOG.format(version="0.1.0-rc.1")
+    assert prepare_release.has_section(text, "0.1.0-rc.1")
+    assert not prepare_release.has_section(text, "0.1.0")
+    assert not prepare_release.has_section(text, "0.1.0-rc")
+
+
+@pytest.mark.parametrize(
+    ("head", "main"),
+    [("aaaaaaaa11", "bbbbbbbb22"), (None, "bbbbbbbb22"), ("aaaaaaaa11", None)],
+)
+def test_the_release_is_prepared_only_on_top_of_main(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    head: str | None,
+    main: str | None,
+) -> None:
+    root = repository(tmp_path)
+    commands = Commands()
+
+    def commits(root: Path, revision: str) -> str | None:
+        return {"HEAD": head, "main": main}[revision]
+
+    assert prepare_release.main(["0.1.0"], root, commands, commits) == 1
+    assert commands.recorded == []
+    assert (root / "Cargo.toml").read_text() == CARGO_TOML
+    assert "`jj new main`" in capsys.readouterr().err

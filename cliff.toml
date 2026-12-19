@@ -41,6 +41,8 @@ commit_parsers = [
     { message = "^refactor", group = "<!-- 4 -->Refactoring" },
     { message = "^test", group = "<!-- 5 -->Tests" },
     { message = "^(build|ci)", group = "<!-- 6 -->Build and CI" },
+    # The version bump of a release, listed in the next release otherwise.
+    { message = "^chore\\(release\\)", skip = true },
     { message = "^chore", group = "<!-- 7 -->Maintenance" },
     { message = "^revert", group = "<!-- 8 -->Reverts" },
     # Throwaway experiments, not part of any release.

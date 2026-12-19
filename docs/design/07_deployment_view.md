@@ -215,13 +215,18 @@ A release tag is the version in `Cargo.toml`, without a `v` (`0.1.0`,
 `0.1.0-rc.1`). The Python package has its PEP 440 form (`0.1.0rc1`). The
 maintainer releases a version like this:
 
-1. On a release branch: check that `macos_target` in the `justfile` is still
-   the oldest macOS release with security updates, and raise it if not. Run
-   `just changelog <version>` and review `CHANGELOG.md`. Set the version in
-   `Cargo.toml` and run `cargo update -p threatweaver-core --offline` for
-   `Cargo.lock`. Commit as `chore(release): <version>`, review and merge.
+1. On a new change on top of an up-to-date `main` (`jj git fetch`, `jj new
+   main`; git-cliff reads the history up to HEAD, the parent of the working
+   copy): run `just prepare-release <version>`. It refuses a version that isn't
+   a release tag or isn't newer than the one in `Cargo.toml`, writes
+   `CHANGELOG.md` (`just changelog`), sets the version in `Cargo.toml` and
+   updates `Cargo.lock`. Review `CHANGELOG.md`, and check that `macos_target`
+   in the `justfile` is still the oldest macOS release with security updates
+   (raise it if not). Commit as `chore(release): <version>` on a bookmark,
+   review and merge.
 2. Optionally, run `release.yaml` manually on `main` (dry run, or `testpypi`).
-3. Tag the merge commit with the version and push the tag.
+3. Tag the merge commit with the version and push the tag (`jj tag set
+   <version> -r main`, `jj git push --tag <version>`).
 4. `release.yaml` checks the tag against `Cargo.toml` and the source
    distribution, the changelog section, the audit and the notices. It builds
    and tests everything (`wheels.yaml`), generates `sbom-<version>.json`,
