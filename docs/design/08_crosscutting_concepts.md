@@ -634,7 +634,7 @@ always a mistake, while the same threat written as a string is an orphan:
 | Something that isn't a `Control` in `controls`, or a treatment or rating of a type the front end doesn't know | `'tls' is not a control` (for an element: `'orders/api': 'tls' is not a control`), `assessment entry 'X': <object> is not a treatment` |
 | A rule object in a model without a profile | `assessment entry 'X': rule 'R' is not in a profile, the model has none` |
 | A verification date that is neither a `datetime.date` nor a string | `assessment entry 'X', verification: the date must be a datetime.date, got 3` |
-| An assumption the model doesn't have, or something that isn't an `Assumption` in `assumptions` | `assessment entry 'X': assumption 'pki-managed' is not part of the model`, `assessment entry 'X': 'pki' is not an assumption` |
+| An assumption the model doesn't have, something that isn't an `Assumption` in `assumptions`, or a string instead of a list (each reported once) | `assessment entry 'X': assumption 'pki-managed' is not part of the model`, `assessment entry 'X': 'pki' is not an assumption`, `assessment entry 'X': assumptions must be a list of assumptions, got 'pki'` |
 
 The core reports the rest. These come before rule evaluation:
 
