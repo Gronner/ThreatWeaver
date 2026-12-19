@@ -1174,3 +1174,62 @@ def test_a_string_instead_of_a_list_of_controls_in_a_mitigation() -> None:
     with pytest.raises(ModelError) as info:
         lower(model, assessment)
     assert info.value.problems == ["assessment entry 'r@a': 'xy' is not a control"]
+
+
+# -- wrong items in data, components and profiles -------------------------------
+
+
+@pytest.mark.parametrize(
+    "wrong", [3, "xy", Process("x", "X")], ids=["int", "str", "element"]
+)
+def test_wrong_data_items_are_problems(wrong: Any) -> None:
+    asset = DataAsset("orders", "Orders")
+    a, b = Process("a", "A"), Process("b", "B")
+    flow = Flow("f", "F", a, b, data=[asset, wrong])
+    store = DataStore("db", "DB", data=[wrong])
+    model = Model("m", "M", flows=[flow], elements=[store])
+    assert problems(model) == [
+        f"'db': {wrong!r} is not a data asset",
+        f"'f': {wrong!r} is not a data asset",
+    ]
+
+
+def test_a_string_as_data_is_one_wrong_item() -> None:
+    store = DataStore("db", "DB", data=cast("Any", "xy"))
+    flow = Flow("f", "F", Process("a", "A"), store, data=cast("Any", "uv"))
+    assert problems(Model("m", "M", flows=[flow])) == [
+        "'f': 'uv' is not a data asset",
+        "'db': 'xy' is not a data asset",
+    ]
+
+
+def test_a_string_as_the_rules_of_a_profile_is_one_wrong_item() -> None:
+    profile = Profile("p", rules=cast("Any", "xy"))
+    model = Model("m", "M", elements=[Process("a", "A")], profile=profile)
+    assert problems(model) == ["profile 'p': 'xy' is not a rule"]
+
+
+def test_wrong_items_of_a_component_are_reported_together() -> None:
+    a, b = Process("a", "A"), Process("b", "B")
+    with pytest.raises(ModelError) as info:
+        Component(
+            "c",
+            "C",
+            elements=cast("Any", [a, 3]),
+            flows=cast("Any", "xy"),
+            components=cast("Any", [b]),
+        )
+    assert info.value.problems == [
+        "component 'c': 3 is not an element",
+        "component 'c': 'xy' is not a flow",
+        "component 'c': Process('b') is not a component",
+    ]
+
+
+def test_a_wrong_rule_in_a_profile_is_a_problem() -> None:
+    profile = Profile("p", rules=cast("Any", [generic.spoofing, 3, "xy"]))
+    model = Model("m", "M", elements=[Process("a", "A")], profile=profile)
+    assert problems(model) == [
+        "profile 'p': 3 is not a rule",
+        "profile 'p': 'xy' is not a rule",
+    ]

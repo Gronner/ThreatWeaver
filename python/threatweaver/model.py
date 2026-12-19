@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import typing
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Generic, cast
 
@@ -166,7 +166,7 @@ class DataStore(Element[DataStorePropsT]):
         controls: Sequence[Control] = (),
     ) -> None:
         super().__init__(id, name, props, description=description, controls=controls)
-        self.data = data
+        self.data = as_items(data)
 
 
 class Flow(Element[FlowPropsT]):
@@ -191,7 +191,7 @@ class Flow(Element[FlowPropsT]):
         super().__init__(id, name, props, description=description, controls=controls)
         self.source = source
         self.destination = destination
-        self.data = data
+        self.data = as_items(data)
         self._pair: Flow[Any] | None = None
         if pair is not None:
             self.pair_with(pair)
@@ -277,6 +277,20 @@ class Component:
         # First pass: decide what belongs to this component, assign nothing.
         problems: list[str] = []
         claimed: list[Element[Any]] = []
+
+        def checked[T](items: Iterable[Any], cls: type[T], kind: str) -> list[T]:
+            """The items of the right type. Each wrong one is a problem."""
+            right: list[T] = []
+            for item in as_items(items):
+                if isinstance(item, cls):
+                    right.append(item)
+                else:
+                    problems.append(f"component '{id}': {item!r} is not {kind}")
+            return right
+
+        elements = checked(elements, Element, "an element")
+        flows = checked(flows, Flow, "a flow")
+        components = checked(components, Component, "a component")
 
         def claim(element: Element[Any], explicit: bool) -> None:
             if any(element is other for other in claimed):

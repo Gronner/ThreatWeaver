@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from threatweaver._fields import as_items
 from threatweaver.lints import LintConfig
 from threatweaver.rating import RatingScheme
 from threatweaver.rules import Rule
@@ -22,7 +23,7 @@ class Profile:
         lints: LintConfig | None = None,
     ) -> None:
         self.id = id
-        self.rules = list(rules)
+        self.rules = as_items(rules)
         self.rating_scheme = rating_scheme
         self.lints = LintConfig() if lints is None else lints
 
