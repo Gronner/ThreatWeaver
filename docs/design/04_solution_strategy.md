@@ -18,7 +18,7 @@
 | Ratings | Pluggable, data-defined rating schemes. Residual risk is computed from modified factors. One scheme per model. | [0012](../adr/0012-pluggable-rating-schemes-with-factor-based-residual-risk.md) |
 | Standards | A standard-agnostic core. Profiles provide tailoring for specific standards. | [0013](../adr/0013-profiles-on-a-standard-agnostic-core.md) |
 | Reporting | PDF only, using an embedded Typst compiler and Graphviz (WebAssembly, via diagraph). | [0014](../adr/0014-pdf-reports-with-embedded-typst.md) |
-| Distribution | Python ≥ 3.12, abi3 wheels built with maturin in CI. | [0015](../adr/0015-python-3-12-and-abi3-wheels.md) |
+| Distribution | Python ≥ 3.12, abi3 wheels built with maturin in CI, tested from the installed wheel on every platform, published on PyPI. | [0015](../adr/0015-python-3-12-and-abi3-wheels.md), [0025](../adr/0025-wheel-platform-matrix.md), [0026](../adr/0026-wheel-builds-from-just-recipes.md), [0027](../adr/0027-releases-on-pypi-with-trusted-publishing.md) |
 | Domain model | Assets as separate elements, nested trust boundaries, one-way flows with request/response pairing. | [0017](../adr/0017-assets-as-separate-model-elements.md), [0018](../adr/0018-nested-trust-boundaries.md), [0019](../adr/0019-one-way-flows-with-request-response-pairing.md) |
 | Entry point | The model is an ordinary Python program. No CLI in v1. | [0020](../adr/0020-python-api-as-sole-entry-point-for-v1.md) |
 | Checks | Lints with stable IDs and configurable levels. | [0021](../adr/0021-configurable-lints.md) |

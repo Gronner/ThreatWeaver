@@ -52,7 +52,13 @@ A proposed order of implementation (to be refined):
    the assumptions.
 7. CI wheel builds and release process. This includes testing report
    generation on macOS, Windows and musl Linux, since the Typst spike only ran
-   on Linux with glibc.
+   on Linux with glibc. Implemented: all eight wheels and the source
+   distribution are built and tested from the installed wheel
+   ([ADR-0026](adr/0026-wheel-builds-from-just-recipes.md)), and releases go to
+   PyPI with trusted publishing
+   ([ADR-0027](adr/0027-releases-on-pypi-with-trusted-publishing.md), chapter
+   7.2). The Linux x86_64 wheels were tested locally. The other platforms are
+   tested by the first CI run, and the first release is still to come.
 
 ### M0: vertical slice
 
