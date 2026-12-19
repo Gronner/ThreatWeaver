@@ -34,6 +34,7 @@ from threatweaver._fields import (
     Rel,
     Schema,
     all_fields,
+    as_items,
     object_id,
     own_fields,
 )
@@ -1165,19 +1166,12 @@ class _Lowering:
     def _assumption_references(self, assumptions: Any, subject: str) -> list[str]:
         """The IDs of assumptions of the model, sorted.
 
-        An assumption listed twice stays twice, so the core reports it. A plain
-        `str` is a problem, though it is a `Sequence`. Each wrong item is
-        reported once.
+        An assumption listed twice stays twice, so the core reports it. Each
+        wrong item is reported once.
         """
-        if isinstance(assumptions, str):
-            self.problems.append(
-                f"{subject}: assumptions must be a list of assumptions,"
-                f" got {assumptions!r}"
-            )
-            return []
         found: list[str] = []
         reported: list[object] = []
-        for assumption in assumptions:
+        for assumption in as_items(assumptions):
             if isinstance(assumption, Assumption) and (
                 object_id(assumption) in self.assumption_ids
             ):
@@ -1197,7 +1191,7 @@ class _Lowering:
     def _controls(self, controls: Any, subject: str) -> list[str]:
         """The IDs of controls attached to elements of the model, sorted."""
         found: list[str] = []
-        for control in controls:
+        for control in as_items(controls):
             if not isinstance(control, Control):
                 self.problems.append(f"{subject}: {control!r} is not a control")
             elif object_id(control) not in self.control_ids:

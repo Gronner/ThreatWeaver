@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import builtins
 import copy
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any, cast, overload
 
 from threatweaver._expr import Expr, ListExpr, Node
@@ -18,6 +18,17 @@ _MISSING: Any = object()
 
 # Constructors take a parameter named `id`, which shadows the builtin.
 object_id = builtins.id
+
+
+def as_items[T](values: Iterable[T]) -> list[T]:
+    """The items of a sequence argument, as a new list.
+
+    `Sequence[X]` accepts a `str`. pyright rejects it, and at runtime a string
+    is kept as one item, so lowering reports it once and not per character.
+    """
+    if isinstance(values, str):
+        return [cast("T", values)]
+    return list(values)
 
 
 class Schema:

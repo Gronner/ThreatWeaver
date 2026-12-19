@@ -5,14 +5,17 @@ import json
 import os
 import sys
 import types
+from collections.abc import Callable
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 import m0_web_shop
 from threatweaver import (
+    Assessment,
+    Assumption,
     Boundary,
     Component,
     Control,
@@ -22,6 +25,7 @@ from threatweaver import (
     Flow,
     FlowProps,
     Level,
+    Mitigate,
     Model,
     ModelError,
     Process,
@@ -31,6 +35,7 @@ from threatweaver import (
     Props,
     RiskLevel,
     Rule,
+    SimpleRating,
     prop,
 )
 from threatweaver._lower import IR_VERSION, lower, lower_with_scales, type_id
@@ -1100,3 +1105,72 @@ def test_rule_references_are_lowered_as_given() -> None:
     rule = Rule(id="r", target=Process, title="t", references=("CWE-1", "CWE-2"))
     ir = lower(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert ir["rules"][0]["references"] == ["CWE-1", "CWE-2"]
+
+
+# -- a string where a list of objects is expected ----------------------------------
+
+# `Sequence[X]` accepts a `str`. pyright rejects it, and at runtime a string is
+# one wrong item, not one per character.
+
+
+def _model_with(**lists: Any) -> Model:
+    return Model("m", "M", **lists)
+
+
+STRING_CASES: dict[str, tuple[Callable[[Any], Model], str]] = {
+    "element-controls": (
+        lambda text: _model_with(elements=[Process("p", "P", controls=text)]),
+        "'p': 'xy' is not a control",
+    ),
+    "boundary-children": (
+        lambda text: _model_with(
+            elements=[Process("a", "A")], boundaries=[Boundary("z", "Z", text)]
+        ),
+        "'xy' is not a model element",
+    ),
+    "assumption-relates-to": (
+        lambda text: _model_with(
+            elements=[Process("a", "A")],
+            assumptions=[Assumption("v", "V", relates_to=text)],
+        ),
+        "assumption 'v': 'xy' is not a model element",
+    ),
+    "model-flows": (
+        lambda text: _model_with(flows=text),
+        "'xy' is not a model element",
+    ),
+    "model-elements": (
+        lambda text: _model_with(elements=text),
+        "'xy' is not a model element",
+    ),
+    "model-components": (
+        lambda text: _model_with(components=text),
+        "'xy' is not a model element",
+    ),
+    "model-boundaries": (
+        lambda text: _model_with(boundaries=text),
+        "'xy' is not a model element",
+    ),
+    "model-assumptions": (
+        lambda text: _model_with(assumptions=text),
+        "'xy' is not an assumption",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", list(STRING_CASES))
+def test_a_string_instead_of_a_list_is_one_wrong_item(case: str) -> None:
+    build, expected = STRING_CASES[case]
+    assert problems(build("xy")) == [expected]
+
+
+def test_a_string_instead_of_a_list_of_controls_in_a_mitigation() -> None:
+    process = Process("a", "A")
+    model = Model("m", "M", elements=[process], profile=generic.profile)
+    assessment = Assessment(model)
+    assessment.threat("r@a").rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Mitigate("m", residual=SimpleRating.residual(), controls=cast("Any", "xy"))
+    )
+    with pytest.raises(ModelError) as info:
+        lower(model, assessment)
+    assert info.value.problems == ["assessment entry 'r@a': 'xy' is not a control"]
