@@ -14,9 +14,10 @@ code is 1 if there is one. Checks (chapter 7.2, ADR-0025, ADR-0026):
   size), the package (every module of `python/threatweaver`, the stubs,
   `py.typed`, one native module for the platform), the license texts (the same
   bytes as in the repository), the Cargo SBOM, nothing else, and the size;
-- source distributions: the version in the name and in `PKG-INFO`, one top
-  directory, the files the build needs (every file of `src/`, `resources/`,
-  `licenses/` and `python/threatweaver`, with the same bytes), nothing else;
+- source distributions: the name and version in the file name and in
+  `PKG-INFO`, one top directory, the files the build needs (every file of
+  `src/`, `resources/`, `licenses/` and `python/threatweaver`, with the same
+  bytes), nothing else;
 - `--tag`: the tag is a release version (`X.Y.Z` or `X.Y.Z-alpha|beta|rc.N`),
   equal to the version in `Cargo.toml`, and every file has its PEP 440 form;
 - `--complete`: all eight wheels of the matrix and one source distribution.
@@ -43,7 +44,13 @@ from email.parser import Parser
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
-NAME = "threatweaver"
+# The import package, and the distribution name. Wheel and sdist file names
+# carry the name normalized (lowercase, runs of `-_.` as `_`), METADATA as
+# given in pyproject.toml.
+PACKAGE = "threatweaver"
+with (ROOT / "pyproject.toml").open("rb") as pyproject:
+    NAME = str(tomllib.load(pyproject)["project"]["name"])
+FILE_NAME = re.sub(r"[-_.]+", "_", NAME).lower()
 PYTHON_TAG = "cp312"
 ABI_TAG = "abi3"
 REQUIRES_PYTHON = ">=3.12"
@@ -97,7 +104,7 @@ class Repository:
         package = self.root / "python"
         return {
             path.relative_to(package).as_posix(): path.read_bytes()
-            for path in sorted((package / NAME).rglob("*"))
+            for path in sorted((package / PACKAGE).rglob("*"))
             if path.is_file() and is_source_file(path)
         }
 
@@ -199,8 +206,8 @@ def check_platform(platform: str, macos_target: str | None) -> list[str]:
 
 def native_module(platform: str) -> str:
     if platform.startswith("win_"):
-        return f"{NAME}/_core.pyd"
-    return f"{NAME}/_core.abi3.so"
+        return f"{PACKAGE}/_core.pyd"
+    return f"{PACKAGE}/_core.abi3.so"
 
 
 def check_wheel(
@@ -215,8 +222,8 @@ def check_wheel(
     name = parse_wheel_name(path.name)
     if name is None:
         return [f"'{path.name}' is not a wheel file name"]
-    if name.name != NAME:
-        problems.append(f"distribution name '{name.name}', expected '{NAME}'")
+    if name.name != FILE_NAME:
+        problems.append(f"distribution name '{name.name}', expected '{FILE_NAME}'")
     if (name.python, name.abi) != (PYTHON_TAG, ABI_TAG):
         problems.append(
             f"tag '{name.python}-{name.abi}', expected '{PYTHON_TAG}-{ABI_TAG}'"
@@ -238,7 +245,7 @@ def check_wheel(
             for info in archive.infolist()
             if not info.is_dir()
         }
-    dist_info = f"{NAME}-{name.version}.dist-info"
+    dist_info = f"{FILE_NAME}-{name.version}.dist-info"
     problems += check_wheel_metadata(members, dist_info, name)
     problems += check_record(members, dist_info)
 
@@ -359,13 +366,13 @@ def check_sdist(
 ) -> list[str]:
     """The problems of one source distribution (empty if it is fine)."""
     problems: list[str] = []
-    match = re.fullmatch(rf"{NAME}-(.+)\.tar\.gz", path.name)
+    match = re.fullmatch(rf"{FILE_NAME}-(.+)\.tar\.gz", path.name)
     if match is None:
         return [f"'{path.name}' is not a source distribution name"]
     version = match.group(1)
     if expected_version is not None and version != expected_version:
         problems.append(f"version {version}, expected {expected_version}")
-    top = f"{NAME}-{version}"
+    top = f"{FILE_NAME}-{version}"
     try:
         with tarfile.open(path, "r:gz") as archive:
             members: dict[str, bytes] = {}
@@ -389,10 +396,12 @@ def check_sdist(
     if pkg_info is not None:
         text = decode("PKG-INFO", pkg_info, problems)
         fields = parse_metadata(text) if text is not None else None
-        if fields is not None and fields.get("Version") != version:
-            problems.append(
-                f"PKG-INFO Version is {fields.get('Version')!r}, expected {version!r}"
-            )
+        for field, expected_value in (("Name", NAME), ("Version", version)):
+            if fields is not None and fields.get(field) != expected_value:
+                problems.append(
+                    f"PKG-INFO {field} is {fields.get(field)!r}, "
+                    f"expected {expected_value!r}"
+                )
     expected: dict[str, bytes | None] = {file: None for file in SDIST_TOP_FILES}
     expected.update(repository.sdist_files())
     for license_name in TOP_LICENSE_FILES:

@@ -296,7 +296,7 @@ class Commands:
 
 
 def wheel_and_requirements(tmp_path: Path) -> list[str]:
-    wheel = tmp_path / "threatweaver-0.1.0-cp312-abi3-win_amd64.whl"
+    wheel = tmp_path / "threatweaverlib-0.1.0-cp312-abi3-win_amd64.whl"
     wheel.write_bytes(b"")
     requirements = tmp_path / "requirements.txt"
     requirements.write_text("")
@@ -347,7 +347,7 @@ def test_a_glob_that_matches_two_wheels_is_refused(
     commands = Commands(tmp_path)
     commands.install(monkeypatch)
     arguments = wheel_and_requirements(tmp_path)
-    second = tmp_path / "threatweaver-0.1.0-cp312-abi3-win_arm64.whl"
+    second = tmp_path / "threatweaverlib-0.1.0-cp312-abi3-win_arm64.whl"
     second.write_bytes(b"")
     with pytest.raises(SystemExit):
         test_wheel.main([arguments[0], str(second), *arguments[1:]])

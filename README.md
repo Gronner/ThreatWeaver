@@ -79,11 +79,13 @@ implemented in Rust.
 ## Installation and building
 
 ThreatWeaver is not on PyPI yet. Once a version is released, it installs with
-`pip install threatweaver` (or `uv add threatweaver`) from prebuilt wheels for
-Python 3.12 and newer on Linux (glibc and musl), macOS and Windows, on x86_64
-and arm64. Users need no Rust toolchain, and report generation needs no system
-dependencies or network access. Other platforms build the source distribution,
-which needs a stable Rust toolchain.
+`pip install threatweaverlib` (or `uv add threatweaverlib`) and is imported as
+`threatweaver`. The package is named ThreatWeaverLib on PyPI, because PyPI
+doesn't accept a name that close to the existing project `threat-weaver`. It
+comes as prebuilt wheels for Python 3.12 and newer on Linux (glibc and musl),
+macOS and Windows, on x86_64 and arm64. Users need no Rust toolchain, and
+report generation needs no system dependencies or network access. Other
+platforms build the source distribution, which needs a stable Rust toolchain.
 
 ThreatWeaver is a mixed Python/Rust project built with
 [maturin](https://www.maturin.rs). Contributors need a stable Rust toolchain,

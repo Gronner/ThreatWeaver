@@ -273,7 +273,7 @@ jobs:
     # Needs the maintainer's approval (environment protection rule).
     environment:
       name: pypi
-      url: https://pypi.org/project/threatweaver/
+      url: https://pypi.org/project/threatweaverlib/
     permissions:
       # Trusted publishing and PEP 740 attestations.
       id-token: write
@@ -297,7 +297,7 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: testpypi
-      url: https://test.pypi.org/project/threatweaver/
+      url: https://test.pypi.org/project/threatweaverlib/
     permissions:
       id-token: write
     steps:
