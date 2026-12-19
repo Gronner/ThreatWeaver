@@ -1,0 +1,53 @@
+# git-cliff configuration: `just changelog <version>` writes CHANGELOG.md from
+# the Conventional Commits (ADR-0027). https://git-cliff.org/docs/configuration
+
+[changelog]
+header = """
+# Changelog
+
+All notable changes to ThreatWeaver are listed here, generated from the commit
+messages (Conventional Commits) with git-cliff. Versions follow Semantic
+Versioning; the Python package uses the PEP 440 form of pre-releases (`0.1.0rc1`
+for `0.1.0-rc.1`).\n
+"""
+body = """
+{% if version -%}
+## [{{ version }}](https://github.com/Gronner/ThreatWeaver/releases/tag/{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else -%}
+## Unreleased
+{% endif -%}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | split(pat="\n") | first | trim }}\
+{% if commit.breaking %} (**breaking**){% endif %}
+{%- endfor %}
+{% endfor %}
+"""
+footer = ""
+trim = true
+
+[git]
+conventional_commits = true
+# Commits that don't follow Conventional Commits are left out.
+filter_unconventional = true
+split_commits = false
+# The number in the comment orders the groups; striptags removes it.
+commit_parsers = [
+    { message = "^feat", group = "<!-- 0 -->Features" },
+    { message = "^fix", group = "<!-- 1 -->Fixes" },
+    { message = "^perf", group = "<!-- 2 -->Performance" },
+    { message = "^docs", group = "<!-- 3 -->Documentation" },
+    { message = "^refactor", group = "<!-- 4 -->Refactoring" },
+    { message = "^test", group = "<!-- 5 -->Tests" },
+    { message = "^(build|ci)", group = "<!-- 6 -->Build and CI" },
+    { message = "^chore", group = "<!-- 7 -->Maintenance" },
+    { message = "^revert", group = "<!-- 8 -->Reverts" },
+    # Throwaway experiments, not part of any release.
+    { message = "^spike", skip = true },
+]
+filter_commits = true
+# Only version tags are releases (the M0 tag `0.0.1-m0` included).
+tag_pattern = "^[0-9]+\\.[0-9]+\\.[0-9]+"
+topo_order = true
+sort_commits = "oldest"
