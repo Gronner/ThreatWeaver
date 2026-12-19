@@ -624,3 +624,21 @@ def test_a_manual_threat_has_the_controls_of_its_element_and_can_set_their_state
     assert state(planned) is ControlState.PLANNED
     entry.verify(Verification(evidence=["TEST-1"]))
     assert state(planned) is ControlState.IMPLEMENTED
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="_manual_threat_id calls _local_id again, so a non-string ID is"
+    " reported once for the model and once for the entry",
+)
+def test_a_manual_threat_with_a_non_string_id_named_in_an_entry_is_reported_once() -> (
+    None
+):
+    plain = shop()
+    threat = ManualThreat(cast("Any", 3), "X", element=plain.api)
+    plain.model.threats.append(threat)
+    assessment = Assessment(plain.model)
+    assessment.threat(threat).not_applicable("a")
+    assert lowering_problems_of(plain.model, assessment) == [
+        "ManualThreat(3) has an ID that is not a string: 3"
+    ]
