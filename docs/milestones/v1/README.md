@@ -44,7 +44,7 @@ the work package that closes the gap.
 | SR-MOD-04.2 | done | `Flow(pair=...)`, `pair_with`, core checks in `src/validate.rs`; `test_model.py::test_flow_pairing_is_symmetric`, `m0.rs::a_flow_must_be_paired_back_and_not_with_itself` | The requirement is met. The spec around it isn't: see the pair items in WP2. | 2 |
 | SR-MOD-05 | done | `Boundary`; `test_lowering.py::test_m0_boundaries_and_pairs` | | |
 | SR-MOD-05.1 | done | nested boundaries, cycle checks; `test_lowering.py::test_nested_boundaries_give_the_innermost`, `m0.rs::boundary_cycles_are_reported_once` | | |
-| SR-MOD-05.2 | done | `Flow.crosses_boundary`, `src/model.rs`; `rules.rs::a_flow_between_elements_outside_any_boundary_does_not_cross` | Rules get a boolean only, not which boundaries are crossed (8.1 says the core derives them). | 2 |
+| SR-MOD-05.2 | done | `Flow.crosses_boundary`, `src/model.rs`; `rules.rs::a_flow_between_elements_outside_any_boundary_does_not_cross` | | |
 | SR-MOD-06 | partial | `Asset` exists and is exported | Only `DataAsset`s reached through `data=` become part of a model. `Model` has no `assets=`, elements can't reference affected assets (8.1, ADR-0017), and a plain `Asset` in `relates_to` or a property is "not part of the model". | 2 |
 | SR-MOD-07 | done | `DataAsset`, `Flow.data`, `DataStore.data`; `test_lowering.py::test_data_stores_list_the_assets_they_store` | | |
 | SR-MOD-08 | done | `Component` with ports; `test_lowering.py::test_nested_components_get_nested_prefixes`, `m0.rs::components_are_validated` | | |
@@ -144,7 +144,7 @@ the work package that closes the gap.
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
 | SR-PRF-01 | done | optional profile; `test_lowering.py::test_a_model_without_a_profile_has_no_rules` | | |
-| SR-PRF-02 | partial | `Profile(rules, rating_scheme, lints)` | 8.7 lists element types, property schemas, asset types and report templates as well; see decision 3. | 3 |
+| SR-PRF-02 | partial | `Profile(rules, rating_scheme, lints)` | 8.7 lists element types, property schemas, asset types and report templates as well. Decision 2: a `template` on `Profile`, the types stay package exports. | 3 |
 | SR-PRF-03 | done | public `Profile`, `extended`; `test_lowering.py::test_a_wrong_rule_in_a_profile_is_a_problem` | Overriding parts of a profile (8.7, ADR-0013) works only by building a new `Profile`. | 3 |
 | SR-PRF-04 | done | `Model(profile=...)` takes one profile | | |
 
@@ -242,7 +242,8 @@ single factors, the lints and the report. Also the remaining items of 8.6: a
 model that chooses another scheme than its profile's (SR-RAT-09), custom
 schemes from the combination vocabulary (SR-RAT-08), and `Profile`, `Model`
 and `Assessment` generic over the rating class, which 8.6 plans together with
-the matrix scheme (SR-RAT-12). IR version 6.
+the matrix scheme (SR-RAT-12), and whether mypy is supported (decision 5). IR
+version 6.
 
 **Design first.** Chapter 8.6 specifies the simple scheme only. Not specified
 yet:
@@ -277,8 +278,6 @@ in this folder, reviewed before the code, as the assessment was for M0.
   navigation to the counterpart in rule conditions (8.4), a lint for pairs
   whose flows don't run in opposite directions, and pairs shown together in
   the report (8.1).
-- Boundaries: 8.1 says the core derives which boundaries a flow crosses; rules
-  only get `crosses_boundary`. See decision 4.
 
 Chapter 8 specifies most of these; the plan of the package lists what is still
 open (e.g. the shape of control kinds).
@@ -288,7 +287,7 @@ open (e.g. the shape of control kinds).
 - The `generic` profile with STRIDE per element (SR-GEN-05, 8.7): rules for
   every element type and the STRIDE categories that apply to it, with the
   matrix or simple scheme and lint defaults.
-- What a `Profile` carries (SR-PRF-02, decision 3), and overriding parts of a
+- What a `Profile` carries (SR-PRF-02, decision 2), and overriding parts of a
   profile (8.7, ADR-0013).
 - A v1 example model in this folder, like the M0 web shop: the generic
   profile, a component used twice, a request/response pair, assets outside the
@@ -347,16 +346,17 @@ report bytes as the safety net unless a finding changes them on purpose.
   rules, rating schemes, profiles, templates, lints in CI), built on the v1
   example. Its examples run as tests.
 - A Python API reference generated from the docstrings and stubs
-  (SR-USE-02.1); see decision 1. Missing docstrings are written first.
+  (SR-USE-02.1) with Sphinx (decision 1). Missing docstrings are written
+  first.
 - Rust API documentation with `cargo doc` for contributors (SR-USE-02.2), with
   the `missing_docs` lint.
-- A docs build in CI, and hosting (decision 2).
+- A docs build in CI, and versioned docs on GitHub Pages (decision 6).
 
 ### 9. Release 1.0
 
 - Release candidates through `release.yaml` (chapter 7.2). The first one
   checks the tag-only jobs and makes SR-DIST-01 and SR-DIST-07 to 10 true.
-- The stability policy (decision 5), the ADRs still *Proposed* decided, and
+- The stability policy (decision 4), the ADRs still *Proposed* decided, and
   the step from "amended in place" to "superseded" for ADRs.
 
 ## Done when
@@ -368,44 +368,49 @@ report bytes as the safety net unless a finding changes them on purpose.
 - the refactoring findings the maintainer chose are applied;
 - the user guide and both API references build in CI, and the guide's
   examples run as tests;
-- chapter 5.3 and 8.11 are written, and the open decisions below are decided;
+- chapter 5.3 and 8.11 are written, and the decisions left to work packages
+  are made;
 - a release candidate is published on PyPI and installs and runs on a machine
   without Rust, Graphviz, TeX and network access beyond the package index.
 
-## Open decisions
+## Decisions
 
-1. **Tool for the Python API reference.** Generated reference documentation
-   is what users expect; the guide stays Markdown.
-   - Sphinx with MyST for the Markdown pages: mature and widespread, with
-     cross-references (`objects.inv`). Its autodoc reads reStructuredText
-     docstrings, and ours use Markdown conventions (single backticks), so
-     either the docstrings change or a MyST docstring extension is needed.
-   - mkdocstrings (Griffe): reads Markdown docstrings and `.pyi` stubs as
-     they are. It runs on Zensical, still at 0.0.x, or on MkDocs, whose 1.x
-     line has had no release since 2024 (the fork MkDocs NG continues it);
-     Material for MkDocs reaches its end of life in May 2027.
+Decided by the maintainer on 2026-12-19:
 
-   Recommendation: a spike in work package 8 that builds the reference of one
-   module with both, then an ADR. The current leaning is Sphinx, for its
-   stability over the years 1.0 has to last.
-2. **Hosting the documentation.** GitHub Pages from a workflow (adds three
-   actions to the allow list) or Read the Docs (versioned docs built outside
-   our CI). Recommendation: decide with decision 1.
-3. **What a profile carries (SR-PRF-02).** 8.7 says a profile bundles element
-   types, property schemas, asset types, rules, a rating scheme, lint defaults
-   and report templates; the `Profile` object has rules, a scheme and lint
-   defaults. Element types, schemas and asset types are classes a profile
-   package exports, which may be all "bundling" needs; a report template could
-   be a `Profile` field that `Analysis.report` uses by default.
-   Recommendation: a `template` on `Profile`, the types stay package exports,
-   and 8.7 and ADR-0013 say so. Decided in work package 3.
-4. **Which boundaries a flow crosses.** 8.1 says the core derives them; rules
-   get a boolean. Recommendation: keep the boolean and reword 8.1, unless work
-   package 2 or 3 needs a rule over a specific boundary.
-5. **Stability policy for 1.0**, decided in work package 9: semantic
+1. **Sphinx for the documentation.** The Python API reference is generated
+   with Sphinx; the guide is Markdown pages read by MyST (chapter 2). Sphinx is
+   mature and widespread and has cross-references (`objects.inv`); the MkDocs
+   line was the alternative, but MkDocs 1.x has had no release since 2024,
+   Material for MkDocs reaches its end of life in May 2027 and Zensical is
+   still at 0.0.x. Autodoc reads reStructuredText docstrings and ours follow
+   Markdown conventions (single backticks), so work package 8 either converts
+   the docstrings or uses a MyST docstring extension. An ADR records the
+   choice in work package 8, together with the hosting (decision 6).
+2. **A profile carries a report template.** `Profile` gets a `template`, which
+   `Analysis.report` uses when it is given no `template` of its own; an
+   explicit `template=` overrides the profile's, so customization stays
+   possible. Element types, property schemas and asset types stay classes the
+   profile package exports. Work package 3 implements it and amends 8.7 and
+   ADR-0013 (SR-PRF-02).
+3. **Flows cross boundaries as a boolean.** Rules read `crosses_boundary`; the
+   core doesn't derive a list of crossed boundaries. Chapter 8.1 and ADR-0018
+   say so now. A rule over a specific boundary would need a new decision.
+4. **The stability policy for 1.0 is decided in work package 9**: semantic
    versioning of the Python API; which formats are public (the report data
    and the template interface; the IR stays internal); how deprecations work;
    accepted ADRs are superseded instead of amended from 1.0 on.
-6. **mypy.** The typing spike left mypy support open (roadmap item 1).
-   Recommendation: decide in work package 1, when the typing of the rating
-   classes changes anyway.
+5. **mypy is decided in work package 1**, when the typing of the rating
+   classes changes anyway. The typing spike left it open (roadmap item 1).
+6. **GitHub Pages hosts the documentation, for now.** It needs no third-party
+   service, shows no ads and keeps building and publishing in our pinned CI;
+   the docs can be built from the tested wheel, so autodoc imports the real
+   native module. Versions are directories (`/latest/` from `main`, one per
+   release, `/stable/` for the newest) with a version switcher. The proposed
+   way: each release attaches its built docs to the GitHub release, and a
+   Pages workflow assembles the site from the releases and `main`, so it never
+   writes to the repository. There are no preview builds for pull requests;
+   CI still builds the docs with warnings as errors. The workflow adds three
+   actions to the allow list (chapter 7.2). Work package 8 plans the details
+   and records this with decision 1 in an ADR. Read the Docs (versions and
+   previews without work, but ads and builds outside our CI) stays the
+   alternative.
