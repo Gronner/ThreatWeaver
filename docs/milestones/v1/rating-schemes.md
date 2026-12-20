@@ -191,16 +191,16 @@ model = Model("shop", "Web shop", profile=generic.profile, ...)   # Model[Cvss40
 
 assessment.threat(generic.flow_tampering, f_order).rate(Cvss40Rating(
     attack_vector=AttackVector.NETWORK.because("Orders cross the internet."),
-    attack_complexity=AttackComplexity.LOW,
-    attack_requirements=AttackRequirements.NONE,
+    attack_complexity=AttackComplexity.LOW.because("Altering unencrypted HTTP needs no special conditions."),
+    attack_requirements=AttackRequirements.NONE.because("Any position on the path suffices."),
     privileges_required=PrivilegesRequired.NONE.because("No account is needed to place an order."),
-    user_interaction=UserInteraction.NONE,
-    vulnerable_confidentiality=Impact.NONE,
+    user_interaction=UserInteraction.NONE.because("The customer only sends the order."),
+    vulnerable_confidentiality=Impact.NONE.because("Tampering reveals nothing new."),
     vulnerable_integrity=Impact.HIGH.because("An attacker can change any order."),
-    vulnerable_availability=Impact.NONE,
-    subsequent_confidentiality=Impact.NONE,
-    subsequent_integrity=Impact.NONE,
-    subsequent_availability=Impact.NONE,
+    vulnerable_availability=Impact.NONE.because("The API keeps serving."),
+    subsequent_confidentiality=Impact.NONE.because("No other system is reached."),
+    subsequent_integrity=Impact.NONE.because("Changed orders stay in the shop."),
+    subsequent_availability=Impact.NONE.because("No other system is reached."),
 )).treat(Mitigate(
     "The client signs every order. The API rejects orders with a bad signature.",
     controls=[order_signing],
@@ -234,6 +234,9 @@ STRIDE.T.flow-tampering@f-order: treated, mitigate, risk HIGH (8.7) -> MEDIUM (5
   residual.
 - The report shows score and vector next to the level, and the scope section
   says that CVSS is owned by FIRST and used by permission.
+- Every factor has a rationale, so `factor-without-rationale` (warn, one
+  finding per factor) has no finding. A CVSS rating without rationales gives
+  up to eleven findings (see open decision 4).
 
 ## 3. A custom 5×5 scheme with a risk value
 
@@ -287,17 +290,19 @@ acme_5x5 = custom_scheme(
 
 model = Model("shop", "Web shop", profile=simple.profile, rating_scheme=acme_5x5, ...)
 
-assessment.threat(generic.flow_tampering, f_order).rate(AcmeRating(
+assessment.threat(generic.flow_tampering, f_order).rate(acme_5x5.rating(
     exposure=Exposure.LIKELY.because("The flow is on the internet."),
     safety=Harm.NOTICEABLE.because("A wrong delivery harms nobody."),
     financial=Harm.SERIOUS.because("Changed orders cost refunds."),
 )).treat(Mitigate(
     "The client signs every order.",
     controls=[order_signing],
-    residual=AcmeResidual(exposure=Exposure.REMOTE.because("Changing an order needs the signing key.")),
+    residual=acme_5x5.residual(exposure=Exposure.REMOTE.because("Changing an order needs the signing key.")),
 ))
 ```
 
+- `below=RiskLevel.NONE` is unreachable, since every cell is at least 1, but
+  `Thresholds` requires it (8.6).
 - Rating: `Max(NOTICEABLE, SERIOUS)` is `SERIOUS`, the cell `LIKELY` ×
   `SERIOUS` is 3, so the value is 3 and the level `MEDIUM` (3 is at least 3,
   under 5). Residual: `REMOTE` × `SERIOUS` is 1, level `LOW`.
@@ -348,6 +353,9 @@ implementation.
 | 21 | Section 3, scales with weights near 2⁶² summed by `Sum` | Core problem: the sum could leave the 64-bit range |
 | 22 | `Model("m")` with a `SimpleRating` | Accepted; `Model[SimpleRating]` in `test_typing.py` |
 | 23 | Sections 1 to 3, `analysis.report()` with the default template, and section 1 with a custom template that prints `data.rating_scheme.matrix` | Reports build; texts contain the matrix, the values and vectors, the FIRST note (section 2 only) and the marked factor changes |
+| 24 | Reports of variation 1 (a residual without factors) and of section 3 with an `Eliminate` without a residual (a `null` value in a scheme with `has_value: true`) | Reports build (Typst only reports errors in branches that run); the residual shows the lowest level without factors and without a value |
+| 25 | Variation 15 with `untreated-risk-above` left at `allow` | No `lint-config-not-applicable` finding |
+| 26 | Profile `acme` of variation 15 with `untreated_risk_above=RiskLevel.HIGH` (not on its own scale `AcmeLevel`), model without `rating_scheme` | Lowering problem `profile 'acme': untreated_risk_above RiskLevel.HIGH is not on the level scale AcmeLevel of its scheme 'acme.risk-4x4'` |
 
 ## Tests
 
@@ -357,7 +365,8 @@ implementation.
   generated CVSS modules, the level mapping at its boundaries.
 - Python: `test_rating.py` (sections 1 to 4 and the variations through the
   public API), `test_typing.py` (variations 7 to 9 and 22, the types of
-  section 4), `test_lints.py` (10, 15 to 17), `test_report.py` (23).
+  section 4), `test_lints.py` (10, 15 to 17, 25, 26), `test_report.py` (23,
+  24).
 - The M0 example (`m0_web_shop.py`) switches to the `simple` profile; its
   golden IR changes in the IR version, the profile ID and the shape of
   `rating_scheme`. Variation 4 changes one expectation of the M0 tests (the
@@ -406,3 +415,25 @@ passes `just lint` and `just test` on its own.
 3. **`threatweaver.rating` becomes a package** (`rating/__init__.py` with the
    vocabulary, `cvss31.py`, `cvss40.py`), so `from threatweaver.rating import
    ...` keeps working. Proposal: yes.
+
+4. **`factor-without-rationale` with CVSS.** The lint reports one finding per
+   factor without a rationale (`src/lint.rs`) and defaults to `warn`. A CVSS
+   rating has eight or eleven factors, so a `generic` user who explains only
+   the decisive metrics gets up to eleven findings per threat, and as many
+   for a residual. The examples now give every factor a rationale. Options:
+   (a) the `generic` profile sets the lint to `allow`: quiet, but SR-RAT-11
+   asks for a rationale per value, and the profile would hide that; (b) keep
+   it at `warn` and document it: no change, noisy; (c) one finding per
+   rating or residual that lists all its factors without a rationale
+   (`threat 'X': the rating factors 'attack_complexity', 'user_interaction'
+   have no rationale`): less noise for every scheme, same information,
+   changes the messages and the tests of an existing lint. Proposal: (c).
+5. **SR-RAT-07.1 and SR-RAT-07.2 say "support CVSS v3.1/v4.0"**, but v1 rates
+   with the Base metrics only, and the trace can't mark them done as worded.
+   Options: (a) narrow both to the Base metrics and add SR-RAT-07.3 (Should,
+   planned after v1) for the Temporal/Threat, Environmental and Supplemental
+   metrics, which the roadmap row then cites; (b) keep the wording and mark
+   both *partial* in the trace for v1. Proposal: (a); IDs stay, the sub-ID is
+   new.
+
+The reviewer of the design agreed with the proposals of decisions 1 to 3.

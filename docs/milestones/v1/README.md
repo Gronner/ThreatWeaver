@@ -239,14 +239,13 @@ depend on nothing and speed up every other package, so they come first.
 
 ### 1. Rating schemes
 
-The likelihood × impact matrix (SR-RAT-04), then CVSS v3.1 and v4.0
-(SR-RAT-07), with the numeric risk value (SR-RAT-02.3), residuals that change
-single factors, the lints and the report. Also the remaining items of 8.6: a
-model that chooses another scheme than its profile's (SR-RAT-09), custom
-schemes from the combination vocabulary (SR-RAT-08), and `Profile`, `Model`
-and `Assessment` generic over the rating class, which 8.6 plans together with
-the matrix scheme (SR-RAT-12), and whether mypy is supported (decision 5). IR
-version 6.
+The likelihood × impact matrix (SR-RAT-04), then CVSS v3.1 and v4.0 (SR-RAT-07),
+with the numeric risk value (SR-RAT-02.3), residuals that change single factors,
+the lints and the report. Also the remaining items of 8.6: a model that chooses
+another scheme than its profile's (SR-RAT-09), custom schemes from the
+combination vocabulary (SR-RAT-08), and `Profile`, `Model` and `Assessment`
+generic over the rating class, which 8.6 plans together with the matrix scheme
+(SR-RAT-12). mypy and pyrefly are best effort (decision 5). IR version 6.
 
 **Design first.** Chapter 8.6 specifies the simple scheme only. Not specified
 yet:
