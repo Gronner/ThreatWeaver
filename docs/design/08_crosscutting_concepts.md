@@ -957,7 +957,7 @@ class AcmeResidual(Residual[AcmeRating]):
 
 risk_value = Matrix("exposure", Max("safety", "financial"), cells={...})
 
-acme = custom_scheme(
+acme = composed_scheme(
     "acme.risk-5x5",
     rating=AcmeRating,
     residual=AcmeResidual,
@@ -973,7 +973,7 @@ acme = custom_scheme(
   class, read from their annotations (`Factor[S]`), so the classes must be
   defined at module level, like schema classes. The residual class has the same
   fields, each optional with the default `None`.
-- `custom_scheme(...)` returns a `RatingScheme[AcmeRating, AcmeResidual]`.
+- `composed_scheme(...)` returns a `RatingScheme[AcmeRating, AcmeResidual]`.
   Lowering reports a rating class that isn't a `Rating` subclass, a field that
   isn't a `Factor[S]`, residual fields that differ from the rating's or have no
   default, and a step that isn't part of the vocabulary.
@@ -1530,7 +1530,7 @@ component instances, and reports as `ModelError` (all problems at once):
   that isn't a member of a `Scale`, and a profile's `untreated_risk_above`
   that isn't on the level scale of the profile's own scheme (8.8);
 - the rating scheme: for `matrix(...)` the rows and cells, for
-  `custom_scheme(...)` the rating and residual classes and the step objects
+  `composed_scheme(...)` the rating and residual classes and the step objects
   (8.6), and a `rating_scheme` that isn't a `RatingScheme`;
 - CVSS vector strings, when `from_vector` or `residual_from_vector` is called
   (8.6).
