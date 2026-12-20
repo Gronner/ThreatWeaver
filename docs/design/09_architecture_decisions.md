@@ -36,3 +36,4 @@ themselves are authoritative.
 | [0025](../adr/0025-wheel-platform-matrix.md) | Wheel platform matrix | Accepted |
 | [0026](../adr/0026-wheel-builds-from-just-recipes.md) | Wheel builds and tests from just recipes | Proposed |
 | [0027](../adr/0027-releases-on-pypi-with-trusted-publishing.md) | Releases on PyPI with trusted publishing | Proposed |
+| [0028](../adr/0028-cvss-scores-from-the-cvss-crate.md) | CVSS scores from the cvss crate | Proposed |
