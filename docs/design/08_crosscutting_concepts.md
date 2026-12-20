@@ -1105,7 +1105,7 @@ Cvss40Rating.residual_from_vector("PR:H/AT:P", rationales={"PR": "..."})
   `ModelError` with every problem of the vector, as `Component` does when it
   is created (`CVSS:4.0 vector: metric 'VA' is missing`, `... unknown value
   'Q' of metric 'AV'`, `... metric 'E' isn't supported, only Base metrics
-  are`, `... rationale for 'XX', which isn't a metric of the vector`).
+  are`, `... rationale for 'XX', which isn't a Base metric of the vector`).
 - **Result.** The core builds the vector string of the factors (in the order of
   the spec), passes it to the crate, and puts the score as the risk value and
   the vector string next to the level in the result. FIRST requires both to be

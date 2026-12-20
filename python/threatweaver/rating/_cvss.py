@@ -121,7 +121,7 @@ def _fields(
     for abbreviation, rationale in texts.items():
         if abbreviation not in named:
             problems.append(
-                f"{label}: rationale for '{abbreviation}', which isn't a metric of"
+                f"{label}: rationale for '{abbreviation}', which isn't a Base metric of"
                 " the vector"
             )
         elif not isinstance(rationale, str):
