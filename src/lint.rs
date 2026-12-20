@@ -445,8 +445,8 @@ fn disconnected_element(input: &Input) -> Vec<Draft> {
 }
 
 /// A request/response pair whose flows don't run in opposite directions: the
-/// source of one isn't the destination of the other. One finding per pair, on
-/// the flow with the lower ID.
+/// source of one isn't the destination of the other. One finding per pair,
+/// reported from the flow with the lower ID, listing both.
 fn paired_flows_not_opposite(input: &Input) -> Vec<Draft> {
     let model = input.model;
     model
@@ -457,6 +457,8 @@ fn paired_flows_not_opposite(input: &Input) -> Vec<Draft> {
             let flow = element.flow.as_ref()?;
             let counterpart = model.counterpart(element)?;
             let other = counterpart.flow.as_ref()?;
+            // Validation makes pairs mutual, so skipping the higher ID
+            // reports each pair once.
             if element.id > counterpart.id
                 || (flow.source == other.destination && flow.destination == other.source)
             {
