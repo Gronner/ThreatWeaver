@@ -17,13 +17,14 @@ clutter the core if they were built in.
 
 We will keep the core standard-agnostic and provide tailoring through
 **profiles**. A profile bundles element types, property schemas, asset types,
-rules, a rating scheme, lint defaults and report templates. The built-in
-`generic` profile provides STRIDE rules and the simple rating scheme. Standard
-profiles are Python packages built on the same extension points users have.
+rules, a rating scheme, lint defaults and report templates. Two built-in
+profiles share the same STRIDE rules: `generic` rates with CVSS v4.0, `simple`
+with the simple rating scheme. Standard profiles are Python packages built on
+the same extension points users have.
 
-A model uses at most one profile. Without a profile, it has no rules and no
-rating scheme, which keeps minimal models (e.g. in tests and examples) short.
-Profiles can't be combined, because each one brings its own rules, lint
+A model uses at most one profile. Without a profile, it has no rules and rates
+with the simple scheme, which keeps minimal models (e.g. in tests and examples)
+short. Profiles can't be combined, because each one brings its own rules, lint
 defaults and report templates. A profile prescribes a rating scheme, which a
 model can replace by choosing another one explicitly (ADR-0012). A profile can
 be derived from another profile by extending or overriding parts of it.

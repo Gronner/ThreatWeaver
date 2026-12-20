@@ -27,16 +27,21 @@ itself an `enum.Enum`) in the Python front end, for built-in and custom schemes
 alike. Scales of data-based schemes (the built-in simple and matrix schemes as
 well as custom schemes) are written as Python enums by hand, and the core
 receives them as data. Only formula-based schemes implemented in Rust (e.g.
-CVSS) define their scales once in the core, and their Python enums are
-generated from these definitions, so both sides can't drift apart. Each member
-carries its numeric weight. The core receives only data: scale ID, member name
-and weight.
+CVSS) define their scales once in the core, and their Python enums are generated
+from these definitions, so both sides can't drift apart. The generated modules
+are checked in, and a test of the core fails if they differ from what the core
+renders. Each member carries its numeric weight. For CVSS, the weights are ranks
+(higher is more severe), because the formula constants stay in the `cvss` crate
+the core uses (ADR-0028). The core receives only data: scale ID, member name and
+weight.
 
 Each rating scheme provides a typed rating class with one field per factor, and
-a `residual(...)` constructor with the same fields, all optional. Factor values
-can carry a rationale via `Scale.MEMBER.because("...")`. A lint
-`factor-without-rationale` (default `warn`) reports values without a rationale.
-Lowering rejects rating classes that don't belong to the model's scheme.
+a residual class with the same fields, all optional. The scheme object holds
+both, and profiles, models and assessments are generic over the rating class, so
+a type checker can reject a rating of another scheme. Factor values can carry a
+rationale via `Scale.MEMBER.because("...")`. A lint `factor-without-rationale`
+(default `warn`) reports values without a rationale. Lowering rejects rating
+classes that don't belong to the model's scheme.
 
 ## Consequences
 
@@ -46,5 +51,6 @@ Lowering rejects rating classes that don't belong to the model's scheme.
 - Every factor value, original or residual, can be justified, and the report
   shows the rationales next to the factors.
 - Formula-based schemes implemented in Rust (e.g. CVSS) define their scales
-  once. The generated Python enums are never edited by hand, and generating
-  them becomes a build step.
+  once. The generated Python enums are never edited by hand. Generating them is
+  not a build step but a checked-in file and a test, so the build needs no code
+  generation and drift fails the tests.
