@@ -87,7 +87,24 @@ V31 = Version(
     prefix="CVSS:3.1",
 )
 
-VERSIONS = [V31]
+V40 = Version(
+    module="cvss40",
+    vector="CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N",
+    score="8.7",
+    level=RiskLevel.HIGH,
+    residual_vector="CVSS:4.0/AV:N/AC:L/AT:P/PR:H/UI:N/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N",
+    residual_score="5.9",
+    residual_level=RiskLevel.MEDIUM,
+    changes={
+        "privileges_required": ("PrivilegesRequired", "HIGH"),
+        "attack_requirements": ("AttackRequirements", "PRESENT"),
+    },
+    partial="PR:H/AT:P",
+    unknown_value="AV:Q",
+    prefix="CVSS:4.0",
+)
+
+VERSIONS = [V31, V40]
 
 
 def classes(version: Version) -> tuple[Any, Any, Any]:
@@ -488,3 +505,80 @@ def test_a_v31_vector_takes_any_order_but_only_its_own_version() -> None:
     assert problems(lambda: rating.from_vector(old)) == [
         "CVSS:3.1 vector: expected the prefix 'CVSS:3.1', got 'CVSS:3.0'"
     ]
+
+
+def test_v40_metrics_must_come_in_the_order_of_the_specification() -> None:
+    _, rating, _ = classes(V40)
+    parts = V40.vector.split("/")
+    swapped = "/".join([parts[0], parts[2], parts[1], *parts[3:]])
+    assert problems(lambda: rating.from_vector(swapped)) == [
+        "CVSS:4.0 vector: the metrics must come in the order AV, AC, AT, PR, UI,"
+        " VC, VI, VA, SC, SI, SA"
+    ]
+
+
+def test_a_residual_with_the_same_level_and_a_higher_score_is_above_the_rating() -> (
+    None
+):
+    # Variation 10: 5.1 MEDIUM rated, 6.9 MEDIUM after the treatment.
+    _, rating, _ = classes(V40)
+    model = model_of(V40)
+    assessment = Assessment(model)
+    low = V40.vector.replace("PR:N", "PR:H").replace("VI:H", "VI:L")
+    assessment.threat(TAMPERING).rate(rating.from_vector(low)).treat(
+        Mitigate(
+            "Signed.",
+            controls=[order_signing],
+            residual=rating.residual_from_vector("PR:N"),
+        )
+    )
+    analysis = analyze(model, assessment)
+    threat = analysis.threat(TAMPERING)
+    assert threat.rating is not None and threat.residual is not None
+    assert (threat.rating.value, threat.residual.value) == (
+        Decimal("5.1"),
+        Decimal("6.9"),
+    )
+    assert threat.rating.level is threat.residual.level is RiskLevel.MEDIUM
+    messages = [
+        finding.message
+        for finding in analysis.lints
+        if finding.lint is Lint.RESIDUAL_ABOVE_RATING
+    ]
+    assert messages == [
+        f"threat '{TAMPERING}': the residual risk MEDIUM (6.9) is above the rating"
+        " MEDIUM (5.1)"
+    ]
+
+
+def test_the_crate_rounding_difference_is_documented_by_the_value() -> None:
+    # Variation 14: the crate gives 8.6, FIRST's web calculator shows 8.5.
+    _, rating, _ = classes(V40)
+    vector = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:H/VI:L/VA:N/SC:H/SI:H/SA:H"
+    model = model_of(V40)
+    assessment = Assessment(model)
+    assessment.threat(TAMPERING).rate(rating.from_vector(vector))
+    threat = analyze(model, assessment).threat(TAMPERING)
+    assert threat.rating is not None
+    assert threat.rating.value == Decimal("8.6")
+    assert threat.rating.level is RiskLevel.HIGH
+
+
+def test_a_cvss31_residual_in_a_v40_model_is_a_lowering_problem() -> None:
+    # Variation 9.
+    model = model_of(V40)
+    assessment = Assessment(model)
+    assessment.threat(TAMPERING).rate(classes(V40)[1].from_vector(V40.vector)).treat(
+        Mitigate(
+            "Signed.",
+            controls=[order_signing],
+            residual=classes(V31)[1].residual(),
+        )
+    )
+    with pytest.raises(ModelError) as info:
+        lower(model, assessment)
+    assert any(
+        "Cvss31Residual is not a residual of the scheme"
+        " 'threatweaver.rating.cvss40'" in problem
+        for problem in info.value.problems
+    )

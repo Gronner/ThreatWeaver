@@ -19,6 +19,7 @@ from threatweaver.rating import (
     Scale,
     SimpleRating,
     SimpleResidual,
+    cvss40,
     simple,
 )
 
@@ -69,14 +70,15 @@ def test_the_simple_scheme_describes_itself() -> None:
     assert simple.residual is SimpleResidual
 
 
-def test_the_generic_profile_prescribes_the_simple_scheme() -> None:
-    assert generic.profile.rating_scheme is simple
+def test_the_generic_profile_prescribes_cvss_40() -> None:
+    assert generic.profile.rating_scheme is cvss40.scheme
+    assert simple_profile.profile.rating_scheme is simple
     assert Profile("bare").rating_scheme is simple
 
 
 def test_extended_profiles_keep_the_scheme() -> None:
     extended = generic.profile.extended("mine", generic.spoofing)
-    assert extended.rating_scheme is simple
+    assert extended.rating_scheme is cvss40.scheme
     assert Profile("other", rating_scheme=simple).extended("x").rating_scheme is simple
 
 
