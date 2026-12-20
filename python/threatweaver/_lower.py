@@ -1048,13 +1048,16 @@ class _Lowering:
                 f"{where}: the factors {scheme.factors!r} are no mapping"
             )
         factors: list[IR] = []
-        for label, scale in [("levels", scheme.levels), *named]:
+        labelled = [("levels", "levels", scheme.levels)] + [
+            (name, f"factor '{name}'", scale) for name, scale in named
+        ]
+        for name, label, scale in labelled:
             if not (isinstance(scale, type) and issubclass(scale, Scale)):
                 self.problems.append(f"{where}: {label} {scale!r} is not a Scale")
                 continue
             self._enum(scale)
-            if label != "levels":
-                factors.append({"name": label, "scale": self._type_id_of(scale)})
+            if name != "levels" or label != "levels":
+                factors.append({"name": name, "scale": self._type_id_of(scale)})
         level: IR | None = None
         if scheme.kind == "composed":
             if scheme.level is None:

@@ -164,7 +164,7 @@ def test_a_matrix_factor_that_is_no_scale_is_a_problem() -> None:
         cells=cast("Any", {Pair.FIRST: (low, low), Pair.SECOND: (low, low)}),
     )
     assert problems_of(Model("m", "M", rating_scheme=scheme)) == [
-        "rating scheme 'x': likelihood 'Pair' is not a Scale"
+        "rating scheme 'x': factor 'likelihood' 'Pair' is not a Scale"
     ]
 
 

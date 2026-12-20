@@ -295,3 +295,42 @@ fn a_residual_with_the_same_level_and_a_higher_value_is_above_its_rating() {
             .all(|finding| finding.lint != "residual-above-rating")
     );
 }
+
+#[test]
+fn a_partial_sum_that_leaves_the_range_does_not_drop_the_rating() {
+    // MAX + 1 + (-1): the whole sum fits, a partial sum doesn't.
+    let mut ir = score_model();
+    add_enum(&mut ir, "model.Big", &[("MAX", i64::MAX)]);
+    add_enum(&mut ir, "model.One", &[("ONE", 1)]);
+    add_enum(&mut ir, "model.Minus", &[("MINUS", -1)]);
+    ir["rating_scheme"]["factors"] = json!([
+        {"name": "big", "scale": "model.Big"},
+        {"name": "one", "scale": "model.One"},
+        {"name": "minus", "scale": "model.Minus"},
+    ]);
+    let total = json!({"op": "sum", "args": [factor("big"), factor("one"), factor("minus")]});
+    ir["rating_scheme"]["level"] = json!({"op": "thresholds", "arg": total,
+        "below": member(RISK_LEVEL, "NONE"), "bounds": [bound(1, "LOW")]});
+    ir["rating_scheme"]["value"] = total;
+    let factor_value =
+        |scale: &str, variant: &str| json!({"value": member(scale, variant), "rationale": "r"});
+    ir["assessment"] = json!([{"threat": TAMPERING, "triage": null,
+        "rating": {"factors": {
+            "big": factor_value("model.Big", "MAX"),
+            "one": factor_value("model.One", "ONE"),
+            "minus": factor_value("model.Minus", "MINUS"),
+        }},
+        "treatment": null, "verification": null}]);
+    let analysis = run(&ir);
+    let threat = analysis
+        .threats
+        .iter()
+        .find(|threat| threat.id == TAMPERING)
+        .expect("the threat exists");
+    let rating = threat
+        .assessment
+        .rating
+        .as_ref()
+        .expect("the rating is kept");
+    assert_eq!(rating.value.as_deref(), Some("9223372036854775807"));
+}
