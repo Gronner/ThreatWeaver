@@ -26,7 +26,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from threatweaver._expr import Node
 from threatweaver._fields import (
@@ -80,6 +80,9 @@ from threatweaver.rating import (
     simple,
 )
 from threatweaver.rules import ManualThreat, Rule
+
+if TYPE_CHECKING:
+    from threatweaver.profiles import Profile
 
 IR_VERSION = 6
 
@@ -1150,6 +1153,8 @@ class _Lowering:
                 )
                 continue
             levels[str(lint)] = level.value
+        if profile is not None:
+            self._check_profile_threshold(profile)
         threshold: IR | None = None
         member = config.untreated_risk_above
         if member is not None:
@@ -1166,6 +1171,19 @@ class _Lowering:
                     f" got {member!r}"
                 )
         return {"levels": levels, "untreated_risk_above": threshold}
+
+    def _check_profile_threshold(self, profile: Profile[Any]) -> None:
+        """The threshold of a profile is on the level scale of its own scheme."""
+        member = profile.lints.untreated_risk_above
+        if not isinstance(member, Scale):
+            return  # Reported with the merged configuration.
+        levels = profile.rating_scheme.levels
+        if not isinstance(member, levels):
+            self.problems.append(
+                f"profile '{profile.id}': untreated_risk_above"
+                f" {type(member).__name__}.{member.name} is not on the level scale"
+                f" {levels.__name__} of its scheme '{profile.rating_scheme.id}'"
+            )
 
     def _manual_threat(self, threat: ManualThreat) -> IR:
         threat_id = self.manual_threat_ids[object_id(threat)]

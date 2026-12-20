@@ -57,6 +57,9 @@ class Lint(StrEnum):
     """Assumptions with status unvalidated. Default: warn."""
     TREATMENT_RELIES_ON_INVALID_ASSUMPTION = "treatment-relies-on-invalid-assumption"
     """Treatments that rely on an invalid assumption. Default: deny."""
+    LINT_CONFIG_NOT_APPLICABLE = "lint-config-not-applicable"
+    """The profile's `untreated_risk_above` is on another level scale than the
+    model's scheme, so `untreated-risk-above` doesn't run. Default: warn."""
 
 
 @dataclass(frozen=True)
@@ -73,7 +76,9 @@ class LintConfig:
     untreated_risk_above: Scale | None = field(default=None, kw_only=True)
     """The lowest risk level `untreated-risk-above` reports. Needed as soon as
     that lint isn't `allow`. It must be a member of the level scale of the
-    rating scheme."""
+    rating scheme. The threshold of a profile may be on the scale of the
+    profile's own scheme only; a model that replaces the scheme then gets
+    `lint-config-not-applicable` instead of a threshold."""
 
     def __post_init__(self) -> None:
         # A plain copy, so that the config doesn't change with the caller's

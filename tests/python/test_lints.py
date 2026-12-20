@@ -20,6 +20,15 @@ from m0_web_shop import (
     order_signing,
 )
 from m0_web_shop import model as web_shop
+from test_rating_schemes import (
+    AcmeLevel,
+    Exposure,
+    Harm,
+    Impact,
+    Likelihood,
+    acme_5x5,
+    acme_risk,
+)
 from threatweaver import (
     Accept,
     Analysis,
@@ -49,6 +58,7 @@ from threatweaver import (
 )
 from threatweaver._lower import lower
 from threatweaver.profiles import generic, simple
+from threatweaver.rating import simple as simple_scheme
 
 REPUDIATION = "STRIDE.R.no-audit-logging@orders/api"
 DISCLOSURE = "STRIDE.I.unencrypted-confidential-flow@f-order"
@@ -168,6 +178,32 @@ def shop() -> Built:
     return web_shop, web_shop_assessment
 
 
+def acme_profile() -> Profile[Any]:
+    """A profile with its own scheme and a threshold on that scheme's scale."""
+    return Profile(
+        "acme",
+        rules=simple.profile.rules,
+        rating_scheme=acme_risk,
+        lints=LintConfig(
+            {Lint.UNTREATED_RISK_ABOVE: LintLevel.WARN},
+            untreated_risk_above=AcmeLevel.HIGH,
+        ),
+    )
+
+
+def not_applicable() -> Built:
+    """The model replaces the scheme of the profile, and with it the scale."""
+    model = Model(
+        "shop",
+        "Web shop",
+        profile=acme_profile(),
+        rating_scheme=simple_scheme,
+        flows=web_shop.flows,
+        boundaries=web_shop.boundaries,
+    )
+    return model, None
+
+
 def shop_with(*assumptions: Assumption) -> Model:
     """The web shop with assumptions."""
     return Model(
@@ -226,6 +262,7 @@ CASES = [
         (DISCLOSURE,),
         ("f-order",),
     ),
+    Case(Lint.LINT_CONFIG_NOT_APPLICABLE, LintLevel.WARN, not_applicable, (), ()),
     Case(
         Lint.UNVERIFIED_TREATMENT,
         LintLevel.ALLOW,
@@ -311,6 +348,7 @@ def test_the_lint_ids_are_stable() -> None:
         "mitigation-without-control",
         "unvalidated-assumption",
         "treatment-relies-on-invalid-assumption",
+        "lint-config-not-applicable",
     }
     assert {case.lint for case in CASES} == set(Lint)
 
@@ -694,3 +732,171 @@ def test_an_unvalidated_assumption_is_a_warning() -> None:
     assert (
         str(finding) == "warn unvalidated-assumption: assumption 'vpn' is unvalidated"
     )
+
+
+# -- rating schemes: the thresholds of profiles and schemes with several factors --
+
+
+def test_a_profile_threshold_on_the_scale_of_a_replaced_scheme_is_reported() -> None:
+    # Variation 15: the lint doesn't run, and says so once.
+    model, _ = not_applicable()
+    analysis = analyze(model, lints=LintConfig(), raise_on_deny=False)
+    findings = findings_of(analysis, Lint.LINT_CONFIG_NOT_APPLICABLE)
+    assert [str(finding) for finding in findings] == [
+        "warn lint-config-not-applicable: untreated-risk-above doesn't run: its"
+        " threshold 'test_rating_schemes.AcmeLevel.HIGH' from the profile 'acme'"
+        " isn't on the level scale 'threatweaver.rating.RiskLevel' of the scheme"
+        " 'threatweaver.rating.simple'"
+    ]
+    assert findings_of(analysis, Lint.UNTREATED_RISK_ABOVE) == []
+    only = findings[0]
+    assert (only.threats, only.elements, only.assets, only.assumptions) == ((),) * 4
+
+
+def test_a_threshold_that_is_not_enabled_is_no_finding() -> None:
+    # Variation 25.
+    model, _ = not_applicable()
+    quiet = LintConfig({Lint.UNTREATED_RISK_ABOVE: LintLevel.ALLOW})
+    analysis = analyze(model, lints=quiet, raise_on_deny=False)
+    assert findings_of(analysis, Lint.LINT_CONFIG_NOT_APPLICABLE) == []
+
+
+def test_a_threshold_of_the_wrong_scale_from_the_model_is_a_problem() -> None:
+    # Variation 16: the model or the call wrote it for this model.
+    model, _ = not_applicable()
+    with pytest.raises(ModelError, match="expected a level of"):
+        analyze(
+            Model(
+                "shop",
+                "Web shop",
+                profile=acme_profile(),
+                rating_scheme=simple_scheme,
+                lints=LintConfig(untreated_risk_above=AcmeLevel.LOW),
+            )
+        )
+    with pytest.raises(ModelError, match="expected a level of"):
+        analyze(model, lints=LintConfig(untreated_risk_above=AcmeLevel.LOW))
+
+
+def test_a_threshold_on_the_scale_of_the_scheme_runs_the_lint() -> None:
+    # Variation 17.
+    model = Model(
+        "shop",
+        "Web shop",
+        profile=simple.profile,
+        rating_scheme=acme_risk,
+        flows=web_shop.flows,
+        boundaries=web_shop.boundaries,
+        lints=LintConfig(
+            {Lint.UNTREATED_RISK_ABOVE: LintLevel.WARN},
+            untreated_risk_above=AcmeLevel.HIGH,
+        ),
+    )
+    assessment = Assessment(model)
+    assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+        acme_risk.rating(
+            likelihood=Likelihood.LIKELY.because("Open."),
+            impact=Impact.SEVERE.because("Card data."),
+        )
+    )
+    analysis = analyze(model, assessment)
+    untreated = findings_of(analysis, Lint.UNTREATED_RISK_ABOVE)
+    assert [finding.threats for finding in untreated] == [(DISCLOSURE,)]
+    assert "is rated CRITICAL" in untreated[0].message
+
+
+def test_a_profile_threshold_that_does_not_fit_its_own_scheme_is_a_problem() -> None:
+    # Variation 26.
+    profile = Profile(
+        "acme",
+        rules=simple.profile.rules,
+        rating_scheme=acme_risk,
+        lints=LintConfig(untreated_risk_above=RiskLevel.HIGH),
+    )
+    model = Model("shop", "Web shop", profile=profile)
+    with pytest.raises(ModelError) as info:
+        lower(model)
+    assert info.value.problems == [
+        "profile 'acme': untreated_risk_above RiskLevel.HIGH is not on the level"
+        " scale AcmeLevel of its scheme 'acme.risk-4x4'"
+    ]
+    # The same threshold is fine once the model replaces the scheme... for the
+    # model's own scale, but the profile still wrote it for another one.
+    replaced = Model("shop", "Web shop", profile=profile, rating_scheme=simple_scheme)
+    with pytest.raises(ModelError):
+        lower(replaced)
+
+
+def acme_assessment(*entries_for: str) -> tuple[Model[Any], Assessment[Any]]:
+    model = Model(
+        "shop",
+        "Web shop",
+        profile=simple.profile,
+        rating_scheme=acme_risk,
+        flows=web_shop.flows,
+        boundaries=web_shop.boundaries,
+    )
+    return model, Assessment(model)
+
+
+def test_one_finding_per_rating_lists_the_factors_in_the_order_of_the_scheme() -> None:
+    model, assessment = acme_assessment()
+    assessment.threat(generic.flow_tampering, f_order).rate(
+        acme_risk.rating(likelihood=Likelihood.POSSIBLE, impact=Impact.MAJOR)
+    ).treat(
+        Mitigate(
+            "Signed orders.",
+            controls=[order_signing],
+            residual=acme_risk.residual(likelihood=Likelihood.RARE),
+        )
+    )
+    assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+        acme_risk.rating(
+            likelihood=Likelihood.LIKELY.because("Open."), impact=Impact.SEVERE
+        )
+    )
+    analysis = analyze(model, assessment)
+    messages = [
+        finding.message
+        for finding in findings_of(analysis, Lint.FACTOR_WITHOUT_RATIONALE)
+    ]
+    assert messages == [
+        f"threat '{DISCLOSURE}': the rating factor 'impact' has no rationale",
+        f"threat '{TAMPERING}': the rating factors 'likelihood', 'impact' have no"
+        " rationale",
+        f"threat '{TAMPERING}': the residual factor 'likelihood' has no rationale",
+    ]
+
+
+def test_a_residual_with_the_same_level_and_a_higher_value_is_above_the_rating() -> (
+    None
+):
+    model = Model(
+        "shop",
+        "Web shop",
+        profile=simple.profile,
+        rating_scheme=acme_5x5,
+        flows=web_shop.flows,
+        boundaries=web_shop.boundaries,
+    )
+    assessment = Assessment(model)
+    assessment.threat(generic.flow_tampering, f_order).rate(
+        acme_5x5.rating(
+            exposure=Exposure.LIKELY.because("a"),
+            safety=Harm.NOTICEABLE.because("b"),
+            financial=Harm.SERIOUS.because("c"),
+        )
+    ).treat(
+        Mitigate(
+            "A new interface.",
+            controls=[order_signing],
+            residual=acme_5x5.residual(exposure=Exposure.CERTAIN.because("d")),
+        )
+    )
+    analysis = analyze(model, assessment)
+    assert [
+        finding.message for finding in findings_of(analysis, Lint.RESIDUAL_ABOVE_RATING)
+    ] == [
+        f"threat '{TAMPERING}': the residual risk MEDIUM (4) is above the rating"
+        " MEDIUM (3)"
+    ]

@@ -54,6 +54,7 @@ pub fn analyze(text: &str) -> Result<Analysis, Vec<String>> {
             .lints
             .untreated_risk_above
             .as_ref()
+            .filter(|value| value.id == model.ir.rating_scheme.levels)
             .and_then(|value| {
                 let weight = model.schemas.enum_number(&value.id, &value.variant)?;
                 Some((value.variant.as_str(), weight))
