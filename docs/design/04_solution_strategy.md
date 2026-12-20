@@ -15,7 +15,7 @@
 | Assessment | A separate assessment layer, written in Python, keyed by threat ID. | [0009](../adr/0009-separate-model-and-assessment-layers.md) |
 | Controls | Controls never suppress threats. They show up in the threat and its treatment. | [0010](../adr/0010-controls-do-not-suppress-threats.md) |
 | Treatments | Accept, mitigate, eliminate, transfer. An elimination stays documented after its threat disappears. | [0011](../adr/0011-treatment-decisions-and-documented-eliminations.md) |
-| Ratings | Pluggable, data-defined rating schemes. Residual risk is computed from modified factors. One scheme per model. | [0012](../adr/0012-pluggable-rating-schemes-with-factor-based-residual-risk.md) |
+| Ratings | Pluggable, data-defined rating schemes; CVSS is built into the core. Residual risk is computed from modified factors. One scheme per model. | [0012](../adr/0012-pluggable-rating-schemes-with-factor-based-residual-risk.md) |
 | Standards | A standard-agnostic core. Profiles provide tailoring for specific standards. | [0013](../adr/0013-profiles-on-a-standard-agnostic-core.md) |
 | Reporting | PDF only, using an embedded Typst compiler and Graphviz (WebAssembly, via diagraph). | [0014](../adr/0014-pdf-reports-with-embedded-typst.md) |
 | Distribution | Python ≥ 3.12, abi3 wheels built with maturin in CI, tested from the installed wheel on every platform, published on PyPI. | [0015](../adr/0015-python-3-12-and-abi3-wheels.md), [0025](../adr/0025-wheel-platform-matrix.md), [0026](../adr/0026-wheel-builds-from-just-recipes.md), [0027](../adr/0027-releases-on-pypi-with-trusted-publishing.md) |

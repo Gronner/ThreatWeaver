@@ -44,9 +44,9 @@ Important interfaces:
 | `threatweaver.props` | The property schema base class, typed field descriptors, built-in property schemas and enums. |
 | `threatweaver.rules` | `Rule`, the expression builders (comparison, boolean logic, collection predicates, type tests), manual threat definitions (`ManualThreat`, to keep them apart from the generated `threatweaver.analysis.Threat`). |
 | `threatweaver.assessment` | `Assessment`, triage, ratings, treatments (`Accept`, `Mitigate`, `Eliminate`, `Transfer`), residual factor modifications, verifications, references. |
-| `threatweaver.rating` | Rating scheme definitions as data: factor scales (Python enums), typed rating classes, combination steps, matrices, thresholds. Built-in schemes. |
+| `threatweaver.rating` | Rating scheme definitions as data: factor scales (Python enums), typed rating and residual classes, combination steps, matrices, thresholds. Built-in schemes: simple, matrix, and CVSS in `cvss31` and `cvss40` (scales generated from the core). |
 | `threatweaver.lints` | The lint IDs (`Lint`), the levels (`LintLevel`) and the configuration (`LintConfig`), which profile, model and analysis call each provide. The findings are `LintFinding` in `threatweaver.analysis`, the exception for `deny` is `LintError` in `threatweaver.errors`. |
-| `threatweaver.profiles` | The `Profile` type and the built-in `generic` profile. Standard profiles come later. |
+| `threatweaver.profiles` | The `Profile` type and the built-in profiles `generic` (STRIDE, CVSS v4.0) and `simple` (the same rules, the simple scheme). Standard profiles come later. |
 | `threatweaver.analysis` | `analyze`, the read-only views of the result and `Analysis.report`, which passes the report options (template, fonts, creation date, language, PDF/UA check) to the native core and writes the file. The report has no module of its own. |
 | `threatweaver._lower` | Internal. Converts the Python objects into the IR and calls the native core. |
 
@@ -64,7 +64,7 @@ Important interfaces:
 | `ids` | ID syntax, construction and indexing (`<threat-id>@<element-id>`, component namespaces). |
 | `analysis` | The `Analysis` result: runs parse, validate, evaluate, merge and the lints in order and keeps the result. |
 | `assessment` | Merges the assessment with the threats: status derivation, orphan detection, assumption propagation. |
-| `rating` | Generic engine for data-defined schemes. Built-in formula schemes (e.g. CVSS). Residual computation. |
+| `rating` | Generic engine for data-defined schemes (the combination vocabulary). CVSS v3.1 and v4.0 through the `cvss` crate. Residual computation. |
 | `lint` | The lint registry (ID, default level, declarative check), the validation of the level configuration and the findings. It runs after the assessment merge, for every lint that isn't `allow`. |
 | `report` | `report::data` builds the report data model, `report::dot` generates the DOT of the overview diagram, `report::world` is the Typst world (virtual files, bundled fonts and packages), and `report::generate` compiles the template to a PDF. The bundled resources are in `resources/`. |
 | `export` | Serializes structured results (JSON). |
