@@ -160,6 +160,12 @@ M0 is done when:
 - the open questions in the example document are answered, and the findings
   are written back into the design documents.
 
+## Maintenance with a deadline
+
+| Item | Due | Description | Notes |
+|------|-----|-------------|-------|
+| Move off the macOS 15 runners | Before November 1, 2027 | Change the runners of the macOS wheels from `macos-15` to `macos-26` and from `macos-15-intel` to `macos-26-intel` (matrix in `wheels.yaml`, the runner table in 7.2), then do a dry run of `release.yaml`. | GitHub deprecates the macOS 15 images on August 2, 2027 (longer queue times), lets their jobs fail during brownouts from November 1 to 24 and retires them on November 29, 2027 ([announcement](https://github.com/actions/runner-images/issues/15456)). The wheel tag `macosx_15_0` comes from the deployment target in the `justfile` and doesn't change with the runner, but the wheels are then no longer tested on the oldest macOS they support. |
+
 ## Planned after v1
 
 | Item | Description | Notes |
