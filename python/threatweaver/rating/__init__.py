@@ -10,6 +10,7 @@ core. The simple scheme and the matrix are written in it.
 
 from __future__ import annotations
 
+import types
 import typing
 from collections.abc import Mapping, Sequence
 from dataclasses import MISSING, dataclass, fields
@@ -351,7 +352,10 @@ def _factor_scale(annotation: object) -> type[Scale] | None:
 def _optional_factor_scale(annotation: object) -> type[Scale] | None:
     """The scale `S` of an annotation `Factor[S] | None`, else `None`."""
     arguments = typing.get_args(annotation)
-    if typing.get_origin(annotation) is not typing.Union or len(arguments) != 2:
+    # `X | None` is a `types.UnionType` before Python 3.14, a `typing.Union` after.
+    if typing.get_origin(annotation) not in (typing.Union, types.UnionType):
+        return None
+    if len(arguments) != 2:
         return None
     if type(None) not in arguments:
         return None
