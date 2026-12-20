@@ -350,7 +350,7 @@ def test_the_problems_of_a_vector_are_reported_by_the_call(version: Version) -> 
     )
     assert problems(
         lambda: rating.from_vector(version.vector, rationales={"XX": "why"})
-    ) == [f"{prefix}: rationale for 'XX', which isn't a metric of the vector"]
+    ) == [f"{prefix}: rationale for 'XX', which isn't a Base metric of the vector"]
     assert problems(lambda: rating.from_vector(f"{version.vector}/ZZ:N")) == [
         f"{prefix}: unknown metric 'ZZ'"
     ]
@@ -396,7 +396,7 @@ def test_the_problems_of_a_residual_vector(version: Version) -> None:
     ]
     assert problems(
         lambda: rating.residual_from_vector("PR:H", rationales={"AV": "why"})
-    ) == [f"{prefix}: rationale for 'AV', which isn't a metric of the vector"]
+    ) == [f"{prefix}: rationale for 'AV', which isn't a Base metric of the vector"]
     assert rating.residual_from_vector("PR:H/E:X") == rating.residual_from_vector(
         "PR:H"
     )
@@ -405,7 +405,7 @@ def test_the_problems_of_a_residual_vector(version: Version) -> None:
     ]
     assert problems(
         lambda: rating.residual_from_vector("PR:H/E:X", rationales={"E": "why"})
-    ) == [f"{prefix}: rationale for 'E', which isn't a metric of the vector"]
+    ) == [f"{prefix}: rationale for 'E', which isn't a Base metric of the vector"]
 
 
 def test_a_residual_vector_takes_any_order(version: Version) -> None:
