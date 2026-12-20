@@ -1432,7 +1432,7 @@ a level: `allow`, `warn` or `deny`
 | `untreated-risk-above` | allow | Threats in status *rated* (rated, no treatment, no triage) whose risk level is at or above the configured level. Unrated threats are `unassessed-threat`'s business |
 | `residual-above-rating` | warn | Residual risk above the original rating: a higher level, or the same level and a higher risk value if the scheme has one (a CVSS score of 7.5 after 7.3). It can be intended, e.g. when a treatment increases the attack surface, and is then explained in the rationale |
 | `mitigation-without-control` | warn | `Mitigate` treatments that reference no control |
-| `paired-flows-not-opposite` | warn | Request/response pairs whose flows don't run in opposite directions, i.e. the source of one isn't the destination of the other. One finding per pair, on the flow with the lower ID, naming both |
+| `paired-flows-not-opposite` | warn | Request/response pairs whose flows don't run in opposite directions, i.e. the source of one isn't the destination of the other. One finding per pair, listing both flows in `elements` and naming both in the message |
 | `lint-config-not-applicable` | warn | A lint setting that doesn't fit the model and is therefore ignored: the profile's `untreated_risk_above` on another level scale than the model's scheme, after the model replaced the profile's scheme (8.7), while `untreated-risk-above` isn't `allow`. One finding, which names no IDs |
 
 The core has a registry of these lints (`src/lint.rs`): ID, default level and

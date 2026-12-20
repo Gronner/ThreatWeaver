@@ -251,13 +251,13 @@ impl Model {
         self.boundary_parents.get(id)?.as_deref()
     }
 
-    /// Whether a flow leaves or enters a boundary: its endpoints don't share
-    /// the same innermost boundary.
     /// The counterpart of a paired flow.
     pub fn counterpart(&self, flow: &ElementDefinition) -> Option<&ElementDefinition> {
         self.element(flow.flow.as_ref()?.pair.as_deref()?)
     }
 
+    /// Whether a flow leaves or enters a boundary: its endpoints don't share
+    /// the same innermost boundary.
     pub fn crosses_boundary(&self, flow: &ElementDefinition) -> Option<bool> {
         let endpoints = flow.flow.as_ref()?;
         let source = self.element(&endpoints.source)?;

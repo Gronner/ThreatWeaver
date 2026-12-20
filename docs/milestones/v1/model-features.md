@@ -329,7 +329,7 @@ are checked exactly, and the lowering problems word for word.
     at the assets of `f-confirm`. `Flow.pair.where(Flow.pair.where(...))` and
     `Flow.pair.where(Flow.pair.is_set())` are rule problems.
 26. Lint `paired-flows-not-opposite`: `Flow("f-a", ..., x, y)` and
-    `Flow("f-b", ..., x, y, pair=f_a)` give one warn finding on `f-a`, naming
+    `Flow("f-b", ..., x, y, pair=f_a)` give one warn finding that lists and names
     both flows. The pairs of the example give none. At `allow`, none runs. At
     `deny`, `analyze` raises `LintError`.
 27. A flow paired across two components, with different data: no finding and no
