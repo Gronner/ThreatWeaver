@@ -120,11 +120,12 @@ Variations for the tests:
 
 ## Assessment
 
-The assessment is written next to the model in `tests/python/m0_web_shop.py`
-and lowered into the same golden IR. It uses the simple rating scheme of the
-`generic` profile
-([assessment and rating schemes](../../design/08_crosscutting_concepts.md)).
-The code is a sketch of the API designed there.
+The assessment is written next to the model in `tests/python/m0_web_shop.py` and
+lowered into the same golden IR. It uses the simple rating scheme of the
+`generic` profile, since v1 that of the `simple` profile, which has the same
+rules ([assessment and rating
+schemes](../../design/08_crosscutting_concepts.md)). The code is a sketch of the
+API designed there.
 
 ```python
 assessment = Assessment(model)
