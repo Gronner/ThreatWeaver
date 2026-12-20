@@ -4,8 +4,10 @@
 
 from __future__ import annotations
 
+import datetime
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -19,6 +21,7 @@ from m0_web_shop import (
     no_audit_logging,
     order_signing,
 )
+from test_report import text_of, write_template
 from threatweaver import (
     Analysis,
     Assessment,
@@ -707,3 +710,97 @@ def test_analysis_is_deterministic_for_a_matrix() -> None:
     second = analyze(*section_1())
     assert isinstance(first, Analysis)
     assert first.text() == second.text()
+
+
+# -- the report ----------------------------------------------------------------
+
+DATE = datetime.date(2027, 1, 15)
+
+
+def compact(pdf: bytes) -> str:
+    """The text of the report without any white space."""
+    return "".join(text_of(pdf).split())
+
+
+def test_the_report_shows_the_matrix_and_the_marked_changes() -> None:
+    # Scenarios E2 and A1, variation 23.
+    analysis = analyze(*section_1())
+    pdf = analysis.report(creation_date=DATE)
+    text = compact(pdf)
+    # The scheme: factors, and the matrix with its rows lowest first.
+    assert "RatingschemeFactorValues,lowestfirst" in text
+    assert "LikelihoodRARE,UNLIKELY,POSSIBLE,LIKELY" in text
+    assert "ImpactMINOR,MODERATE,MAJOR,SEVERE" in text
+    for row in [
+        "RARELOWLOWMEDIUMMEDIUM",
+        "UNLIKELYLOWMEDIUMMEDIUMHIGH",
+        "POSSIBLEMEDIUMMEDIUMHIGHCRITICAL",
+        "LIKELYMEDIUMHIGHCRITICALCRITICAL",
+    ]:
+        assert row in text
+    # The risk before and after, the original factors and the changed one.
+    assert "HIGH→MEDIUM" in text
+    assert "Likelihood:POSSIBLE\u2013Orderscrosstheinternet." in text
+    assert "Impact:MAJOR\u2013Achangedordershipstothewrongaddress." in text
+    assert "Likelihood:RARE(changed)\u2013Changinganorderneedsthekey." in text
+    assert "Residualrisk" in text
+    assert analysis.report(creation_date=DATE) == pdf
+
+
+def test_the_report_of_a_custom_scheme_shows_values() -> None:
+    model = custom_model()
+    assessment = Assessment(model)
+    assessment.threat(generic.flow_tampering, f_order).rate(
+        acme_5x5.rating(
+            exposure=Exposure.LIKELY.because("The flow is on the internet."),
+            safety=Harm.NOTICEABLE.because("A wrong delivery harms nobody."),
+            financial=Harm.SERIOUS.because("Changed orders cost refunds."),
+        )
+    ).treat(
+        Mitigate(
+            "The client signs every order.",
+            controls=[order_signing],
+            residual=acme_5x5.residual(
+                exposure=Exposure.REMOTE.because("Changing an order needs the key.")
+            ),
+        )
+    )
+    text = compact(analyze(model, assessment).report(creation_date=DATE))
+    assert "Ratingsofthisschemehaveariskvalue" in text
+    assert "MEDIUM(3)→LOW(1)" in text
+    assert "Exposure:REMOTE(changed)" in text
+    # The level of this scheme is no matrix of two factors, so there is no table.
+    assert "Safety:NOTICEABLE" in text
+
+
+def test_the_report_of_a_residual_without_factors_builds() -> None:
+    # Variation 24: an elimination without a residual of its own, in a scheme
+    # without a value and in one with a value. Typst only reports errors in the
+    # branches that run.
+    for scheme_model in (acme_model(), custom_model()):
+        assessment = Assessment(scheme_model)
+        assessment.threat(REPUDIATION).treat(
+            Eliminate("Audit logging is on.", change_reference="ADR-12")
+        )
+        analysis = analyze(scheme_model, assessment)
+        residual = analysis.threat(REPUDIATION).residual
+        assert residual is not None and residual.factors == ()
+        text = compact(analysis.report(creation_date=DATE))
+        assert "Residualrisk" in text
+        assert "(changed)" not in text
+
+
+def test_a_custom_template_reads_the_matrix(tmp_path: Path) -> None:
+    # Scenario E2.
+    template = write_template(
+        tmp_path / "template",
+        '#set document(title: "Mine")\n'
+        '#let data = json("data.json")\n'
+        '#for row in data.rating_scheme.matrix.cells [#row.join(", ") \\ ]\n'
+        "#data.rating_scheme.matrix.row, #data.rating_scheme.matrix.column\n",
+    )
+    pdf = analyze(*section_1()).report(template=template, creation_date=DATE)
+    text = text_of(pdf)
+    assert "LOW, LOW, MEDIUM, MEDIUM" in text
+    assert "MEDIUM, HIGH, CRITICAL, CRITICAL" in text
+    assert "likelihood, impact" in text

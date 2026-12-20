@@ -14,6 +14,7 @@ use serde::Serialize;
 
 use crate::ir::{FactorDefinition, RatingDefinition, RatingSchemeDefinition, Step, Value};
 use crate::schema::Schemas;
+pub use steps::ordered_variants;
 use steps::{Checker, Evaluated, evaluate};
 
 /// The kind of the schemes written in the combination vocabulary.

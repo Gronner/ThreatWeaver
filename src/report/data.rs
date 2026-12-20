@@ -23,16 +23,16 @@ use crate::analysis::Analysis;
 use crate::assessment::{AssumptionView, ControlState, EliminatedThreat, Orphan, Status};
 use crate::ir::{
     AssetDefinition, BoundaryDefinition, ComponentDefinition, ControlDefinition, ElementDefinition,
-    RuleDefinition, Value,
+    RuleDefinition, Step, StepResult, Value,
 };
 use crate::lint::{Finding, Level};
 use crate::model::{AssumptionStatus, ElementKind, Model};
-use crate::rating::RatingResult;
+use crate::rating::{RatingResult, Scheme, ordered_variants};
 use crate::render::props;
 use crate::threat::{Category, Threat};
 
 /// The version of the shape of the data.
-pub const FORMAT_VERSION: u32 = 4;
+pub const FORMAT_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ReportData {
@@ -65,7 +65,8 @@ pub struct ModelData {
     pub description: String,
 }
 
-/// The rating scheme and the levels of its risk scale, lowest first.
+/// The rating scheme: its factors and the levels of its risk scale, lowest
+/// first, and the matrix if the level is one.
 #[derive(Debug, Clone, Serialize)]
 pub struct SchemeData {
     pub id: String,
@@ -73,6 +74,33 @@ pub struct SchemeData {
     /// The ID of the enum of the risk levels.
     pub scale: String,
     pub levels: Vec<LevelData>,
+    /// In the order of the scheme.
+    pub factors: Vec<SchemeFactorData>,
+    /// Whether ratings have a risk value.
+    pub has_value: bool,
+    /// The level as a table, if it is a `matrix` step over two factors.
+    pub matrix: Option<MatrixData>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SchemeFactorData {
+    pub name: String,
+    /// The ID of the enum of the factor.
+    pub scale: String,
+    /// The variants of the scale, lowest first.
+    pub variants: Vec<LevelData>,
+}
+
+/// A likelihood and impact matrix: a level variant per pair of variants of the
+/// two factors, rows and columns lowest first.
+#[derive(Debug, Clone, Serialize)]
+pub struct MatrixData {
+    /// The name of the factor of the rows.
+    pub row: String,
+    /// The name of the factor of the columns.
+    pub column: String,
+    /// One list per row, with one level variant per column.
+    pub cells: Vec<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -354,25 +382,67 @@ fn sorted_ids(ids: &[String]) -> Vec<String> {
     ids
 }
 
+fn variants(model: &Model, scale: &str) -> Vec<LevelData> {
+    ordered_variants(&model.schemas, scale)
+        .into_iter()
+        .map(|(variant, weight)| LevelData { variant, weight })
+        .collect()
+}
+
 fn scheme(model: &Model) -> Option<SchemeData> {
     let scheme = model.scheme.as_ref()?;
-    let mut levels: Vec<LevelData> = model
-        .schemas
-        .enum_variants(&scheme.levels)?
-        .iter()
-        .map(|(variant, &weight)| LevelData {
-            variant: variant.clone(),
-            weight,
-        })
-        .collect();
-    levels.sort_by(|left, right| (left.weight, &left.variant).cmp(&(right.weight, &right.variant)));
     let definition = &model.ir.rating_scheme;
     Some(SchemeData {
         id: definition.id.clone(),
         kind: definition.kind.clone(),
         scale: scheme.levels.clone(),
-        levels,
+        levels: variants(model, &scheme.levels),
+        factors: scheme
+            .factors
+            .iter()
+            .map(|factor| SchemeFactorData {
+                name: factor.name.clone(),
+                scale: factor.scale.clone(),
+                variants: variants(model, &factor.scale),
+            })
+            .collect(),
+        has_value: scheme.has_value(),
+        matrix: matrix(model, scheme),
     })
+}
+
+/// The level of the scheme as a table, if it is a `matrix` of two factors.
+fn matrix(model: &Model, scheme: &Scheme) -> Option<MatrixData> {
+    let Some(Step::Matrix { row, column, cells }) = &model.ir.rating_scheme.level else {
+        return None;
+    };
+    let (Step::Factor { name: row_name }, Step::Factor { name: column_name }) =
+        (row.as_ref(), column.as_ref())
+    else {
+        return None;
+    };
+    let row_scale = scheme.factor_scale(row_name)?;
+    ordered_variants(&model.schemas, row_scale)
+        .iter()
+        .map(|(variant, _)| {
+            let found = cells.iter().find(|cell_row| cell_row.variant == *variant)?;
+            found
+                .results
+                .iter()
+                .map(|result| match result {
+                    StepResult::Enum { id, variant } if *id == scheme.levels => {
+                        Some(variant.clone())
+                    }
+                    _ => None,
+                })
+                .collect::<Option<Vec<String>>>()
+        })
+        .collect::<Option<Vec<_>>>()
+        .map(|cells| MatrixData {
+            row: row_name.clone(),
+            column: column_name.clone(),
+            cells,
+        })
 }
 
 fn boundaries(model: &Model, elements: &[&ElementDefinition]) -> Vec<BoundaryData> {
@@ -687,7 +757,7 @@ mod tests {
     #[test]
     fn the_model_and_its_scheme() {
         let data = data_of(&golden());
-        assert_eq!(data["format_version"], 4);
+        assert_eq!(data["format_version"], 5);
         assert_eq!(data["model"]["name"], "Web shop");
         assert_eq!(data["profile"], "shop");
         assert_eq!(data["rating_scheme"]["id"], "threatweaver.rating.simple");
