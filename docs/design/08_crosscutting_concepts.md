@@ -1145,12 +1145,12 @@ class of their scheme, and a scheme object over its rating and residual
 classes:
 
 ```python
-generic.profile                       # Profile[Cvss40Rating]
-shop = Profile("shop", rating_scheme=risk)   # Profile[MatrixRating[Likelihood, Impact]]
-Model("m")                            # Model[SimpleRating]
-Model("m", profile=shop)              # Model[MatrixRating[Likelihood, Impact]]
+generic.profile                                  # Profile[Cvss40Rating]
+shop = Profile("shop", rating_scheme=risk)       # Profile[MatrixRating[Likelihood, Impact]]
+Model("m")                                       # Model[SimpleRating]
+Model("m", profile=shop)                         # Model[MatrixRating[Likelihood, Impact]]
 Model("m", profile=shop, rating_scheme=simple)   # Model[SimpleRating]
-Assessment(model).threat(...)         # Entry[R] with rate(rating: R)
+Assessment(model).threat(...)                    # Entry[R] with rate(rating: R)
 ```
 
 - `RatingScheme[R, X]` has `rating: type[R]` and `residual: type[X]`.
@@ -1538,8 +1538,9 @@ component instances, and reports as `ModelError` (all problems at once):
 - the rating scheme: for `matrix(...)` the rows and cells, for
   `composed_scheme(...)` the rating and residual classes and the step objects
   (8.6), and a `rating_scheme` that isn't a `RatingScheme`;
-- CVSS vector strings, when `from_vector` or `residual_from_vector` is called
-  (8.6).
+- CVSS vector strings. These problems aren't collected at lowering: they are
+  raised by `from_vector` and `residual_from_vector` as `ModelError` when they
+  are called (8.6).
 
 Everything else is up to the core. It collects all problems and reports them
 together:
