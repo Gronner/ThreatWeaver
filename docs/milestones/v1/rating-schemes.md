@@ -81,6 +81,10 @@ Decided by the maintainer after the review of the design, on 2026-12-20:
     difference is when mistakes surface: a bad vector raises `ModelError` when
     `from_vector` is called, as `Component` does when it is created, while a
     wrong field is reported by pyright and by lowering.
+16. **The builder of custom schemes is `composed_scheme(...)`**, named after
+    what it builds, like `matrix(...)`: a scheme composed from the
+    vocabulary, which is also its IR kind (`composed`). `scheme` is taken by
+    the scheme objects `cvss31.scheme` and `cvss40.scheme`.
 
 ## 1. A matrix with the organization's own levels
 
@@ -301,7 +305,7 @@ risk_value = Matrix("exposure", Max("safety", "financial"), cells={
     Exposure.CERTAIN:  (2, 3, 4, 5, 5),
 })
 
-acme_5x5 = custom_scheme(
+acme_5x5 = composed_scheme(
     "acme.risk-5x5",
     rating=AcmeRating,
     residual=AcmeResidual,
@@ -370,7 +374,7 @@ implementation.
 | 15 | Profile `Profile("acme", ..., rating_scheme=acme_risk, lints=LintConfig({Lint.UNTREATED_RISK_ABOVE: LintLevel.WARN}, untreated_risk_above=AcmeLevel.HIGH))`, model with `rating_scheme=simple` | `untreated-risk-above` doesn't run; one `lint-config-not-applicable` finding (warn) naming the threshold, the profile and the scheme |
 | 16 | Variation 15, threshold given by `Model(lints=...)` instead | Validation problem, as before: the threshold isn't on the level scale |
 | 17 | Section 1, `untreated_risk_above=AcmeLevel.HIGH` and `untreated-risk-above` at `warn` on the model | One finding for `STRIDE.I.unencrypted-confidential-flow@f-order` (`CRITICAL`) |
-| 18 | Section 3, `custom_scheme` whose `level` doesn't use `financial` and `value=None` | Core problem: factor `financial` is used by neither the level nor the value |
+| 18 | Section 3, `composed_scheme` whose `level` doesn't use `financial` and `value=None` | Core problem: factor `financial` is used by neither the level nor the value |
 | 19 | Section 3, `Lookup` missing a member; `Thresholds` with bounds 3, 1; `level=risk_value` (a number) | One core problem each |
 | 20 | Section 3, a field `note: str` in `AcmeRating`; `AcmeResidual` without default on `exposure` | Lowering problems |
 | 21 | Section 3, scales with weights near 2⁶² summed by `Sum` | Core problem: the sum could leave the 64-bit range |
@@ -408,7 +412,7 @@ passes `just lint` and `just test` on its own.
    scheme; the `simple` profile; `test_typing.py`. No IR change yet.
 2. IR version 6: the combination vocabulary in the core (validation,
    evaluation), the simple scheme as a composition, `matrix(...)` and
-   `custom_scheme(...)` in Python, values in the result and the views, the
+   `composed_scheme(...)` in Python, values in the result and the views, the
    elimination rule, the `layer` of `untreated_risk_above`, the golden IR and
    every hand-written IR in one go (AGENTS.md).
 3. Lints: `residual-above-rating` with values, `lint-config-not-applicable`,
@@ -425,23 +429,3 @@ passes `just lint` and `just test` on its own.
 6. CVSS v4.0, the `generic` profile switches to it.
 7. The v1 trace (RAT table and the rows that point at work package 1), and a
    release-profile wheel with `just check-dist` for the size.
-
-## Open decisions
-
-1. **The name of the builder for custom schemes.** Sketched as
-   `custom_scheme(...)`, because `scheme` is taken by the scheme objects
-   `cvss31.scheme` and `cvss40.scheme`. The other built-in builder is
-   `matrix(...)`, a function named after what it returns, like `dataclass` or
-   `field` in the standard library. Options:
-   - (a) `custom_scheme(...)`: says who it is for, not what it builds.
-   - (b) `composed_scheme(...)`: names what it builds, a scheme composed from
-     the vocabulary, which is also the IR kind (`composed`) and the word 8.6
-     uses. Pairs with `matrix(...)`.
-   - (c) Class methods `RatingScheme.composed(...)` and
-     `RatingScheme.matrix(...)`: the builder pattern in the class, one place
-     to look. Changes the matrix call too and is longer to write.
-   - (d) A verb, `build_scheme(...)`: the builder in the name, but in the
-     front end nouns build objects (`Model`, `Rule`, `matrix`) and verbs run
-     actions (`analyze`).
-
-   Proposal: (b).
