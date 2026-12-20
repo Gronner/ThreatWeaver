@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from threatweaver.errors import ModelError
 from threatweaver.rating import Rated, Scale
@@ -88,6 +88,9 @@ def _metrics(
                 given[abbreviation] = value
             named.add(abbreviation)
         elif abbreviation in spec.other_metrics:
+            if abbreviation in named:
+                problems.append(f"{label}: metric '{abbreviation}' is given twice")
+            named.add(abbreviation)
             if value != "X":
                 problems.append(
                     f"{label}: metric '{abbreviation}' isn't supported, only Base"
@@ -102,13 +105,20 @@ def _fields(
     spec: Specification,
     label: str,
     given: dict[str, str],
-    rationales: Mapping[str, str] | None,
+    named: set[str],
+    rationales: object,
     problems: list[str],
 ) -> dict[str, Any]:
     # Whatever the caller passes, so every item is checked.
-    texts: Mapping[str, Any] = rationales or {}
+    if rationales is not None and not isinstance(rationales, Mapping):
+        problems.append(
+            f"{label}: the rationales must be a mapping of metric abbreviations to"
+            f" strings, got {rationales!r}"
+        )
+        rationales = None
+    texts: Mapping[str, Any] = cast("Mapping[str, Any]", rationales or {})
     for abbreviation, rationale in texts.items():
-        if abbreviation not in given:
+        if abbreviation not in named:
             problems.append(
                 f"{label}: rationale for '{abbreviation}', which isn't a metric of"
                 " the vector"
@@ -129,7 +139,7 @@ def _fields(
 
 
 def parse_vector(
-    spec: Specification, vector: str, rationales: Mapping[str, str] | None
+    spec: Specification, vector: str, rationales: object
 ) -> dict[str, Any]:
     """The factors of a full vector string, `CVSS:4.0/AV:N/...`.
 
@@ -140,36 +150,41 @@ def parse_vector(
     parts = _components(vector, label, problems)
     if problems:
         raise ModelError(problems)
-    if parts and parts[0] != spec.prefix:
-        problems.append(
-            f"{label}: expected the prefix '{spec.prefix}', got '{parts[0]}'"
-        )
-    given, named = _metrics(spec, label, parts[1:], problems)
+    metrics = parts
+    if parts[0].startswith("CVSS:"):
+        metrics = parts[1:]
+        if parts[0] != spec.prefix:
+            problems.append(
+                f"{label}: expected the prefix '{spec.prefix}', got '{parts[0]}'"
+            )
+    else:
+        problems.append(f"{label}: the prefix '{spec.prefix}' is missing")
+    given, named = _metrics(spec, label, metrics, problems)
     for metric in spec.metrics:
         if metric.abbreviation not in named:
             problems.append(f"{label}: metric '{metric.abbreviation}' is missing")
-    if spec.ordered and not problems:
+    if spec.ordered:
         order = [metric.abbreviation for metric in spec.metrics]
-        listed = [part.partition(":")[0] for part in parts[1:]]
+        listed = list(dict.fromkeys(part.partition(":")[0] for part in metrics))
         full_order = [*order, *spec.other_metrics]
         positions = [full_order.index(name) for name in listed if name in full_order]
         if positions != sorted(positions):
             problems.append(
                 f"{label}: the metrics must come in the order {', '.join(order)}"
             )
-    fields = _fields(spec, label, given, rationales, problems)
+    fields = _fields(spec, label, given, named, rationales, problems)
     if problems:
         raise ModelError(problems)
     return fields
 
 
 def parse_residual(
-    spec: Specification, vector: str, rationales: Mapping[str, str] | None
+    spec: Specification, vector: str, rationales: object
 ) -> dict[str, Any]:
     """The factors of the metrics a residual changes, `PR:H/AT:P`.
 
-    No prefix, any order, any subset of the Base metrics. Raises `ModelError`
-    with every problem.
+    No prefix, any order, any subset of the Base metrics, at least one. Raises
+    `ModelError` with every problem.
     """
     label = f"{spec.prefix} residual vector"
     problems: list[str] = []
@@ -177,10 +192,11 @@ def parse_residual(
     if problems:
         raise ModelError(problems)
     if parts == [""]:
-        problems.append(f"{label}: the vector has no metric")
         parts = []
-    given, _named = _metrics(spec, label, parts, problems)
-    fields = _fields(spec, label, given, rationales, problems)
+    given, named = _metrics(spec, label, parts, problems)
+    if not named and not problems:
+        problems.append(f"{label}: the vector has no Base metric")
+    fields = _fields(spec, label, given, named, rationales, problems)
     if problems:
         raise ModelError(problems)
     return fields

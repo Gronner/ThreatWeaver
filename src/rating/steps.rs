@@ -403,11 +403,13 @@ pub fn evaluate(step: &Step, factors: &[FactorResult], schemas: &Schemas) -> Opt
             })
         }
         Step::Sum { args } => {
-            let mut total: i64 = 0;
+            // The checker only knows that the whole sum fits, so a partial sum
+            // may leave the 64-bit range. Add up wide and convert once.
+            let mut total: i128 = 0;
             for arg in args {
-                total = total.checked_add(evaluate(arg, factors, schemas)?.number())?;
+                total += i128::from(evaluate(arg, factors, schemas)?.number());
             }
-            Some(Evaluated::Number(total))
+            Some(Evaluated::Number(i64::try_from(total).ok()?))
         }
         Step::Max { args } => extreme(args, factors, schemas, true),
         Step::Min { args } => extreme(args, factors, schemas, false),

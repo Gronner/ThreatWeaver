@@ -393,8 +393,8 @@ implementation.
   generated CVSS modules, the level mapping at its boundaries.
 - Python: `test_rating.py` (sections 1 to 4 and the variations through the
   public API), `test_typing.py` (variations 7 to 9 and 22, the types of
-  section 4), `test_lints.py` (10, 15 to 17, 25 to 27), `test_report.py` (23,
-  24).
+  section 4), `test_lints.py` (15 to 17, 25, 26), `test_cvss.py` (9 to 14, 27),
+  `test_report.py` (23, 24).
 - The M0 example (`m0_web_shop.py`) switches to the `simple` profile; its
   golden IR changes in the IR version, the profile ID and the shape of
   `rating_scheme`. Variation 4 changes one expectation of the M0 tests (the

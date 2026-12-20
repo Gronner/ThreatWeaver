@@ -37,6 +37,7 @@ from threatweaver._fields import (
     as_items,
     object_id,
     own_fields,
+    try_items,
 )
 from threatweaver.assessment import (
     Accept,
@@ -178,6 +179,7 @@ class _Lowering:
         self.lint_config = lints
         self.problems: list[str] = []
         self.scheme_reported = False
+        self.profile_scheme_reported = False
         self.collected = _Collected()
         # object id -> full ID
         self.element_ids: dict[int, str] = {}
@@ -1009,25 +1011,50 @@ class _Lowering:
                 self.scheme_reported = True
                 self.problems.append(f"{given!r} is not a rating scheme")
             return simple
+        own = self._profile_scheme()
+        return simple if own is None else own
+
+    def _profile_scheme(self) -> RatingScheme[Any, Any] | None:
+        """The scheme of the profile, reported once if it is no scheme."""
         profile = self.model.profile
-        return simple if profile is None else profile.rating_scheme
+        if profile is None:
+            return None
+        scheme = profile.rating_scheme
+        if isinstance(scheme, RatingScheme):
+            return scheme
+        if not self.profile_scheme_reported:
+            self.profile_scheme_reported = True
+            self.problems.append(
+                f"profile '{profile.id}': {scheme!r} is not a rating scheme"
+            )
+        return None
 
     def _rating_scheme(self) -> IR:
         scheme = self._scheme()
+        self._profile_scheme()
+        for name in ("id", "kind"):
+            if not isinstance(getattr(scheme, name), str):
+                self.problems.append(
+                    f"rating scheme {scheme.id!r}: the {name} must be a string,"
+                    f" got {getattr(scheme, name)!r}"
+                )
         where = f"rating scheme '{scheme.id}'"
         self.problems.extend(scheme.problems)
+        named: list[tuple[str, Any]] = []
+        if isinstance(scheme.factors, Mapping):
+            named = list(cast("Mapping[str, Any]", scheme.factors).items())
+        else:
+            self.problems.append(
+                f"{where}: the factors {scheme.factors!r} are no mapping"
+            )
         factors: list[IR] = []
-        scales = [("level scale", scheme.levels)]
-        scales += [
-            (f"factor '{name}'", scale) for name, scale in scheme.factors.items()
-        ]
-        for label, scale in scales:
+        for label, scale in [("levels", scheme.levels), *named]:
             if not (isinstance(scale, type) and issubclass(scale, Scale)):
-                self.problems.append(f"{where}: the {label} {scale!r} is not a Scale")
+                self.problems.append(f"{where}: {label} {scale!r} is not a Scale")
                 continue
             self._enum(scale)
-        for name, scale in scheme.factors.items():
-            factors.append({"name": name, "scale": self._type_id_of(scale)})
+            if label != "levels":
+                factors.append({"name": label, "scale": self._type_id_of(scale)})
         level: IR | None = None
         if scheme.kind == "composed":
             if scheme.level is None:
@@ -1037,10 +1064,13 @@ class _Lowering:
         value = (
             None if scheme.value is None else self._step(scheme.value, where, "value")
         )
+        levels = scheme.levels
         return {
-            "id": scheme.id,
-            "kind": scheme.kind,
-            "levels": self._type_id_of(scheme.levels),
+            "id": scheme.id if isinstance(scheme.id, str) else "",
+            "kind": scheme.kind if isinstance(scheme.kind, str) else "",
+            "levels": self._type_id_of(levels)
+            if isinstance(levels, type) and issubclass(levels, Scale)
+            else "",
             "factors": factors,
             "level": level,
             "value": value,
@@ -1074,7 +1104,8 @@ class _Lowering:
                     {
                         "variant": member.name,
                         "results": [
-                            self._result(result, here) for result in as_items(results)
+                            self._result(result, here)
+                            for result in self._row(member, results, here)
                         ],
                     }
                     for member, results in self._members(step.cells, here)
@@ -1103,6 +1134,17 @@ class _Lowering:
                 self.problems.append(f"{here}: {key!r} is not a member of a scale")
         return sorted(entries, key=lambda entry: entry[0].name)
 
+    def _row(self, member: Scale, results: Any, here: str) -> list[Any]:
+        """The cells of a row. A row that isn't a sequence is one problem."""
+        items = None if isinstance(results, str) else try_items(results)
+        if items is None:
+            self.problems.append(
+                f"{here}: the row of {type(member).__name__}.{member.name}"
+                f" {results!r} is not a sequence"
+            )
+            return []
+        return items
+
     def _bounds(self, at_least: Any, here: str) -> list[IR]:
         if not isinstance(at_least, Mapping):
             self.problems.append(f"{here}: {at_least!r} is not a mapping")
@@ -1125,7 +1167,9 @@ class _Lowering:
             return {"type": "int", "value": result}
         if isinstance(result, Scale):
             return self._literal(result, here)
-        self.problems.append(f"{here}: {result!r} is not a number or a scale member")
+        problem = f"{here}: {result!r} is not a number or a scale member"
+        if problem not in self.problems:  # The same value in many cells.
+            self.problems.append(problem)
         return {"type": "invalid"}
 
     # ---------------------------------------------------------------- lints
@@ -1177,12 +1221,17 @@ class _Lowering:
         member = profile.lints.untreated_risk_above
         if not isinstance(member, Scale):
             return  # Reported with the merged configuration.
-        levels = profile.rating_scheme.levels
+        scheme = self._profile_scheme()
+        if scheme is None:
+            return  # Reported with the scheme.
+        levels = scheme.levels
+        if not (isinstance(levels, type) and issubclass(levels, Scale)):
+            return  # Reported with the scheme of the model, if it is the same.
         if not isinstance(member, levels):
             self.problems.append(
                 f"profile '{profile.id}': untreated_risk_above"
                 f" {type(member).__name__}.{member.name} is not on the level scale"
-                f" {levels.__name__} of its scheme '{profile.rating_scheme.id}'"
+                f" {levels.__name__} of its scheme '{scheme.id}'"
             )
 
     def _manual_threat(self, threat: ManualThreat) -> IR:
@@ -1367,6 +1416,12 @@ class _Lowering:
             member = given
             if isinstance(given, Rated):
                 member, rationale = given.value, given.rationale
+                if rationale is not None and not isinstance(rationale, str):
+                    self.problems.append(
+                        f"{subject}, {role}, factor '{name}': the rationale must be"
+                        f" a string, got {rationale!r}"
+                    )
+                    rationale = None
             scale = scheme.factors.get(name)
             if scale is None:
                 valid = isinstance(member, Scale)

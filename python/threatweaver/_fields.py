@@ -31,6 +31,19 @@ def as_items[T](values: Iterable[T]) -> list[T]:
     return list(values)
 
 
+def try_items(values: object) -> list[Any] | None:
+    """The items of a sequence argument, or `None` if it isn't iterable.
+
+    A bare `str` is one item, as in `as_items`.
+    """
+    if isinstance(values, str):
+        return [values]
+    try:
+        return list(cast("Iterable[Any]", values))
+    except TypeError:
+        return None
+
+
 class Schema:
     """Base of the classes that declare `Prop` fields.
 

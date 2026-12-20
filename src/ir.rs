@@ -325,21 +325,6 @@ pub enum Step {
     },
 }
 
-impl Step {
-    /// The name of the operation, for messages.
-    pub fn op_name(&self) -> &'static str {
-        match self {
-            Self::Factor { .. } => "factor",
-            Self::Sum { .. } => "sum",
-            Self::Max { .. } => "max",
-            Self::Min { .. } => "min",
-            Self::Lookup { .. } => "lookup",
-            Self::Matrix { .. } => "matrix",
-            Self::Thresholds { .. } => "thresholds",
-        }
-    }
-}
-
 /// A number or a member of a scale, the result of a table cell or a bound.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]

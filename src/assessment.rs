@@ -186,6 +186,11 @@ pub fn merge(model: &Model, mut threats: Vec<Threat>) -> Result<Merged, Vec<Stri
         return Err(problems);
     }
 
+    let problems = unevaluated(model);
+    if !problems.is_empty() {
+        return Err(problems);
+    }
+
     // An entry counts if its threat is generated. A duplicate also needs its
     // target, else the entry is orphaned and the threat has no valid entry.
     let counts = |entry: &EntryDefinition| {
@@ -472,6 +477,50 @@ fn verification_result(verification: &VerificationDefinition) -> VerificationRes
         date: verification.date.clone(),
         by: verification.by.clone(),
     }
+}
+
+/// A validated rating or residual always evaluates. If one doesn't, that is an
+/// engine error, reported instead of treating the entry as unrated.
+fn unevaluated(model: &Model) -> Vec<String> {
+    let Some(scheme) = model.scheme.as_ref() else {
+        return Vec::new();
+    };
+    let mut problems = Vec::new();
+    for entry in &model.ir.assessment {
+        let Some(definition) = &entry.rating else {
+            continue;
+        };
+        let Some(rating) = scheme.rating(&model.schemas, definition) else {
+            problems.push(format!(
+                "engine error: the rating of entry '{}' could not be evaluated",
+                entry.threat
+            ));
+            continue;
+        };
+        let residual = match &entry.treatment {
+            Some(
+                TreatmentDefinition::Mitigate { residual, .. }
+                | TreatmentDefinition::Transfer {
+                    residual: Some(residual),
+                    ..
+                }
+                | TreatmentDefinition::Eliminate {
+                    residual: Some(residual),
+                    ..
+                },
+            ) => Some(residual),
+            _ => None,
+        };
+        if let Some(residual) = residual
+            && scheme.residual(&model.schemas, &rating, residual).is_none()
+        {
+            problems.push(format!(
+                "engine error: the residual of entry '{}' could not be evaluated",
+                entry.threat
+            ));
+        }
+    }
+    problems
 }
 
 /// The residual risk a treatment gives, from the rating.

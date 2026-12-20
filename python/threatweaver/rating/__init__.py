@@ -284,20 +284,17 @@ def matrix[L: Scale, I: Scale](
     """
     problems: list[str] = []
     prefix = f"rating scheme '{id}'"
-    scales_fine = True
-    given: list[tuple[str, Any]] = [
-        ("likelihood", likelihood),
-        ("impact", impact),
-        ("levels", levels),
-    ]
-    for name, scale in given:
-        if not (isinstance(scale, type) and issubclass(scale, Scale)):
-            problems.append(f"{prefix}: {name} {scale!r} is not a Scale")
-            scales_fine = False
-    if scales_fine:
+    # A scale that isn't one, cells that aren't a mapping, and a row that isn't
+    # a sequence are reported once, when a model with the scheme is lowered.
+    wrong_input: Any = cells
+    scales: list[Any] = [likelihood, impact, levels]
+    scales_fine = all(
+        isinstance(scale, type) and issubclass(scale, Scale) for scale in scales
+    )
+    if scales_fine and isinstance(wrong_input, Mapping):
         impact_count = len(impact)
-        given_cells = cast("Mapping[Any, Sequence[Any]]", cells)
-        for row, row_cells in given_cells.items():
+        given_cells = cast("Mapping[Any, Any]", cells)
+        for row, given_row in given_cells.items():
             if not isinstance(row, Scale):
                 continue  # Lowering reports a key that is no member of a scale.
             if not isinstance(row, likelihood):
@@ -306,14 +303,19 @@ def matrix[L: Scale, I: Scale](
                     f" {likelihood.__name__}"
                 )
                 continue
-            row_cells = list(row_cells)
+            if isinstance(given_row, str):
+                continue
+            try:
+                row_cells = list(given_row)
+            except TypeError:
+                continue
             if len(row_cells) != impact_count:
                 problems.append(
                     f"{prefix}: the row of {_member_name(row)} has {len(row_cells)}"
                     f" cells, {impact.__name__} has {impact_count} members"
                 )
             for cell in row_cells:
-                if not isinstance(cell, levels):
+                if isinstance(cell, Scale) and not isinstance(cell, levels):
                     problems.append(
                         f"{prefix}: the cell {_member_name(cell)} in the row of"
                         f" {_member_name(row)} is not a member of {levels.__name__}"

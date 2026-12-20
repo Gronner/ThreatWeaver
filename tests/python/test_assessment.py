@@ -840,7 +840,8 @@ class FractionRating(Rating):
 def test_a_scale_with_values_that_are_not_integers() -> None:
     scheme = RatingScheme(
         id="test.fractions",
-        kind="simple",
+        kind="composed",
+        level="level",
         levels=Fractions,
         factors={"level": Fractions},
         rating=FractionRating,

@@ -1,6 +1,6 @@
-"""Review findings of the rating schemes, as strict xfails: wrong input is a
+"""Review findings of the rating schemes: wrong input is a
 collected problem, never a crash (AGENTS.md), and a validated scheme never
-drops a rating. Each fix removes its marker.
+drops a rating.
 """
 
 from __future__ import annotations
@@ -90,11 +90,6 @@ def shop(**keywords: Any) -> Model[Any]:
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="steps.rs adds a sum left to right in i64: a partial sum overflows"
-    " although the validated range of the whole sum fits, and the rating is dropped",
-)
 def test_a_validated_sum_never_drops_the_rating() -> None:
     total = Sum("big", "one", "minus")
     scheme = composed_scheme(
@@ -119,9 +114,6 @@ def test_a_validated_sum_never_drops_the_rating() -> None:
     assert str(threat.rating.value) == str(2**63 - 1)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="matrix() calls .items() on cells: AttributeError"
-)
 def test_matrix_cells_that_are_no_mapping_are_a_problem() -> None:
     with pytest.raises(ModelError):
         lower(
@@ -135,9 +127,6 @@ def test_matrix_cells_that_are_no_mapping_are_a_problem() -> None:
         )
 
 
-@pytest.mark.xfail(
-    strict=True, reason="matrix() calls list() on a row: TypeError for an int"
-)
 def test_a_matrix_row_that_is_no_sequence_is_a_problem() -> None:
     with pytest.raises(ModelError):
         lower(
@@ -154,9 +143,6 @@ def test_a_matrix_row_that_is_no_sequence_is_a_problem() -> None:
         )
 
 
-@pytest.mark.xfail(
-    strict=True, reason="a str row is reported once per character, not as one item"
-)
 def test_a_matrix_row_that_is_a_string_is_reported_once() -> None:
     low = RiskLevel.LOW
     scheme = matrix(
@@ -169,11 +155,6 @@ def test_a_matrix_row_that_is_a_string_is_reported_once() -> None:
     assert len(found) == 1, found
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="_lower reports a factor scale that is no Scale, then calls"
-    " _type_id_of on it: AttributeError",
-)
 def test_a_matrix_factor_that_is_no_scale_is_a_problem() -> None:
     low = RiskLevel.LOW
     scheme = matrix(
@@ -187,10 +168,6 @@ def test_a_matrix_factor_that_is_no_scale_is_a_problem() -> None:
     ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="_scheme returns the profile's scheme unchecked: AttributeError on .id",
-)
 def test_a_profile_scheme_that_is_no_scheme_is_a_problem() -> None:
     profile = Profile("p", rating_scheme=cast("Any", "simple"))
     found = problems_of(Model("m", "M", profile=profile))
@@ -198,9 +175,6 @@ def test_a_profile_scheme_that_is_no_scheme_is_a_problem() -> None:
     assert found[0].startswith("profile 'p': "), found
 
 
-@pytest.mark.xfail(
-    strict=True, reason="as_items on a Matrix row that is an int: TypeError"
-)
 def test_a_matrix_step_row_that_is_no_sequence_is_a_problem() -> None:
     scheme = composed_scheme(
         "x",
@@ -214,10 +188,6 @@ def test_a_matrix_step_row_that_is_no_sequence_is_a_problem() -> None:
         lower(Model("m", "M", rating_scheme=scheme))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="a rationale that isn't a str reaches the core: 'invalid IR', no place",
-)
 def test_a_rationale_that_is_no_string_names_the_entry() -> None:
     model = shop()
     assessment = Assessment(model)
@@ -230,10 +200,6 @@ def test_a_rationale_that_is_no_string_names_the_entry() -> None:
     assert not any(problem.startswith("invalid IR") for problem in found), found
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="a scheme ID that isn't a str reaches the core: 'invalid IR', no place",
-)
 def test_a_scheme_id_that_is_no_string_is_a_problem() -> None:
     scheme = composed_scheme(
         cast("Any", 5),
@@ -249,9 +215,6 @@ def test_a_scheme_id_that_is_no_string_is_a_problem() -> None:
     ), info.value.problems
 
 
-@pytest.mark.xfail(
-    strict=True, reason="the same wrong value is reported once per lookup entry"
-)
 def test_a_repeated_wrong_lookup_value_is_reported_once() -> None:
     scheme = composed_scheme(
         "x",
@@ -268,10 +231,6 @@ def test_a_repeated_wrong_lookup_value_is_reported_once() -> None:
 # -- vector strings ---------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="_cvss._metrics checks duplicates of Base metrics only",
-)
 @pytest.mark.parametrize(
     ("rating", "vector", "metric"),
     [
@@ -288,9 +247,6 @@ def test_a_metric_of_another_group_given_twice_is_a_problem(
     assert f"metric '{metric}' is given twice" in info.value.problems[0]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="_cvss._fields calls .items() on rationales: AttributeError"
-)
 def test_rationales_that_are_no_mapping_are_a_problem() -> None:
     with pytest.raises(ModelError):
         cvss40.Cvss40Rating.from_vector(V40.vector, rationales=cast("Any", "AV"))
@@ -298,11 +254,6 @@ def test_rationales_that_are_no_mapping_are_a_problem() -> None:
         cvss40.Cvss40Rating.residual_from_vector("PR:H", rationales=cast("Any", ["PR"]))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="a rationale for a metric with a wrong value is also reported as"
-    " 'isn't a metric of the vector'",
-)
 def test_a_rationale_for_a_metric_with_a_wrong_value_is_no_second_problem() -> None:
     with pytest.raises(ModelError) as info:
         cvss40.Cvss40Rating.from_vector(
@@ -311,11 +262,6 @@ def test_a_rationale_for_a_metric_with_a_wrong_value_is_no_second_problem() -> N
     assert info.value.problems == ["CVSS:4.0 vector: unknown value 'Q' of metric 'AV'"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the v4.0 order is checked only when nothing else is wrong, against"
-    " 'every problem of the vector' (8.6)",
-)
 def test_the_order_of_a_v40_vector_is_reported_with_its_other_problems() -> None:
     with pytest.raises(ModelError) as info:
         cvss40.Cvss40Rating.from_vector(
