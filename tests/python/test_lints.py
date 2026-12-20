@@ -820,14 +820,15 @@ def test_a_profile_threshold_that_does_not_fit_its_own_scheme_is_a_problem() -> 
         "profile 'acme': untreated_risk_above RiskLevel.HIGH is not on the level"
         " scale AcmeLevel of its scheme 'acme.risk-4x4'"
     ]
-    # The same threshold is fine once the model replaces the scheme... for the
-    # model's own scale, but the profile still wrote it for another one.
+    # The profile wrote it for another scale than its own, whatever scheme the
+    # model brings.
     replaced = Model("shop", "Web shop", profile=profile, rating_scheme=simple_scheme)
-    with pytest.raises(ModelError):
+    with pytest.raises(ModelError) as replaced_info:
         lower(replaced)
+    assert replaced_info.value.problems == info.value.problems
 
 
-def acme_assessment(*entries_for: str) -> tuple[Model[Any], Assessment[Any]]:
+def acme_assessment() -> tuple[Model[Any], Assessment[Any]]:
     model = Model(
         "shop",
         "Web shop",

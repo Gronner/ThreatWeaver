@@ -641,7 +641,7 @@ def test_steps_that_are_not_part_of_the_vocabulary_are_problems() -> None:
         residual=BigResidual,
         levels=RiskLevel,
         level=Thresholds(
-            Sum("first", cast("Any", 3), cast("Any", "second")),
+            Sum("first", cast("Any", 3), "second"),
             below=RiskLevel.NONE,
             at_least={cast("Any", "1"): RiskLevel.LOW, 2: cast("Any", "high")},
         ),
@@ -654,7 +654,12 @@ def test_steps_that_are_not_part_of_the_vocabulary_are_problems() -> None:
         "rating scheme 'acme.steps', level: 'high' is not a number or a scale member"
         in found
     )
-    assert any(problem.endswith("is not a step") for problem in found[-1:])
+    assert [
+        problem
+        for problem in found
+        if problem.startswith("rating scheme 'acme.steps', value: <object object")
+    ] == [found[-1]]
+    assert found[-1].endswith(" is not a step")
 
 
 def test_a_scheme_is_lowered_with_its_factors_in_the_order_of_the_class() -> None:

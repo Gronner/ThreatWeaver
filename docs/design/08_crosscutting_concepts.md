@@ -1154,6 +1154,13 @@ Model("m", profile=shop, rating_scheme=simple)   # Model[SimpleRating]
 Assessment(model).threat(...)                    # Entry[R] with rate(rating: R)
 ```
 
+- The scheme ID is any string and has no syntax check, since it only names the
+  scheme in messages and reports. Lowering checks that it is a string. A dotted
+  name like `acme.risk-4x4` is the convention.
+- `composed_scheme(...)` doesn't tie its residual class to its rating class
+  in the type: Python can't bound `X` by `Residual[R]` for another type
+  variable. A residual class for the wrong rating class is reported by lowering
+  (8.6, custom schemes) and, in the entry, by pyright at `treat`.
 - `RatingScheme[R, X]` has `rating: type[R]` and `residual: type[X]`.
   `Residual[R]` names the rating class it modifies. `Mitigate[R]` needs a
   `Residual[R]`; `Transfer` and `Eliminate` take an optional one (their type

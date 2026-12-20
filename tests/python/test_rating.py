@@ -109,7 +109,8 @@ class OtherResidual(Residual[OtherRating]):
 
 other_scheme = RatingScheme(
     id="test.other",
-    kind="simple",
+    kind="composed",
+    level="level",
     levels=OtherLevel,
     factors={"level": OtherLevel},
     rating=OtherRating,

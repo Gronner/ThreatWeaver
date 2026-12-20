@@ -198,15 +198,13 @@ def test_score_level_and_vector_are_in_the_views(version: Version) -> None:
 
 
 def test_a_score_keeps_its_decimals(version: Version) -> None:
-    module, rating, _ = classes(version)
     model = model_of(version)
     assessment = Assessment(model)
-    fields = typed_rating(version)
-    assessment.threat(TAMPERING).rate(fields)
-    value = analyze(model, assessment).orphans
-    assert value == () or value[0].threat_id == TAMPERING
-    # A rating of the first values of every metric: the highest rank.
-    assert module.scheme.rating is rating
+    assessment.threat(TAMPERING).rate(typed_rating(version))
+    threat = analyze(model, assessment).threat(TAMPERING)
+    assert threat.rating is not None and threat.rating.value is not None
+    assert str(threat.rating.value) == version.score
+    assert isinstance(threat.rating.value, Decimal)
 
 
 def test_the_ir_of_a_cvss_scheme_has_no_steps(version: Version) -> None:
@@ -258,7 +256,7 @@ def test_a_score_of_zero_is_level_none(version: Version) -> None:
     assessment.threat(generic.flow_tampering, f_order).rate(rating(**fields))
     threat = analyze(model, assessment).threat(TAMPERING)
     assert threat.rating is not None
-    assert threat.rating.value == Decimal("0.0")
+    assert str(threat.rating.value) == "0.0"
     assert threat.rating.level is RiskLevel.NONE
 
 
@@ -386,7 +384,7 @@ def test_the_problems_of_a_residual_vector(version: Version) -> None:
     _, rating, _ = classes(version)
     prefix = f"{version.prefix} residual vector"
     assert problems(lambda: rating.residual_from_vector("")) == [
-        f"{prefix}: the vector has no metric"
+        f"{prefix}: the vector has no Base metric"
     ]
     assert problems(lambda: rating.residual_from_vector("PR:H/PR:L")) == [
         f"{prefix}: metric 'PR' is given twice"
