@@ -614,6 +614,7 @@ def test_the_ir_carries_the_merged_levels_sorted() -> None:
         "untreated_risk_above": {
             "id": "threatweaver.rating.RiskLevel",
             "variant": "HIGH",
+            "layer": "call",
         },
     }
     assert lower(web_shop)["lints"] == {"levels": {}, "untreated_risk_above": None}

@@ -2,7 +2,7 @@
 
 /// A rating or residual: the risk level with the rationale of its factors.
 #let rating-text(rating) = {
-  let factors = rating.factors.pairs()
+  let factors = rating.factors.map(factor => (factor.name, factor))
   if factors.len() == 1 {
     let factor = factors.first().at(1)
     [*#rating.level.variant*#if factor.rationale != none [: #factor.rationale]]

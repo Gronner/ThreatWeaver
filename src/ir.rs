@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 /// The IR version this core understands.
-pub const IR_VERSION: u32 = 5;
+pub const IR_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -27,7 +27,7 @@ pub struct Ir {
     pub elements: Vec<ElementDefinition>,
     pub rules: Vec<RuleDefinition>,
     pub manual_threats: Vec<ManualThreatDefinition>,
-    pub rating_scheme: Option<RatingSchemeDefinition>,
+    pub rating_scheme: RatingSchemeDefinition,
     pub assessment: Vec<EntryDefinition>,
     pub lints: LintsDefinition,
 }
@@ -265,17 +265,112 @@ pub struct ManualThreatDefinition {
     pub references: Vec<String>,
 }
 
-/// The rating scheme of the model. M0 knows the kind `simple` only. Its single
-/// factor, `level`, is on the level scale.
+/// The rating scheme of the model. Never missing: a model without a scheme of
+/// its own rates with the simple scheme.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RatingSchemeDefinition {
     pub id: String,
-    /// Checked by validation, so an unknown kind is a problem and not a syntax
-    /// error.
+    /// `composed`, `cvss-3.1` or `cvss-4.0`. Checked by validation, so an
+    /// unknown kind is a problem and not a syntax error.
     pub kind: String,
     /// The ID of the enum of the risk levels.
     pub levels: String,
+    /// The factors in the order of the rating class's fields.
+    pub factors: Vec<SchemeFactorDefinition>,
+    /// The step that gives the risk level. `null` for the CVSS kinds.
+    pub level: Option<Step>,
+    /// The step that gives the risk value, if the scheme has one.
+    pub value: Option<Step>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SchemeFactorDefinition {
+    pub name: String,
+    /// The ID of the enum of the factor.
+    pub scale: String,
+}
+
+/// A step of the combination vocabulary (chapter 8.6).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Step {
+    /// The member of the scale that a factor has.
+    Factor {
+        name: String,
+    },
+    Sum {
+        args: Vec<Step>,
+    },
+    Max {
+        args: Vec<Step>,
+    },
+    Min {
+        args: Vec<Step>,
+    },
+    Lookup {
+        arg: Box<Step>,
+        table: Vec<LookupEntry>,
+    },
+    Matrix {
+        row: Box<Step>,
+        column: Box<Step>,
+        cells: Vec<MatrixRow>,
+    },
+    Thresholds {
+        arg: Box<Step>,
+        below: StepResult,
+        bounds: Vec<Bound>,
+    },
+}
+
+impl Step {
+    /// The name of the operation, for messages.
+    pub fn op_name(&self) -> &'static str {
+        match self {
+            Self::Factor { .. } => "factor",
+            Self::Sum { .. } => "sum",
+            Self::Max { .. } => "max",
+            Self::Min { .. } => "min",
+            Self::Lookup { .. } => "lookup",
+            Self::Matrix { .. } => "matrix",
+            Self::Thresholds { .. } => "thresholds",
+        }
+    }
+}
+
+/// A number or a member of a scale, the result of a table cell or a bound.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum StepResult {
+    Int { value: i64 },
+    Enum { id: String, variant: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LookupEntry {
+    /// A variant of the scale of the argument.
+    pub variant: String,
+    pub result: StepResult,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MatrixRow {
+    /// A variant of the scale of the row step.
+    pub variant: String,
+    /// One result per variant of the scale of the column step, by weight.
+    pub results: Vec<StepResult>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bound {
+    /// Inclusive.
+    pub at_least: i64,
+    pub result: StepResult,
 }
 
 /// The lint configuration: what the model, its profile and the analysis call
@@ -287,15 +382,17 @@ pub struct LintsDefinition {
     /// aren't listed have the default level. Checked by validation.
     pub levels: BTreeMap<String, String>,
     /// The lowest risk level the lint `untreated-risk-above` reports.
-    pub untreated_risk_above: Option<EnumValue>,
+    pub untreated_risk_above: Option<Threshold>,
 }
 
-/// A member of an enum.
+/// A member of the level scale, and the layer that set it.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct EnumValue {
+pub struct Threshold {
     pub id: String,
     pub variant: String,
+    /// `profile`, `model` or `call`. Checked by validation.
+    pub layer: String,
 }
 
 /// What is decided about one threat. Which combinations are valid is up to

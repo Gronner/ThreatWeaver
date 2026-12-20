@@ -90,7 +90,8 @@ fn set_level(ir: &mut Value, lint: &str, name: &str) {
 }
 
 fn threshold(ir: &mut Value, variant: &str) {
-    ir["lints"]["untreated_risk_above"] = json!({"id": LEVEL, "variant": variant});
+    ir["lints"]["untreated_risk_above"] =
+        json!({"id": LEVEL, "variant": variant, "layer": "model"});
 }
 
 /// The first field with this name, made required.
@@ -739,25 +740,18 @@ fn untreated_risk_above_needs_a_risk_level_once_it_is_on() {
 #[test]
 fn the_risk_level_must_belong_to_the_scheme() {
     let mut ir = golden();
-    ir["lints"]["untreated_risk_above"] = json!({"id": LEVEL, "variant": "HUGE"});
+    ir["lints"]["untreated_risk_above"] = json!({"id": LEVEL, "variant": "HUGE", "layer": "model"});
     assert_eq!(
         problems(&ir),
         ["lint 'untreated-risk-above': unknown variant 'HUGE' of 'threatweaver.rating.RiskLevel'"]
     );
     ir["lints"]["untreated_risk_above"] =
-        json!({"id": "threatweaver.props.Level", "variant": "HIGH"});
+        json!({"id": "threatweaver.props.Level", "variant": "HIGH", "layer": "model"});
     assert_eq!(
         problems(&ir),
         [
             "lint 'untreated-risk-above': expected a level of 'threatweaver.rating.RiskLevel', got 'threatweaver.props.Level'"
         ]
-    );
-    ir["lints"]["untreated_risk_above"] = json!({"id": LEVEL, "variant": "HIGH"});
-    ir["rating_scheme"] = Value::Null;
-    ir["assessment"] = json!([]);
-    assert_eq!(
-        problems(&ir),
-        ["lint 'untreated-risk-above': the model has no rating scheme, so there is no risk level"]
     );
 }
 

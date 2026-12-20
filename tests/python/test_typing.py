@@ -58,9 +58,16 @@ from threatweaver import (
 from threatweaver.profiles import generic, simple
 from threatweaver.rating import (
     Factor,
+    MatrixRating,
+    MatrixResidual,
+    Max,
     Rating,
     RatingScheme,
     Residual,
+    Sum,
+    Thresholds,
+    composed_scheme,
+    matrix,
 )
 
 
@@ -365,6 +372,100 @@ def check_another_scheme_is_rejected(analysis: Analysis) -> None:
     analyze(other_model, Assessment(Model("m", "M")))  # pyright: ignore[reportArgumentType]
     Model("m", "M", rating_scheme=simple.profile)  # pyright: ignore[reportArgumentType, reportCallIssue]
     Profile("p", rating_scheme="simple")  # pyright: ignore[reportArgumentType, reportCallIssue]
+
+
+class Likelihood(Scale):
+    RARE = 1
+    LIKELY = 2
+
+
+class Impact(Scale):
+    MINOR = 1
+    MAJOR = 2
+
+
+class Exposure(Scale):
+    REMOTE = 1
+    CERTAIN = 2
+
+
+class Harm(Scale):
+    NEGLIGIBLE = 1
+    GRAVE = 2
+
+
+class AcmeRating(Rating):
+    exposure: Factor[Exposure]
+    safety: Factor[Harm]
+
+
+class AcmeResidual(Residual[AcmeRating]):
+    exposure: Factor[Exposure] | None = None
+    safety: Factor[Harm] | None = None
+
+
+risk = matrix(
+    "r",
+    likelihood=Likelihood,
+    impact=Impact,
+    cells={
+        Likelihood.RARE: (RiskLevel.LOW, RiskLevel.MEDIUM),
+        Likelihood.LIKELY: (RiskLevel.MEDIUM, RiskLevel.HIGH),
+    },
+)
+acme = composed_scheme(
+    "acme",
+    rating=AcmeRating,
+    residual=AcmeResidual,
+    levels=RiskLevel,
+    level=Thresholds(
+        Sum("exposure", Max("safety", "safety")),
+        below=RiskLevel.NONE,
+        at_least={1: RiskLevel.LOW},
+    ),
+)
+
+
+def check_a_matrix_is_typed_by_its_scales() -> None:
+    assert_type(
+        risk,
+        RatingScheme[
+            MatrixRating[Likelihood, Impact], MatrixResidual[Likelihood, Impact]
+        ],
+    )
+    rating = risk.rating(
+        likelihood=Likelihood.RARE.because("Needs the key."), impact=Impact.MINOR
+    )
+    assert_type(rating, MatrixRating[Likelihood, Impact])
+    residual = risk.residual(likelihood=Likelihood.RARE)
+    assert_type(residual, MatrixResidual[Likelihood, Impact])
+    model = Model("m", "M", rating_scheme=risk)
+    assert_type(model, Model[MatrixRating[Likelihood, Impact]])
+    entry = Assessment(model).threat("r@e")
+    assert_type(entry.rate(rating), Entry[MatrixRating[Likelihood, Impact]])
+    entry.treat(Mitigate("done", residual=residual))
+    # Variations 7 and 8: another scheme, and a factor from another scale.
+    entry.rate(SimpleRating(level=RiskLevel.HIGH))  # pyright: ignore[reportArgumentType]
+    entry.treat(Mitigate("done", residual=SimpleRating.residual()))  # pyright: ignore[reportArgumentType]
+    risk.rating(likelihood=Impact.MINOR, impact=Impact.MINOR)  # pyright: ignore[reportArgumentType]
+    MatrixRating[Likelihood, Impact](likelihood=Likelihood.RARE, impact=Likelihood.RARE)  # pyright: ignore[reportArgumentType]
+    risk.residual(impact=Likelihood.RARE)  # pyright: ignore[reportArgumentType]
+    risk.rating(likelihood=Likelihood.RARE)  # pyright: ignore[reportCallIssue]
+
+
+def check_a_custom_scheme_is_typed_by_its_classes() -> None:
+    assert_type(acme, RatingScheme[AcmeRating, AcmeResidual])
+    model = Model("m", "M", profile=simple.profile, rating_scheme=acme)
+    assert_type(model, Model[AcmeRating])
+    entry = Assessment(model).threat("r@e")
+    rating = acme.rating(exposure=Exposure.REMOTE, safety=Harm.GRAVE.because("x"))
+    assert_type(rating, AcmeRating)
+    assert_type(entry.rate(rating), Entry[AcmeRating])
+    entry.treat(Mitigate("done", residual=acme.residual(safety=Harm.NEGLIGIBLE)))
+    acme.rating(exposure=Harm.GRAVE, safety=Harm.GRAVE)  # pyright: ignore[reportArgumentType]
+    acme.rating(exposure=Exposure.REMOTE)  # pyright: ignore[reportCallIssue]
+    entry.rate(acme.residual())  # pyright: ignore[reportArgumentType]
+    analyze(model, Assessment(Model("m", "M", rating_scheme=risk)))  # pyright: ignore[reportArgumentType]
 
 
 def test_the_module_imports() -> None:

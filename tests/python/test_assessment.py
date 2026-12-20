@@ -661,8 +661,11 @@ def test_a_model_without_a_profile_rates_with_the_simple_scheme() -> None:
     ir = lower(model, assessment)
     assert ir["rating_scheme"] == {
         "id": "threatweaver.rating.simple",
-        "kind": "simple",
+        "kind": "composed",
         "levels": "threatweaver.rating.RiskLevel",
+        "factors": [{"name": "level", "scale": "threatweaver.rating.RiskLevel"}],
+        "level": {"op": "factor", "name": "level"},
+        "value": None,
     }
     assert [orphan.threat_id for orphan in analyze(model, assessment).orphans] == [
         "r@p"

@@ -22,11 +22,11 @@ import math
 import sys
 import types
 import typing
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from threatweaver._expr import Node
 from threatweaver._fields import (
@@ -65,10 +65,23 @@ from threatweaver.model import (
     Model,
     element_schema,
 )
-from threatweaver.rating import Rated, Rating, RatingScheme, Residual, Scale, simple
+from threatweaver.rating import (
+    Lookup,
+    Matrix,
+    Max,
+    Min,
+    Rated,
+    Rating,
+    RatingScheme,
+    Residual,
+    Scale,
+    Sum,
+    Thresholds,
+    simple,
+)
 from threatweaver.rules import ManualThreat, Rule
 
-IR_VERSION = 5
+IR_VERSION = 6
 
 IR = dict[str, Any]
 
@@ -998,14 +1011,119 @@ class _Lowering:
 
     def _rating_scheme(self) -> IR:
         scheme = self._scheme()
-        self._enum(scheme.levels)
-        for scale in scheme.factors.values():
+        where = f"rating scheme '{scheme.id}'"
+        self.problems.extend(scheme.problems)
+        factors: list[IR] = []
+        scales = [("level scale", scheme.levels)]
+        scales += [
+            (f"factor '{name}'", scale) for name, scale in scheme.factors.items()
+        ]
+        for label, scale in scales:
+            if not (isinstance(scale, type) and issubclass(scale, Scale)):
+                self.problems.append(f"{where}: the {label} {scale!r} is not a Scale")
+                continue
             self._enum(scale)
+        for name, scale in scheme.factors.items():
+            factors.append({"name": name, "scale": self._type_id_of(scale)})
+        level: IR | None = None
+        if scheme.kind == "composed":
+            if scheme.level is None:
+                self.problems.append(f"{where}: a composed scheme needs a level step")
+            else:
+                level = self._step(scheme.level, where, "level")
+        value = (
+            None if scheme.value is None else self._step(scheme.value, where, "value")
+        )
         return {
             "id": scheme.id,
             "kind": scheme.kind,
             "levels": self._type_id_of(scheme.levels),
+            "factors": factors,
+            "level": level,
+            "value": value,
         }
+
+    def _step(self, step: Any, where: str, place: str) -> IR:
+        """A combination step of a scheme."""
+        here = f"{where}, {place}"
+        if isinstance(step, str):
+            return {"op": "factor", "name": step}
+        if isinstance(step, (Sum, Max, Min)):
+            return {
+                "op": type(step).__name__.lower(),
+                "args": [self._step(arg, where, place) for arg in as_items(step.args)],
+            }
+        if isinstance(step, Lookup):
+            return {
+                "op": "lookup",
+                "arg": self._step(step.step, where, place),
+                "table": [
+                    {"variant": member.name, "result": self._result(result, here)}
+                    for member, result in self._members(step.table, here)
+                ],
+            }
+        if isinstance(step, Matrix):
+            return {
+                "op": "matrix",
+                "row": self._step(step.row, where, place),
+                "column": self._step(step.column, where, place),
+                "cells": [
+                    {
+                        "variant": member.name,
+                        "results": [
+                            self._result(result, here) for result in as_items(results)
+                        ],
+                    }
+                    for member, results in self._members(step.cells, here)
+                ],
+            }
+        if isinstance(step, Thresholds):
+            return {
+                "op": "thresholds",
+                "arg": self._step(step.step, where, place),
+                "below": self._result(step.below, here),
+                "bounds": self._bounds(step.at_least, here),
+            }
+        self.problems.append(f"{here}: {step!r} is not a step")
+        return {"op": "invalid"}
+
+    def _members(self, table: Any, here: str) -> list[tuple[Scale, Any]]:
+        """The entries of a table whose keys are scale members, by name."""
+        if not isinstance(table, Mapping):
+            self.problems.append(f"{here}: {table!r} is not a mapping")
+            return []
+        entries: list[tuple[Scale, Any]] = []
+        for key, result in cast("Mapping[Any, Any]", table).items():
+            if isinstance(key, Scale):
+                entries.append((key, result))
+            else:
+                self.problems.append(f"{here}: {key!r} is not a member of a scale")
+        return sorted(entries, key=lambda entry: entry[0].name)
+
+    def _bounds(self, at_least: Any, here: str) -> list[IR]:
+        if not isinstance(at_least, Mapping):
+            self.problems.append(f"{here}: {at_least!r} is not a mapping")
+            return []
+        bounds: list[tuple[int, Any]] = []
+        for bound, result in cast("Mapping[Any, Any]", at_least).items():
+            if isinstance(bound, int) and not isinstance(bound, bool):
+                bounds.append((bound, result))
+            else:
+                self.problems.append(f"{here}: the bound {bound!r} is not an integer")
+        # In the order given: the core reports bounds that aren't increasing.
+        return [
+            {"at_least": bound, "result": self._result(result, here)}
+            for bound, result in bounds
+        ]
+
+    def _result(self, result: Any, here: str) -> IR:
+        """A number or a scale member in a table or a bound."""
+        if isinstance(result, int) and not isinstance(result, bool):
+            return {"type": "int", "value": result}
+        if isinstance(result, Scale):
+            return self._literal(result, here)
+        self.problems.append(f"{here}: {result!r} is not a number or a scale member")
+        return {"type": "invalid"}
 
     # ---------------------------------------------------------------- lints
 
@@ -1013,14 +1131,17 @@ class _Lowering:
         """The lint levels: profile, then model, then the analysis call."""
         profile = self.model.profile
         layers = [
-            None if profile is None else profile.lints,
-            self.model.lints,
-            self.lint_config,
+            ("profile", None if profile is None else profile.lints),
+            ("model", self.model.lints),
+            ("call", self.lint_config),
         ]
         config = LintConfig()
-        for layer in layers:
+        threshold_layer = "profile"
+        for name, layer in layers:
             if layer is not None:
                 config = layer.over(config)
+                if layer.untreated_risk_above is not None:
+                    threshold_layer = name
         levels: dict[str, str] = {}
         for lint, level in sorted(config.levels.items(), key=lambda item: str(item[0])):
             if not isinstance(level, LintLevel):
@@ -1037,6 +1158,7 @@ class _Lowering:
                 threshold = {
                     "id": self._type_id_of(type(member)),
                     "variant": member.name,
+                    "layer": threshold_layer,
                 }
             else:
                 self.problems.append(

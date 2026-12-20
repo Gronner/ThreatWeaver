@@ -1,43 +1,45 @@
-//! Rating schemes: what a rating consists of and how its risk level follows.
+//! Rating schemes: what a rating consists of and how its risk level and risk
+//! value follow (chapter 8.6).
 //!
-//! M0 knows one scheme kind, `simple`. Its single factor, `level`, is the risk
-//! level itself. The scale of the level is an enum of the IR. Its variants are
-//! ordered by their numbers, the weights.
+//! A `composed` scheme gets its level, and optionally its value, from a tree
+//! of combination steps ([`steps`]). The simple scheme and the matrix are
+//! written in it. The scales of the factors are enums of the IR. Their
+//! variants are ordered by their numbers, the weights.
 
-use std::collections::BTreeMap;
+mod steps;
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use crate::ir::{FactorDefinition, RatingDefinition, RatingSchemeDefinition, Value};
+use crate::ir::{FactorDefinition, RatingDefinition, RatingSchemeDefinition, Step, Value};
 use crate::schema::Schemas;
+use steps::{Checker, Evaluated, evaluate};
 
-/// The kind of the simple scheme.
-pub const SIMPLE: &str = "simple";
-
-/// The factor of the simple scheme.
-pub const LEVEL: &str = "level";
+/// The kind of the schemes written in the combination vocabulary.
+pub const COMPOSED: &str = "composed";
 
 /// The kinds of rating schemes the core implements.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// The level is assigned directly.
-    Simple,
+    /// The level, and the value, come from steps of the vocabulary.
+    Composed,
 }
 
 impl Kind {
     pub fn parse(name: &str) -> Option<Self> {
         match name {
-            SIMPLE => Some(Self::Simple),
+            COMPOSED => Some(Self::Composed),
             _ => None,
         }
     }
+}
 
-    /// The names of the factors of a scheme of this kind.
-    pub fn factors(self) -> &'static [&'static str] {
-        match self {
-            Self::Simple => &[LEVEL],
-        }
-    }
+/// A factor of a scheme: its name and the ID of its scale.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SchemeFactor {
+    pub name: String,
+    pub scale: String,
 }
 
 /// A rating scheme that passed validation.
@@ -47,6 +49,10 @@ pub struct Scheme {
     pub kind: Kind,
     /// The ID of the enum of the risk levels.
     pub levels: String,
+    /// In the order of the rating class's fields.
+    pub factors: Vec<SchemeFactor>,
+    level: Step,
+    value: Option<Step>,
 }
 
 impl Scheme {
@@ -55,51 +61,167 @@ impl Scheme {
         definition: &RatingSchemeDefinition,
         schemas: &Schemas,
     ) -> Result<Self, Vec<String>> {
+        let id = &definition.id;
         let mut problems = Vec::new();
         let kind = Kind::parse(&definition.kind);
         if kind.is_none() {
             problems.push(format!(
-                "rating scheme '{}': unknown kind '{}'",
-                definition.id, definition.kind
+                "rating scheme '{id}': unknown kind '{}'",
+                definition.kind
             ));
         }
+        let mut scales: BTreeSet<String> = BTreeSet::new();
         match schemas.enum_variants(&definition.levels) {
             None => problems.push(format!(
-                "rating scheme '{}': unknown level scale '{}'",
-                definition.id, definition.levels
+                "rating scheme '{id}': unknown level scale '{}'",
+                definition.levels
             )),
             Some(variants) if variants.is_empty() => problems.push(format!(
-                "rating scheme '{}': the level scale '{}' has no variants",
-                definition.id, definition.levels
+                "rating scheme '{id}': the level scale '{}' has no variants",
+                definition.levels
             )),
-            Some(_) => {}
+            Some(_) => {
+                scales.insert(definition.levels.clone());
+            }
         }
-        match kind {
-            Some(kind) if problems.is_empty() => Ok(Self {
-                id: definition.id.clone(),
-                kind,
-                levels: definition.levels.clone(),
-            }),
+        let mut factors: BTreeMap<String, String> = BTreeMap::new();
+        for factor in &definition.factors {
+            if factors.contains_key(&factor.name) {
+                problems.push(format!(
+                    "rating scheme '{id}': factor '{}' is listed twice",
+                    factor.name
+                ));
+                continue;
+            }
+            match schemas.enum_variants(&factor.scale) {
+                None => problems.push(format!(
+                    "rating scheme '{id}': unknown scale '{}' of factor '{}'",
+                    factor.scale, factor.name
+                )),
+                Some(variants) if variants.is_empty() => problems.push(format!(
+                    "rating scheme '{id}': the scale '{}' of factor '{}' has no variants",
+                    factor.scale, factor.name
+                )),
+                Some(_) => {
+                    scales.insert(factor.scale.clone());
+                }
+            }
+            factors.insert(factor.name.clone(), factor.scale.clone());
+        }
+        let mut steps_ok = problems.is_empty();
+        if kind == Some(Kind::Composed) && problems.is_empty() {
+            let mut used = BTreeSet::new();
+            let mut checker = Checker {
+                scheme: id,
+                schemas,
+                factors: &factors,
+                problems: &mut problems,
+                used: &mut used,
+                scales: &mut scales,
+            };
+            match &definition.level {
+                None => checker.problems.push(format!(
+                    "rating scheme '{id}': a composed scheme needs a level"
+                )),
+                Some(step) => match checker.check("level", step) {
+                    Some(checked) if checked.member_scale() == Some(&definition.levels) => {}
+                    Some(_) => checker.problems.push(format!(
+                        "rating scheme '{id}', level: the level must give a member of the \
+                         level scale '{}'",
+                        definition.levels
+                    )),
+                    None => {}
+                },
+            }
+            if let Some(step) = &definition.value
+                && let Some(checked) = checker.check("value", step)
+                && checked.member_scale().is_some()
+            {
+                checker.problems.push(format!(
+                    "rating scheme '{id}', value: the value must give a number, not a member"
+                ));
+            }
+            steps_ok = checker.problems.is_empty();
+            if steps_ok {
+                for name in factors.keys() {
+                    if !used.contains(name) {
+                        problems.push(format!(
+                            "rating scheme '{id}': factor '{name}' is used by neither the level \
+                             nor the value"
+                        ));
+                    }
+                }
+            }
+        }
+        for scale in &scales {
+            problems.extend(equal_weights(id, scale, schemas));
+        }
+        match (kind, &definition.level) {
+            (Some(kind @ Kind::Composed), Some(level)) if problems.is_empty() && steps_ok => {
+                Ok(Self {
+                    id: id.clone(),
+                    kind,
+                    levels: definition.levels.clone(),
+                    factors: definition
+                        .factors
+                        .iter()
+                        .map(|factor| SchemeFactor {
+                            name: factor.name.clone(),
+                            scale: factor.scale.clone(),
+                        })
+                        .collect(),
+                    level: level.clone(),
+                    value: definition.value.clone(),
+                })
+            }
             _ => Err(problems),
         }
     }
 
     /// The names of the factors, in the order a rating lists them.
-    pub fn factors(&self) -> &'static [&'static str] {
-        self.kind.factors()
+    pub fn factor_names(&self) -> impl Iterator<Item = &str> {
+        self.factors.iter().map(|factor| factor.name.as_str())
     }
 
     /// The ID of the enum of a factor, if the scheme has the factor.
     pub fn factor_scale(&self, name: &str) -> Option<&str> {
-        match self.kind {
-            Kind::Simple => (name == LEVEL).then_some(self.levels.as_str()),
-        }
+        self.factors
+            .iter()
+            .find(|factor| factor.name == name)
+            .map(|factor| factor.scale.as_str())
     }
+
+    /// Whether the scheme computes a risk value.
+    pub fn has_value(&self) -> bool {
+        self.value.is_some()
+    }
+}
+
+/// A problem for every pair of variants with the same weight. Weights are
+/// unique, so the lowest level and the order of a scale are well defined.
+fn equal_weights(scheme: &str, scale: &str, schemas: &Schemas) -> Vec<String> {
+    let mut by_weight: BTreeMap<i64, Vec<&str>> = BTreeMap::new();
+    for (name, weight) in schemas.enum_variants(scale).into_iter().flatten() {
+        by_weight.entry(*weight).or_default().push(name);
+    }
+    by_weight
+        .into_iter()
+        .filter(|(_, names)| names.len() > 1)
+        .map(|(weight, names)| {
+            let quoted: Vec<String> = names.iter().map(|name| format!("'{name}'")).collect();
+            format!(
+                "rating scheme '{scheme}': the scale '{scale}' gives the variants {} the same \
+                 weight {weight}",
+                quoted.join(", ")
+            )
+        })
+        .collect()
 }
 
 /// One factor of a rating, with the scale member it has.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FactorResult {
+    pub name: String,
     /// The ID of the enum of the factor.
     pub scale: String,
     pub variant: String,
@@ -118,43 +240,26 @@ pub struct LevelResult {
     pub weight: i64,
 }
 
-/// A rating, or a residual, with the risk level the scheme computes.
+/// A rating, or a residual, with the risk level and value the scheme computes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RatingResult {
-    pub factors: BTreeMap<String, FactorResult>,
+    /// In the order of the scheme. Empty for the residual of an elimination.
+    pub factors: Vec<FactorResult>,
     pub level: LevelResult,
-}
-
-/// Replace the factors `changes` gives, and mark them as changed. The other
-/// factors keep their value and their rationale.
-pub fn replace_factors(
-    base: &BTreeMap<String, FactorResult>,
-    changes: &BTreeMap<String, FactorResult>,
-) -> BTreeMap<String, FactorResult> {
-    let mut factors = base.clone();
-    for (name, change) in changes {
-        factors.insert(
-            name.clone(),
-            FactorResult {
-                changed: true,
-                ..change.clone()
-            },
-        );
-    }
-    factors
+    /// The risk value as a decimal string, `None` if the scheme has none.
+    pub value: Option<String>,
+    /// The vector string of a CVSS rating, otherwise `None`.
+    pub vector: Option<String>,
 }
 
 impl Scheme {
-    /// The variant of the lowest level: the smallest number, the name breaks a
-    /// tie. Not the first by position and not the one called `NONE`.
+    /// The variant of the lowest level: the smallest weight. Weights are
+    /// unique, which validation checks.
     fn lowest_level(&self, schemas: &Schemas) -> Option<LevelResult> {
-        let variants = schemas.enum_variants(&self.levels)?;
-        let (variant, weight) =
-            variants
-                .iter()
-                .min_by(|(left_name, left), (right_name, right)| {
-                    (left, left_name).cmp(&(right, right_name))
-                })?;
+        let (variant, weight) = schemas
+            .enum_variants(&self.levels)?
+            .iter()
+            .min_by_key(|(_, weight)| **weight)?;
         Some(LevelResult {
             scale: self.levels.clone(),
             variant: variant.clone(),
@@ -162,285 +267,100 @@ impl Scheme {
         })
     }
 
-    /// The risk level the scheme computes from the factors.
-    fn level_of(&self, factors: &BTreeMap<String, FactorResult>) -> Option<LevelResult> {
-        match self.kind {
-            Kind::Simple => factors.get(LEVEL).map(|factor| LevelResult {
-                scale: factor.scale.clone(),
-                variant: factor.variant.clone(),
-                weight: factor.weight,
-            }),
-        }
+    /// The level and the value the scheme computes from the factors.
+    fn result(&self, schemas: &Schemas, factors: Vec<FactorResult>) -> Option<RatingResult> {
+        let Evaluated::Member {
+            scale,
+            variant,
+            weight,
+        } = evaluate(&self.level, &factors, schemas)?
+        else {
+            return None;
+        };
+        let value = match &self.value {
+            None => None,
+            Some(step) => match evaluate(step, &factors, schemas)? {
+                Evaluated::Number(number) => Some(number.to_string()),
+                Evaluated::Member { .. } => return None,
+            },
+        };
+        Some(RatingResult {
+            factors,
+            level: LevelResult {
+                scale,
+                variant,
+                weight,
+            },
+            value,
+            vector: None,
+        })
     }
 
-    fn result(&self, factors: BTreeMap<String, FactorResult>) -> Option<RatingResult> {
-        let level = self.level_of(&factors)?;
-        Some(RatingResult { factors, level })
-    }
-
-    /// The factors of a validated rating or residual.
-    fn factor_results(
-        &self,
-        schemas: &Schemas,
-        definition: &RatingDefinition,
-    ) -> BTreeMap<String, FactorResult> {
-        definition
+    /// The rating the definition describes, with its risk level and value.
+    pub fn rating(&self, schemas: &Schemas, definition: &RatingDefinition) -> Option<RatingResult> {
+        let factors = self
             .factors
             .iter()
-            .filter_map(|(name, factor)| Some((name.clone(), factor_result(schemas, factor)?)))
-            .collect()
+            .map(|factor| {
+                factor_result(
+                    schemas,
+                    &factor.name,
+                    definition.factors.get(&factor.name)?,
+                    false,
+                )
+            })
+            .collect::<Option<Vec<_>>>()?;
+        self.result(schemas, factors)
     }
 
-    /// The rating the definition describes, with its risk level.
-    pub fn rating(&self, schemas: &Schemas, definition: &RatingDefinition) -> Option<RatingResult> {
-        self.result(self.factor_results(schemas, definition))
-    }
-
-    /// `base` with the factors of `changes` replaced.
+    /// `base` with the factors of `changes` replaced and marked as changed.
+    /// The other factors keep their value and their rationale.
     pub fn residual(
         &self,
         schemas: &Schemas,
         base: &RatingResult,
         changes: &RatingDefinition,
     ) -> Option<RatingResult> {
-        let changes = self.factor_results(schemas, changes);
-        self.result(replace_factors(&base.factors, &changes))
+        let factors = base
+            .factors
+            .iter()
+            .map(|factor| match changes.factors.get(&factor.name) {
+                Some(change) => factor_result(schemas, &factor.name, change, true),
+                None => Some(factor.clone()),
+            })
+            .collect::<Option<Vec<_>>>()?;
+        self.result(schemas, factors)
     }
 
-    /// The residual of an elimination that gives none: the lowest risk level.
-    /// Without a rating, the lowest level is the whole rating.
-    pub fn eliminated(
-        &self,
-        schemas: &Schemas,
-        base: Option<&RatingResult>,
-    ) -> Option<RatingResult> {
-        let lowest = self.lowest_level(schemas)?;
-        let changes = match self.kind {
-            Kind::Simple => BTreeMap::from([(
-                LEVEL.to_owned(),
-                FactorResult {
-                    scale: lowest.scale,
-                    variant: lowest.variant,
-                    weight: lowest.weight,
-                    rationale: None,
-                    changed: true,
-                },
-            )]),
-        };
-        let factors = match base {
-            Some(base) => replace_factors(&base.factors, &changes),
-            None => changes,
-        };
-        self.result(factors)
+    /// The residual of an elimination that gives none: no factors, the lowest
+    /// level and no value, for every scheme. The cause is gone, so there is
+    /// nothing to rate.
+    pub fn eliminated(&self, schemas: &Schemas) -> Option<RatingResult> {
+        Some(RatingResult {
+            factors: Vec::new(),
+            level: self.lowest_level(schemas)?,
+            value: None,
+            vector: None,
+        })
     }
 }
 
 /// A factor of a validated rating. `None` if its value isn't an enum value.
-fn factor_result(schemas: &Schemas, factor: &FactorDefinition) -> Option<FactorResult> {
+fn factor_result(
+    schemas: &Schemas,
+    name: &str,
+    factor: &FactorDefinition,
+    changed: bool,
+) -> Option<FactorResult> {
     let Value::Enum { id, variant } = &factor.value else {
         return None;
     };
     Some(FactorResult {
+        name: name.to_owned(),
         scale: id.clone(),
         variant: variant.clone(),
         weight: schemas.enum_number(id, variant)?,
         rationale: factor.rationale.clone(),
-        changed: false,
+        changed,
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn schemas_with(levels: &[(&str, i64)]) -> Schemas {
-        let ir = crate::ir::parse(
-            &serde_json::json!({
-                "ir_version": 5,
-                "model": {"id": "m", "name": "M", "description": ""},
-                "profile": null,
-                "enums": [{"id": "e.Levels", "variants": levels.iter()
-                    .map(|(name, value)| serde_json::json!({"name": name, "value": value}))
-                    .collect::<Vec<_>>()}],
-                "schemas": [], "components": [], "boundaries": [], "assets": [],
-                "controls": [], "assumptions": [], "elements": [], "rules": [], "manual_threats": [],
-                "rating_scheme": null,
-                "assessment": [],
-                "lints": {"levels": {}, "untreated_risk_above": null}
-            })
-            .to_string(),
-        )
-        .unwrap();
-        Schemas::build(&ir, &mut Vec::new())
-    }
-
-    fn factor(variant: &str, weight: i64, rationale: Option<&str>) -> FactorResult {
-        FactorResult {
-            scale: "e.Levels".into(),
-            variant: variant.into(),
-            weight,
-            rationale: rationale.map(str::to_owned),
-            changed: false,
-        }
-    }
-
-    fn definition_with(levels: &[(&str, &str, Option<&str>)]) -> RatingDefinition {
-        RatingDefinition {
-            factors: levels
-                .iter()
-                .map(|(name, variant, rationale)| {
-                    (
-                        (*name).to_owned(),
-                        FactorDefinition {
-                            value: Value::Enum {
-                                id: "e.Levels".into(),
-                                variant: (*variant).into(),
-                            },
-                            rationale: rationale.map(str::to_owned),
-                        },
-                    )
-                })
-                .collect(),
-        }
-    }
-
-    fn simple() -> (Scheme, Schemas) {
-        // The lowest level is neither the first variant nor called NONE.
-        let schemas = schemas_with(&[("HIGH", 3), ("LOWEST", -1), ("MID", 2), ("LOW", 1)]);
-        let scheme = Scheme::resolve(&definition("simple", "e.Levels"), &schemas).unwrap();
-        (scheme, schemas)
-    }
-
-    fn definition(kind: &str, levels: &str) -> RatingSchemeDefinition {
-        RatingSchemeDefinition {
-            id: "s".into(),
-            kind: kind.into(),
-            levels: levels.into(),
-        }
-    }
-
-    #[test]
-    fn the_simple_scheme_has_the_level_as_its_only_factor() {
-        let schemas = schemas_with(&[("NONE", 0), ("LOW", 1)]);
-        let scheme = Scheme::resolve(&definition("simple", "e.Levels"), &schemas).unwrap();
-        assert_eq!(scheme.factors(), ["level"]);
-        assert_eq!(scheme.factor_scale("level"), Some("e.Levels"));
-        assert_eq!(scheme.factor_scale("impact"), None);
-    }
-
-    #[test]
-    fn kind_and_scale_are_checked_together() {
-        let schemas = schemas_with(&[("NONE", 0)]);
-        assert_eq!(
-            Scheme::resolve(&definition("matrix", "e.Nothing"), &schemas).unwrap_err(),
-            [
-                "rating scheme 's': unknown kind 'matrix'",
-                "rating scheme 's': unknown level scale 'e.Nothing'"
-            ]
-        );
-        let empty = schemas_with(&[]);
-        assert_eq!(
-            Scheme::resolve(&definition("simple", "e.Levels"), &empty).unwrap_err(),
-            ["rating scheme 's': the level scale 'e.Levels' has no variants"]
-        );
-    }
-
-    #[test]
-    fn the_level_of_the_simple_scheme_is_its_factor() {
-        let (scheme, schemas) = simple();
-        let rating = scheme
-            .rating(&schemas, &definition_with(&[("level", "MID", Some("why"))]))
-            .unwrap();
-        assert_eq!(rating.level.variant, "MID");
-        assert_eq!(rating.level.weight, 2);
-        assert_eq!(rating.level.scale, "e.Levels");
-        assert_eq!(rating.factors["level"], factor("MID", 2, Some("why")));
-        assert!(!rating.factors["level"].changed);
-    }
-
-    #[test]
-    fn a_residual_replaces_only_what_it_gives() {
-        let (scheme, schemas) = simple();
-        let base = scheme
-            .rating(
-                &schemas,
-                &definition_with(&[("level", "HIGH", Some("before"))]),
-            )
-            .unwrap();
-        // The empty residual keeps the level, and marks nothing.
-        let kept = scheme
-            .residual(&schemas, &base, &definition_with(&[]))
-            .unwrap();
-        assert_eq!(kept, base);
-        let lower = scheme
-            .residual(&schemas, &base, &definition_with(&[("level", "LOW", None)]))
-            .unwrap();
-        assert_eq!(lower.level.variant, "LOW");
-        assert_eq!(
-            lower.factors["level"],
-            FactorResult {
-                changed: true,
-                ..factor("LOW", 1, None)
-            }
-        );
-        // The rating is untouched.
-        assert!(!base.factors["level"].changed);
-    }
-
-    #[test]
-    fn factors_are_replaced_one_by_one() {
-        // The simple scheme has one factor, so this is tested on the maps.
-        let base = BTreeMap::from([
-            ("impact".to_owned(), factor("HIGH", 3, Some("impact why"))),
-            (
-                "likelihood".to_owned(),
-                factor("MID", 2, Some("likelihood why")),
-            ),
-        ]);
-        let changes = BTreeMap::from([("likelihood".to_owned(), factor("LOW", 1, None))]);
-        let residual = replace_factors(&base, &changes);
-        assert_eq!(residual["impact"], base["impact"]);
-        assert_eq!(
-            residual["likelihood"],
-            FactorResult {
-                changed: true,
-                ..factor("LOW", 1, None)
-            }
-        );
-        assert!(replace_factors(&base, &BTreeMap::new()) == base);
-        let both = BTreeMap::from([
-            ("impact".to_owned(), factor("LOW", 1, None)),
-            ("likelihood".to_owned(), factor("LOW", 1, None)),
-        ]);
-        assert!(
-            replace_factors(&base, &both)
-                .values()
-                .all(|factor| factor.changed)
-        );
-    }
-
-    #[test]
-    fn an_elimination_goes_to_the_lowest_level_by_weight() {
-        let (scheme, schemas) = simple();
-        let base = scheme
-            .rating(
-                &schemas,
-                &definition_with(&[("level", "HIGH", Some("before"))]),
-            )
-            .unwrap();
-        let with_rating = scheme.eliminated(&schemas, Some(&base)).unwrap();
-        assert_eq!(with_rating.level.variant, "LOWEST");
-        assert_eq!(with_rating.level.weight, -1);
-        assert!(with_rating.factors["level"].changed);
-        let without = scheme.eliminated(&schemas, None).unwrap();
-        assert_eq!(without, with_rating);
-        assert_eq!(without.factors["level"].rationale, None);
-    }
-
-    #[test]
-    fn the_lowest_level_breaks_a_tie_by_name() {
-        let schemas = schemas_with(&[("B", 0), ("A", 0), ("C", 1)]);
-        let scheme = Scheme::resolve(&definition("simple", "e.Levels"), &schemas).unwrap();
-        assert_eq!(scheme.lowest_level(&schemas).unwrap().variant, "A");
-    }
 }

@@ -59,7 +59,10 @@ def test_a_residual_only_has_the_factors_it_gives() -> None:
 
 def test_the_simple_scheme_describes_itself() -> None:
     assert simple.id == "threatweaver.rating.simple"
-    assert simple.kind == "simple"
+    assert simple.kind == "composed"
+    assert simple.level == "level"
+    assert simple.value is None
+    assert simple.problems == ()
     assert simple.levels is RiskLevel
     assert simple.factors == {"level": RiskLevel}
     assert simple.rating is SimpleRating

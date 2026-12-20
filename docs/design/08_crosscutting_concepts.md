@@ -996,8 +996,9 @@ The steps, evaluated in the core with integers only, so nothing is rounded:
   it is the risk value. Without `value`, the scheme has no risk value.
 - Every factor of the rating class must be used by `level` or `value`.
 - The core validates the tree before evaluation and reports, with the scheme
-  ID: unknown factor names, unused factors, a step without arguments, a
-  `Lookup` or `Matrix` that misses a member or has one of another scale, cells
+  ID: unknown factor names, unused factors, a step without arguments (or a
+  `Thresholds` without bounds), a `Lookup` or `Matrix` that misses a member or
+  has one of another scale, cells
   or values that mix numbers and members or members of different scales, an
   argument of the wrong kind (a number where a member is needed), bounds that
   aren't strictly increasing or map to different scales, a `level` that
@@ -1699,9 +1700,10 @@ Required properties are not checked here. That is the lint
   `assumptions_json`) and `change_reference`, but not the residual, which is its
   own field. The residual of an `Eliminate` without a residual of its own has no
   factors, the lowest level and no value (8.6). In the result, a rating lists
-  each factor with `scale`, `variant`, `weight`, `rationale` and `changed`
-  (always `false` outside a residual), the risk `level` with `scale`, `variant`
-  and `weight`, the risk `value` as a decimal string (`"8.7"` for CVSS, `"12"`
+  its `factors` as an array in the order of the scheme (not alphabetical), each
+  with `name`, `scale`, `variant`, `weight`, `rationale` and `changed` (always
+  `false` outside a residual), the risk `level` with `scale`, `variant` and
+  `weight`, the risk `value` as a decimal string (`"8.7"` for CVSS, `"12"`
   for a composed value, `null` without one) and the `vector` (the CVSS vector
   string, otherwise `null`). A string keeps the value exact and its decimals
   (`"7.0"`); the front end turns it into a `decimal.Decimal`. The front end

@@ -13,6 +13,7 @@ import json
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -154,8 +155,14 @@ class RatingView:
     """A rating, or a residual, with the risk level the core computed."""
 
     factors: tuple[FactorView, ...]
+    """In the order of the scheme. Empty for the residual of an elimination
+    without a residual of its own."""
     level: Scale
     """The risk level, a member of the level scale of the model's scheme."""
+    value: Decimal | None
+    """The risk value, `None` if the scheme has none (and for an elimination)."""
+    vector: str | None
+    """The CVSS vector string, `None` for the other schemes."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -220,17 +227,20 @@ def _rating(record: Record | None, scales: Scales) -> RatingView | None:
     if record is None:
         return None
     level = record["level"]
+    value = record["value"]
     return RatingView(
         factors=tuple(
             FactorView(
-                name=name,
+                name=factor["name"],
                 value=scales[factor["scale"]][factor["variant"]],
                 rationale=factor["rationale"],
                 changed=factor["changed"],
             )
-            for name, factor in record["factors"].items()
+            for factor in record["factors"]
         ),
         level=scales[level["scale"]][level["variant"]],
+        value=None if value is None else Decimal(value),
+        vector=record["vector"],
     )
 
 
@@ -258,15 +268,26 @@ def _verification(record: Record | None) -> VerificationView | None:
     )
 
 
+def _describe_rating(rating: RatingView) -> str:
+    """The level, with the risk value in brackets if the scheme has one."""
+    if rating.value is None:
+        return rating.level.name
+    return f"{rating.level.name} ({rating.value})"
+
+
 def _describe_levels(rating: RatingView | None, residual: RatingView | None) -> str:
-    """`risk HIGH -> LOW`, `risk HIGH`, `residual risk NONE` or nothing."""
+    """`risk HIGH -> LOW`, `risk HIGH`, `residual risk NONE` or nothing.
+
+    The risk value follows the level in brackets: `risk HIGH (8.7) -> MEDIUM
+    (5.9)`.
+    """
     if residual is None:
-        return "" if rating is None else f", risk {rating.level.name}"
+        return "" if rating is None else f", risk {_describe_rating(rating)}"
     if rating is None:
-        return f", residual risk {residual.level.name}"
-    if rating.level is residual.level:
-        return f", risk {rating.level.name}"
-    return f", risk {rating.level.name} -> {residual.level.name}"
+        return f", residual risk {_describe_rating(residual)}"
+    if rating.level is residual.level and rating.value == residual.value:
+        return f", risk {_describe_rating(rating)}"
+    return f", risk {_describe_rating(rating)} -> {_describe_rating(residual)}"
 
 
 _INVALID_ASSUMPTION = " (relies on an invalid assumption)"

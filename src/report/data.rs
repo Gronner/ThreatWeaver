@@ -366,7 +366,7 @@ fn scheme(model: &Model) -> Option<SchemeData> {
         })
         .collect();
     levels.sort_by(|left, right| (left.weight, &left.variant).cmp(&(right.weight, &right.variant)));
-    let definition = model.ir.rating_scheme.as_ref()?;
+    let definition = &model.ir.rating_scheme;
     Some(SchemeData {
         id: definition.id.clone(),
         kind: definition.kind.clone(),
@@ -1108,17 +1108,6 @@ mod tests {
                 .unwrap()
                 .contains("{{ target.name }}")
         );
-    }
-
-    #[test]
-    fn without_a_rating_scheme_there_are_no_risk_counts() {
-        let mut ir = golden();
-        ir["rating_scheme"] = Value::Null;
-        ir["assessment"] = json!([]);
-        let data = data_of(&ir);
-        assert_eq!(data["rating_scheme"], Value::Null);
-        assert_eq!(data["statistics"]["risk"], json!([]));
-        assert_eq!(data["statistics"]["by_status"]["identified"], 4);
     }
 
     #[test]
