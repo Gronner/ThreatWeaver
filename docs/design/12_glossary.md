@@ -10,9 +10,11 @@
 | Assessment entry | What the assessment records for one threat ID: a triage, a rating with an optional treatment and verification, or an elimination. |
 | Assumption | A documented premise the model relies on, with a validation status. |
 | Closed by triage | A threat marked not applicable or duplicate. Reports count it apart from the complete ones, since a duplicate is closed even if the threat it duplicates is open (8.6). |
+| Combination step | A building block of a data-defined rating scheme: a factor, `Sum`, `Max`, `Min`, `Lookup`, `Matrix` or `Thresholds`. A tree of steps computes the risk level and, optionally, the risk value (8.6). |
 | Complete | A threat that is verified, or treated with `Accept`, which can't be verified (8.6). |
 | Component | A reusable, namespaced group of model elements, typically produced by a Python function. |
 | Control | A security measure on a DFD element. It's *planned* while only unverified `Mitigate` treatments reference it, and *implemented* once one of them is verified or if no treatment references it. |
+| CVSS | Common Vulnerability Scoring System of FIRST. ThreatWeaver rates with the Base metrics of v3.1 and v4.0; the score is the risk value (8.6). |
 | Damage scenario | ISO/SAE 21434 term for an adverse consequence involving an asset. Supported through the ISO/SAE 21434 profile. |
 | Data asset | An asset that consists of data and can be carried by flows and stored in data stores. |
 | Data flow diagram (DFD) | A graph of external entities, processes, data stores and flows, structured by trust boundaries. |
@@ -25,6 +27,7 @@
 | Factor | An input of a rating, e.g. likelihood or impact. Each rating scheme defines its own factors. The values of a factor come from a scale. The simple scheme has the risk level itself as its only factor. |
 | Flow | A one-way transfer of information from one DFD element to another. |
 | IR | Intermediate representation: the lowered model, rules, scheme and assessment passed from Python to the Rust core. |
+| Level scale | The scale whose members are a rating scheme's risk levels, e.g. `RiskLevel`. Its lowest member stands for no risk. |
 | Lint | A named, configurable check over model and assessment, with level `allow`, `warn` or `deny`. |
 | Lint finding | What a lint found: the lint ID, its level, a message that names the IDs involved and the IDs of the elements, data assets and threats it concerns. Sorted, and independent of the order of the IR (8.8). |
 | Lint level | `allow` (the lint isn't evaluated), `warn` or `deny`. Findings at level `deny` make `analyze` raise `LintError`, unless `raise_on_deny=False`. |
@@ -36,11 +39,11 @@
 | Process | A DFD element that operates on data. |
 | Profile | A bundle of element types, property schemas, asset types, rules, rating scheme, lint defaults and report templates that tailors ThreatWeaver to a standard or organization. |
 | Property schema | A typed definition of the properties a model element type carries. |
-| Rating class | A typed class provided by a rating scheme, with one field per factor, used to record ratings and residual ratings. |
+| Rating class | A typed class provided by a rating scheme, with one field per factor, used to record ratings. Its residual class has the same fields, all optional, and records residual ratings. |
 | Rating | The factor values a user assigns to a threat (and, for residual risk, the changed factor values), with a rationale for each. The rating scheme computes the risk level from them. |
-| Rating scheme | A data-defined method that turns the factors of a rating into a risk level. Every scheme produces a risk level. Most schemes use likelihood and impact as factors, and some also produce a numerical risk value. |
-| Residual risk | The risk remaining after a treatment, computed from the original factors modified by the treatment. For `Accept`, which changes nothing, it's the original rating. |
-| Risk level | The ordered result every rating scheme produces, e.g. none, low, medium, high, critical. Reports, status overviews and lints rely on it. |
+| Rating scheme | A method that turns the factors of a rating into a risk level. Every scheme produces a risk level. Most schemes use likelihood and impact as factors, and some also produce a numerical risk value. Schemes are data built from combination steps, except CVSS, which is built into the core. |
+| Residual risk | The risk remaining after a treatment, computed from the original factors modified by the treatment. For `Accept`, which changes nothing, it's the original rating. For an `Eliminate` without a residual, it's the lowest risk level, without factors. |
+| Risk level | The ordered result every rating scheme produces, e.g. none, low, medium, high, critical. The lowest level stands for no risk, whatever its name. Reports, status overviews and lints rely on it. |
 | Risk value | An optional numerical result of a rating scheme, e.g. a CVSS score or a risk value from 1 to 5 in ISO/SAE 21434. |
 | Rule | A declarative condition on DFD element types and properties that produces a threat for each matching DFD element. |
 | Scale | A Python enum of ordered factor values, each with a numeric weight. |

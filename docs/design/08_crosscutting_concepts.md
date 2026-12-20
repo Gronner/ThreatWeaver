@@ -97,7 +97,7 @@ registry ([ADR-0003](../adr/0003-explicit-model-without-global-registry.md)).
 ```python
 model = Model(
     "shop", "Web shop",
-    profile=generic.profile,
+    profile=simple.profile,        # STRIDE rules, simple rating scheme (8.7)
     flows=[login, store_order],
     elements=[audit_log],          # not reached by any flow
     components=[monitoring],       # not reached by any flow
@@ -436,7 +436,7 @@ and return the entry, so calls can be chained:
   | `Accept(rationale)` | Risk is retained, with justification | Yes | Not given. Equal to the original rating |
   | `Mitigate(rationale, residual=..., controls=[...])` | Controls reduce the risk; references controls | Yes | Factor modification, required |
   | `Transfer(rationale, residual=...)` | Risk is shared with or moved to another party (e.g. a supplier or insurance) | Yes | Factor modification, optional. Defaults to the original rating |
-  | `Eliminate(rationale, change_reference=...)` | The cause is removed, usually by a model change; records the change reference (e.g. ADR, commit, ticket) | No | Factor modification, optional. Defaults to the lowest risk level (`none`) |
+  | `Eliminate(rationale, change_reference=...)` | The cause is removed, usually by a model change; records the change reference (e.g. ADR, commit, ticket) | No | Factor modification, optional. Defaults to the lowest risk level, without factors (8.6) |
 
   `Accept` takes no residual: nothing is done about the risk, so the residual
   risk is the original rating. It needs a rating, because only a rated risk
@@ -602,16 +602,18 @@ results over as JSON (`threats_json`, `eliminated_json`, `orphans_json`,
 
 - `analysis.threats`: each `Threat` adds `manual` (`True` for a manual threat,
   whose `rule_id` is the ID of the manual threat; users rarely need it),
-  `status` (a `Status` enum), `controls`
-  (the controls on its element, each with its ID and its state, *planned* or
-  *implemented*), `relies_on_invalid_assumption`, `triage`, `rating`,
-  `treatment`, `residual` and `verification`. Each of the last five is `None`
-  if not recorded. The treatment lists the `assumptions` it relies on, sorted
-  by ID. A rating view lists its factors (name, value as a member of the
-  Python scale, rationale) and the risk level as a member of the level scale.
-  `residual` is computed by the core and marks which factors the treatment
-  changed. It's set for every treatment, including `Accept` (equal to the
-  rating) and an `Eliminate` without rating (the lowest level).
+  `status` (a `Status` enum), `controls` (the controls on its element, each with
+  its ID and its state, *planned* or *implemented*),
+  `relies_on_invalid_assumption`, `triage`, `rating`, `treatment`, `residual`
+  and `verification`. Each of the last five is `None` if not recorded. The
+  treatment lists the `assumptions` it relies on, sorted by ID. A rating view
+  lists its factors (name, value as a member of the Python scale, rationale),
+  the risk level as a member of the level scale, the risk `value` (a
+  `decimal.Decimal`, `None` if the scheme has none) and the `vector` (the CVSS
+  vector string, otherwise `None`). `residual` is computed by the core and marks
+  which factors the treatment changed. It's set for every treatment, including
+  `Accept` (equal to the rating) and an `Eliminate` without a residual (no
+  factors, the lowest level, 8.6).
 - `analysis.eliminated`: the `Eliminate` entries whose threat isn't generated,
   with the same assessment fields, `relies_on_invalid_assumption`, and the IDs
   taken apart into rule and element ID.
@@ -641,13 +643,14 @@ results over as JSON (`threats_json`, `eliminated_json`, `orphans_json`,
   ```
 
   A duplicate shows `triaged, duplicate of <threat ID>`. A treated or verified
-  threat shows `risk <rating> -> <residual>` if the two levels differ, and
-  `risk <rating>` otherwise. An `Eliminate` without a rating
-  shows `residual risk NONE`. An orphan with suggestions ends with
-  `(did you mean '<id>', ...?)`. Undecided threats keep the suffix
-  `(undecided: a value is missing)`, and threats and eliminated threats whose
-  treatment relies on an invalid assumption end with
-  `(relies on an invalid assumption)`.
+  threat shows `risk <rating> -> <residual>` if the two levels or risk values
+  differ, and `risk <rating>` otherwise. With a scheme that has a risk value, it
+  follows the level: `risk HIGH (8.7) -> MEDIUM (5.9)`. An `Eliminate` without a
+  rating shows the lowest level, e.g. `residual risk NONE`. An orphan with
+  suggestions ends with `(did you mean '<id>', ...?)`. Undecided threats keep
+  the suffix `(undecided: a value is missing)`, and threats and eliminated
+  threats whose treatment relies on an invalid assumption end with `(relies on
+  an invalid assumption)`.
 
 ### Problems
 
@@ -665,7 +668,7 @@ always a mistake, while the same threat written as a string is an orphan:
 | An element object that isn't part of the model | `assessment entry 'STRIDE.T.flow-tampering@f-old': element 'f-old' is not part of the model` |
 | A rule object that isn't in the model's profile | `assessment entry 'STRIDE.T.old-rule@f-order': rule 'STRIDE.T.old-rule' is not in the profile 'generic'` |
 | A method called twice on one entry | `assessment entry 'X': rated twice` (likewise `treated`, `verified`, `triaged`) |
-| A rating class that doesn't belong to the model's scheme | `assessment entry 'X': MatrixRating is not a rating of the scheme 'threatweaver.rating.simple'` |
+| A rating or residual class that doesn't belong to the model's scheme (for a matrix: a factor scale that differs from the scheme's) | `assessment entry 'X': MatrixRating is not a rating of the scheme 'threatweaver.rating.simple'`, `assessment entry 'X': Cvss31Residual is not a residual of the scheme 'threatweaver.rating.cvss40'` |
 | A factor value from another scale (pyright reports this too) | `assessment entry 'X', rating, factor 'level': expected RiskLevel, got <Level.HIGH: 3>` |
 | A control no element of the model has | `assessment entry 'X': control 'tls' is not attached to any element of the model` |
 | A string where a list of strings is expected (`Sequence[str]` accepts a `str`, so pyright doesn't catch it) | `assessment entry 'X', verification: evidence must be a list of strings, got 'TEST-42'` |
@@ -691,15 +694,13 @@ The core reports the rest. These come before rule evaluation:
 | Verification without evidence | `assessment entry 'X': the verification has no evidence` |
 | An invalid date | `assessment entry 'X': '2027-13-01' is not a date (YYYY-MM-DD)` |
 | Empty text | `assessment entry 'X': the rationale is empty` (likewise the justification, change reference, an evidence entry and `the rationale of factor 'level'`; in a residual: `assessment entry 'X', residual: the rationale of factor 'level' is empty`) |
-| A rating without a scheme | `assessment entry 'X': has a rating, but the model has no rating scheme` |
-| Factors that don't fit the scheme | `assessment entry 'X', rating: unknown factor 'impact' of scheme 'threatweaver.rating.simple'`, `... factor 'level' is missing` |
+| Factors that don't fit the scheme (every model has one, 8.6) | `assessment entry 'X', rating: unknown factor 'impact' of scheme 'threatweaver.rating.simple'`, `... factor 'level' is missing` |
 | A factor value of the wrong scale or variant | `assessment entry 'X', rating, factor 'level': expected enum 'threatweaver.rating.RiskLevel', got 'threatweaver.props.Level'`, `... unknown variant 'HUGE'` |
 | An unknown control | `assessment entry 'X': unknown control 'tls'` |
 | An unknown assumption, or one listed twice by the treatment | `assessment entry 'X': unknown assumption 'pki-managed'`, `assessment entry 'X': assumption 'pki-managed' is listed twice` |
 | A duplicate of itself | `assessment entry 'X': is a duplicate of itself` |
 | A duplicate target that isn't a threat ID | `assessment entry 'X': duplicate of 'Y', which is not a threat ID, expected '<rule-id>@<element-id>'` |
-| A residual without a rating scheme (a rating without one is reported above) | `assessment entry 'X': has a residual, but the model has no rating scheme` |
-| A rating scheme the core doesn't know | `rating scheme 'S': unknown kind 'matrix'`, `rating scheme 'S': unknown level scale 'E'`, `rating scheme 'S': the level scale 'E' has no variants` |
+| A rating scheme the core doesn't know or that is invalid (the checks of the vocabulary and of the CVSS kinds are listed in 8.6) | `rating scheme 'S': unknown kind 'matrix'` (known: `composed`, `cvss-3.1`, `cvss-4.0`), `rating scheme 'S': unknown level scale 'E'`, `rating scheme 'S': the level scale 'E' has no variants`, `rating scheme 'S': the variants 'A' and 'B' of scale 'E' have the same weight 1`, `rating scheme 'S': factor 'impact' is used by neither the level nor the value` |
 | A control that an element lists but the model doesn't define, or a control ID with the wrong syntax | `element 'f-order': unknown control 'tls'`, `control 'Tls': IDs consist of lowercase letters, digits and '-'` |
 | An assumption ID with the wrong syntax, an unknown status, a related ID the model doesn't define, an empty evidence entry | `assumption 'Vpn': IDs consist of lowercase letters, digits and '-'`, `assumption 'vpn-only': unknown status 'maybe', expected unvalidated, validated or invalid`, `assumption 'vpn-only': unknown element 'backend'` (likewise boundary, asset and control), `assumption 'vpn-only': an evidence entry is empty` |
 | A manual threat ID with the wrong syntax, the ID of another manual threat or of a rule, an unknown target element, an empty title, a category that isn't an enum value | `manual threat 'a b': IDs consist of letters, digits, '.', '_' and '-'`, `manual threat 'api-risk': the ID must start with 'orders/', the component of its element` (or `the ID must have no component path` on a top-level element), `duplicate manual threat ID 'supply-chain'`, `manual threat 'X': a rule has this ID`, `manual threat 'X': unknown element 'api'`, `manual threat 'X': the title is empty`, `manual threat 'X': the category must be an enum value, got str` |
@@ -722,8 +723,9 @@ The checks after evaluation only run if nothing was found before.
 ## 8.6 Rating Schemes
 
 Every rating scheme turns a set of **factors** into a **risk level** on an
-ordered scale (e.g. none, low, medium, high, critical). The lowest level is
-always `none`. The risk level is the only
+ordered scale (e.g. none, low, medium, high, critical). The lowest level stands
+for no risk. Its name is up to the scheme (`NONE` in `RiskLevel`, but it can be
+`LOW` in an organization's matrix). The risk level is the only
 result all schemes share. Reports, status overviews and lints rely on it alone.
 Beyond that, a scheme provides what its standard or method defines: typically a
 **likelihood** and an **impact** factor (possibly named differently), and
@@ -732,23 +734,28 @@ to 5 in ISO/SAE 21434. The simple scheme has a single factor, the risk level
 itself
 ([ADR-0012](../adr/0012-pluggable-rating-schemes-with-factor-based-residual-risk.md)).
 
-- Schemes are **data**: factor scales (ordered values with numeric weights),
-  combination steps (`Sum`, `Max`, `Min`, `Lookup` tables, `Matrix`) and
-  `Thresholds` that map numbers to levels. This vocabulary covers simple
-  matrices as well as attack-potential-based feasibility and multi-category
-  impact (ISO/SAE 21434). Users define custom schemes in Python with the same
-  vocabulary.
-- Formula-based schemes that can't be expressed this way (e.g. CVSS) are
-  implemented in Rust as built-ins. Their scales are defined once in the core.
-  The matching Python enums are generated from these definitions.
+- Schemes are **data**: factor scales (ordered values with numeric weights) and
+  a tree of combination steps (`Sum`, `Max`, `Min`, `Lookup` tables, `Matrix`
+  and `Thresholds` that map numbers to members of a scale) for the level and,
+  optionally, the risk value. This vocabulary covers simple matrices as well as
+  attack-potential-based feasibility and multi-category impact. Users define
+  custom schemes in Python with the same vocabulary. The simple scheme and the
+  matrix scheme are written in it, too.
+- CVSS can't be expressed this way: v3.1 multiplies and rounds up, and v4.0
+  looks up MacroVectors and interpolates between them. Both are built into the
+  core and computed by the `cvss` crate
+  ([ADR-0028](../adr/0028-cvss-scores-from-the-cvss-crate.md)).
 - Built-in schemes in v1: *simple* (level assigned directly), configurable
-  *likelihood × impact matrix*, and *CVSS* v3.1 and v4.0. ISO/SAE 21434 and
-  IEC 62443 follow as profiles (see the [roadmap](../roadmap.md)).
+  *likelihood × impact matrix*, and *CVSS* v3.1 and v4.0 (Base metrics). The
+  `generic` profile uses CVSS v4.0, the `simple` profile the simple scheme
+  (8.7). ISO/SAE 21434 and IEC 62443 follow as profiles (see the
+  [roadmap](../roadmap.md)).
 - **Residual risk** is expressed as changes to individual factors. The core
   recomputes the residual result with the same scheme. Results can't be
   overridden directly.
-- A model uses exactly **one** scheme. Its profile prescribes the scheme, and
-  the user can replace it by choosing another one explicitly.
+- A model uses exactly **one** scheme: the one passed as
+  `Model(..., rating_scheme=...)`, otherwise its profile's, otherwise the
+  simple scheme.
 - Ratings in reports always show the input factors, with their rationales, next
   to the results.
 
@@ -756,10 +763,10 @@ itself
 
 Factor scales are real Python enums (subclasses of `enum.Enum`) defined in the
 Python front end, for built-in and custom schemes alike. Scales of data-based
-schemes (simple, matrix and custom) are written in Python. Only formula-based
-schemes such as CVSS define their scales in the core and generate the Python
-enums from these definitions. Each member carries its numeric weight. The core
-receives only data: scale ID, member name and weight
+schemes (simple, matrix and custom) are written in Python. The scales of the
+CVSS schemes are defined once in the core, and their Python enums are generated
+from these definitions (see CVSS below). Each member carries its numeric weight.
+The core receives only data: scale ID, member name and weight
 ([ADR-0024](../adr/0024-rating-scales-as-python-enums-with-rationale.md)).
 
 ```python
@@ -776,35 +783,43 @@ class Impact(Scale):
     SEVERE = 4
 ```
 
-Each scheme provides a typed **rating class** with one field per factor. Its
-`residual(...)` constructor accepts the same fields, all optional. Every factor
-value can carry a rationale via `because(...)`:
+Each scheme provides a typed **rating class** with one field per factor, and a
+**residual class** with the same fields, all optional. The scheme object holds
+both as `rating` and `residual`, so the same call works for every scheme. Every
+factor value can carry a rationale via `because(...)`:
 
 ```python
-a.threat("STRIDE.T.flow-tampering@f-store-order").rate(MatrixRating(
+# risk is the matrix scheme configured below
+a.threat("STRIDE.T.flow-tampering@f-store-order").rate(risk.rating(
     likelihood=Likelihood.POSSIBLE.because("Requires access to the service VLAN."),
     impact=Impact.MAJOR.because("Affects the order data of all customers."),
 ))
 
-residual = MatrixRating.residual(
+residual = risk.residual(
     likelihood=Likelihood.RARE.because("Tampering requires a valid client certificate."),
 )
 ```
 
-- Type checkers reject factor values from the wrong scale or a rating class of
-  another scheme. The second check needs generic profiles and models and comes
-  with the second scheme (see below). At runtime, lowering also rejects a
-  rating class that doesn't belong to the model's scheme.
+- pyright rejects factor values from the wrong scale and a rating or residual
+  of another scheme (see Typing below). At runtime, lowering also rejects a
+  rating or residual that doesn't belong to the model's scheme.
+- `Scale.because(rationale)` returns a `Rated` holding the member and its
+  rationale. A factor accepts the member alone or a `Rated` of the same scale
+  (the type alias `Factor[S]` is `S | Rated[S]`). The rationale is optional
+  ([ADR-0024](../adr/0024-rating-scales-as-python-enums-with-rationale.md)).
 - A factor value without a rationale is allowed. The lint
   `factor-without-rationale` reports it.
+- Weights are integers, because scales reuse the IR's enum format, whose
+  variant numbers are integers. ADR-0012 speaks of numeric weights. Fractional
+  weights would need the enum format extended, if a data-based scheme ever
+  needs them. Equal values need no check: Python makes the second member an
+  alias of the first. The core still reports two variants with the same weight
+  in hand-written IR as a problem.
 - PyO3's native enums are not `enum.Enum` subclasses and can't be defined at
   runtime, which custom schemes need. Defining the scales in Python avoids both
   problems and keeps them visible to type checkers without stubs.
 
-### The simple scheme
-
-The simple scheme is the scheme of the `generic` profile (8.7) and the only one
-in M0. Its single factor is the risk level itself:
+### Levels
 
 ```python
 class RiskLevel(Scale):
@@ -813,8 +828,30 @@ class RiskLevel(Scale):
     MEDIUM = 2
     HIGH = 3
     CRITICAL = 4
+```
 
-profile = Profile("generic", rules=[...], rating_scheme=simple)
+- A scheme names its **level scale**. Levels are ordered by their weights (the
+  member values), like enum values in rule conditions (8.10).
+- The lowest member of the level scale stands for no risk, whatever its name.
+  It's the level of an elimination without a residual (see Residuals below).
+  Weights are unique (see above), so the lowest member is unique, too.
+- `RiskLevel` is the level scale of the simple scheme, of both CVSS schemes and
+  of the matrix scheme unless a profile gives it another one. Its members match
+  the qualitative severity ratings of CVSS. It's written in Python and lowered
+  like a custom scale.
+- A model has exactly one scheme, so the statistics by level (8.9), the lints
+  that compare levels (8.8) and the text output only ever deal with one level
+  scale. Levels of different schemes are never compared.
+- The rating views type `level` as `Scale`, because custom schemes bring their
+  own level scales.
+
+### The simple scheme
+
+The simple scheme is the scheme of the `simple` profile (8.7) and of a model
+without a profile. Its single factor is the risk level itself:
+
+```python
+profile = Profile("simple", rules=[...], rating_scheme=simple)
 
 a.threat(generic.flow_tampering, f_order).rate(
     SimpleRating(level=RiskLevel.HIGH.because("Orders cross the internet unencrypted."))
@@ -829,40 +866,292 @@ a.threat(generic.flow_tampering, f_order).rate(
 )
 ```
 
-- `RiskLevel` is the level scale of the simple scheme. Its lowest member is
-  `NONE`. It's fixed for M0 and is expected to be reworked when the matrix and
-  CVSS schemes arrive. It's written in Python and lowered like a custom scale.
-  It isn't generated from the core, because the simple scheme is data, not a
-  formula. Generated enums are for formula-based schemes such as CVSS.
-- `Scale.because(rationale)` returns a `Rated` holding the member and its
-  rationale. A factor accepts the member alone or a `Rated` of the same scale.
-  The rationale is optional
-  ([ADR-0024](../adr/0024-rating-scales-as-python-enums-with-rationale.md)).
 - The scheme object `threatweaver.rating.simple` has the ID
-  `threatweaver.rating.simple`, the kind `simple`, the level scale `RiskLevel`
-  and the rating class `SimpleRating`. A profile prescribes it with
-  `Profile(..., rating_scheme=simple)`, and `Profile.extended` keeps it. A model
-  without a profile has no scheme, so a rating is a problem. Replacing the
-  profile's scheme on the model comes with the second scheme.
-- The core computes the risk level. For the simple scheme it's the value of
-  `level`. A residual starts from the original factors and replaces the ones it
-  gives: `SimpleRating.residual()` keeps the level, `residual(level=...)`
-  replaces it. Levels are ordered by their weights (the member values), like
-  enum values in rule conditions (8.10).
-- Weights are integers, because scales reuse the IR's enum format, whose
-  variant numbers are integers. ADR-0012 speaks of numeric weights. Fractional
-  weights would need the enum format extended, if a data-based scheme ever
-  needs them. Equal values need no check: Python makes the second member an
-  alias of the first.
+  `threatweaver.rating.simple`, the level scale `RiskLevel`, the rating class
+  `SimpleRating` and the residual class `SimpleResidual`.
+  `SimpleRating.residual(...)` is a shortcut for `SimpleResidual(...)`.
+- In the vocabulary below it's the scheme with one factor, `level` on
+  `RiskLevel`, whose level is that factor (`level="level"`) and which has no
+  risk value.
+
+### The matrix scheme
+
+A profile author, or a user, configures a likelihood × impact matrix with
+`matrix(...)`:
+
+```python
+L, M, H, C = RiskLevel.LOW, RiskLevel.MEDIUM, RiskLevel.HIGH, RiskLevel.CRITICAL
+
+risk = matrix(
+    "acme.risk-4x4",
+    likelihood=Likelihood,
+    impact=Impact,
+    levels=RiskLevel,
+    cells={
+        #                    MINOR MODERATE MAJOR SEVERE
+        Likelihood.RARE:     (L, L, M, M),
+        Likelihood.UNLIKELY: (L, M, M, H),
+        Likelihood.POSSIBLE: (M, M, H, C),
+        Likelihood.LIKELY:   (M, H, C, C),
+    },
+)
+
+profile = Profile("acme", rules=[...], rating_scheme=risk)
+```
+
+- `cells` has one row per likelihood member. Each row has one cell per impact
+  member, ordered by the impact weights, lowest first. A cell is a member of
+  the level scale. The size follows the two scales, so a 5×5 matrix is two
+  scales with five members each.
+- The factors are named `likelihood` and `impact`. A scheme with other factor
+  names, more factors or a risk value is a custom scheme (below).
+- `matrix(...)` returns a `RatingScheme` whose `rating` is
+  `MatrixRating[Likelihood, Impact]` and whose `residual` is
+  `MatrixResidual[Likelihood, Impact]`. An entry calls `risk.rating(...)` and
+  `risk.residual(...)` as in the example above.
+- Lowering turns the rows into the `matrix` step of the vocabulary and reports
+  a row of the wrong length, a row for a member of another scale and a missing
+  row (`rating scheme 'acme.risk-4x4': the row of Likelihood.RARE has 3 cells,
+  Impact has 4 members`). The core checks the step again like any other.
+
+### Custom schemes and the combination vocabulary
+
+A custom scheme is a rating class, a residual class, a level scale and a tree of
+combination steps for the level and, optionally, the risk value:
+
+```python
+class Exposure(Scale):
+    REMOTE = 1
+    LIMITED = 2
+    MODERATE = 3
+    LIKELY = 4
+    CERTAIN = 5
+
+class Harm(Scale):
+    NEGLIGIBLE = 1
+    NOTICEABLE = 2
+    SERIOUS = 3
+    GRAVE = 4
+    DISASTROUS = 5
+
+class AcmeRating(Rating):
+    exposure: Factor[Exposure]
+    safety: Factor[Harm]
+    financial: Factor[Harm]
+
+class AcmeResidual(Residual[AcmeRating]):
+    exposure: Factor[Exposure] | None = None
+    safety: Factor[Harm] | None = None
+    financial: Factor[Harm] | None = None
+
+risk_value = Matrix("exposure", Max("safety", "financial"), cells={...})
+
+acme = custom_scheme(
+    "acme.risk-5x5",
+    rating=AcmeRating,
+    residual=AcmeResidual,
+    levels=RiskLevel,
+    level=Thresholds(risk_value, below=RiskLevel.NONE,
+                     at_least={1: RiskLevel.LOW, 3: RiskLevel.MEDIUM, 5: RiskLevel.HIGH}),
+    value=risk_value,
+)
+```
+
+- `Rating` and `Residual` are dataclass-transform bases: subclasses become
+  frozen, keyword-only dataclasses. The factors are the fields of the rating
+  class, read from their annotations (`Factor[S]`), so the classes must be
+  defined at module level, like schema classes. The residual class has the same
+  fields, each optional with the default `None`.
+- `custom_scheme(...)` returns a `RatingScheme[AcmeRating, AcmeResidual]`.
+  Lowering reports a rating class that isn't a `Rating` subclass, a field that
+  isn't a `Factor[S]`, residual fields that differ from the rating's or have no
+  default, and a step that isn't part of the vocabulary.
+
+The steps, evaluated in the core with integers only, so nothing is rounded:
+
+| Step | Arguments | Result |
+|------|-----------|--------|
+| a factor name (`"exposure"`) | | The member of that factor's scale |
+| `Sum(*steps)` | at least one step | A number: the sum of the arguments; a member counts as its weight |
+| `Max(*steps)`, `Min(*steps)` | at least one step | A member if every argument is a member of the same scale (the highest or lowest by weight), otherwise a number |
+| `Lookup(step, table)` | a step that gives a member, and a value for every member of its scale | The value: all values are numbers, or all are members of one scale |
+| `Matrix(row, column, cells)` | two steps that give members, and one row per member of the row scale with one cell per member of the column scale, by weight | The cell: all cells are numbers, or all are members of one scale |
+| `Thresholds(step, below, at_least)` | a step that gives a number (a member counts as its weight), the member for values under every bound, and bounds mapped to members of one scale | The member of the largest bound at or below the value, else `below`. Bounds are inclusive, so there are no gaps |
+
+- `level` must give a member of the level scale. `value` must give a number;
+  it is the risk value. Without `value`, the scheme has no risk value.
+- Every factor of the rating class must be used by `level` or `value`.
+- The core validates the tree before evaluation and reports, with the scheme
+  ID: unknown factor names, unused factors, a step without arguments, a
+  `Lookup` or `Matrix` that misses a member or has one of another scale, cells
+  or values that mix numbers and members or members of different scales, an
+  argument of the wrong kind (a number where a member is needed), bounds that
+  aren't strictly increasing or map to different scales, a `level` that
+  doesn't give a member of the level scale, a `value` that doesn't give a
+  number, and sums that could leave the range of a 64-bit integer (computed
+  from the lowest and highest weights, so evaluation can't overflow).
+- Evaluation of a validated scheme doesn't fail.
+- The steps are frozen dataclasses in `threatweaver.rating`. A step object can
+  be used several times, as `risk_value` above is used by `level` and `value`.
+  Lowering writes it out at each place.
+
+### CVSS
+
+The CVSS schemes rate with the Base metrics of CVSS v3.1 and v4.0. The core
+computes the score with the `cvss` crate, maps it to a level and produces the
+vector string
+([ADR-0028](../adr/0028-cvss-scores-from-the-cvss-crate.md)).
+
+| | CVSS v3.1 | CVSS v4.0 |
+|---|---|---|
+| Module | `threatweaver.rating.cvss31` | `threatweaver.rating.cvss40` |
+| Scheme object and ID | `scheme`, `threatweaver.rating.cvss31` | `scheme`, `threatweaver.rating.cvss40` |
+| Classes | `Cvss31Rating`, `Cvss31Residual` | `Cvss40Rating`, `Cvss40Residual` |
+| Metrics (spec) | The eight Base metrics (section 2) | The eleven Base metrics (section 2) |
+| Score | Base Score (section 7.1) | CVSS-B (sections 1.3 and 8.2) |
+| Level | Table 14 (section 5) | Table 22 (section 6) |
+
+The fields are named after the metrics, the scales after the metric (one
+`Impact` scale for the impact metrics), and the members after the metric
+values:
+
+- v3.1: `attack_vector` (`AttackVector`: `NETWORK`, `ADJACENT`, `LOCAL`,
+  `PHYSICAL`), `attack_complexity` (`AttackComplexity`: `LOW`, `HIGH`),
+  `privileges_required` (`PrivilegesRequired`: `NONE`, `LOW`, `HIGH`),
+  `user_interaction` (`UserInteraction`: `NONE`, `REQUIRED`), `scope`
+  (`Scope`: `UNCHANGED`, `CHANGED`), `confidentiality`, `integrity` and
+  `availability` (`Impact`: `HIGH`, `LOW`, `NONE`).
+- v4.0: `attack_vector`, `attack_complexity`, `attack_requirements`
+  (`AttackRequirements`: `NONE`, `PRESENT`), `privileges_required`,
+  `user_interaction` (`UserInteraction`: `NONE`, `PASSIVE`, `ACTIVE`), and
+  `vulnerable_confidentiality`, `vulnerable_integrity`,
+  `vulnerable_availability`, `subsequent_confidentiality`,
+  `subsequent_integrity`, `subsequent_availability` (`Impact`).
+
+```python
+from threatweaver.rating.cvss40 import AttackRequirements, AttackVector, Cvss40Rating, Impact, PrivilegesRequired
+
+a.threat(generic.flow_tampering, f_order).rate(Cvss40Rating(
+    attack_vector=AttackVector.NETWORK.because("Orders cross the internet."),
+    ...,
+    vulnerable_integrity=Impact.HIGH.because("An attacker can change any order."),
+)).treat(Mitigate(
+    "The client signs every order.",
+    controls=[order_signing],
+    residual=Cvss40Rating.residual(
+        privileges_required=PrivilegesRequired.HIGH.because("Changing an order needs the signing key."),
+        attack_requirements=AttackRequirements.PRESENT.because("The order must be intercepted in transit."),
+    ),
+))
+
+# The same rating as a vector string:
+Cvss40Rating.from_vector(
+    "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N",
+    rationales={"AV": "Orders cross the internet.", "VI": "An attacker can change any order."},
+)
+Cvss40Rating.residual_from_vector("PR:H/AT:P", rationales={"PR": "..."})
+```
+
+- **Score and level.** The score has one decimal. The level follows the
+  qualitative severity rating scale of the spec (v3.1 Table 14, v4.0 Table 22,
+  the same for both): 0.0 is `NONE`, 0.1 to 3.9 `LOW`, 4.0 to 6.9 `MEDIUM`,
+  7.0 to 8.9 `HIGH`, 9.0 to 10.0 `CRITICAL`. The thresholds aren't
+  configurable; another mapping is a custom scheme. The level scale is
+  `RiskLevel`.
+- **Rounding.** v4.0 section 8.2 says only that the score "is rounded to one
+  decimal place". The crate adds 10⁻⁶ to the floating-point result and then
+  rounds half up, which gives the half-up rounding of the exact value. FIRST's
+  web calculator rounds the floating-point result directly. For 522 of the
+  104,976 Base vectors that result lies just under the half, and the calculator
+  shows 0.1 less, e.g. 8.5 instead of 8.6 for
+  `CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:H/VI:L/VA:N/SC:H/SI:H/SA:H`. We use the
+  crate as it is and document the difference. None of the 522 vectors gets
+  another level. v3.1 rounds up as the spec defines (section 7.1, Appendix A);
+  the crate and FIRST's calculator agree on all 2,592 Base vectors.
+- **Vector string.** `from_vector` and `residual_from_vector` are class
+  methods that return an ordinary rating or residual, with the fields set from
+  the vector and the rationales keyed by metric abbreviation. The generated
+  module knows the abbreviations, so this is a lookup, not analysis.
+  `from_vector` follows the vector string rules of the spec (v3.1 section 6:
+  any order; v4.0 section 7: the order of Table 23) and needs every Base
+  metric. A metric of another group is accepted with the value `X` (Not
+  Defined) and rejected with any other value, since only the Base metrics
+  count (see the [roadmap](../roadmap.md)). `residual_from_vector` takes only
+  the metrics it changes, without the `CVSS:` prefix. Mistakes raise
+  `ModelError` with every problem of the vector, as `Component` does when it
+  is created (`CVSS:4.0 vector: metric 'VA' is missing`, `... unknown value
+  'Q' of metric 'AV'`, `... metric 'E' isn't supported, only Base metrics
+  are`, `... rationale for 'XX', which isn't a metric of the vector`).
+- **Result.** The core builds the vector string of the factors (in the order of
+  the spec), passes it to the crate, and puts the score as the risk value and
+  the vector string next to the level in the result. FIRST requires both to be
+  published together. The report names CVSS as owned by FIRST and used by
+  permission.
+- **Residuals** may change any metric. A residual that raises the score is
+  reported by `residual-above-rating` (8.8).
+- **Generated enums.** The core holds one table per version: metric
+  abbreviation, field name, scale name and the values with their abbreviation,
+  member name and rank. The checked-in modules `cvss31.py` and `cvss40.py`
+  are rendered from it. A Rust test fails if they differ from the rendering
+  (`UPDATE_GOLDEN=1` rewrites them, as for the golden IR), and another one
+  checks that the crate parses every value of the table. The member values are
+  ranks, higher meaning more severe (`AttackVector.NETWORK = 4`); the formula
+  constants stay in the crate.
+- In the IR, a CVSS scheme is a built-in kind (`cvss-3.1`, `cvss-4.0`) with
+  the fixed factors. The core checks that the factors and their scales match
+  its table and that the level scale is `RiskLevel` (8.10).
+
+### Residuals and eliminations
+
+- A residual starts from the original factors and replaces the ones it gives:
+  `SimpleRating.residual()` keeps the level, `residual(level=...)` replaces it.
+  The core computes level and risk value of the result and marks the changed
+  factors.
 - The residual of `Accept`, and of a `Transfer` without a residual, is the
-  original rating. The residual of an `Eliminate` without a residual is the
-  lowest level. The core doesn't check that a residual is lower than the
-  rating.
-- Until a second scheme exists, `Profile`, `Model` and `Assessment` aren't
-  generic over the rating class, and `rate()` accepts any rating. pyright still
-  rejects a factor value from another scale (`SimpleRating(level=Level.HIGH)`),
-  but not a rating class of another scheme. Lowering checks that at runtime.
-  The generic classes are planned together with the matrix scheme.
+  original rating.
+- The residual of an `Eliminate` without a residual of its own has **no
+  factors**, the lowest level of the level scale and no risk value, for every
+  scheme. The cause is removed, so there is nothing to rate. Setting every
+  factor to its lowest member and computing the level instead would give an
+  eliminated threat a residual risk above the lowest level in many matrices.
+  An `Eliminate` with a residual is computed like any other residual.
+- The core doesn't check that a residual is lower than the rating. The lint
+  `residual-above-rating` does (8.8).
+
+### Typing
+
+`Profile`, `Model`, `Assessment` and the entries are generic over the rating
+class of their scheme, and a scheme object over its rating and residual
+classes:
+
+```python
+generic.profile                       # Profile[Cvss40Rating]
+Profile("acme", rating_scheme=risk)   # Profile[MatrixRating[Likelihood, Impact]]
+Model("m")                            # Model[SimpleRating]
+Model("m", profile=acme)              # Model[MatrixRating[Likelihood, Impact]]
+Model("m", profile=acme, rating_scheme=simple)   # Model[SimpleRating]
+Assessment(model).threat(...)         # Entry[R] with rate(rating: R)
+```
+
+- `RatingScheme[R, X]` has `rating: type[R]` and `residual: type[X]`.
+  `Residual[R]` names the rating class it modifies. `Mitigate[R]` needs a
+  `Residual[R]`; `Transfer` and `Eliminate` take an optional one (their type
+  parameter defaults to `Any` without a residual); `Accept` takes none.
+  `Entry[R].treat` takes a treatment of `R`. `analyze(model, assessment)`
+  requires both to have the same `R`.
+- Overloads of `Profile` and `Model` pick `R`: from `rating_scheme` if it's
+  given, otherwise from the profile, otherwise `SimpleRating`.
+- pyright rejects a rating or residual of another scheme, a factor value from
+  another scale (also in a hand-built `MatrixRating`), and a residual passed
+  to `rate()`. `test_typing.py` checks each case. Lowering checks the scheme
+  at runtime, too.
+- The views (8.5) aren't generic: `level` is a `Scale`, factor values are the
+  members of their scales.
+- pyright (strict) is the type checker we test with. mypy and pyrefly are best
+  effort: the typing prototype of the rating classes passes both with the same
+  errors as pyright, but neither runs in CI. mypy doesn't report misuse after
+  `if FlowProps.encrypted:` (it treats the rest as unreachable). A switch to
+  pyrefly is on the [roadmap](../roadmap.md).
 
 ## 8.7 Profiles
 
@@ -870,13 +1159,20 @@ A profile bundles element types, property schemas, asset types, rules, a rating
 scheme, lint defaults and report templates
 ([ADR-0013](../adr/0013-profiles-on-a-standard-agnostic-core.md)).
 
-- The core is standard-agnostic. The built-in `generic` profile provides STRIDE
-  rules and the simple rating scheme.
+- The core is standard-agnostic. Two built-in profiles share the same STRIDE
+  rules: `generic` (`threatweaver.profiles.generic`) rates with CVSS v4.0, and
+  `simple` (`threatweaver.profiles.simple`) with the simple scheme (8.6).
 - Standard profiles (e.g. ISO/SAE 21434 with damage scenarios, IEC 62443) are
   Python packages that use the same extension points as users do.
 - A model uses at most one profile. Profiles can't be combined. A model without
-  a profile has no rules and no rating scheme, which keeps minimal models and
-  tests short.
+  a profile has no rules and rates with the simple scheme, which keeps minimal
+  models and tests short.
+- A profile prescribes a rating scheme (`Profile(..., rating_scheme=...)`, the
+  simple scheme if none is given). A model replaces it with
+  `Model(..., rating_scheme=...)`, with or without a profile
+  ([ADR-0012](../adr/0012-pluggable-rating-schemes-with-factor-based-residual-risk.md)).
+  The profile's lint threshold `untreated_risk_above` then may not fit the
+  model's level scale (8.8).
 - Users can create their own profiles, or start from an existing profile and
   extend or override parts of it.
 
@@ -899,8 +1195,9 @@ a level: `allow`, `warn` or `deny`
 | `factor-without-rationale` | warn | Rated factor values (original or residual) without a rationale. A residual the core computes (the default of `Eliminate`, or of `Transfer`) isn't checked, since the user didn't write it |
 | `unverified-treatment` | allow | `Mitigate`, `Transfer` and `Eliminate` treatments in status *treated*, i.e. not yet verified. `Accept` can't be verified and is never reported |
 | `untreated-risk-above` | allow | Threats in status *rated* (rated, no treatment, no triage) whose risk level is at or above the configured level. Unrated threats are `unassessed-threat`'s business |
-| `residual-above-rating` | warn | Residual risk above the original rating. It can be intended, e.g. when a treatment increases the attack surface, and is then explained in the rationale |
+| `residual-above-rating` | warn | Residual risk above the original rating: a higher level, or the same level and a higher risk value if the scheme has one (a CVSS score of 7.5 after 7.3). It can be intended, e.g. when a treatment increases the attack surface, and is then explained in the rationale |
 | `mitigation-without-control` | warn | `Mitigate` treatments that reference no control |
+| `lint-config-not-applicable` | warn | A lint setting that doesn't fit the model and is therefore ignored: the profile's `untreated_risk_above` on another level scale than the model's scheme, after the model replaced the profile's scheme (8.7). One finding, which names no IDs |
 
 The core has a registry of these lints (`src/lint.rs`): ID, default level and
 the check, sorted by ID. IDs are a public interface and don't change. The
@@ -922,13 +1219,12 @@ names the threat and its element as usual. No lint is specific to them.
 
 - A level is `allow`, `warn` or `deny`. A lint at `allow` isn't evaluated at
   all, so it costs nothing and has no findings.
-- The levels come from four layers, and a later layer wins per lint: the
-  default of the core (table above), the profile
-  (`Profile(..., lints=LintConfig(...))`,
+- The levels come from four layers, and a later layer wins per lint: the default
+  of the core (table above), the profile (`Profile(..., lints=LintConfig(...))`,
   [ADR-0013](../adr/0013-profiles-on-a-standard-agnostic-core.md)), the model
-  (`Model(..., lints=LintConfig(...))`) and the analysis call
-  (`analyze(model, assessment, lints=LintConfig(...))`). The `generic` profile
-  sets none.
+  (`Model(..., lints=LintConfig(...))`) and the analysis call (`analyze(model,
+  assessment, lints=LintConfig(...))`). The `generic` and `simple` profiles set
+  none.
 - `LintConfig(levels, *, untreated_risk_above=None)` is a frozen dataclass in
   `threatweaver.lints`. `levels` maps a lint to a `LintLevel` (`ALLOW`, `WARN`
   or `DENY`). The keys are members of the `Lint` string enum or plain ID
@@ -936,12 +1232,22 @@ names the threat and its element as usual. No lint is specific to them.
   is a member of the level scale of the rating scheme, the lowest level
   `untreated-risk-above` reports. It is needed as soon as that lint isn't
   `allow`.
+- A model can replace its profile's scheme, and the profile's
+  `untreated_risk_above` may then be a member of another level scale. In that
+  case `untreated-risk-above` doesn't run, and `lint-config-not-applicable`
+  says so (`untreated-risk-above doesn't run: its threshold
+  'acme.Level.HIGH' from the profile 'acme' isn't on the level scale
+  'threatweaver.rating.RiskLevel' of the scheme 'threatweaver.rating.simple'`).
+  The model or the call can set a threshold that fits. A threshold of the
+  wrong scale set by the model or the call is a problem, as before, since it
+  was written for this model.
 - The front end merges the layers (a dictionary merge, no analysis) and lowers
-  the result into the key `lints` of the IR (8.10). The core finds unknown lint
-  IDs, unknown levels, and a risk level that isn't a variant of the scheme's
-  level scale (or a model without a scheme), as validation problems. They come
-  back as `ModelError` with the other problems. `untreated-risk-above` with
-  a level other than `allow` and no risk level is a problem, too.
+  the result into the key `lints` of the IR (8.10), with the layer that set
+  `untreated_risk_above`. The core finds unknown lint IDs, unknown levels, and a
+  risk level from the model or the call that isn't a variant of the scheme's
+  level scale, as validation problems. They come back as `ModelError` with the
+  other problems. `untreated-risk-above` with a level other than `allow` and no
+  risk level is a problem, too.
 
 ### Findings and deny
 
@@ -1019,16 +1325,16 @@ analysis.report(
   it holds facts and no presentation, with one exception (the diagram below).
   Every list is sorted by ID, and threats, eliminated threats and orphans keep
   the order of the analysis, so the data doesn't depend on the order of the IR.
-  The shape (`src/report/data.rs`, `format_version` 4):
+  The shape (`src/report/data.rs`, `format_version` 5):
 
   | Key | Content |
   |-----|---------|
-  | `model`, `profile`, `rating_scheme` | ID, name and description of the model, the profile ID, and the scheme with the levels of its risk scale, lowest first |
+  | `model`, `profile`, `rating_scheme` | ID, name and description of the model, the profile ID, and the scheme: `id`, `kind` (`composed`, `cvss-3.1` or `cvss-4.0`), the levels of its risk scale, lowest first, its `factors` (`name`, `scale` and the scale's variants, lowest first), `has_value` (whether it computes a risk value), and `matrix` if its level is a `Matrix` step over two factors (`row` and `column` factor, `cells` as level variants, rows and columns lowest first), otherwise `null` |
   | `boundaries`, `components`, `assets` | Each with `id`, `name`, `description`. Boundaries add `parent`, `depth` and their `elements`, components `parent` and their `elements`, assets their `props` and the flows and data stores that carry or hold them (`elements`) |
   | `elements` | Elements and flows: `kind` (`external_entity`, `process`, `data_store`, `flow` or `other`), `types`, `props` (all properties of the schema, `null` if unset), `component`, `boundary`, `controls`, the IDs of its `threats`. Flows add `flow` (`source`, `destination`, `data`, `pair`, `crosses_boundary`), data stores their `store` assets |
   | `controls` | `id`, `name`, `description`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` |
   | `assumptions` | As in 8.10: `id`, `name`, `description`, `status`, the related `elements`, `boundaries`, `assets` and `controls`, `evidence` and the `threats` whose treatment relies on it |
-  | `threats` | The threats as in 8.10 (rule, `manual`, rendered title and description, status, controls, `relies_on_invalid_assumption`, triage, rating, treatment with its assumptions, residual, verification) plus `element_name` and `element_kind` |
+  | `threats` | The threats as in 8.10 (rule, `manual`, rendered title and description, status, controls, `relies_on_invalid_assumption`, triage, rating, treatment with its assumptions, residual, verification; a rating or residual has its factors with `changed`, the level, `value` and `vector`) plus `element_name` and `element_kind` |
   | `eliminated`, `orphans` | As in 8.10 |
   | `lints` | The lint summary, facts only: `counts` (`deny`, `warn` and `total` findings), `by_lint` (every lint of the core sorted by ID, with `level`, `default` and the number of `findings`; a lint at `allow` wasn't evaluated and has none) and the `findings` as in 8.10 (`lint`, `level`, `message`, `elements`, `assets`, `assumptions`, `threats`) |
   | `statistics` | Threats by status and by treatment, how many threats are `manual`, how many are `complete` (verified, or accepted, which can't be verified), `closed_by_triage` (triaged) and `open` (the rest, so the three add up to the threats), the undecided ones, the counts of eliminated threats and orphans, for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating), and the assumptions by status (`unvalidated`, `validated`, `invalid`) |
@@ -1038,7 +1344,8 @@ analysis.report(
   Version 2 added `lints`, version 3 `assumptions`, the assumptions of
   treatments, `relies_on_invalid_assumption`, the `assumptions` of findings and
   the assumption counts of `statistics`, version 4 `manual` on threats and
-  `statistics.manual`.
+  `statistics.manual`, version 5 the `kind`, `factors`, `has_value` and
+  `matrix` of `rating_scheme` and the `value` and `vector` of ratings.
 - The core generates the **DOT** text of the overview diagram (boundaries as
   nested clusters, element types as shapes: box for external entities, ellipse
   for processes, cylinder for data stores, hexagon for other types, flows as
@@ -1083,11 +1390,11 @@ analysis.report(
 
   | Section function | Content |
   |------------------|---------|
-  | `scope-section` | Title, model, profile, rating scheme, size, the number of threats (and how many of them were added manually), and the assumptions: their number by status and a table with ID, name, status, what they relate to and the threats that rely on them |
+  | `scope-section` | Title, model, profile, rating scheme (its factors, the matrix as a table if it has one, and for CVSS the note that CVSS is owned by FIRST and used by permission), size, the number of threats (and how many of them were added manually), and the assumptions: their number by status and a table with ID, name, status, what they relate to and the threats that rely on them |
   | `diagram-section` | The system overview diagram, or the notice |
   | `elements-section` | Tables of trust boundaries, elements, flows and data assets |
-  | `threats-section` | The threats of each element with status and risk. Manual threats are marked |
-  | `details-section` | Per threat: rating, treatment with the assumptions it relies on (an invalid one is marked), controls, residual risk, verification, triage. A manual threat says so |
+  | `threats-section` | The threats of each element with status and risk (level and risk value). Manual threats are marked |
+  | `details-section` | Per threat: rating (factors with rationales, level, risk value, vector), treatment with the assumptions it relies on (an invalid one is marked), controls, residual risk (the factors the treatment changed are marked, with their rationales, next to the recomputed level and value), verification, triage. A manual threat says so |
   | `controls-section` | Controls with state, where they are attached and what they mitigate |
   | `status-section` | Mitigation status: how many threats are settled (complete or closed by triage) and how many are open, counts by status and treatment, risk before and after treatment |
   | `lints-section` | Lint summary: the number of findings per level, every lint with its level (a lint at `allow` is marked as not evaluated) and the findings, those at level `deny` first, with the IDs they concern (threats, elements, data assets and assumptions) |
@@ -1141,7 +1448,7 @@ analysis.report(
 ### Lowering and the IR
 
 `threatweaver._lower.lower(model, assessment=None, lints=None)` converts a
-model, its profile, the assessment and the lint levels into the IR (version 5),
+model, its profile, the assessment and the lint levels into the IR (version 6),
 a JSON-compatible dict. Everything that needs Python object identity happens
 here, so the core only sees IDs.
 
@@ -1195,7 +1502,12 @@ component instances, and reports as `ModelError` (all problems at once):
   or isn't part of the model (`manual threat 'X': element 'api' is not part of
   the model`), and references that aren't a list of strings;
 - the lint configuration: a level that isn't a `LintLevel`, and a risk level
-  that isn't a member of a `Scale`.
+  that isn't a member of a `Scale`;
+- the rating scheme: for `matrix(...)` the rows and cells, for
+  `custom_scheme(...)` the rating and residual classes and the step objects
+  (8.6), and a `rating_scheme` that isn't a `RatingScheme`;
+- CVSS vector strings, when `from_vector` or `residual_from_vector` is called
+  (8.6).
 
 Everything else is up to the core. It collects all problems and reports them
 together:
@@ -1225,11 +1537,13 @@ together:
   element must derive from the schema of the rule, and a relation or derived
   value (`Flow.data`, `Flow.crosses_boundary`) needs a target that has that
   type. Each problem is reported once per rule, with the first element;
-- the rating scheme (its kind and level scale) and the assessment entries: the
-  checks listed in 8.5 that don't need the generated threats;
-- the lint configuration (8.8): unknown lint IDs and levels, a risk level that
-  isn't a variant of the scheme's level scale, and `untreated-risk-above`
-  enabled without a risk level.
+- the rating scheme (its kind, level scale, factors and combination steps, as
+  listed in 8.6) and the assessment entries: the checks listed in 8.5 that
+  don't need the generated threats;
+- the lint configuration (8.8): unknown lint IDs and levels, a risk level from
+  the model or the call that isn't a variant of the scheme's level scale (one
+  from the profile makes `untreated-risk-above` not run instead), and
+  `untreated-risk-above` enabled without a risk level.
 
 Evaluation of a validated IR doesn't fail. The errors the engine still has are
 a safety net. After evaluation, the core adds the manual threats (06), then
@@ -1256,14 +1570,23 @@ Required properties are not checked here. That is the lint
 | `elements` | DFD elements and flows: full `id`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`, `controls` (IDs). Flows add `flow`: `source`, `destination`, `data` and `pair`. Data stores add `store`: `data`. |
 | `rules` | `id`, `category` (an enum value), `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `references` |
 | `manual_threats` | Manual threats: `id` (the full ID, with the component path), `element` (the full ID of its target), `title`, `description` (both plain text), `category` (an enum value or `null`) and `references`, sorted by ID |
-| `rating_scheme` | `null`, or `id`, `kind` (`simple`) and `levels` (the enum ID of the level scale). The single factor of the simple scheme is `level`, on the level scale. |
+| `rating_scheme` | `id`, `kind` (`composed`, `cvss-3.1` or `cvss-4.0`), `levels` (the enum ID of the level scale), `factors` (`name` and `scale`, an enum ID, in the order of the rating class's fields), `level` and `value` (combination steps, or `null`). Never `null`: a model without a scheme of its own rates with the simple scheme. |
 | `assessment` | Assessment entries: `threat` (the threat ID), `triage`, `rating`, `treatment`, `verification` |
-| `lints` | The lint levels (8.8): `levels` (lint ID to `allow`, `warn` or `deny`, only the ones the profile, the model or the call set, sorted by ID) and `untreated_risk_above` (`null`, or `id` and `variant` of a member of the level scale) |
+| `lints` | The lint levels (8.8): `levels` (lint ID to `allow`, `warn` or `deny`, only the ones the profile, the model or the call set, sorted by ID) and `untreated_risk_above` (`null`, or `id` and `variant` of a member of the level scale, and `layer`: `profile`, `model` or `call`, the layer that set it) |
 
-- `rating_scheme` names a built-in kind (`simple`) instead of describing the
-  scheme in the data vocabulary of 8.6 (factors, combination steps,
-  thresholds). That's enough for M0. The matrix scheme and custom schemes
-  bring that vocabulary into the IR, with the next version bump.
+- A `composed` scheme has a `level` step and, if it has a risk value, a `value`
+  step. The simple scheme is `{"kind": "composed", "factors": [{"name":
+  "level", "scale": <RiskLevel>}], "level": {"op": "factor", "name": "level"},
+  "value": null}`, a matrix has a `matrix` step over its two factors. A step
+  is tagged by `op`: `factor` (`name`), `sum`, `max` and `min` (`args`),
+  `lookup` (`arg`, `table`: a list of `variant` and `result`), `matrix`
+  (`row`, `column`, `cells`: a list of rows, each with the row `variant` and
+  the `results` in the order of the column variants by weight) and
+  `thresholds` (`arg`, `below`, `bounds`: a list of `at_least` and `result`).
+  A result is `{"type": "int", "value": 3}` or an enum value (`{"type":
+  "enum", "id": ..., "variant": ...}`), as values are elsewhere in the IR.
+- A CVSS scheme has `level` and `value` set to `null`. Its `factors` must be
+  the core's fixed list for the version, with the generated scales.
 - Version 2 added `controls`, `rating_scheme` and `assessment`. Like the other
   keys, they are always present (`[]` or `null`), so a model analyzed without
   an assessment has `"assessment": []`. Front end and core ship in one wheel,
@@ -1275,6 +1598,10 @@ Required properties are not checked here. That is the lint
 - Version 4 added `assumptions` and the `assumptions` of every treatment kind.
   Both are always present (`[]` if there are none).
 - Version 5 added `manual_threats`, always present (`[]` if there are none).
+- Version 6 replaced the kind `simple` by `composed` with `factors`, `level`
+  and `value`, added the kinds `cvss-3.1` and `cvss-4.0`, made
+  `rating_scheme` always present, and added `layer` to
+  `untreated_risk_above`.
 - IDs of types and schemas are `module.QualName` of the Python class. Lists are
   sorted by ID, so the IR is deterministic. A script run as `python model.py`
   has the module name `__main__`. Its classes get the module name of the file
@@ -1333,19 +1660,20 @@ Required properties are not checked here. That is the lint
   The title and the description are rendered for the element.
 - A threat also carries its `status`, the `controls` of its element (`id`,
   `name`, `description`, `state`), and `triage`, `rating`, `treatment`,
-  `residual` and `verification` (8.5), and `relies_on_invalid_assumption`.
-  The `treatment` has `kind`, `rationale`, `references`, `controls` (the ones
-  it references, with their state), `assumptions` (the ones it relies on, as
-  in `assumptions_json`) and `change_reference`, but not the residual, which
-  is its own field.
-  The residual of an `Eliminate` without a residual of its own marks its
-  factors as changed, like any other residual. If a scale has several lowest
-  variants, the name of the variant breaks the tie. In the
-  result, a rating lists each factor with `scale`, `variant`, `weight`,
-  `rationale` and `changed` (always `false` outside a residual), and the risk
-  `level` with `scale`, `variant` and `weight`. The front end turns enum IDs
-  back into the Python scale members it lowered, which is a lookup, not
-  analysis logic.
+  `residual` and `verification` (8.5), and `relies_on_invalid_assumption`. The
+  `treatment` has `kind`, `rationale`, `references`, `controls` (the ones it
+  references, with their state), `assumptions` (the ones it relies on, as in
+  `assumptions_json`) and `change_reference`, but not the residual, which is its
+  own field. The residual of an `Eliminate` without a residual of its own has no
+  factors, the lowest level and no value (8.6). In the result, a rating lists
+  each factor with `scale`, `variant`, `weight`, `rationale` and `changed`
+  (always `false` outside a residual), the risk `level` with `scale`, `variant`
+  and `weight`, the risk `value` as a decimal string (`"8.7"` for CVSS, `"12"`
+  for a composed value, `null` without one) and the `vector` (the CVSS vector
+  string, otherwise `null`). A string keeps the value exact and its decimals
+  (`"7.0"`); the front end turns it into a `decimal.Decimal`. The front end
+  turns enum IDs back into the Python scale members it lowered, which is a
+  lookup, not analysis logic.
 - An eliminated threat has `id`, `rule_id`, `element_id`, `rating`,
   `treatment`, `residual`, `verification` and
   `relies_on_invalid_assumption`. An orphan has `threat_id`,
@@ -1428,6 +1756,26 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
   to name a threat), and `test_manual_threat_lints.py` the lints. The report
   tests build the report with and without manual threats, since Typst only
   reports errors in the branches that run. Each test was checked by mutation.
+- Rating schemes are tested on the same levels, along the worked example
+  ([docs/milestones/v1/rating-schemes.md](../milestones/v1/rating-schemes.md)):
+  - The combination vocabulary has unit tests in the core per step (results,
+    boundaries of `Thresholds`, ties of `Max` and `Min`, numbers against
+    members) and per validation problem, and `tests/rating_schemes.rs` edits
+    the golden IR (matrix, custom scheme, CVSS kinds, eliminations, values in
+    the result).
+  - CVSS tests cover our integration of the `cvss` crate, not its formulas: the
+    mapping of every generated member to the crate's value (the drift test of
+    the generated modules), typed fields and vector strings giving the same
+    rating, rationales by abbreviation, partial residual vectors, the problems
+    of vector strings, the score-to-level mapping at its boundaries (0.0, 0.1,
+    3.9, 4.0, 6.9, 7.0, 8.9, 9.0; a unit test of the mapping, since not every
+    score comes from a vector) and value and vector in the views and the report.
+    One or two examples per version from FIRST's examples page check the whole
+    path.
+  - `tests/python/test_rating.py` runs the variations of the worked example
+    through the public API, `test_typing.py` the static checks of 8.6, and the
+    report tests the scheme block, the matrix, values, vectors and the marked
+    factor changes (scenarios E2 and A1).
 - Reports are tested on four levels:
   - The report data model and the DOT are unit tests of the core against the
     golden IR (`src/report/data.rs`, `src/report/dot.rs`). The DOT is compared as
