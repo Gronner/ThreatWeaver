@@ -51,3 +51,4 @@ set the old one's status to *Superseded by ...*.
 | [0025](0025-wheel-platform-matrix.md) | Wheel platform matrix | Accepted |
 | [0026](0026-wheel-builds-from-just-recipes.md) | Wheel builds and tests from just recipes | Proposed |
 | [0027](0027-releases-on-pypi-with-trusted-publishing.md) | Releases on PyPI with trusted publishing | Proposed |
+| [0028](0028-cvss-scores-from-the-cvss-crate.md) | CVSS scores from the cvss crate | Proposed |
