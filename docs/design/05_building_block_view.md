@@ -40,7 +40,7 @@ Important interfaces:
 
 | Module (planned) | Responsibility |
 |------------------|----------------|
-| `threatweaver.model` | `Model`, the element base classes (`ExternalEntity`, `Process`, `DataStore`, `Flow`, `Boundary`), `Asset`, `DataAsset`, `Control`, `Assumption`, `Component`. |
+| `threatweaver.model` | `Model`, the element base classes (`ExternalEntity`, `Process`, `DataStore`, `Flow`, `Boundary`), `Asset`, `Control`, `ControlKind`, `Assumption`, `Component`, `request_response`. |
 | `threatweaver.props` | The property schema base class, typed field descriptors, built-in property schemas and enums. |
 | `threatweaver.rules` | `Rule`, the expression builders (comparison, boolean logic, collection predicates, type tests), manual threat definitions (`ManualThreat`, to keep them apart from the generated `threatweaver.analysis.Threat`). |
 | `threatweaver.assessment` | `Assessment`, triage, ratings, treatments (`Accept`, `Mitigate`, `Eliminate`, `Transfer`), residual factor modifications, verifications, references. |

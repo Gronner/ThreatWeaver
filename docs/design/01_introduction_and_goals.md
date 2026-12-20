@@ -13,7 +13,7 @@ lets users assess these threats in Python, and produces a PDF report.
 Core capabilities:
 
 1. **Modeling**: external entities, processes, data stores, one-way flows and
-   nested trust boundaries, plus assets, data assets, controls, assumptions and
+   nested trust boundaries, plus assets, controls, assumptions and
    reusable components. All model elements carry typed, user-extensible properties.
 2. **Threat generation**: declarative rules match DFD element types and
    properties and produce at most one threat per rule and DFD element. Each threat

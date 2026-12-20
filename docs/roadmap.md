@@ -79,9 +79,11 @@ The rest of v1, in the order of the
 8. Rating schemes: the likelihood × impact matrix, custom schemes and CVSS
    v3.1 and v4.0, designed in chapter 8.6 and the
    [worked example](milestones/v1/rating-schemes.md).
-9. Model and rule features: assets outside the diagram, control kinds and
-   `addressed_by`, component namespaces for controls and data assets, and the
-   request/response pair helper, navigation and lint.
+9. Model and rule features: assets outside the diagram (one `Asset` class),
+   control kinds and `addressed_by`, component namespaces for controls and
+   assets, and the request/response pair helper, navigation and lint.
+   Designed in chapters 8.1 to 8.4, 8.8 to 8.10 and the
+   [worked example](milestones/v1/model-features.md).
 10. The `generic` profile with STRIDE per element, and a v1 example model.
 11. Benchmarks, and the performance target of scenario P1.
 12. Acceptance tests for the gaps the milestone lists, and the missing design

@@ -160,7 +160,7 @@ the work package that closes the gap.
 | SR-CHK-02 | done | `LintConfig` layers; `test_lints.py::test_the_layers_are_the_profile_then_the_model_then_the_call` | | |
 | SR-CHK-02.1 | done | `test_lints.py::test_allow_runs_nothing` | | |
 | SR-CHK-02.2 | done | `LintLevel`; `lints.rs::every_level_can_be_set` | | |
-| SR-CHK-03 | done | 13 lints, the same as the table in 8.8; `lints.rs::the_registry_has_stable_ids_and_the_documented_default_levels` | | |
+| SR-CHK-03 | done | 14 lints, the same as the table in 8.8; `lints.rs::the_registry_has_stable_ids_and_the_documented_default_levels` | | |
 | SR-CHK-03.1 | done | `unassessed-threat` | | |
 | SR-CHK-03.2 | done | `missing-required-property` | | |
 | SR-CHK-03.3 | done | `orphaned-assessment` | | |
@@ -276,19 +276,30 @@ example, its variations and the order of the implementation in
 
 ### 2. Model and rule features
 
-- Assets outside the diagram (SR-MOD-06, SR-GEN-04, ADR-0017): `Asset`s in the
-  model, referenced by elements as affected assets, usable in `relates_to` and
-  in properties.
-- Controls: control kinds and `addressed_by` on rules (8.4, SR-GEN-07), and
-  component namespaces for control IDs and for data assets created in a
-  component function (SR-ID-02, 8.1, 8.3).
-- Request/response pairs (ADR-0019): the helper that creates both flows,
-  navigation to the counterpart in rule conditions (8.4), a lint for pairs
-  whose flows don't run in opposite directions, and pairs shown together in
-  the report (8.1).
+- Assets outside the diagram (SR-MOD-06, SR-GEN-04, ADR-0017): one `Asset`
+  class instead of `Asset` and `DataAsset`. Elements name the assets they
+  affect (`assets=[...]`) next to the ones a flow carries or a data store
+  stores, `Model(assets=[...])` adds unnamed ones, rules navigate with
+  `Element.assets` and `of_type`, and `relates_to` and properties can reference
+  them. Standards-specific asset classes (a safety asset) are subclasses that
+  the ISO/SAE 21434 and IEC 62443 profiles ship. The core ships none, the
+  worked example has one.
+- Controls: `kinds` (the six security properties, coarse on purpose) and
+  `evidence` on a control, `addressed_by` on rules with the STRIDE default, and
+  `Threat.relevant_controls` (8.4, SR-GEN-07). Component ownership of controls
+  and assets (`Component(controls=, assets=)`), so that component functions
+  that create them can be instantiated twice (SR-ID-02, 8.1, 8.3).
+- Request/response pairs (ADR-0019): `request_response(...)`, navigation with
+  `Flow.pair.where(...)` and `Flow.pair.is_set()` in rule conditions (8.4), the
+  lint `paired-flows-not-opposite`, and pairs shown together in the report
+  (8.1, 8.9).
 
-Chapter 8 specifies most of these; the plan of the package lists what is still
-open (e.g. the shape of control kinds).
+IR version 7, report data format version 6. The design is in chapters 8.1, 8.3
+and 8.4, with changes to 8.5 and 8.8 to 8.10, and in
+[model-features.md](model-features.md), the worked example with its variations
+and the order of the implementation. Decided by the maintainer on 2026-12-20:
+one `Asset` class, explicit component ownership, `Flow.pair.where`, one IR
+bump for the package, and only one pair lint.
 
 ### 3. Profiles and the v1 example
 

@@ -12,11 +12,12 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
         │     ├── ExternalEntity
         │     ├── Process
         │     ├── DataStore ── (user specializations, e.g. KeyStore)
-        │     └── Flow (source → destination, data: [DataAsset], pair: Flow?)
+        │     └── Flow (source → destination, data: [Asset], pair: Flow?)
         ├── Boundary (nested; lists its child elements and boundaries)
-        ├── Component (namespaced, reusable group of elements and flows)
-        ├── Asset ── DataAsset
-        ├── Control
+        ├── Component (namespaced, reusable group of elements, flows,
+        │              controls and assets)
+        ├── Asset ── (user specializations, e.g. SafetyAsset)
+        ├── Control (kinds: [ControlKind])
         ├── Assumption
         └── Threat (manual threats)
 ```
@@ -31,26 +32,43 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
 - **Flows** are one-way. A flow may reference its counterpart as a
   request/response pair. Each flow keeps its own ID and its own threats; the pair
   link is used to present them together in the report, and rules can navigate
-  from a flow to its counterpart
+  from a flow to its counterpart with `Flow.pair.where(...)` (8.4). The helper
+  `request_response(...)` creates both flows
   ([ADR-0019](../adr/0019-one-way-flows-with-request-response-pairing.md)).
 - **Boundaries** are nested containers that list their children (DFD elements
   and other boundaries). Every DFD element belongs to at most one innermost
   boundary. Component instances don't imply boundaries. The core derives from
   the boundary tree whether a flow crosses a boundary, which rules read as
   `crosses_boundary` ([ADR-0018](../adr/0018-nested-trust-boundaries.md)).
-- **Assets** are the things worth protecting. `DataAsset`s can be carried by
-  flows and stored in data stores. Other assets (user safety, firmware IP,
-  reputation) don't appear in the diagram, but elements can reference them as
-  affected assets ([ADR-0017](../adr/0017-assets-as-separate-model-elements.md)).
+- **Assets** are the things worth protecting: data, user safety, firmware IP,
+  reputation. There is one class, `Asset`, with the optional properties
+  `confidentiality`, `integrity` and `availability`, each a `Level`. Profiles
+  and users specialize it with typed properties, like any property schema
+  (8.2), e.g. a `SafetyAsset` with a severity scale.
+  There is no separate type for data. A flow *carries* assets and a data store
+  *stores* them (`data=[...]`). Any element may also name the assets it
+  *affects* without carrying or storing them (`assets=[...]`). That is how
+  assets outside the diagram, such as user safety on an actuator command, enter
+  the analysis. Carried, stored and named assets together are the *affected
+  assets* of the element's threats
+  ([ADR-0017](../adr/0017-assets-as-separate-model-elements.md)).
+  `Model(assets=[...])` adds assets that no element names, e.g. to relate an
+  assumption to them. `Component(assets=[...])` makes a component own them
+  (8.3).
 - **Controls** are security measures attached to elements. They describe what
   exists, or what is planned as part of a mitigation (8.5). They never suppress
   threats ([ADR-0010](../adr/0010-controls-do-not-suppress-threats.md)). A
-  control has an ID, a name and a description, and is attached with
-  `controls=[...]` on the element (`Control("order-signing", "Signed
-  orders")`). Treatments reference controls (8.5). Control IDs aren't
-  namespaced by component yet, so a component function that creates its own
-  control can only be instantiated once per model. Create the control outside
-  and pass it in instead.
+  control has an ID, a name and a description, and optionally `kinds` and
+  `evidence`: `Control("order-signing", "Signed orders",
+  kinds=[ControlKind.INTEGRITY], evidence=["DOC-17"])`. It is attached with
+  `controls=[...]` on the element. A kind says which security property the
+  control provides. It is coarse on purpose (8.4, "Control kinds"), and a
+  control without kinds is still attached and shown. A control is always
+  attached to at least one element. `evidence` are plain
+  strings (documents, tickets, test reports) in the user's order. Treatments
+  reference controls (8.5). `Component(controls=[...])` makes a component own
+  controls, so that a component function that creates its own controls can be
+  instantiated several times (8.3).
 - **Assumptions** are premises the model relies on. They have a status
   (*unvalidated*, *validated*, *invalid*), related elements and optional
   evidence references:
@@ -61,7 +79,7 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
   the model and changes with it
   ([ADR-0009](../adr/0009-separate-model-and-assessment-layers.md)).
   `relates_to` takes the model elements the assumption is about: DFD elements
-  and flows, components, trust boundaries, data assets and controls. They must
+  and flows, components, trust boundaries, assets and controls. They must
   be part of the model, and relating to them doesn't add them to it.
   `evidence` are plain strings (documents, tickets, decision records) in the
   user's order. Treatments reference the assumptions they rely on (8.5).
@@ -78,10 +96,11 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
 ### Building a model
 
 Elements are plain values. A `Model` is built from the flows and elements
-passed to it. Everything reachable from those (flow endpoints, carried data
-assets, controls, the complete component an element belongs to) is collected
-automatically. Boundaries, elements and components that no flow reaches,
-assumptions and manual threats are passed explicitly. A boundary brings its
+passed to it. Everything reachable from those (flow endpoints, carried and
+named assets, controls, the complete component an element belongs to) is
+collected automatically. Boundaries, elements and
+components that no flow reaches, assets that no element names, assumptions and
+manual threats are passed explicitly. A boundary brings its
 children along. Assumptions and manual threats are only collected from
 `Model(assumptions=...)` and `Model(threats=...)`: neither a component nor a
 treatment that references one adds it. A component function that needs an
@@ -101,6 +120,7 @@ model = Model(
     flows=[login, store_order],
     elements=[audit_log],          # not reached by any flow
     components=[monitoring],       # not reached by any flow
+    assets=[user_safety],          # named by no element
     boundaries=[internet, cloud],  # list their children
     assumptions=[asm_vpn_only],
     threats=[supply_chain],        # manual threats
@@ -118,8 +138,12 @@ def ota_backend(id: str) -> Component:
     api = Process("api", "OTA API")
     keys = KeyStore("keys", "Signing keys",
                     props=KeyStoreProps(hsm_backed=True, key_types=[KeyType.ECDSA_P256]))
+    image = Asset("image", "Firmware image")
+    signing = Control("signing", "Image signing", kinds=[ControlKind.INTEGRITY])
+    sign = Flow("f-sign", "Sign image", api, keys, data=[image], controls=[signing])
     return Component(id, "OTA backend",
-                     flows=[Flow("f-sign", "Sign image", api, keys)],
+                     flows=[sign],
+                     controls=[signing], assets=[image],
                      ports={"api": api})
 
 eu = ota_backend("ota-eu")
@@ -129,7 +153,8 @@ Flow("f-fetch-eu", "Fetch update", vehicle, eu.port("api"))
 ```
 
 Element IDs inside a component are prefixed with the component instance ID
-(`ota-eu/api`, `ota-us/api`). Components can be nested.
+(`ota-eu/api`, `ota-us/api`), and so are the IDs of the controls and assets it
+owns (`ota-eu/signing`, `ota-eu/image`). Components can be nested.
 
 - The elements of a component are the ones passed as `elements`, the flows
   passed as `flows`, and the endpoints of those flows, unless an endpoint
@@ -140,6 +165,73 @@ Element IDs inside a component are prefixed with the component instance ID
   enclosing component.
 - Flows between an inner and an outer element are created outside the component,
   through ports.
+- A component owns the controls and assets passed as `controls` and `assets`.
+  Ownership is explicit: using a control or asset in an element of the
+  component doesn't make it the component's. An object belongs to one component
+  (a second owner is an error, as for elements), and it may be used by elements
+  anywhere, also outside the component, but the component itself must be part
+  of the model: an owned control or asset reached from an element of the model
+  or passed in `Model(assets=)` while its component isn't is a problem (`control
+  'lock-auth' belongs to component 'locker-paris', which isn't part of the
+  model`), and doesn't add the component with its elements, flows and threats
+  silently. An owned control that no element of the model has is a problem too,
+  since a control is attached to elements (`control 'lock-auth' of component
+  'locker-paris' is not attached to any element of the model`). An owned asset
+  that no element names is fine. Objects without an owner keep their local ID
+  and must be unique in the whole model.
+
+### Assets
+
+`Asset(id, name, *, confidentiality=None, integrity=None, availability=None,
+description="")` is a plain class. The three levels say how much the security
+property matters for the asset. They are optional, and an unset one is unknown
+in rules (ADR-0005). The `generic` profile's rules read `confidentiality` for
+now. A subclass adds typed properties, as a property schema does (8.2), and
+rules read them with `of_type` (8.4):
+
+```python
+class Severity(Enum):
+    NEGLIGIBLE = 1
+    MODERATE = 2
+    MAJOR = 3
+    SEVERE = 4
+
+class SafetyAsset(Asset):
+    severity: Prop[Severity] = prop(required=True)
+
+user_safety = SafetyAsset("user-safety", "Safety of the driver",
+                          severity=Severity.SEVERE)
+brake = Flow("f-brake", "Brake command", ecu, actuator,
+             data=[command], assets=[user_safety])
+```
+
+`command` is carried by the flow. `user_safety` is only affected by it. Both
+are affected assets of every threat on `f-brake`. The standards define their
+own scales and impact categories, so the profiles for ISO/SAE 21434 and
+IEC 62443 ship their own subclasses. The core ships none.
+
+### Request/response pairs
+
+`request_response` creates both flows of an interaction and pairs them:
+
+```python
+request, response = request_response(
+    "order", "Order", customer, api,
+    data=[order], response_data=[confirmation],
+    props=FlowProps(protocol="https"),
+)
+```
+
+The request runs from `customer` to `api` and has the ID `order-request` and the
+name "Order (request)". The response runs the other way, from `api` to
+`customer`, with the ID `order-response` and the name "Order (response)". The
+parameters are `data`, `response_data`, `props`, `response_props`, `controls`,
+`response_controls` and `description` (for both). The result is a named tuple
+with the fields `request` and `response`. Both flows are passed to `Model` or
+`Component` like any flow. `Flow(..., pair=other)` and `Flow.pair_with` still
+pair two flows that exist already, with IDs the user chose. The flows keep
+their own IDs, properties and threats
+([ADR-0019](../adr/0019-one-way-flows-with-request-response-pairing.md)).
 
 ## 8.2 Typed Property System
 
@@ -209,8 +301,11 @@ class KeyStore(DataStore[KeyStoreProps]):
 |------|--------|--------|
 | Element ID (local) | `[a-z0-9][a-z0-9-]*` | User-provided |
 | Element ID (full) | Local IDs of the enclosing component instances and the element, joined by `/`, e.g. `ota-eu/api` | Derived |
-| Control ID | Like a local element ID. Not namespaced by component yet, so it must be unique in the whole model | User-provided |
-| Assumption ID | Like a local element ID. Not namespaced by component, unique in the whole model, like control IDs | User-provided |
+| Control ID (local) | Like a local element ID | User-provided |
+| Control ID (full) | The local ID, with the component path of the component that owns the control in front, like an element: `ota-eu/signing`. Without an owner, the local ID, unique in the whole model | Derived |
+| Asset ID (local) | Like a local element ID. Elements and assets have separate ID namespaces | User-provided |
+| Asset ID (full) | As for controls: `ota-eu/image` for an asset of the component `ota-eu`, else the local ID | Derived |
+| Assumption ID | Like a local element ID. Not namespaced by component, unique in the whole model | User-provided |
 | Rule ID | `[A-Za-z0-9][A-Za-z0-9._-]*`, e.g. `STRIDE.T.flow-tampering` | Rule author |
 | Manual threat ID (local) | Same character set as rule IDs. Not the ID of a rule of the profile, because rules and manual threats share the namespace of threat IDs | User-provided |
 | Manual threat ID (full) | The local ID, with the component path of its element in front, like an element: `ota-eu/supply-chain` for a threat on `ota-eu/api`, `supply-chain` for a top-level element. Unique in the whole model | Derived |
@@ -219,6 +314,12 @@ class KeyStore(DataStore[KeyStoreProps]):
 - IDs are unique within their kind. Duplicates are a validation error. Reusing
   the *same* Python object in several places is allowed. Two *different* objects
   with the same full ID are not.
+- The component path of a control or an asset comes from the component that
+  owns it (`Component(controls=..., assets=...)`), never from the elements that
+  use it. Otherwise the ID would change when a second element starts to use the
+  control, and assessment entries that reference it would break. The front end
+  puts the path in front, so a `/` in a local ID is a problem. The core checks
+  that the prefix of an owned control or asset is the path of its component.
 - Threat IDs are deterministic. They depend only on the rule (or manual threat)
   ID and the element ID, so they stay valid when a rule's wording or condition
   is revised
@@ -238,14 +339,15 @@ A rule consists of:
 - a stable **ID**;
 - a **target** element type (matches the whole subtree of the type chain);
 - a **condition**, a declarative expression over the target's type, properties,
-  boundary crossings, carried data assets, affected assets and the counterpart of
-  a paired flow;
+  boundary crossings, carried, stored and other affected assets, and the
+  counterpart of a paired flow (see "Relations and the counterpart");
 - a **category** (e.g. STRIDE category or a profile-defined taxonomy);
 - a **title** and **description** template (minijinja syntax, rendered in Rust,
   see below) with access to the target, its endpoints (for flows), its assets
   and its controls. A plain string is a template without placeholders;
-- optionally, the **control kinds** that typically address the threat, used to
-  show relevant existing controls next to the threat;
+- optionally, the **control kinds** that address the threat (`addressed_by`),
+  used to show the relevant existing controls next to the threat (see "Control
+  kinds");
 - optional **references** (e.g. CAPEC, CWE).
 
 ```python
@@ -254,21 +356,31 @@ Rule(
     category=Stride.INFORMATION_DISCLOSURE,
     target=Flow,
     when=~FlowProps.encrypted
-         & Flow.data.any(DataAsset.confidentiality >= Level.HIGH),
+         & Flow.data.any(Asset.confidentiality >= Level.HIGH),
     title="Confidential data sent unencrypted over {{ target.name }}",
     description="{{ data | map(attribute='name') | join(', ') }} ...",
-    addressed_by=[ControlKind.ENCRYPTION_IN_TRANSIT],
+    addressed_by=[ControlKind.CONFIDENTIALITY],  # the default for category I
 )
 ```
 
 Templates:
 
 - A template can use `target` (with `id`, `name`, `description`, `props`,
-  `controls` (each with `id`, `name` and `description`, but no state),
-  `boundary` and `component`; flows also have `source`,
-  `destination` and `data`, data stores `data`) and the shortcuts `source`,
-  `destination`, `data` and `controls`. `data` is a list of assets with `id`,
-  `name`, `description` and `props`, sorted by ID. `props` holds every
+  `controls` (each with `id`, `name`, `description` and `kinds`, but no state),
+  `affected_assets`, `boundary` and `component`; flows also have `source`,
+  `destination`, `data` and `pair`, data stores `data`) and the shortcuts
+  `source`, `destination`, `data`, `affected_assets`, `pair`, `controls` and
+  `relevant_controls`. `data` is a list of the carried or stored assets and
+  `affected_assets` the list of all affected assets (`data` and the named
+  ones, as on a threat), each with `id`, `name`, `description` and `props`,
+  sorted by ID. `pair` is the counterpart of a paired flow, with `id`, `name`,
+  `description`, `props`, `source` and `destination`, and `None` for an
+  unpaired one. Since every template is rendered for every element its rule
+  targets (see below), a template that uses `pair` on a flow rule needs a
+  guard: `{% if pair %}{{ pair.name }}{% endif %}`. `{{ pair.name }}` is an
+  undefined-value problem for an unpaired flow, like any attribute of `None`.
+  `relevant_controls` are the controls of the element that address the rule
+  (see "Control kinds"). `props` holds every
   property of the element's schema: the value that is set, else the default,
   else `None`. An enum renders as the name of its variant, a reference as its
   ID. Booleans and `None` render as in Python (`True`, `None`).
@@ -309,6 +421,90 @@ Evaluation:
 - Rules over multi-hop paths are postponed indefinitely (see the
   [roadmap](../roadmap.md)).
 
+### Relations and the counterpart
+
+Conditions navigate from the target to related objects:
+
+- `Flow.data`, `DataStore.data`, `Element.assets` and `Element.affected_assets`
+  are relations over assets. `any` and `all` take a predicate over `Asset`
+  properties (`Asset.confidentiality >= Level.HIGH`). `Element.assets` holds
+  the assets named with `assets=`, `Flow.data` and `DataStore.data` the carried
+  or stored ones, and `Element.affected_assets` all of them, without
+  duplicates, as the threat lists them. On an instance, `flow.assets` is the
+  list of named assets, and `flow.affected_assets` the deduplicated carried,
+  stored and named assets, in that order (a property of the element, not the
+  empty list a relation descriptor would give). Use `affected_assets` when it
+  doesn't matter how an asset reached the element: a safety asset in `data=` is
+  missed by `assets`.
+- `of_type(SafetyAsset)` keeps the assets whose type chain contains the class
+  and types the predicate with its properties:
+  `Element.affected_assets.of_type(SafetyAsset).any(SafetyAsset.severity >=
+  Severity.MAJOR)`. Assets of other types are left out, and the validation
+  checks that the predicate only uses properties of that class. The class must
+  be an `Asset` subclass: pyright rejects another one (the parameter is
+  `type[A]` with `A` bound to `Asset`), lowering reports it at runtime, and the
+  core checks the schema in hand-written IR. Without matching
+  assets `any` is false and `all` true, as for an empty relation. An unset
+  property of a matching asset is unknown, as everywhere (ADR-0005).
+- `Flow.pair` is a descriptor like the relations: on the class it is an
+  expression with `where` and `is_set`, on an instance (`flow.pair`) it is the
+  counterpart flow or `None`, as today. `Flow.pair.where(predicate)` evaluates
+  a predicate on the counterpart of a paired flow. The predicate may use the
+  properties of `FlowProps`, but not those of a subtype's schema, since the type
+  of the counterpart isn't known when the rule is written. Every leaf inside
+  `where` refers to the counterpart, also derived values and relations:
+  `Flow.pair.where(Flow.crosses_boundary)` asks whether the counterpart
+  crosses a boundary, and `Flow.pair.where(Flow.data.any(...))` about the
+  assets it carries. A nested `pair` inside `where`, `where` or `is_set()`, is a
+  problem, since the counterpart of the counterpart is the flow itself. For an
+  unpaired flow the result is unknown, so by ADR-0005 the rule still produces a
+  threat unless the rest of its condition is false. `Flow.pair.is_set()` tells
+  whether the flow is paired, and is never unknown. Write the guard in front of
+  every `where`:
+
+  ```python
+  when=Flow.pair.is_set() & ~FlowProps.encrypted
+       & Flow.pair.where(FlowProps.encrypted)
+  ```
+
+  `pair` is only available on `Flow` (a problem for another target, like any
+  relation).
+
+### Control kinds
+
+A `ControlKind` says which security property a control provides. The core
+ships six, the properties that STRIDE threats violate: `AUTHENTICATION`,
+`INTEGRITY`, `NON_REPUDIATION`, `CONFIDENTIALITY`, `AVAILABILITY` and
+`AUTHORIZATION`. They are coarse on purpose. What a control exactly does goes
+in its name, description and evidence, and not in an enum that grows with every
+new control. `ControlKind` is the set the core ships. Like a category, a kind
+may be a member of any `Enum` (a profile with a finer taxonomy defines its
+own). `Control(kinds=[...])` takes any number
+of kinds, since mutual TLS provides authentication, integrity and
+confidentiality.
+
+A control is *relevant* to a threat if the control is attached to the target
+element and one of its kinds is in the `addressed_by` of the rule. Kinds match
+by enum class and member. A manual threat has the same two sources: an optional
+`addressed_by` and, without it, the default from its category. `addressed_by` of
+a rule or manual threat is:
+
+- the list it gives, if it gives one, also an empty one (nothing is
+  relevant);
+- otherwise, if its category is a member of `Stride`, the kind of the violated
+  property: spoofing `AUTHENTICATION`, tampering `INTEGRITY`, repudiation
+  `NON_REPUDIATION`, information disclosure `CONFIDENTIALITY`, denial of
+  service `AVAILABILITY`, elevation of privilege `AUTHORIZATION`. The front end
+  fills the list in, so the IR holds only the result and the core knows
+  nothing about STRIDE;
+- otherwise empty. Profiles that don't use STRIDE write `addressed_by` on their
+  rules or manual threats, or have no relevant controls.
+
+The relation is only used to present controls. It doesn't decide anything:
+controls still never suppress threats
+([ADR-0010](../adr/0010-controls-do-not-suppress-threats.md)), `Mitigate`
+references controls of any kind, and no lint compares the two.
+
 ### Manual threats
 
 A manual threat becomes a threat after the rules were evaluated (06), one per
@@ -318,11 +514,12 @@ puts the component path of its element in front (`supply-chain` on
 function can create it in two components. The core checks that the prefix
 matches the element. The threat has the ID `<manual-id>@<full-element-id>`,
 its title and description as written (no template is rendered), its category
-and references, and the assets of its element as affected assets (the data of
-a flow or a data store, like the threats of rules). It is never *undecided*.
-The threat view marks it with `manual`. Its `rule_id` is the ID of the manual
-threat, since rules and manual threats share one namespace of IDs (8.3).
-Threats are sorted as before, by element ID and then by that ID.
+and references, an optional `addressed_by` (8.4, "Control kinds"), and the
+assets of its element as affected assets (the data of a flow or a data store and
+the named assets, like the threats of rules). It is never *undecided*. The
+threat view marks it with `manual`. Its `rule_id` is the ID of the manual
+threat, since rules and manual threats share one namespace of IDs (8.3). Threats
+are sorted as before, by element ID and then by that ID.
 
 ### Expression syntax
 
@@ -330,7 +527,7 @@ An expression has the type `Expr[T]`, where `T` is the type of the value it
 yields. Rules combine them like this:
 
 ```python
-~FlowProps.encrypted & Flow.data.any(DataAsset.confidentiality >= Level.HIGH)
+~FlowProps.encrypted & Flow.data.any(Asset.confidentiality >= Level.HIGH)
 ```
 
 - Use `&`, `|` and `~` for boolean logic. They are only available on
@@ -447,10 +644,10 @@ and return the entry, so calls can be chained:
   gone before anyone rated it. Without a rating, it can't state a residual.
   All treatments take optional `references` (ticket or requirement IDs as
   plain strings). `controls` are `Control` objects attached to elements of the
-  model, and the list may be empty. A control referenced by `Mitigate` entries
-  counts as *planned* until one of them is verified, and as *implemented* from
-  then on. A control no treatment references is *implemented*: it describes
-  what already exists.
+  model, and the list may be empty. A control
+  referenced by `Mitigate` entries counts as *planned* until one of them is
+  verified, and as *implemented* from then on. A control no treatment references
+  is *implemented*: it describes what already exists.
   - Only entries that survive the merge count. An orphaned `Mitigate` entry
     doesn't make a control planned.
   - Without an assessment, every control is implemented. Which controls are
@@ -461,8 +658,10 @@ and return the entry, so calls can be chained:
   - A `Mitigate` may reference a control attached to any element of the model,
     since one control can address several threats (SR-ASM-07), e.g. input
     validation in a process that mitigates a threat on a flow. The threat view
-    lists the controls of its own element (`Threat.controls`), and the
-    treatment view the controls it references, wherever they are attached.
+    lists the controls of its own element (`Threat.controls`) and, as
+    `Threat.relevant_controls`, the ones among them that address its rule
+    (8.4), and the treatment view the controls it references, wherever they are
+    attached.
 - All four treatments take `assumptions=[...]`: the `Assumption` objects of
   the model they rely on (SR-ASM-08). An assumption the model doesn't have is
   a problem, so the model never depends on the assessment. Several treatments
@@ -603,8 +802,11 @@ results over as JSON (`threats_json`, `eliminated_json`, `orphans_json`,
 
 - `analysis.threats`: each `Threat` adds `manual` (`True` for a manual threat,
   whose `rule_id` is the ID of the manual threat; users rarely need it),
-  `status` (a `Status` enum), `controls` (the controls on its element, each with
-  its ID and its state, *planned* or *implemented*),
+  `status` (a `Status` enum), `controls` (the controls on its element, each
+  with its ID, name, `kinds`, `evidence` and state, *planned* or
+  *implemented*), `relevant_controls` (a tuple of the same views: the ones
+  among them that address its rule or manual threat, 8.4), `affected_assets`
+  (the IDs of the carried, stored and named assets, sorted),
   `relies_on_invalid_assumption`, `triage`, `rating`, `treatment`, `residual`
   and `verification`. Each of the last five is `None` if not recorded. The
   treatment lists the `assumptions` it relies on, sorted by ID. A rating view
@@ -1217,19 +1419,20 @@ a level: `allow`, `warn` or `deny`
 
 | Lint ID (initial set) | Default | Finds |
 |-----------------------|---------|-------|
-| `missing-required-property` | deny | Required properties without a value (neither set nor a default), on elements and data assets |
+| `missing-required-property` | deny | Required properties without a value (neither set nor a default), on elements and assets, including the properties of asset subclasses |
 | `unassessed-threat` | warn | Threats in status *identified* |
 | `orphaned-assessment` | warn | Assessment entries without a threat (except eliminations), and duplicates whose original isn't a threat |
 | `eliminated-threat-still-present` | warn | `Eliminate` entries whose threat is still generated |
 | `unvalidated-assumption` | warn | Assumptions with status *unvalidated* |
 | `treatment-relies-on-invalid-assumption` | deny | Treatments that reference an *invalid* assumption, on threats and eliminated threats. Orphaned entries are skipped |
 | `disconnected-element` | warn | Elements without any flow. Flows are not elements in this sense |
-| `flow-without-data` | warn | Flows that carry no data asset |
+| `flow-without-data` | warn | Flows that carry no asset |
 | `factor-without-rationale` | warn | Rated factor values (original or residual) without a rationale: one finding per rating and one per residual, which lists all its factors without a rationale in the order of the scheme (`threat 'X': the rating factors 'attack_complexity', 'user_interaction' have no rationale`; with one: `threat 'X': the residual factor 'level' has no rationale`). A residual the core computes (the default of `Eliminate`, or of `Transfer`) isn't checked, since the user didn't write it |
 | `unverified-treatment` | allow | `Mitigate`, `Transfer` and `Eliminate` treatments in status *treated*, i.e. not yet verified. `Accept` can't be verified and is never reported |
 | `untreated-risk-above` | allow | Threats in status *rated* (rated, no treatment, no triage) whose risk level is at or above the configured level. Unrated threats are `unassessed-threat`'s business |
 | `residual-above-rating` | warn | Residual risk above the original rating: a higher level, or the same level and a higher risk value if the scheme has one (a CVSS score of 7.5 after 7.3). It can be intended, e.g. when a treatment increases the attack surface, and is then explained in the rationale |
 | `mitigation-without-control` | warn | `Mitigate` treatments that reference no control |
+| `paired-flows-not-opposite` | warn | Request/response pairs whose flows don't run in opposite directions, i.e. the source of one isn't the destination of the other. One finding per pair, on the flow with the lower ID, naming both |
 | `lint-config-not-applicable` | warn | A lint setting that doesn't fit the model and is therefore ignored: the profile's `untreated_risk_above` on another level scale than the model's scheme, after the model replaced the profile's scheme (8.7), while `untreated-risk-above` isn't `allow`. One finding, which names no IDs |
 
 The core has a registry of these lints (`src/lint.rs`): ID, default level and
@@ -1364,16 +1567,16 @@ analysis.report(
   it holds facts and no presentation, with one exception (the diagram below).
   Every list is sorted by ID, and threats, eliminated threats and orphans keep
   the order of the analysis, so the data doesn't depend on the order of the IR.
-  The shape (`src/report/data.rs`, `format_version` 5):
+  The shape (`src/report/data.rs`, `format_version` 6):
 
   | Key | Content |
   |-----|---------|
   | `model`, `profile`, `rating_scheme` | ID, name and description of the model, the profile ID, and the scheme: `id`, `kind` (`composed`, `cvss-3.1` or `cvss-4.0`), the levels of its risk scale, lowest first, its `factors` (`name`, `scale` and the scale's variants, lowest first), `has_value` (whether it computes a risk value), and `matrix` if its level is a `Matrix` step over two factors (`row` and `column` factor, `cells` as level variants, rows and columns lowest first), otherwise `null` |
-  | `boundaries`, `components`, `assets` | Each with `id`, `name`, `description`. Boundaries add `parent`, `depth` and their `elements`, components `parent` and their `elements`, assets their `props` and the flows and data stores that carry or hold them (`elements`) |
-  | `elements` | Elements and flows: `kind` (`external_entity`, `process`, `data_store`, `flow` or `other`), `types`, `props` (all properties of the schema, `null` if unset), `component`, `boundary`, `controls`, the IDs of its `threats`. Flows add `flow` (`source`, `destination`, `data`, `pair`, `crosses_boundary`), data stores their `store` assets |
-  | `controls` | `id`, `name`, `description`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` |
+  | `boundaries`, `components`, `assets` | Each with `id`, `name`, `description`. Boundaries add `parent`, `depth` and their `elements`, components `parent` and their `elements`, `controls` and `assets` (the IDs they own), assets their `props`, their owning `component` and the flows and data stores that carry or hold them, and the elements that name them (`elements`) |
+  | `elements` | Elements and flows: `kind` (`external_entity`, `process`, `data_store`, `flow` or `other`), `types`, `props` (all properties of the schema, `null` if unset), `component`, `boundary`, `controls`, the IDs of its named `assets`, the IDs of its `threats`. Flows add `flow` (`source`, `destination`, `data`, `pair`, `crosses_boundary`), data stores their `store` assets |
+  | `controls` | `id`, `name`, `description`, `kinds`, `evidence`, `component`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` |
   | `assumptions` | As in 8.10: `id`, `name`, `description`, `status`, the related `elements`, `boundaries`, `assets` and `controls`, `evidence` and the `threats` whose treatment relies on it |
-  | `threats` | The threats as in 8.10 (rule, `manual`, rendered title and description, status, controls, `relies_on_invalid_assumption`, triage, rating, treatment with its assumptions, residual, verification; a rating or residual has its factors with `changed`, the level, `value` and `vector`) plus `element_name` and `element_kind` |
+  | `threats` | The threats as in 8.10 (rule, `manual`, rendered title and description, status, controls, `relevant_controls`, `affected_assets`, `relies_on_invalid_assumption`, triage, rating, treatment with its assumptions, residual, verification; a rating or residual has its factors with `changed`, the level, `value` and `vector`) plus `element_name` and `element_kind` |
   | `eliminated`, `orphans` | As in 8.10 |
   | `lints` | The lint summary, facts only: `counts` (`deny`, `warn` and `total` findings), `by_lint` (every lint of the core sorted by ID, with `level`, `default` and the number of `findings`; a lint at `allow` wasn't evaluated and has none) and the `findings` as in 8.10 (`lint`, `level`, `message`, `elements`, `assets`, `assumptions`, `threats`) |
   | `statistics` | Threats by status and by treatment, how many threats are `manual`, how many are `complete` (verified, or accepted, which can't be verified), `closed_by_triage` (triaged) and `open` (the rest, so the three add up to the threats), the undecided ones, the counts of eliminated threats and orphans, for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating), and the assumptions by status (`unvalidated`, `validated`, `invalid`) |
@@ -1384,7 +1587,10 @@ analysis.report(
   treatments, `relies_on_invalid_assumption`, the `assumptions` of findings and
   the assumption counts of `statistics`, version 4 `manual` on threats and
   `statistics.manual`, version 5 the `kind`, `factors`, `has_value` and
-  `matrix` of `rating_scheme` and the `value` and `vector` of ratings.
+  `matrix` of `rating_scheme` and the `value` and `vector` of ratings, version
+  6 the `kinds`, `evidence` and `component` of controls, the `component` of
+  assets, the `controls` and `assets` a component owns, the named `assets` of
+  elements, and `relevant_controls` and `affected_assets` of threats.
 - The core generates the **DOT** text of the overview diagram (boundaries as
   nested clusters, element types as shapes: box for external entities, ellipse
   for processes, cylinder for data stores, hexagon for other types, flows as
@@ -1431,12 +1637,12 @@ analysis.report(
   |------------------|---------|
   | `scope-section` | Title, model, profile, rating scheme (its factors, the matrix as a table if it has one, and for CVSS the note that CVSS is owned by FIRST and used by permission), size, the number of threats (and how many of them were added manually), and the assumptions: their number by status and a table with ID, name, status, what they relate to and the threats that rely on them |
   | `diagram-section` | The system overview diagram, or the notice |
-  | `elements-section` | Tables of trust boundaries, elements, flows and data assets |
+  | `elements-section` | Tables of trust boundaries, elements, flows and assets. The two flows of a request/response pair follow each other and name their counterpart |
   | `threats-section` | The threats of each element with status and risk (level and risk value). Manual threats are marked |
-  | `details-section` | Per threat: rating (factors with rationales, level, risk value, vector), treatment with the assumptions it relies on (an invalid one is marked), controls, residual risk (the factors the treatment changed are marked, with their rationales, next to the recomputed level and value), verification, triage. A manual threat says so |
-  | `controls-section` | Controls with state, where they are attached and what they mitigate |
+  | `details-section` | Per threat: rating (factors with rationales, level, risk value, vector), treatment with the assumptions it relies on (an invalid one is marked), the affected assets, the relevant controls and then the other controls of the element, residual risk (the factors the treatment changed are marked, with their rationales, next to the recomputed level and value), verification, triage. A manual threat says so |
+  | `controls-section` | Controls with their kinds, evidence, state, where they are attached and what they mitigate |
   | `status-section` | Mitigation status: how many threats are settled (complete or closed by triage) and how many are open, counts by status and treatment, risk before and after treatment |
-  | `lints-section` | Lint summary: the number of findings per level, every lint with its level (a lint at `allow` is marked as not evaluated) and the findings, those at level `deny` first, with the IDs they concern (threats, elements, data assets and assumptions) |
+  | `lints-section` | Lint summary: the number of findings per level, every lint with its level (a lint at `allow` is marked as not evaluated) and the findings, those at level `deny` first, with the IDs they concern (threats, elements, assets and assumptions) |
   | `eliminated-section` | Eliminated threats with the assumptions they rely on, and the assessment entries that name no threat (orphans) |
   | `rules-section` | Rules with category, target and number of threats |
 
@@ -1487,7 +1693,7 @@ analysis.report(
 ### Lowering and the IR
 
 `threatweaver._lower.lower(model, assessment=None, lints=None)` converts a
-model, its profile, the assessment and the lint levels into the IR (version 6),
+model, its profile, the assessment and the lint levels into the IR (version 7),
 a JSON-compatible dict. Everything that needs Python object identity happens
 here, so the core only sees IDs.
 
@@ -1498,6 +1704,11 @@ component instances, and reports as `ModelError` (all problems at once):
   component, asset, boundary, control, assumption, manual threat, rule). Using
   the same object twice is fine;
 - two different classes with the same type ID, and IDs that aren't strings;
+- a control or an asset that two components own, and a `/` in the local ID of
+  an owned one (the front end adds the component path, 8.3);
+- a control or asset that belongs to a component which isn't part of the model,
+  a control that no element of the model has, and an `of_type` class that isn't
+  an `Asset` subclass;
 - flow endpoints that aren't exposed as ports, or that are flows themselves;
 - an element in boundaries that don't contain each other, flows or boundaries
   in the wrong place, a boundary with two parents;
@@ -1517,15 +1728,16 @@ component instances, and reports as `ModelError` (all problems at once):
 - a string where a list of objects is expected, e.g. `controls="tls"`. pyright
   rejects it. At runtime the string is one wrong item, not one per character,
   so it is reported once (`'orders/api': 'tls' is not a control`). This holds
-  for `controls` of elements and of `Mitigate`, `assumptions` of treatments
-  and of `Model`, `relates_to`, the children of a boundary, `data` of flows
-  and data stores, the rules of a profile, the manual threats of `Model` and
-  the lists of `Model`;
-- items of the wrong type in `data` (`'f-order': 3 is not a data asset`) and
-  in the rules of a profile (`profile 'p': 3 is not a rule`). A `Component`
-  checks its `elements`, `flows` and `components` when it is created and
-  raises `ModelError` with all its problems, like its other checks
-  (`component 'c': 3 is not an element`);
+  for `controls` and `assets` of elements, components and `Model`, `controls`
+  of `Mitigate`, `assumptions` of treatments and of `Model`, `relates_to`, the
+  children of a boundary, `data` of flows and data stores, the rules of a
+  profile, the manual threats of `Model` and the lists of `Model`;
+- items of the wrong type in `data` and `assets` (`'f-order': 3 is not an
+  asset`), in the `kinds` of a control and the `addressed_by` of a rule (not
+  members of an enum) and in the rules of a profile (`profile 'p': 3 is not a
+  rule`). A `Component` checks its `elements`, `flows` and `components` when it
+  is created and raises `ModelError` with all its problems, like its other
+  checks (`component 'c': 3 is not an element`);
 - the assessment problems that need the Python objects (8.5): an assessment of
   another model, rule and element objects that aren't part of it, a method
   called twice on an entry, a rating class of another
@@ -1555,8 +1767,10 @@ together:
 
 - an IR version it doesn't understand (checked first), unknown keys, a document
   that isn't valid JSON;
-- the syntax of element, component, control, assumption, manual threat and rule
-  IDs, and elements whose ID doesn't match their component;
+- the syntax of element, component, control, asset, assumption, manual threat
+  and rule IDs, and elements, controls and assets whose ID doesn't match their
+  component (an owned one has the path of its component in front, one without
+  an owner has none);
 - duplicate IDs per kind, a manual threat with the ID of a rule, and references
   to unknown elements, assets, boundaries, components, controls, assumptions,
   schemas and enums (a manual threat's element too);
@@ -1566,10 +1780,12 @@ together:
 - property values that don't match their schema (type, enum variant, reference
   target), properties a schema doesn't have, and defaults of the wrong type;
 - flows that end at flows, pairs that aren't mutual, boundary cycles;
-- rule conditions with unknown relations, derived values or properties, wrong
-  argument counts, categories that aren't enum values, and properties that
-  don't belong to the schema of the rule or, inside `any` and `all`, of the
-  related objects;
+- rule conditions with unknown relations, derived values or properties, `pair`
+  on something other than a flow or nested inside a `pair`, an `of_type` schema
+  that isn't an asset schema, wrong argument counts, categories, `kinds` and
+  `addressed_by` entries that aren't enum values, and
+  properties that don't belong to the schema of the rule or, inside `any` and
+  `all`, of the related objects;
 - the types of conditions: every operand is checked against the types of the
   properties and literals (`str == bool`, ordering enums of different types,
   `and` over an `int` are problems). This depends neither on the data nor on
@@ -1605,12 +1821,12 @@ Required properties are not checked here. That is the lint
 | `schemas` | Property schemas: `id`, `mro` (the schema and its bases in Python's method resolution order, nearest first) and own `fields` (`name`, `type`, `required`, optional `default`). Inherited fields are looked up in the `mro`, so the nearest declaration wins, including its default. |
 | `components` | Component instances by full ID: `parent` and `ports` (name to element ID) |
 | `boundaries` | `id`, `name`, `parent` |
-| `assets` | Data assets: `id`, `types`, `schema`, `props` |
-| `controls` | `id`, `name`, `description` |
+| `assets` | Assets: full `id`, `component` (the ID of the owning component, or `null`), `types`, `schema`, `props` |
+| `controls` | Full `id`, `name`, `description`, `component` (as for assets), `kinds` (enum values, sorted) and `evidence` (in the user's order) |
 | `assumptions` | `id`, `name`, `description`, `status` (`unvalidated`, `validated` or `invalid`, a string checked by validation), the IDs it relates to split by namespace (`elements` with components, `boundaries`, `assets`, `controls`) and `evidence` |
-| `elements` | DFD elements and flows: full `id`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`, `controls` (IDs). Flows add `flow`: `source`, `destination`, `data` and `pair`. Data stores add `store`: `data`. |
-| `rules` | `id`, `category` (an enum value), `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `references` |
-| `manual_threats` | Manual threats: `id` (the full ID, with the component path), `element` (the full ID of its target), `title`, `description` (both plain text), `category` (an enum value or `null`) and `references`, sorted by ID |
+| `elements` | DFD elements and flows: full `id`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`, `controls` and `assets` (IDs, the named assets only). Flows add `flow`: `source`, `destination`, `data` and `pair`. Data stores add `store`: `data`. |
+| `rules` | `id`, `category` (an enum value), `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `addressed_by` (enum values, sorted, with the STRIDE default filled in by the front end, 8.4), `references` |
+| `manual_threats` | Manual threats: `id` (the full ID, with the component path), `element` (the full ID of its target), `title`, `description` (both plain text), `category` (an enum value or `null`), `addressed_by` (as for rules) and `references`, sorted by ID |
 | `rating_scheme` | `id`, `kind` (`composed`, `cvss-3.1` or `cvss-4.0`), `levels` (the enum ID of the level scale), `factors` (`name` and `scale`, an enum ID, in the order of the rating class's fields), `level` and `value` (combination steps, or `null`). Never `null`: a model without a scheme of its own rates with the simple scheme. |
 | `assessment` | Assessment entries: `threat` (the threat ID), `triage`, `rating`, `treatment`, `verification` |
 | `lints` | The lint levels (8.8): `levels` (lint ID to `allow`, `warn` or `deny`, only the ones the profile, the model or the call set, sorted by ID) and `untreated_risk_above` (`null`, or `id` and `variant` of a member of the level scale, and `layer`: `profile`, `model` or `call`, the layer that set it) |
@@ -1643,6 +1859,12 @@ Required properties are not checked here. That is the lint
   and `value`, added the kinds `cvss-3.1` and `cvss-4.0`, made
   `rating_scheme` always present, and added `layer` to
   `untreated_risk_above`.
+- Version 7 made `assets` hold all assets (there is no separate data asset
+  schema), added `component` to assets and controls, `kinds` and `evidence` to
+  controls, `assets` to elements, `addressed_by` to rules, the expression
+  nodes `pair` and `of_type`, `rel` over `Element.assets` and
+  `Element.affected_assets`, `is_set` over `rel` for `Flow.pair`, and
+  `addressed_by` to manual threats.
 - IDs of types and schemas are `module.QualName` of the Python class. Lists are
   sorted by ID, so the IR is deterministic. A script run as `python model.py`
   has the module name `__main__`. Its classes get the module name of the file
@@ -1683,12 +1905,20 @@ Required properties are not checked here. That is the lint
 - An expression is `{"op": ..., "args": [...]}`. The leaves are `lit` (a
   value), `prop` (`schema` and `name`), `rel` and `derived` (`owner` and
   `name`). `any` and `all` have a `relation` and a `predicate` instead of
-  `args`.
+  `args`. A relation is a `rel` or an `of_type` (`relation` and the `schema`
+  ID of the asset class). `pair` has the `owner` `Flow` and a `predicate`
+  that is evaluated on the counterpart. `Flow.pair.is_set()` is the existing
+  `is_set` over the `rel` `Flow.pair`.
 - The core derives `Flow.crosses_boundary` from the innermost boundaries of the
   flow's endpoints: a flow crosses if they differ. A flow between a boundary and
   a boundary nested in it crosses, too. Evaluation of `any` and `all` over
-  `Flow.data` and `DataStore.data` follows three-valued logic (8.2): unknown
-  items only decide the result if nothing else does.
+  `Flow.data`, `DataStore.data`, `Element.assets` and `Element.affected_assets`
+  follows three-valued logic
+  (8.2): unknown items only decide the result if nothing else does. `of_type`
+  skips assets whose type chain lacks the class. `pair` with a predicate is
+  unknown for an unpaired flow and the truth of the predicate on the
+  counterpart otherwise. `is_set` over `Flow.pair` is true or false, never
+  unknown.
 - Threats are sorted by element ID, then rule ID (the ID of the manual threat
   for a manual threat). A threat carries `manual`, true for a manual threat
   (never undecided), and `undecided`
@@ -1700,22 +1930,24 @@ Required properties are not checked here. That is the lint
   is unset.
   The title and the description are rendered for the element.
 - A threat also carries its `status`, the `controls` of its element (`id`,
-  `name`, `description`, `state`), and `triage`, `rating`, `treatment`,
-  `residual` and `verification` (8.5), and `relies_on_invalid_assumption`. The
-  `treatment` has `kind`, `rationale`, `references`, `controls` (the ones it
-  references, with their state), `assumptions` (the ones it relies on, as in
-  `assumptions_json`) and `change_reference`, but not the residual, which is its
-  own field. The residual of an `Eliminate` without a residual of its own has no
-  factors, the lowest level and no value (8.6). In the result, a rating lists
-  its `factors` as an array in the order of the scheme (not alphabetical), each
-  with `name`, `scale`, `variant`, `weight`, `rationale` and `changed` (always
-  `false` outside a residual), the risk `level` with `scale`, `variant` and
-  `weight`, the risk `value` as a decimal string (`"8.7"` for CVSS, `"12"`
-  for a composed value, `null` without one) and the `vector` (the CVSS vector
-  string, otherwise `null`). A string keeps the value exact and its decimals
-  (`"7.0"`); the front end turns it into a `decimal.Decimal`. The front end
-  turns enum IDs back into the Python scale members it lowered, which is a
-  lookup, not analysis logic.
+  `name`, `description`, `kinds`, `evidence`, `state`), `relevant_controls`
+  (the IDs of those whose kinds meet the `addressed_by` of its rule, sorted;
+  empty when its `addressed_by` is empty), and `triage`, `rating`,
+  `treatment`, `residual` and `verification` (8.5), and
+  `relies_on_invalid_assumption`. The `treatment` has `kind`, `rationale`,
+  `references`, `controls` (the ones it references, with their state),
+  `assumptions` (the ones it relies on, as in `assumptions_json`) and
+  `change_reference`, but not the residual, which is its own field. The residual
+  of an `Eliminate` without a residual of its own has no factors, the lowest
+  level and no value (8.6). In the result, a rating lists its `factors` as an
+  array in the order of the scheme (not alphabetical), each with `name`,
+  `scale`, `variant`, `weight`, `rationale` and `changed` (always `false`
+  outside a residual), the risk `level` with `scale`, `variant` and `weight`,
+  the risk `value` as a decimal string (`"8.7"` for CVSS, `"12"` for a composed
+  value, `null` without one) and the `vector` (the CVSS vector string, otherwise
+  `null`). A string keeps the value exact and its decimals (`"7.0"`); the front
+  end turns it into a `decimal.Decimal`. The front end turns enum IDs back into
+  the Python scale members it lowered, which is a lookup, not analysis logic.
 - An eliminated threat has `id`, `rule_id`, `element_id`, `rating`,
   `treatment`, `residual`, `verification` and
   `relies_on_invalid_assumption`. An orphan has `threat_id`,

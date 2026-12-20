@@ -15,10 +15,15 @@ report and hides the reasoning about why they're considered handled.
 ## Decision
 
 We will never suppress a threat because a control exists. Controls are attached
-to elements. Rules may declare which control kinds typically address them, and
-the report shows matching existing controls next to the threat. A threat is only
-treated once the assessment records a treatment, typically `Mitigate`
-referencing the control.
+to elements. Rules may declare which control kinds address them, and
+the report shows matching existing controls next to the threat. The core ships
+six control kinds, the security properties authentication, integrity,
+non-repudiation, confidentiality, availability and authorization. They are
+coarse on purpose, so that controls stay free-form, and a profile may use
+members of its own enum. A rule or manual threat with a STRIDE category gets the
+kind of the violated property unless it names its own. A threat is only treated
+once the assessment records a treatment, typically `Mitigate` referencing the
+control.
 
 ## Consequences
 
