@@ -23,8 +23,8 @@ We will support four treatments, each with a rationale:
 - `Transfer`: the risk is moved to or shared with another party; residual risk
   is optional.
 - `Eliminate`: the cause is removed, usually by a model change; records a change
-  reference (e.g. ADR, commit, ticket); residual risk is optional and defaults to
-  the risk level `none` (ADR-0012).
+  reference (e.g. ADR, commit, ticket); residual risk is optional and defaults
+  to the lowest risk level of the scheme, without factors (ADR-0012).
 
 `Accept` takes no residual risk of its own: nothing is done about the risk, so
 the residual risk is the original rating. It needs a rating, because only a

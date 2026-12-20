@@ -336,7 +336,8 @@ yields. Rules combine them like this:
 - Use `&`, `|` and `~` for boolean logic. They are only available on
   `Expr[bool]`. `and`, `or` and `not` raise a `TypeError`, because Python would
   silently drop the expression otherwise. pyright rejects `if expr:`, but not
-  `and` and `or`. mypy isn't verified.
+  `and` and `or`. mypy and pyrefly are best effort (8.6); mypy treats the code
+  after `if expr:` as unreachable instead of reporting it.
 - Comparisons (`>=`, `<`, ...), `.is_()`, `.in_()` and `.is_set()` check their
   operand against `T`. `==` and `!=` build expressions as well and are the
   natural spelling, but static checkers don't check their operand, so
@@ -800,6 +801,13 @@ residual = risk.residual(
 )
 ```
 
+- `scheme.rating(...)` and `scheme.residual(...)` are the documented way for
+  every scheme. Calling the classes directly (`AcmeRating(...)`,
+  `AcmeResidual(...)`) is the same. The built-in rating classes add shortcuts:
+  `SimpleRating.residual(...)`, `Cvss31Rating.residual(...)` and
+  `Cvss40Rating.residual(...)`, and the vector-string constructors of CVSS.
+  A custom rating class has no `residual` class method, because the base class
+  can't type it per factor.
 - pyright rejects factor values from the wrong scale and a rating or residual
   of another scheme (see Typing below). At runtime, lowering also rejects a
   rating or residual that doesn't belong to the model's scheme.
@@ -836,7 +844,7 @@ class RiskLevel(Scale):
   It's the level of an elimination without a residual (see Residuals below).
   Weights are unique (see above), so the lowest member is unique, too.
 - `RiskLevel` is the level scale of the simple scheme, of both CVSS schemes and
-  of the matrix scheme unless a profile gives it another one. Its members match
+  of a matrix configured without `levels`. Its members match
   the qualitative severity ratings of CVSS. It's written in Python and lowered
   like a custom scale.
 - A model has exactly one scheme, so the statistics by level (8.9), the lints
@@ -899,6 +907,7 @@ risk = matrix(
 profile = Profile("acme", rules=[...], rating_scheme=risk)
 ```
 
+- `levels` is optional and defaults to `RiskLevel`.
 - `cells` has one row per likelihood member. Each row has one cell per impact
   member, ordered by the impact weights, lowest first. A cell is a member of
   the level scale. The size follows the two scales, so a 5×5 matrix is two
@@ -978,6 +987,9 @@ The steps, evaluated in the core with integers only, so nothing is rounded:
 | `Matrix(row, column, cells)` | two steps that give members, and one row per member of the row scale with one cell per member of the column scale, by weight | The cell: all cells are numbers, or all are members of one scale |
 | `Thresholds(step, below, at_least)` | a step that gives a number (a member counts as its weight), the member for values under every bound, and bounds mapped to members of one scale | The member of the largest bound at or below the value, else `below`. Bounds are inclusive, so there are no gaps |
 
+- `Thresholds` always needs `below`, even where no value can fall under the
+  first bound, as in the example above, whose risk values are 1 to 5. The
+  core doesn't report an unreachable `below`.
 - `level` must give a member of the level scale. `value` must give a number;
   it is the risk value. Without `value`, the scheme has no risk value.
 - Every factor of the rating class must be used by `level` or `value`.
@@ -1161,18 +1173,23 @@ scheme, lint defaults and report templates
 
 - The core is standard-agnostic. Two built-in profiles share the same STRIDE
   rules: `generic` (`threatweaver.profiles.generic`) rates with CVSS v4.0, and
-  `simple` (`threatweaver.profiles.simple`) with the simple scheme (8.6).
+  `simple` (`threatweaver.profiles.simple`) with the simple scheme (8.6). The
+  rule objects live in `threatweaver.profiles.generic`
+  (`generic.flow_tampering`, ...), and `simple.profile` holds the same objects,
+  so an entry names a threat with them under either profile.
 - Standard profiles (e.g. ISO/SAE 21434 with damage scenarios, IEC 62443) are
   Python packages that use the same extension points as users do.
 - A model uses at most one profile. Profiles can't be combined. A model without
   a profile has no rules and rates with the simple scheme, which keeps minimal
   models and tests short.
 - A profile prescribes a rating scheme (`Profile(..., rating_scheme=...)`, the
-  simple scheme if none is given). A model replaces it with
-  `Model(..., rating_scheme=...)`, with or without a profile
+  simple scheme if none is given). A model replaces it with `Model(...,
+  rating_scheme=...)`, with or without a profile
   ([ADR-0012](../adr/0012-pluggable-rating-schemes-with-factor-based-residual-risk.md)).
   The profile's lint threshold `untreated_risk_above` then may not fit the
-  model's level scale (8.8).
+  model's level scale (8.8). `Profile.extended(id, *rules)` keeps the profile's
+  scheme; a profile with another scheme is a new `Profile` with the same rules,
+  as `simple.profile` is.
 - Users can create their own profiles, or start from an existing profile and
   extend or override parts of it.
 
@@ -1197,7 +1214,7 @@ a level: `allow`, `warn` or `deny`
 | `untreated-risk-above` | allow | Threats in status *rated* (rated, no treatment, no triage) whose risk level is at or above the configured level. Unrated threats are `unassessed-threat`'s business |
 | `residual-above-rating` | warn | Residual risk above the original rating: a higher level, or the same level and a higher risk value if the scheme has one (a CVSS score of 7.5 after 7.3). It can be intended, e.g. when a treatment increases the attack surface, and is then explained in the rationale |
 | `mitigation-without-control` | warn | `Mitigate` treatments that reference no control |
-| `lint-config-not-applicable` | warn | A lint setting that doesn't fit the model and is therefore ignored: the profile's `untreated_risk_above` on another level scale than the model's scheme, after the model replaced the profile's scheme (8.7). One finding, which names no IDs |
+| `lint-config-not-applicable` | warn | A lint setting that doesn't fit the model and is therefore ignored: the profile's `untreated_risk_above` on another level scale than the model's scheme, after the model replaced the profile's scheme (8.7), while `untreated-risk-above` isn't `allow`. One finding, which names no IDs |
 
 The core has a registry of these lints (`src/lint.rs`): ID, default level and
 the check, sorted by ID. IDs are a public interface and don't change. The
@@ -1235,12 +1252,17 @@ names the threat and its element as usual. No lint is specific to them.
 - A model can replace its profile's scheme, and the profile's
   `untreated_risk_above` may then be a member of another level scale. In that
   case `untreated-risk-above` doesn't run, and `lint-config-not-applicable`
-  says so (`untreated-risk-above doesn't run: its threshold
-  'acme.Level.HIGH' from the profile 'acme' isn't on the level scale
+  says so (`untreated-risk-above doesn't run: its threshold 'acme.Level.HIGH'
+  from the profile 'acme' isn't on the level scale
   'threatweaver.rating.RiskLevel' of the scheme 'threatweaver.rating.simple'`).
-  The model or the call can set a threshold that fits. A threshold of the
-  wrong scale set by the model or the call is a problem, as before, since it
-  was written for this model.
+  If `untreated-risk-above` is `allow` (its default), nothing would run
+  anyway, and there is no finding. The model or the call can set a threshold
+  that fits. A threshold of the wrong scale set by the model or the call is a
+  problem, as before, since it was written for this model. So is a profile
+  whose threshold doesn't fit its own scheme: lowering reports it, since it
+  knows both (`profile 'acme': untreated_risk_above AcmeLevel.HIGH is not on
+  the level scale RiskLevel of its scheme 'acme.risk-4x4'`).
+
 - The front end merges the layers (a dictionary merge, no analysis) and lowers
   the result into the key `lints` of the IR (8.10), with the layer that set
   `untreated_risk_above`. The core finds unknown lint IDs, unknown levels, and a
@@ -1501,8 +1523,9 @@ component instances, and reports as `ModelError` (all problems at once):
   `ManualThreat` (`3 is not a manual threat`), a target that isn't an element
   or isn't part of the model (`manual threat 'X': element 'api' is not part of
   the model`), and references that aren't a list of strings;
-- the lint configuration: a level that isn't a `LintLevel`, and a risk level
-  that isn't a member of a `Scale`;
+- the lint configuration: a level that isn't a `LintLevel`, a risk level
+  that isn't a member of a `Scale`, and a profile's `untreated_risk_above`
+  that isn't on the level scale of the profile's own scheme (8.8);
 - the rating scheme: for `matrix(...)` the rows and cells, for
   `custom_scheme(...)` the rating and residual classes and the step objects
   (8.6), and a `rating_scheme` that isn't a `RatingScheme`;
@@ -1711,10 +1734,11 @@ Each layer is tested where it lives:
 Linting is part of the same pipeline: `cargo fmt --check` and `clippy` with
 warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
 
-- Only pyright is checked for now. A spike confirmed the descriptor typing (8.2)
-  with pyright in strict mode
-  ([ADR-0004](../adr/0004-typed-extensible-property-schemas.md)). Verifying it
-  with mypy is an open follow-up ([risk R3](11_risks_and_technical_debt.md)).
+- Only pyright is checked. A spike confirmed the descriptor typing (8.2) with
+  pyright in strict mode
+  ([ADR-0004](../adr/0004-typed-extensible-property-schemas.md)). mypy and
+  pyrefly are best effort and don't run in CI (8.6,
+  [risk R3](11_risks_and_technical_debt.md)).
 - The recipes live in the `justfile`. CI calls the same recipes (see 7.2).
 - Rules and the assessment are tested on three levels:
   - The core has unit tests per module and integration tests with
@@ -1759,8 +1783,8 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
 - Rating schemes are tested on the same levels, along the worked example
   ([docs/milestones/v1/rating-schemes.md](../milestones/v1/rating-schemes.md)):
   - The combination vocabulary has unit tests in the core per step (results,
-    boundaries of `Thresholds`, ties of `Max` and `Min`, numbers against
-    members) and per validation problem, and `tests/rating_schemes.rs` edits
+    boundaries of `Thresholds`, `Max` and `Min` over members and over
+    numbers) and per validation problem, and `tests/rating_schemes.rs` edits
     the golden IR (matrix, custom scheme, CVSS kinds, eliminations, values in
     the result).
   - CVSS tests cover our integration of the `cvss` crate, not its formulas: the

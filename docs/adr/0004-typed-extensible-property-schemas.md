@@ -38,7 +38,8 @@ We will declare property schemas as Python classes with typed field descriptors:
   property is a checked refactoring.
 - Specialized element types are cheap to define and can be shared in profiles.
 - The descriptor and generics typing must work with common type checkers. A
-  prototype confirmed it with pyright in strict mode. mypy isn't verified.
+  prototype confirmed it with pyright in strict mode, the checker we test with.
+  mypy and pyrefly are best effort (decision 5 of the v1 milestone).
 - Expressions are `Expr[T]`. They don't record which schema they belong to, so
   a property of the wrong element type in a rule is caught when the rule is
   lowered (ADR-0023) and not by the type checker. Recording the schema in the
