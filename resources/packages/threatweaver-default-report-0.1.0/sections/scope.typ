@@ -10,6 +10,37 @@
   if ids.len() == 0 [–] else [#ids.map(id-text).join[, ]]
 }
 
+/// The factors of the rating scheme, its risk value and its matrix, if it has
+/// one. A scheme with a single factor and no value is the level alone, which
+/// the scope names already.
+#let scheme-details(scheme) = {
+  if scheme.factors.len() > 1 or scheme.has_value {
+    heading(level: 2)[Rating scheme]
+    table(
+      columns: (auto, 1fr),
+      table.header[Factor][Values, lowest first],
+      ..scheme.factors.map(factor => (
+        nice(factor.name),
+        factor.variants.map(variant => variant.variant).join[, ],
+      )).flatten(),
+    )
+    if scheme.has_value [Ratings of this scheme have a risk value.]
+    if scheme.matrix != none {
+      let matrix = scheme.matrix
+      let columns = scheme.factors.find(factor => factor.name == matrix.column).variants
+      let rows = scheme.factors.find(factor => factor.name == matrix.row).variants
+      table(
+        columns: (auto, ..columns.map(_ => 1fr)),
+        table.header([#nice(matrix.row) \ #nice(matrix.column)], ..columns.map(column => [#column.variant])),
+        ..rows.zip(matrix.cells).map(((row, cells)) => (
+          [#row.variant],
+          ..cells.map(cell => [#cell]),
+        )).flatten(),
+      )
+    }
+  }
+}
+
 /// The title, what the model is and how large it is, and the assumptions it
 /// relies on.
 #let scope-section(data) = {
@@ -35,6 +66,8 @@
     terms.item[Threats][#count(counts.threats, "threat", "threats")#if counts.manual > 0 [: #(counts.threats - counts.manual) identified by #count(data.rules.len(), "rule", "rules"), #counts.manual added manually] else [ identified by #count(data.rules.len(), "rule", "rules")]#if counts.undecided > 0 [, #counts.undecided of them only because a value is missing]],
     terms.item[Assumptions][#if data.assumptions.len() == 0 [none] else [#count(data.assumptions.len(), "assumption", "assumptions"): #counts.assumptions.unvalidated unvalidated, #counts.assumptions.validated validated, #counts.assumptions.invalid invalid]],
   )
+
+  if scheme != none { scheme-details(scheme) }
 
   if data.assumptions.len() > 0 {
     heading(level: 2)[Assumptions]

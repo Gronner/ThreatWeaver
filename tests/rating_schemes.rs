@@ -585,3 +585,100 @@ fn a_scheme_with_unknown_pieces_reports_them() {
         "{found:?}"
     );
 }
+
+// -- the report data ----------------------------------------------------------
+
+fn report_data(ir: &Value) -> Value {
+    serde_json::to_value(_core::report::data::build(&run(ir))).unwrap()
+}
+
+#[test]
+fn the_report_data_of_the_simple_scheme_has_one_factor_and_no_matrix() {
+    let data = report_data(&golden());
+    assert_eq!(data["format_version"], 5);
+    let scheme = &data["rating_scheme"];
+    assert_eq!(scheme["kind"], "composed");
+    assert_eq!(scheme["has_value"], false);
+    assert_eq!(scheme["matrix"], Value::Null);
+    assert_eq!(scheme["factors"].as_array().unwrap().len(), 1);
+    assert_eq!(scheme["factors"][0]["name"], "level");
+    assert_eq!(scheme["factors"][0]["scale"], RISK_LEVEL);
+    assert_eq!(scheme["factors"][0]["variants"][0]["variant"], "NONE");
+}
+
+#[test]
+fn the_report_data_of_a_matrix_has_the_table_lowest_first() {
+    let mut ir = acme_model();
+    // The rows in another order than the weights, to see them sorted.
+    ir["rating_scheme"]["level"]["cells"]
+        .as_array_mut()
+        .unwrap()
+        .reverse();
+    let data = report_data(&ir);
+    let scheme = &data["rating_scheme"];
+    assert_eq!(scheme["scale"], ACME_LEVEL);
+    assert_eq!(scheme["has_value"], false);
+    let level_names: Vec<&str> = scheme["levels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|level| level["variant"].as_str().unwrap())
+        .collect();
+    assert_eq!(level_names, ["LOW", "MEDIUM", "HIGH", "CRITICAL"]);
+    assert_eq!(scheme["factors"][0]["name"], "likelihood");
+    assert_eq!(scheme["factors"][1]["name"], "impact");
+    assert_eq!(scheme["factors"][1]["variants"][3]["variant"], "SEVERE");
+    assert_eq!(
+        scheme["matrix"],
+        json!({"row": "likelihood", "column": "impact", "cells": [
+            ["LOW", "LOW", "MEDIUM", "MEDIUM"],
+            ["LOW", "MEDIUM", "MEDIUM", "HIGH"],
+            ["MEDIUM", "MEDIUM", "HIGH", "CRITICAL"],
+            ["MEDIUM", "HIGH", "CRITICAL", "CRITICAL"],
+        ]})
+    );
+}
+
+#[test]
+fn a_scheme_whose_level_is_no_matrix_of_two_factors_has_no_matrix() {
+    let data = report_data(&custom_model());
+    let scheme = &data["rating_scheme"];
+    assert_eq!(scheme["has_value"], true);
+    assert_eq!(scheme["matrix"], Value::Null);
+    let factors: Vec<&str> = scheme["factors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|factor| factor["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(factors, ["exposure", "safety", "financial"]);
+    // A matrix over a step that isn't a factor isn't a table of two factors.
+    let mut ir = acme_model();
+    ir["rating_scheme"]["level"]["row"] = json!({"op": "max", "args": [factor("likelihood")]});
+    assert_eq!(report_data(&ir)["rating_scheme"]["matrix"], Value::Null);
+}
+
+#[test]
+fn the_threats_of_the_report_data_carry_values_and_changed_factors() {
+    let mut ir = custom_model();
+    let residual = json!({"factors": {"exposure": rated_factor(EXPOSURE, "REMOTE", "key")}});
+    set_entries(
+        &mut ir,
+        vec![entry(
+            TAMPERING,
+            custom_rating("LIKELY", "NOTICEABLE", "SERIOUS"),
+            mitigate(residual),
+        )],
+    );
+    let data = report_data(&ir);
+    let found = data["threats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|threat| threat["id"] == TAMPERING)
+        .unwrap();
+    assert_eq!(found["rating"]["value"], "3");
+    assert_eq!(found["residual"]["value"], "1");
+    assert_eq!(found["residual"]["factors"][0]["changed"], true);
+    assert_eq!(found["residual"]["factors"][1]["changed"], false);
+}

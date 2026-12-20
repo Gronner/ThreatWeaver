@@ -87,14 +87,18 @@
   }
 }
 
-/// The risk of a threat: its level, or the level before and after treatment.
+/// A level with its risk value in brackets, if the rating has one.
+#let level-text(rating) = [#rating.level.variant#if rating.value != none [ (#rating.value)]]
+
+/// The risk of a threat: its level and risk value, or the risk before and
+/// after treatment.
 #let risk-text(threat) = {
   if threat.rating == none {
     [–]
   } else {
-    let initial = threat.rating.level.variant
-    let residual = if threat.residual == none { initial } else { threat.residual.level.variant }
-    if initial == residual [#initial] else [#initial → #residual]
+    let initial = threat.rating
+    let residual = if threat.residual == none { initial } else { threat.residual }
+    if initial.level.variant == residual.level.variant and initial.value == residual.value [#level-text(initial)] else [#level-text(initial) → #level-text(residual)]
   }
 }
 

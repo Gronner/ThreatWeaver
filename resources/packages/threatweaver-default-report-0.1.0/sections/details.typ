@@ -1,15 +1,21 @@
 #import "../style.typ": *
 
-/// A rating or residual: the risk level with the rationale of its factors.
+/// A rating or residual: the risk level and value with the rationale of its
+/// factors. A factor a treatment changed is marked. A residual without
+/// factors (an elimination) is the level alone.
 #let rating-text(rating) = {
-  let factors = rating.factors.map(factor => (factor.name, factor))
-  if factors.len() == 1 {
-    let factor = factors.first().at(1)
-    [*#rating.level.variant*#if factor.rationale != none [: #factor.rationale]]
+  let head = [*#rating.level.variant*#if rating.value != none [ (#rating.value)]]
+  let factors = rating.factors
+  if factors.len() == 0 {
+    head
+  } else if factors.len() == 1 {
+    let factor = factors.first()
+    [#head#if factor.rationale != none [: #factor.rationale]]
   } else {
-    [*#rating.level.variant*]
-    list(..factors.map(((name, factor)) => [#nice(name): #factor.variant#if factor.rationale != none [ (#factor.rationale)]]))
+    head
+    list(..factors.map(factor => [#nice(factor.name): #factor.variant#if factor.changed [ *(changed)*]#if factor.rationale != none [ – #factor.rationale]]))
   }
+  if rating.vector != none [ \ Vector: #id-text(rating.vector)]
 }
 
 /// A control with its state.
