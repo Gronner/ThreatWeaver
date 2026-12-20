@@ -47,6 +47,8 @@ from threatweaver.model import (
     Flow,
     Model,
     Process,
+    RequestResponse,
+    request_response,
 )
 from threatweaver.profiles import Profile
 from threatweaver.props import (
@@ -110,6 +112,7 @@ __all__ = [
     "Rated",
     "RatingView",
     "ReportError",
+    "RequestResponse",
     "RiskLevel",
     "Rule",
     "Scale",
@@ -125,4 +128,5 @@ __all__ = [
     "__version__",
     "analyze",
     "prop",
+    "request_response",
 ]

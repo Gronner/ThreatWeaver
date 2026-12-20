@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 /// The IR version this core understands.
-pub const IR_VERSION: u32 = 6;
+pub const IR_VERSION: u32 = 7;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -506,6 +506,12 @@ pub enum Expr {
         owner: String,
         name: String,
     },
+    /// `Flow.pair.where(predicate)`: the predicate on the counterpart of a
+    /// paired flow. Unknown for an unpaired flow.
+    Pair {
+        owner: String,
+        predicate: Box<Expr>,
+    },
     Any {
         relation: Box<Expr>,
         predicate: Box<Expr>,
@@ -557,6 +563,7 @@ impl Expr {
             Self::Prop { .. } => "prop",
             Self::Rel { .. } => "rel",
             Self::Derived { .. } => "derived",
+            Self::Pair { .. } => "pair",
             Self::Any { .. } => "any",
             Self::All { .. } => "all",
             Self::Eq { .. } => "eq",

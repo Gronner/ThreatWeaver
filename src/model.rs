@@ -19,6 +19,11 @@ pub const DATA_STORE: &str = "threatweaver.model.DataStore";
 pub const PROCESS: &str = "threatweaver.model.Process";
 /// Type ID of the built-in external entity element type.
 pub const EXTERNAL_ENTITY: &str = "threatweaver.model.ExternalEntity";
+/// Schema ID of the properties of flows, which the predicate of a pair is
+/// checked against.
+pub const FLOW_PROPS: &str = "threatweaver.props.FlowProps";
+/// The name of the relation to the counterpart of a paired flow.
+pub const PAIR: &str = "pair";
 /// Schema ID of data assets.
 pub const DATA_ASSET: &str = "threatweaver.model.DataAsset";
 
@@ -248,6 +253,11 @@ impl Model {
 
     /// Whether a flow leaves or enters a boundary: its endpoints don't share
     /// the same innermost boundary.
+    /// The counterpart of a paired flow.
+    pub fn counterpart(&self, flow: &ElementDefinition) -> Option<&ElementDefinition> {
+        self.element(flow.flow.as_ref()?.pair.as_deref()?)
+    }
+
     pub fn crosses_boundary(&self, flow: &ElementDefinition) -> Option<bool> {
         let endpoints = flow.flow.as_ref()?;
         let source = self.element(&endpoints.source)?;

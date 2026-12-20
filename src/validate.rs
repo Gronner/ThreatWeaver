@@ -11,7 +11,9 @@ use std::collections::BTreeMap;
 
 use crate::ids::{is_full_id, is_local_id, is_rule_id};
 use crate::ir::{ElementDefinition, Expr, FieldType, Ir, RefKind, RuleDefinition, Value};
-use crate::model::{AssumptionStatus, DATA_ASSET, DATA_STORE, Derived, FLOW, Model, Relation};
+use crate::model::{
+    AssumptionStatus, DATA_ASSET, DATA_STORE, Derived, FLOW, FLOW_PROPS, Model, PAIR, Relation,
+};
 use crate::render::Part;
 use crate::schema::kind;
 
@@ -123,7 +125,13 @@ struct Scope {
     /// Whether the object is the element the rule targets. Only on the target
     /// are derived values available.
     target: bool,
+    /// Whether the object is the counterpart of the target, inside the
+    /// predicate of `pair`. A `pair` can't be nested there.
+    in_pair: bool,
 }
+
+const NESTED_PAIR: &str =
+    "'pair' can't be nested, the counterpart of the counterpart is the flow itself";
 
 impl Checker<'_> {
     fn run(&mut self) {
@@ -600,6 +608,7 @@ impl Checker<'_> {
             let scope = Scope {
                 schema: rule.schema.clone(),
                 target: true,
+                in_pair: false,
             };
             let condition_type = self.expr(subject, when, &scope);
             if !matches!(condition_type, ConditionType::Bool | ConditionType::Any) {
@@ -700,10 +709,44 @@ impl Checker<'_> {
                 owner: owner_type,
                 name,
             } => {
+                let used_with = if owner_type == FLOW && name == PAIR {
+                    "where or is_set"
+                } else {
+                    "any or all"
+                };
                 self.problems.push(format!(
-                    "{subject}: the relation '{name}' of {owner_type} can only be used with any or all"
+                    "{subject}: the relation '{name}' of {owner_type} can only be used with {used_with}"
                 ));
                 ConditionType::Any
+            }
+            Expr::Pair {
+                owner: owner_type,
+                predicate,
+            } => {
+                if !scope.target {
+                    self.problems.push(format!(
+                        "{subject}: 'pair' of {owner_type} is only available on the target"
+                    ));
+                    return ConditionType::Any;
+                }
+                if scope.in_pair {
+                    self.problems.push(format!("{subject}: {NESTED_PAIR}"));
+                    return ConditionType::Bool;
+                }
+                if owner_type != FLOW {
+                    self.problems.push(format!(
+                        "{subject}: unknown relation '{PAIR}' of {owner_type}"
+                    ));
+                    return ConditionType::Any;
+                }
+                let inner = Scope {
+                    schema: FLOW_PROPS.to_owned(),
+                    target: true,
+                    in_pair: true,
+                };
+                let predicate_type = self.expr(subject, predicate, &inner);
+                self.expect_bool(subject, expr.op_name(), &predicate_type);
+                ConditionType::Bool
             }
             Expr::Derived {
                 owner: owner_type,
@@ -738,6 +781,7 @@ impl Checker<'_> {
                 let inner = Scope {
                     schema: item_schema.unwrap_or(DATA_ASSET).to_owned(),
                     target: false,
+                    in_pair: false,
                 };
                 let predicate_type = self.expr(subject, predicate, &inner);
                 self.expect_bool(subject, expr.op_name(), &predicate_type);
@@ -806,11 +850,29 @@ impl Checker<'_> {
             Expr::IsSet { args } => {
                 self.arity(subject, expr, args.len(), 1);
                 for arg in args {
-                    if !matches!(arg, Expr::Prop { .. }) {
-                        self.problems
-                            .push(format!("{subject}: is_set needs a property"));
+                    match arg {
+                        Expr::Prop { .. } => {
+                            self.expr(subject, arg, scope);
+                        }
+                        Expr::Rel { owner, name } if owner == FLOW && name == PAIR => {
+                            if !scope.target {
+                                self.problems.push(format!(
+                                    "{subject}: 'pair' of {owner} is only available on the target"
+                                ));
+                            } else if scope.in_pair {
+                                self.problems.push(format!("{subject}: {NESTED_PAIR}"));
+                            }
+                        }
+                        Expr::Rel { .. } => self.problems.push(format!(
+                            "{subject}: is_set needs a property or the pair of a flow"
+                        )),
+                        _ => {
+                            self.problems.push(format!(
+                                "{subject}: is_set needs a property or the pair of a flow"
+                            ));
+                            self.expr(subject, arg, scope);
+                        }
                     }
-                    self.expr(subject, arg, scope);
                 }
                 ConditionType::Bool
             }
@@ -952,16 +1014,23 @@ impl Checker<'_> {
 /// The types whose relations or derived values a condition uses on the
 /// target, each once.
 fn target_owner_types<'a>(expr: &'a Expr, found: &mut Vec<&'a str>) {
-    let mut add = |owner: &'a str| {
+    fn add<'a>(found: &mut Vec<&'a str>, owner: &'a str) {
         if !found.contains(&owner) {
             found.push(owner);
         }
-    };
+    }
     match expr {
-        Expr::Derived { owner, .. } => add(owner),
+        Expr::Derived { owner, .. } => add(found, owner),
+        Expr::Pair { owner, predicate } => {
+            if owner == FLOW {
+                add(found, owner);
+            }
+            // Inside, the derived values and relations are the counterpart's.
+            target_owner_types(predicate, found);
+        }
         Expr::Any { relation, .. } | Expr::All { relation, .. } => {
             if let Expr::Rel { owner, .. } = &**relation {
-                add(owner);
+                add(found, owner);
             }
         }
         Expr::Eq { args }
@@ -971,12 +1040,20 @@ fn target_owner_types<'a>(expr: &'a Expr, found: &mut Vec<&'a str>) {
         | Expr::Gt { args }
         | Expr::Ge { args }
         | Expr::In { args }
-        | Expr::IsSet { args }
         | Expr::Not { args }
         | Expr::And { args }
         | Expr::Or { args } => {
             for argument in args {
                 target_owner_types(argument, found);
+            }
+        }
+        // `is_set` over the pair of a flow needs a flow, like `pair` does.
+        Expr::IsSet { args } => {
+            for argument in args {
+                match argument {
+                    Expr::Rel { owner, name } if owner == FLOW && name == PAIR => add(found, owner),
+                    other => target_owner_types(other, found),
+                }
             }
         }
         Expr::Lit { .. } | Expr::Prop { .. } | Expr::Rel { .. } => {}

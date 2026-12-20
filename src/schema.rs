@@ -200,7 +200,7 @@ mod tests {
     }
 
     const IR: &str = r#"{
-        "ir_version": 6,
+        "ir_version": 7,
         "model": {"id": "m", "name": "M", "description": ""},
         "profile": null,
         "enums": [{"id": "e.Level", "variants": [
@@ -344,7 +344,7 @@ mod tests {
         // Diamond(Left, Right) with Right redeclaring `tag`. Python's MRO is
         // Diamond, Left, Right, Base.
         let ir = r#"{
-            "ir_version": 6,
+            "ir_version": 7,
             "model": {"id": "m", "name": "M", "description": ""},
             "profile": null, "enums": [],
             "schemas": [

@@ -216,7 +216,7 @@ fn the_version_is_checked_first() {
     ir["ir_version"] = json!(1);
     assert_eq!(
         problems(&ir),
-        ["unsupported IR version 1, this core understands version 6"]
+        ["unsupported IR version 1, this core understands version 7"]
     );
     let err = analyze("{}").unwrap_err();
     assert_eq!(err, ["the IR has no 'ir_version'"]);
@@ -632,7 +632,7 @@ fn misplaced_relations_derived_values_and_is_set_are_rejected() {
                 "{rule}: the derived value 'crosses_boundary' of threatweaver.model.Flow is \
                  only available on the target"
             ),
-            format!("{rule}: is_set needs a property"),
+            format!("{rule}: is_set needs a property or the pair of a flow"),
             format!("{rule}: 'any' needs a relation"),
         ]
     );

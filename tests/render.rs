@@ -348,3 +348,68 @@ fn templates_are_not_rendered_while_the_model_has_other_problems() {
         "{found:#?}"
     );
 }
+
+// -- the counterpart of a paired flow (work package 2) ----------------------
+
+/// The rule with no condition, so that every flow has a threat.
+fn on_every_flow(ir: &mut Value, title: &str) {
+    let rule = rule(ir, TAMPERING);
+    rule["when"] = Value::Null;
+    rule["title"] = json!(title);
+}
+
+#[test]
+fn a_flow_template_can_use_its_counterpart() {
+    let mut ir = golden();
+    on_every_flow(
+        &mut ir,
+        "{{ target.name }}{% if pair %}: {{ pair.id }} ({{ pair.name }}) \
+         {{ pair.source.id }} to {{ pair.destination.id }}, \
+         encrypted {{ pair.props.encrypted }}{% endif %}",
+    );
+    let (paired, _) = texts(&ir, &format!("{TAMPERING}@f-order"));
+    assert_eq!(
+        paired,
+        "Place order: f-confirm (Confirm order) orders/api to customer, encrypted True"
+    );
+    let (other_way, _) = texts(&ir, &format!("{TAMPERING}@f-confirm"));
+    assert_eq!(
+        other_way,
+        "Confirm order: f-order (Place order) customer to orders/api, encrypted False"
+    );
+    // The unpaired flow renders without the counterpart.
+    let (unpaired, _) = texts(&ir, &format!("{TAMPERING}@orders/f-store"));
+    assert_eq!(unpaired, "Store order");
+}
+
+#[test]
+fn the_counterpart_is_also_a_property_of_the_target() {
+    let mut ir = golden();
+    on_every_flow(&mut ir, "{{ target.pair.id if target.pair else 'none' }}");
+    assert_eq!(texts(&ir, &format!("{TAMPERING}@f-order")).0, "f-confirm");
+    assert_eq!(texts(&ir, &format!("{TAMPERING}@orders/f-store")).0, "none");
+}
+
+#[test]
+fn an_unguarded_counterpart_is_a_problem_for_the_unpaired_flow() {
+    let mut ir = golden();
+    on_every_flow(&mut ir, "{{ pair.name }}");
+    let found = problems(&ir);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(
+        found[0].starts_with(&format!("rule '{TAMPERING}': title: ")),
+        "{found:#?}"
+    );
+    assert!(found[0].contains("undefined"), "{found:#?}");
+    assert!(found[0].ends_with("(on 'orders/f-store')"), "{found:#?}");
+}
+
+#[test]
+fn the_counterpart_only_exists_on_flows() {
+    let mut ir = golden();
+    let rule = rule(&mut ir, REPUDIATION);
+    rule["title"] = json!("{% if pair %}x{% endif %}");
+    let found = problems(&ir);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(found[0].contains("undefined"), "{found:#?}");
+}

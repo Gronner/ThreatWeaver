@@ -66,6 +66,7 @@ from threatweaver.model import (
     Model,
     element_schema,
 )
+from threatweaver.props import FlowProps
 from threatweaver.rating import (
     Lookup,
     Matrix,
@@ -85,7 +86,7 @@ from threatweaver.rules import ManualThreat, Rule
 if TYPE_CHECKING:
     from threatweaver.profiles import Profile
 
-IR_VERSION = 6
+IR_VERSION = 7
 
 IR = dict[str, Any]
 
@@ -154,6 +155,9 @@ class _Scope:
 
     element: type[Any]
     schema: type[Any]
+    in_pair: bool = False
+    """Whether the expression is the predicate of a pair, where every leaf
+    refers to the counterpart and `pair` can't be nested."""
 
 
 @dataclass
@@ -1548,9 +1552,24 @@ class _Lowering:
                     f" {scope.schema.__name__}, the schema of {scope.element.__name__}"
                 )
             return {"op": "prop", "schema": self._type_id_of(owner), "name": name}
+        if operation == "pair":
+            relation, predicate = node.args
+            relation_ir = self._expr(relation, scope, where)
+            inner = _Scope(Flow, FlowProps, in_pair=True)
+            return {
+                "op": "pair",
+                "owner": relation_ir["owner"],
+                "predicate": self._expr(predicate, inner, where),
+            }
         if operation in ("rel", "derived"):
             owner, name = node.args
-            if not issubclass(scope.element, owner):
+            if operation == "rel" and scope.in_pair and name == "pair":
+                # Only `Flow.pair` can be a leaf on its own.
+                self.problems.append(
+                    f"{where}: 'pair' can't be nested, the counterpart of the"
+                    " counterpart is the flow itself"
+                )
+            elif not issubclass(scope.element, owner):
                 self.problems.append(
                     f"{where}: '{name}' of {owner.__name__} is not available on"
                     f" {scope.element.__name__}"

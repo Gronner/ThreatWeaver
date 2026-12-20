@@ -504,7 +504,7 @@ mod tests {
     fn schemas() -> Schemas {
         let ir = crate::ir::parse(
             &serde_json::json!({
-                "ir_version": 6,
+                "ir_version": 7,
                 "model": {"id": "m", "name": "M", "description": ""},
                 "profile": null,
                 "enums": [
