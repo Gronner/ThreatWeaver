@@ -402,7 +402,11 @@ passes `just lint` and `just test` on its own.
    elimination rule, the `layer` of `untreated_risk_above`, the golden IR and
    every hand-written IR in one go (AGENTS.md).
 3. Lints: `residual-above-rating` with values, `lint-config-not-applicable`,
-   `factor-without-rationale` with one finding per rating or residual.
+   `factor-without-rationale` with one finding per rating or residual. The
+   last one changes the expectations of the merged lint: its findings and
+   messages in `tests/lints.rs`, `test_lints.py` and the report data tests
+   (`src/report/data.rs`), and its unit tests in `src/lint.rs`. The new lint
+   raises the registry to 14 lints, which the registry tests count.
 4. Report data format version 5 and the default template (scheme block,
    matrix, values, marked changes); scenarios E2 and A1.
 5. CVSS v3.1: the `cvss` crate (`deny.toml` needs no new license; notices,

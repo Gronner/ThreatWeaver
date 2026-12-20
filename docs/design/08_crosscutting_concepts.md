@@ -806,8 +806,10 @@ residual = risk.residual(
   `AcmeResidual(...)`) is the same. The built-in rating classes add shortcuts:
   `SimpleRating.residual(...)`, `Cvss31Rating.residual(...)` and
   `Cvss40Rating.residual(...)`, and the vector-string constructors of CVSS.
-  A custom rating class has no `residual` class method, because the base class
-  can't type it per factor.
+  `MatrixRating` has no `residual` class method: it is generic over its two
+  scales, and only the scheme object knows them, so the matrix residual is
+  `risk.residual(...)`. A custom rating class has none either, because the base
+  class can't type it per factor.
 - pyright rejects factor values from the wrong scale and a rating or residual
   of another scheme (see Typing below). At runtime, lowering also rejects a
   rating or residual that doesn't belong to the model's scheme.
@@ -891,7 +893,7 @@ A profile author, or a user, configures a likelihood × impact matrix with
 L, M, H, C = RiskLevel.LOW, RiskLevel.MEDIUM, RiskLevel.HIGH, RiskLevel.CRITICAL
 
 risk = matrix(
-    "acme.risk-4x4",
+    "shop.risk-4x4",
     likelihood=Likelihood,
     impact=Impact,
     levels=RiskLevel,
@@ -904,7 +906,7 @@ risk = matrix(
     },
 )
 
-profile = Profile("acme", rules=[...], rating_scheme=risk)
+profile = Profile("shop", rules=[...], rating_scheme=risk)
 ```
 
 - `levels` is optional and defaults to `RiskLevel`.
@@ -920,7 +922,7 @@ profile = Profile("acme", rules=[...], rating_scheme=risk)
   `risk.residual(...)` as in the example above.
 - Lowering turns the rows into the `matrix` step of the vocabulary and reports
   a row of the wrong length, a row for a member of another scale and a missing
-  row (`rating scheme 'acme.risk-4x4': the row of Likelihood.RARE has 3 cells,
+  row (`rating scheme 'shop.risk-4x4': the row of Likelihood.RARE has 3 cells,
   Impact has 4 members`). The core checks the step again like any other.
 
 ### Custom schemes and the combination vocabulary
@@ -1138,10 +1140,10 @@ classes:
 
 ```python
 generic.profile                       # Profile[Cvss40Rating]
-Profile("acme", rating_scheme=risk)   # Profile[MatrixRating[Likelihood, Impact]]
+shop = Profile("shop", rating_scheme=risk)   # Profile[MatrixRating[Likelihood, Impact]]
 Model("m")                            # Model[SimpleRating]
-Model("m", profile=acme)              # Model[MatrixRating[Likelihood, Impact]]
-Model("m", profile=acme, rating_scheme=simple)   # Model[SimpleRating]
+Model("m", profile=shop)              # Model[MatrixRating[Likelihood, Impact]]
+Model("m", profile=shop, rating_scheme=simple)   # Model[SimpleRating]
 Assessment(model).threat(...)         # Entry[R] with rate(rating: R)
 ```
 
@@ -1251,18 +1253,19 @@ names the threat and its element as usual. No lint is specific to them.
   `allow`.
 - A model can replace its profile's scheme, and the profile's
   `untreated_risk_above` may then be a member of another level scale. In that
-  case `untreated-risk-above` doesn't run, and `lint-config-not-applicable`
-  says so (`untreated-risk-above doesn't run: its threshold 'acme.Level.HIGH'
+  case `untreated-risk-above` doesn't run, and `lint-config-not-applicable` says
+  so (`untreated-risk-above doesn't run: its threshold 'model.AcmeLevel.HIGH'
   from the profile 'acme' isn't on the level scale
   'threatweaver.rating.RiskLevel' of the scheme 'threatweaver.rating.simple'`).
-  If `untreated-risk-above` is `allow` (its default), nothing would run
-  anyway, and there is no finding. The model or the call can set a threshold
-  that fits. A threshold of the wrong scale set by the model or the call is a
-  problem, as before, since it was written for this model. So is a profile
-  whose threshold doesn't fit its own scheme: lowering reports it, since it
-  knows both (`profile 'acme': untreated_risk_above AcmeLevel.HIGH is not on
-  the level scale RiskLevel of its scheme 'acme.risk-4x4'`).
-
+  If `untreated-risk-above` is `allow` (its default), nothing would run anyway,
+  and there is no finding. The model or the call can set a threshold that fits.
+  A threshold of the wrong scale set by the model or the call is a problem, as
+  before, since it was written for this model. So is a profile whose threshold
+  doesn't fit its own scheme: lowering reports it, since it knows both (`profile
+  'acme': untreated_risk_above RiskLevel.HIGH is not on the level scale
+  AcmeLevel of its scheme 'acme.risk-4x4'`). The scheme, profile and scales are
+  those of the [worked example](../milestones/v1/rating-schemes.md) (variations
+  15 and 26).
 - The front end merges the layers (a dictionary merge, no analysis) and lowers
   the result into the key `lints` of the IR (8.10), with the layer that set
   `untreated_risk_above`. The core finds unknown lint IDs, unknown levels, and a
