@@ -18,7 +18,8 @@ We will model flows as strictly one-way. A flow can reference its counterpart as
 a request/response pair, and a helper creates both flows at once. Each flow keeps
 its own ID, properties and threats. The pair link is used for presentation (e.g.
 grouping in the report). Rule conditions can also navigate from a flow to its
-counterpart. For an unpaired flow, the counterpart is unset (ADR-0005).
+counterpart (`Flow.pair.where(...)`). For an unpaired flow, the counterpart is
+unset, so the condition is unknown (ADR-0005).
 
 ## Consequences
 

@@ -22,12 +22,21 @@ prefixed with the IDs of the enclosing component instances, joined by `/`
 (e.g. `ota-eu/api`). Duplicate full IDs on different objects are a validation
 error. Reusing the same object in several places is allowed.
 
+Controls and assets get the same prefix, but only from the component that
+owns them (`Component(controls=..., assets=...)`), not from the elements that
+use them. Otherwise an ID would change when another element starts to use the
+object. A control or asset without an owner keeps its local ID, which must be
+unique in the model.
+
 This decision may be revisited in the future (e.g. automatic IDs).
 
 ## Consequences
 
 - IDs are predictable, readable and stable as long as the user keeps them.
-- Components can be instantiated several times without ID collisions.
+- Components can be instantiated several times without ID collisions, also if
+  they create their own controls and assets.
+- A component function has to pass the controls and assets it creates to the
+  component to get them namespaced.
 - Users have to come up with IDs, which adds some modeling effort.
 - Renaming an ID orphans its threats' assessment entries. The `orphaned-assessment`
   lint reports this, but re-keying is manual.

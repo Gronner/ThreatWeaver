@@ -15,10 +15,13 @@ damage scenarios) need assets as anchors for impact ratings.
 
 ## Decision
 
-We will model assets as separate elements. `Asset` is the base type, and
-`DataAsset` is the subtype for data, which flows can carry and data stores can
-store. Elements can reference the assets they affect or protect. Threats record
-the affected assets of their target (carried data and referenced assets).
+We will model assets as separate elements. There is one class, `Asset`,
+with the optional levels `confidentiality`, `integrity` and `availability`.
+Flows carry assets and data stores store them, and any element can name the
+assets it affects. Threats record the affected assets of their
+target (carried, stored and named assets). Standards-specific kinds of assets,
+such as a safety asset with a severity scale, are subclasses with typed
+properties that profiles or users define; the core has none.
 Profiles can extend assets, e.g. with damage scenarios.
 
 ## Consequences
