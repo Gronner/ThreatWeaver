@@ -17,7 +17,7 @@ threats `STRIDE.T.flow-tampering@f-order`,
 `STRIDE.I.unencrypted-confidential-flow@f-order`,
 `STRIDE.S.external-entity@customer` and `STRIDE.R.no-audit-logging@orders/api`.
 
-## Decisions from the planning
+## Decisions
 
 Decided by the maintainer on 2026-12-20:
 
@@ -59,6 +59,18 @@ Decided by the maintainer on 2026-12-20:
 11. **No tables of ISO/SAE 21434 or IEC 62443 in examples or tests.** Their
     concepts and methods may be used, their tables not reproduced. The custom
     scheme below is invented and only shaped like them.
+
+Decided by the maintainer after the review of the design, on 2026-12-20:
+
+12. **`factor-without-rationale` has one finding per rating or residual**,
+    which lists all its factors without a rationale, instead of one finding
+    per factor. A CVSS rating has eight or eleven factors; the old form gave
+    up to eleven findings per threat, and as many for a residual. The
+    information stays the same. The `generic` profile keeps the lint at `warn`
+    (SR-RAT-11).
+13. **SR-RAT-07.1 and SR-RAT-07.2 cover the Base metrics**, and the new
+    SR-RAT-07.3 (Should, planned after v1) the Temporal/Threat, Environmental
+    and Supplemental metrics, so the v1 trace can mark the two Musts done.
 
 ## 1. A matrix with the organization's own levels
 
@@ -234,9 +246,10 @@ STRIDE.T.flow-tampering@f-order: treated, mitigate, risk HIGH (8.7) -> MEDIUM (5
   residual.
 - The report shows score and vector next to the level, and the scope section
   says that CVSS is owned by FIRST and used by permission.
-- Every factor has a rationale, so `factor-without-rationale` (warn, one
-  finding per factor) has no finding. A CVSS rating without rationales gives
-  up to eleven findings (see open decision 4).
+- Every factor has a rationale, so `factor-without-rationale` has no finding.
+  Without the rationales of the eight metrics other than `attack_vector`,
+  `privileges_required` and `vulnerable_integrity`, it has one finding for the
+  rating that lists the eight (variation 27).
 
 ## 3. A custom 5×5 scheme with a risk value
 
@@ -356,6 +369,7 @@ implementation.
 | 24 | Reports of variation 1 (a residual without factors) and of section 3 with an `Eliminate` without a residual (a `null` value in a scheme with `has_value: true`) | Reports build (Typst only reports errors in branches that run); the residual shows the lowest level without factors and without a value |
 | 25 | Variation 15 with `untreated-risk-above` left at `allow` | No `lint-config-not-applicable` finding |
 | 26 | Profile `acme` of variation 15 with `untreated_risk_above=RiskLevel.HIGH` (not on its own scale `AcmeLevel`), model without `rating_scheme` | Lowering problem `profile 'acme': untreated_risk_above RiskLevel.HIGH is not on the level scale AcmeLevel of its scheme 'acme.risk-4x4'` |
+| 27 | Section 2 without the rationales of the eight metrics other than `attack_vector`, `privileges_required` and `vulnerable_integrity` | One `factor-without-rationale` finding for the rating, listing the eight factors in the order of the scheme; the residual, whose factors have rationales, has none |
 
 ## Tests
 
@@ -365,7 +379,7 @@ implementation.
   generated CVSS modules, the level mapping at its boundaries.
 - Python: `test_rating.py` (sections 1 to 4 and the variations through the
   public API), `test_typing.py` (variations 7 to 9 and 22, the types of
-  section 4), `test_lints.py` (10, 15 to 17, 25, 26), `test_report.py` (23,
+  section 4), `test_lints.py` (10, 15 to 17, 25 to 27), `test_report.py` (23,
   24).
 - The M0 example (`m0_web_shop.py`) switches to the `simple` profile; its
   golden IR changes in the IR version, the profile ID and the shape of
@@ -387,7 +401,8 @@ passes `just lint` and `just test` on its own.
    `custom_scheme(...)` in Python, values in the result and the views, the
    elimination rule, the `layer` of `untreated_risk_above`, the golden IR and
    every hand-written IR in one go (AGENTS.md).
-3. Lints: `residual-above-rating` with values, `lint-config-not-applicable`.
+3. Lints: `residual-above-rating` with values, `lint-config-not-applicable`,
+   `factor-without-rationale` with one finding per rating or residual.
 4. Report data format version 5 and the default template (scheme block,
    matrix, values, marked changes); scenarios E2 and A1.
 5. CVSS v3.1: the `cvss` crate (`deny.toml` needs no new license; notices,
@@ -415,25 +430,5 @@ passes `just lint` and `just test` on its own.
 3. **`threatweaver.rating` becomes a package** (`rating/__init__.py` with the
    vocabulary, `cvss31.py`, `cvss40.py`), so `from threatweaver.rating import
    ...` keeps working. Proposal: yes.
-
-4. **`factor-without-rationale` with CVSS.** The lint reports one finding per
-   factor without a rationale (`src/lint.rs`) and defaults to `warn`. A CVSS
-   rating has eight or eleven factors, so a `generic` user who explains only
-   the decisive metrics gets up to eleven findings per threat, and as many
-   for a residual. The examples now give every factor a rationale. Options:
-   (a) the `generic` profile sets the lint to `allow`: quiet, but SR-RAT-11
-   asks for a rationale per value, and the profile would hide that; (b) keep
-   it at `warn` and document it: no change, noisy; (c) one finding per
-   rating or residual that lists all its factors without a rationale
-   (`threat 'X': the rating factors 'attack_complexity', 'user_interaction'
-   have no rationale`): less noise for every scheme, same information,
-   changes the messages and the tests of an existing lint. Proposal: (c).
-5. **SR-RAT-07.1 and SR-RAT-07.2 say "support CVSS v3.1/v4.0"**, but v1 rates
-   with the Base metrics only, and the trace can't mark them done as worded.
-   Options: (a) narrow both to the Base metrics and add SR-RAT-07.3 (Should,
-   planned after v1) for the Temporal/Threat, Environmental and Supplemental
-   metrics, which the roadmap row then cites; (b) keep the wording and mark
-   both *partial* in the trace for v1. Proposal: (a); IDs stay, the sub-ID is
-   new.
 
 The reviewer of the design agreed with the proposals of decisions 1 to 3.

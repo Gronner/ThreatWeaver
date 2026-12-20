@@ -131,8 +131,9 @@ architecture documentation in [`docs/design`](../design/README.md) and the
 | SR-RAT-05 | The library shall support risk assessment according to ISO/SAE 21434, including damage scenarios. | Should |
 | SR-RAT-06 | The library shall support risk assessment according to IEC 62443. | Should |
 | SR-RAT-07 | The library shall provide CVSS-based rating. | Must |
-| SR-RAT-07.1 | The library shall support CVSS v3.1. | Must |
-| SR-RAT-07.2 | The library shall support CVSS v4.0. | Must |
+| SR-RAT-07.1 | The library shall support the Base metrics of CVSS v3.1. | Must |
+| SR-RAT-07.2 | The library shall support the Base metrics of CVSS v4.0. | Must |
+| SR-RAT-07.3 | The library shall support the Temporal and Environmental metrics of CVSS v3.1 and the Threat, Environmental and Supplemental metrics of CVSS v4.0. | Should |
 | SR-RAT-08 | The user shall be able to define custom rating schemes using only Python, without modifying the library. | Must |
 | SR-RAT-09 | Each model shall use exactly one rating scheme. | Must |
 | SR-RAT-10 | Ratings and residual risks shall be auditable. The report shall show the inputs of each rating, and each residual risk shall follow from documented changes to those inputs rather than being set freely. | Must |
