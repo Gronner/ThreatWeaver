@@ -1,5 +1,5 @@
 {
-  "ir_version": 5,
+  "ir_version": 6,
   "model": {
     "id": "shop",
     "name": "Web shop",
@@ -530,8 +530,19 @@
   "manual_threats": [],
   "rating_scheme": {
     "id": "threatweaver.rating.simple",
-    "kind": "simple",
-    "levels": "threatweaver.rating.RiskLevel"
+    "kind": "composed",
+    "levels": "threatweaver.rating.RiskLevel",
+    "factors": [
+      {
+        "name": "level",
+        "scale": "threatweaver.rating.RiskLevel"
+      }
+    ],
+    "level": {
+      "op": "factor",
+      "name": "level"
+    },
+    "value": null
   },
   "assessment": [
     {

@@ -153,13 +153,13 @@ fn the_mitigation_has_a_computed_residual_and_keeps_its_verification() {
     assert_eq!(threat["rating"]["level"]["weight"], 3);
     assert_eq!(threat["rating"]["level"]["scale"], LEVEL);
     assert_eq!(
-        threat["rating"]["factors"]["level"],
-        json!({"scale": LEVEL, "variant": "HIGH", "weight": 3,
+        threat["rating"]["factors"][0],
+        json!({"name": "level", "scale": LEVEL, "variant": "HIGH", "weight": 3,
                "rationale": "Orders cross the internet unencrypted.", "changed": false})
     );
     assert_eq!(
-        threat["residual"]["factors"]["level"],
-        json!({"scale": LEVEL, "variant": "LOW", "weight": 1,
+        threat["residual"]["factors"][0],
+        json!({"name": "level", "scale": LEVEL, "variant": "LOW", "weight": 1,
                "rationale": "Changing an order needs the signing key.", "changed": true})
     );
     assert_eq!(threat["residual"]["level"]["variant"], "LOW");
@@ -399,7 +399,7 @@ fn an_accepted_risk_is_treated_with_the_rating_as_residual() {
     let threat = threat_json(&analysis, REPUDIATION);
     assert_eq!(threat["residual"], threat["rating"]);
     assert_eq!(threat["residual"]["level"]["variant"], "MEDIUM");
-    assert_eq!(threat["residual"]["factors"]["level"]["changed"], false);
+    assert_eq!(threat["residual"]["factors"][0]["changed"], false);
     // Accept can't be verified.
     entry(&mut ir, REPUDIATION)["verification"] =
         json!({"evidence": ["TEST-1"], "date": null, "by": null});
@@ -420,7 +420,9 @@ fn an_elimination_of_a_present_threat_is_treated_with_the_lowest_level() {
     assert_eq!(status(&analysis, DISCLOSURE), "treated");
     let threat = threat_json(&analysis, DISCLOSURE);
     assert_eq!(threat["residual"]["level"]["variant"], "NONE");
-    assert_eq!(threat["residual"]["factors"]["level"]["changed"], true);
+    // The cause is gone: nothing is left to rate, whatever the scheme.
+    assert_eq!(threat["residual"]["factors"], json!([]));
+    assert_eq!(threat["residual"]["value"], Value::Null);
     assert_eq!(threat["treatment"]["change_reference"], "ADR-12");
     assert!(eliminated(&analysis).is_empty());
 }
@@ -470,10 +472,7 @@ fn an_elimination_without_a_rating_has_the_lowest_level_as_residual() {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0]["rating"], Value::Null);
     assert_eq!(found[0]["residual"]["level"]["variant"], "NONE");
-    assert_eq!(
-        found[0]["residual"]["factors"]["level"]["rationale"],
-        Value::Null
-    );
+    assert_eq!(found[0]["residual"]["factors"], json!([]));
 }
 
 #[test]
@@ -649,7 +648,7 @@ fn a_transfer_without_a_residual_keeps_the_rating() {
     );
     let threat = threat_json(&run(&ir), REPUDIATION);
     assert_eq!(threat["residual"]["level"]["variant"], "MEDIUM");
-    assert_eq!(threat["residual"]["factors"]["level"]["changed"], true);
+    assert_eq!(threat["residual"]["factors"][0]["changed"], true);
 }
 
 // -- control states ------------------------------------------------------------

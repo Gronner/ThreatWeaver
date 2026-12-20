@@ -501,9 +501,7 @@ fn residual(
             Some(rating),
         ) => scheme.residual(schemas, rating, residual),
         (TreatmentDefinition::Transfer { residual: None, .. }, rating) => rating.cloned(),
-        (TreatmentDefinition::Eliminate { residual: None, .. }, rating) => {
-            scheme.eliminated(schemas, rating)
-        }
+        (TreatmentDefinition::Eliminate { residual: None, .. }, _) => scheme.eliminated(schemas),
         _ => None,
     }
 }

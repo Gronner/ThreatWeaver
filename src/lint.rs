@@ -206,12 +206,16 @@ pub fn check_configuration(model: &Model) -> Vec<String> {
             ));
         }
     }
-    match (&configuration.untreated_risk_above, &model.ir.rating_scheme) {
-        (Some(_), None) => problems.push(format!(
-            "lint '{UNTREATED_RISK_ABOVE}': the model has no rating scheme, so there is no \
-             risk level"
-        )),
-        (Some(value), Some(scheme)) => {
+    let scheme = &model.ir.rating_scheme;
+    match &configuration.untreated_risk_above {
+        Some(value) => {
+            if !matches!(value.layer.as_str(), "profile" | "model" | "call") {
+                problems.push(format!(
+                    "lint '{UNTREATED_RISK_ABOVE}': unknown layer '{}', expected profile, \
+                     model or call",
+                    value.layer
+                ));
+            }
             if value.id != scheme.levels {
                 problems.push(format!(
                     "lint '{UNTREATED_RISK_ABOVE}': expected a level of '{}', got '{}'",
@@ -229,7 +233,7 @@ pub fn check_configuration(model: &Model) -> Vec<String> {
                 ));
             }
         }
-        (None, _) => {
+        None => {
             let untreated = lint(UNTREATED_RISK_ABOVE).expect("the lint is registered");
             if level_of(model, untreated) != Level::Allow {
                 problems.push(format!(

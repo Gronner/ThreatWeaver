@@ -178,10 +178,7 @@ impl Model {
             problems,
         );
         // Problems of the scheme are reported by validation.
-        let scheme = ir
-            .rating_scheme
-            .as_ref()
-            .and_then(|definition| Scheme::resolve(definition, &schemas).ok());
+        let scheme = Scheme::resolve(&ir.rating_scheme, &schemas).ok();
 
         let templates = Templates::compile(&ir.rules, problems);
 

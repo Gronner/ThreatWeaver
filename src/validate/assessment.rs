@@ -61,9 +61,7 @@ impl Checker<'_> {
     /// The kind and the level scale of the rating scheme.
     pub(super) fn rating_scheme(&mut self) {
         let model = self.model;
-        if let Some(definition) = &model.ir.rating_scheme
-            && let Err(found) = Scheme::resolve(definition, &model.schemas)
-        {
+        if let Err(found) = Scheme::resolve(&model.ir.rating_scheme, &model.schemas) {
             self.problems.extend(found);
         }
     }
@@ -106,8 +104,6 @@ impl Checker<'_> {
                 ));
             }
         }
-        let residual = entry.treatment.as_ref().and_then(residual_of);
-        self.scheme_present(&subject, entry.rating.is_some(), residual.is_some());
         if let Some(rating) = &entry.rating {
             self.rating(&subject, "rating", rating);
         }
@@ -144,22 +140,6 @@ impl Checker<'_> {
         if is_blank(justification) {
             self.problems
                 .push(format!("{subject}: the justification is empty"));
-        }
-    }
-
-    /// A rating or a residual needs a scheme. Reported once per entry.
-    fn scheme_present(&mut self, subject: &str, has_rating: bool, has_residual: bool) {
-        if self.model.ir.rating_scheme.is_some() {
-            return;
-        }
-        if has_rating {
-            self.problems.push(format!(
-                "{subject}: has a rating, but the model has no rating scheme"
-            ));
-        } else if has_residual {
-            self.problems.push(format!(
-                "{subject}: has a residual, but the model has no rating scheme"
-            ));
         }
     }
 
@@ -205,8 +185,8 @@ impl Checker<'_> {
             }
         }
         if role == "rating" {
-            for name in scheme.factors() {
-                if !rating.factors.contains_key(*name) {
+            for name in scheme.factor_names() {
+                if !rating.factors.contains_key(name) {
                     self.problems
                         .push(format!("{subject}, {role}: factor '{name}' is missing"));
                 }
@@ -551,27 +531,6 @@ mod tests {
     }
 
     #[test]
-    fn a_rating_needs_a_scheme() {
-        let mut ir = golden();
-        ir["rating_scheme"] = Value::Null;
-        // Once per entry, although the mitigation has a residual as well.
-        assert_eq!(
-            problems(&ir),
-            [
-                format!(
-                    "assessment entry '{I_ORDER}': has a rating, but the model has no rating scheme"
-                ),
-                format!(
-                    "assessment entry '{T_ORDER}': has a rating, but the model has no rating scheme"
-                ),
-                "assessment entry 'STRIDE.T.flow-tampering@orders/f-store': has a rating, but \
-                 the model has no rating scheme"
-                    .to_owned(),
-            ]
-        );
-    }
-
-    #[test]
     fn the_factors_must_fit_the_scheme() {
         let mut ir = golden();
         let factors = &mut entry(&mut ir, I_ORDER)["rating"]["factors"];
@@ -713,29 +672,6 @@ mod tests {
                 "element 'customer': unknown control 'ghost'".to_owned(),
                 "element 'f-order': unknown control 'order-signing'".to_owned(),
                 format!("assessment entry '{T_ORDER}': unknown control 'order-signing'"),
-            ]
-        );
-    }
-
-    #[test]
-    fn a_residual_needs_a_scheme_too() {
-        let mut ir = golden();
-        ir["rating_scheme"] = Value::Null;
-        // Only the residual is there: a mitigation without a rating.
-        let target = entry(&mut ir, T_ORDER);
-        target["rating"] = Value::Null;
-        target["verification"] = Value::Null;
-        ir["assessment"]
-            .as_array_mut()
-            .unwrap()
-            .retain(|entry| entry["threat"] == T_ORDER || entry["threat"] == S_CUSTOMER);
-        assert_eq!(
-            problems(&ir),
-            [
-                format!(
-                    "assessment entry '{T_ORDER}': has a residual, but the model has no rating scheme"
-                ),
-                format!("assessment entry '{T_ORDER}': 'mitigate' needs a rating"),
             ]
         );
     }

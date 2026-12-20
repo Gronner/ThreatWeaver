@@ -1042,8 +1042,11 @@ def test_the_rating_scheme_of_the_profile_is_lowered() -> None:
     ir = lower(Model("m", "M", profile=simple.profile))
     assert ir["rating_scheme"] == {
         "id": "threatweaver.rating.simple",
-        "kind": "simple",
+        "kind": "composed",
         "levels": "threatweaver.rating.RiskLevel",
+        "factors": [{"name": "level", "scale": "threatweaver.rating.RiskLevel"}],
+        "level": {"op": "factor", "name": "level"},
+        "value": None,
     }
     levels = by_id(ir["enums"])["threatweaver.rating.RiskLevel"]
     assert [(v["name"], v["value"]) for v in levels["variants"]] == [

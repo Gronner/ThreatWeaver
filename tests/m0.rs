@@ -216,7 +216,7 @@ fn the_version_is_checked_first() {
     ir["ir_version"] = json!(1);
     assert_eq!(
         problems(&ir),
-        ["unsupported IR version 1, this core understands version 5"]
+        ["unsupported IR version 1, this core understands version 6"]
     );
     let err = analyze("{}").unwrap_err();
     assert_eq!(err, ["the IR has no 'ir_version'"]);
