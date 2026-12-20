@@ -40,19 +40,28 @@ from threatweaver import (
     OrphanReason,
     Process,
     ProcessProps,
+    Profile,
     Prop,
     Rated,
     RatingView,
     RiskLevel,
     Rule,
+    Scale,
     SimpleRating,
     Status,
     Threat,
     Transfer,
     Verification,
+    analyze,
     prop,
 )
-from threatweaver.profiles import generic
+from threatweaver.profiles import generic, simple
+from threatweaver.rating import (
+    Factor,
+    Rating,
+    RatingScheme,
+    Residual,
+)
 
 
 class WebAppProps(ProcessProps):
@@ -137,7 +146,7 @@ def check_ratings() -> None:
 
 
 def check_assessment() -> None:
-    model = Model("m", "M", profile=generic.profile)
+    model = Model("m", "M", profile=simple.profile)
     assessment = Assessment(model)
     customer = ExternalEntity("customer", "Customer")
     f_order = Flow("f-order", "Order", customer, customer)
@@ -145,21 +154,33 @@ def check_assessment() -> None:
     residual = SimpleRating.residual(level=RiskLevel.LOW)
 
     entry = assessment.threat(generic.flow_tampering, f_order)
-    assert_type(entry, Entry)
-    assert_type(assessment.threat(generic.spoofing, customer), Entry)
-    assert_type(assessment.threat("STRIDE.T.flow-tampering@f-order"), Entry)
-    assert_type(entry.rate(rating), Entry)
-    assert_type(entry.treat(Accept("fine")), Entry)
-    assert_type(entry.treat(Mitigate("done", residual=residual)), Entry)
-    assert_type(entry.treat(Transfer("insured")), Entry)
-    assert_type(entry.treat(Transfer("insured", residual=residual)), Entry)
-    assert_type(entry.treat(Eliminate("gone", change_reference="ADR-12")), Entry)
+    assert_type(entry, Entry[SimpleRating])
+    assert_type(assessment.threat(generic.spoofing, customer), Entry[SimpleRating])
     assert_type(
-        entry.verify(Verification(evidence=["T-1"], date=date(2027, 1, 1))), Entry
+        assessment.threat("STRIDE.T.flow-tampering@f-order"), Entry[SimpleRating]
     )
-    assert_type(entry.not_applicable("no"), Entry)
-    assert_type(entry.duplicate_of("STRIDE.T.flow-tampering@f-order", "same"), Entry)
-    assert_type(entry.duplicate_of(generic.flow_tampering, f_order, "same"), Entry)
+    assert_type(entry.rate(rating), Entry[SimpleRating])
+    assert_type(entry.treat(Accept("fine")), Entry[SimpleRating])
+    assert_type(entry.treat(Mitigate("done", residual=residual)), Entry[SimpleRating])
+    assert_type(entry.treat(Transfer("insured")), Entry[SimpleRating])
+    assert_type(
+        entry.treat(Transfer("insured", residual=residual)), Entry[SimpleRating]
+    )
+    assert_type(
+        entry.treat(Eliminate("gone", change_reference="ADR-12")), Entry[SimpleRating]
+    )
+    assert_type(
+        entry.verify(Verification(evidence=["T-1"], date=date(2027, 1, 1))),
+        Entry[SimpleRating],
+    )
+    assert_type(entry.not_applicable("no"), Entry[SimpleRating])
+    assert_type(
+        entry.duplicate_of("STRIDE.T.flow-tampering@f-order", "same"),
+        Entry[SimpleRating],
+    )
+    assert_type(
+        entry.duplicate_of(generic.flow_tampering, f_order, "same"), Entry[SimpleRating]
+    )
 
     vpn = Assumption(
         "vpn",
@@ -168,17 +189,18 @@ def check_assessment() -> None:
         relates_to=[customer, f_order, DataAsset("d", "D"), Boundary("b", "B")],
         evidence=["NET-1"],
     )
-    assert_type(Model("m", "M", assumptions=[vpn]), Model)
+    assert_type(Model("m", "M", assumptions=[vpn]), Model[SimpleRating])
     supply_chain = ManualThreat(
         "supply-chain", "Compromised dependency", element=f_order, references=["CWE-1"]
     )
     assert_type(supply_chain, ManualThreat)
-    assert_type(Model("m", "M", threats=[supply_chain]), Model)
-    assert_type(assessment.threat(supply_chain), Entry)
-    assert_type(entry.duplicate_of(supply_chain, "same"), Entry)
-    assert_type(entry.treat(Accept("fine", assumptions=[vpn])), Entry)
+    assert_type(Model("m", "M", threats=[supply_chain]), Model[SimpleRating])
+    assert_type(assessment.threat(supply_chain), Entry[SimpleRating])
+    assert_type(entry.duplicate_of(supply_chain, "same"), Entry[SimpleRating])
+    assert_type(entry.treat(Accept("fine", assumptions=[vpn])), Entry[SimpleRating])
     assert_type(
-        entry.treat(Mitigate("done", residual=residual, assumptions=[vpn])), Entry
+        entry.treat(Mitigate("done", residual=residual, assumptions=[vpn])),
+        Entry[SimpleRating],
     )
 
 
@@ -188,9 +210,9 @@ def check_views(analysis: Analysis) -> None:
     assert_type(threat.status, Status)
     assert_type(threat.rating, RatingView | None)
     if threat.rating is not None:
-        assert_type(threat.rating.level, RiskLevel)
+        assert_type(threat.rating.level, Scale)
     if threat.residual is not None:
-        assert_type(threat.residual.level, RiskLevel)
+        assert_type(threat.residual.level, Scale)
     assert_type(analysis.orphans, tuple[Orphan, ...])
     assert_type(analysis.orphans[0].reason, OrphanReason)
     assert_type(analysis.eliminated[0].status, Status)
@@ -281,6 +303,68 @@ def check_misuse_is_rejected() -> None:
     Assumption("a", "A", relates_to=[rating])  # pyright: ignore[reportArgumentType]
     Model("m", "M", assumptions=[entity])  # pyright: ignore[reportArgumentType]
     Accept("fine", assumptions=[api])  # pyright: ignore[reportArgumentType]
+
+
+class OtherRating(Rating):
+    """A rating of a scheme that isn't the simple one."""
+
+    level: Factor[RiskLevel]
+
+
+class OtherResidual(Residual[OtherRating]):
+    level: Factor[RiskLevel] | None = None
+
+
+other_scheme = RatingScheme(
+    id="other",
+    kind="simple",
+    levels=RiskLevel,
+    factors={"level": RiskLevel},
+    rating=OtherRating,
+    residual=OtherResidual,
+)
+
+
+def check_the_scheme_picks_the_rating_class() -> None:
+    assert_type(other_scheme, RatingScheme[OtherRating, OtherResidual])
+    assert_type(Model("m", "M"), Model[SimpleRating])
+    assert_type(Model("m", "M", profile=simple.profile), Model[SimpleRating])
+    assert_type(Model("m", "M", profile=generic.profile), Model[SimpleRating])
+    assert_type(Model("m", "M", rating_scheme=other_scheme), Model[OtherRating])
+    assert_type(
+        Model("m", "M", profile=simple.profile, rating_scheme=other_scheme),
+        Model[OtherRating],
+    )
+    assert_type(Profile("p"), Profile[SimpleRating])
+    assert_type(Profile("p", rating_scheme=other_scheme), Profile[OtherRating])
+    assert_type(
+        Model("m", "M", profile=Profile("p", rating_scheme=other_scheme)),
+        Model[OtherRating],
+    )
+    assert_type(Assessment(Model("m", "M")), Assessment[SimpleRating])
+    other_model = Model("m", "M", rating_scheme=other_scheme)
+    entry = Assessment(other_model).threat("r@e")
+    assert_type(entry, Entry[OtherRating])
+    assert_type(entry.rate(OtherRating(level=RiskLevel.LOW)), Entry[OtherRating])
+    residual = OtherResidual(level=RiskLevel.LOW)
+    assert_type(entry.treat(Mitigate("done", residual=residual)), Entry[OtherRating])
+    assert_type(entry.treat(Transfer("insured")), Entry[OtherRating])
+    assert_type(entry.treat(Accept("fine")), Entry[OtherRating])
+
+
+def check_another_scheme_is_rejected(analysis: Analysis) -> None:
+    other_model = Model("m", "M", rating_scheme=other_scheme)
+    entry = Assessment(other_model).threat("r@e")
+    entry.rate(SimpleRating(level=RiskLevel.HIGH))  # pyright: ignore[reportArgumentType]
+    entry.treat(Mitigate("done", residual=SimpleRating.residual()))  # pyright: ignore[reportArgumentType]
+    entry.treat(Transfer("insured", residual=SimpleRating.residual()))  # pyright: ignore[reportArgumentType]
+    simple_entry = Assessment(Model("m", "M")).threat("r@e")
+    simple_entry.rate(OtherRating(level=RiskLevel.HIGH))  # pyright: ignore[reportArgumentType]
+    simple_entry.treat(Mitigate("done", residual=OtherResidual()))  # pyright: ignore[reportArgumentType]
+    simple_entry.rate(SimpleRating.residual())  # pyright: ignore[reportArgumentType]
+    analyze(other_model, Assessment(Model("m", "M")))  # pyright: ignore[reportArgumentType]
+    Model("m", "M", rating_scheme=simple.profile)  # pyright: ignore[reportArgumentType, reportCallIssue]
+    Profile("p", rating_scheme="simple")  # pyright: ignore[reportArgumentType, reportCallIssue]
 
 
 def test_the_module_imports() -> None:

@@ -653,15 +653,19 @@ def test_core_problems_are_collected_with_the_lowering_problems_of_the_model() -
     ]
 
 
-def test_a_rating_needs_a_scheme() -> None:
+def test_a_model_without_a_profile_rates_with_the_simple_scheme() -> None:
     entity = Process("p", "P")
-    model = Model("m", "M", elements=[entity])  # no profile, so no scheme
+    model = Model("m", "M", elements=[entity])
     assessment = Assessment(model)
     assessment.threat("r@p").rate(SimpleRating(level=RiskLevel.LOW))
-    with pytest.raises(ModelError) as info:
-        analyze(model, assessment)
-    assert info.value.problems == [
-        "assessment entry 'r@p': has a rating, but the model has no rating scheme"
+    ir = lower(model, assessment)
+    assert ir["rating_scheme"] == {
+        "id": "threatweaver.rating.simple",
+        "kind": "simple",
+        "levels": "threatweaver.rating.RiskLevel",
+    }
+    assert [orphan.threat_id for orphan in analyze(model, assessment).orphans] == [
+        "r@p"
     ]
 
 
@@ -747,14 +751,15 @@ def test_a_method_called_twice() -> None:
     ]
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
 class MatrixRating(Rating):
     likelihood: RiskLevel
 
 
 def test_a_rating_class_of_another_scheme() -> None:
     shop = fresh_shop()
-    shop.assessment.threat("a@b").rate(MatrixRating(likelihood=RiskLevel.LOW))
+    shop.assessment.threat("a@b").rate(
+        cast("Any", MatrixRating(likelihood=RiskLevel.LOW))
+    )
     shop.assessment.threat("c@d").rate(SimpleRating(level=RiskLevel.LOW)).treat(
         Mitigate("m", residual=cast("Any", MatrixRating(likelihood=RiskLevel.LOW)))
     )
@@ -766,7 +771,7 @@ def test_a_rating_class_of_another_scheme() -> None:
     ]
 
 
-def test_a_wrong_rating_type_in_a_model_without_a_scheme() -> None:
+def test_a_wrong_rating_type_in_a_model_without_a_profile() -> None:
     process = Process("p", "P")
     model = Model("m", "M", elements=[process])
     assessment = Assessment(model)
@@ -774,8 +779,8 @@ def test_a_wrong_rating_type_in_a_model_without_a_scheme() -> None:
     with pytest.raises(ModelError) as info:
         lower(model, assessment)
     assert info.value.problems == [
-        "assessment entry 'r@p': RiskLevel is not a rating, the model has no rating"
-        " scheme"
+        "assessment entry 'r@p': RiskLevel is not a rating of the scheme"
+        " 'threatweaver.rating.simple'"
     ]
 
 
@@ -825,7 +830,6 @@ class Fractions(Scale):
     ONE = 1
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
 class FractionRating(Rating):
     level: Fractions
 

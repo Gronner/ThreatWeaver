@@ -10,9 +10,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from enum import Enum
-from typing import Self
+from typing import Any, Generic, Self, dataclass_transform
+
+from typing_extensions import TypeVar
 
 __all__ = [
+    "Factor",
     "Rated",
     "Rating",
     "RatingScheme",
@@ -23,6 +26,9 @@ __all__ = [
     "SimpleResidual",
     "simple",
 ]
+
+type Factor[S: Scale] = S | Rated[S]
+"""A factor value: a member of the scale, or the member with its rationale."""
 
 
 class Scale(Enum):
@@ -55,54 +61,73 @@ class RiskLevel(Scale):
     CRITICAL = 4
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
+@dataclass_transform(frozen_default=True, kw_only_default=True)
 class Rating:
-    """Base of the rating classes. A scheme's class has one field per factor."""
+    """Base of the rating classes. A scheme's class has one field per factor.
+
+    Subclasses become frozen, keyword-only dataclasses.
+    """
+
+    def __init_subclass__(cls, **options: Any) -> None:
+        super().__init_subclass__(**options)
+        dataclass(frozen=True, kw_only=True)(cls)
 
     def factors(self) -> dict[str, object]:
         """The factor values by name."""
-        return {item.name: getattr(self, item.name) for item in fields(self)}
+        return {item.name: getattr(self, item.name) for item in fields(self)}  # pyright: ignore[reportArgumentType]
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Residual:
+RatingT = TypeVar("RatingT", bound=Rating, default=Any)
+"""The rating class of a scheme. Invariant, so a scheme can't be mixed up."""
+
+
+@dataclass_transform(frozen_default=True, kw_only_default=True)
+class Residual(Generic[RatingT]):
     """Base of the residual classes: the factors a treatment changes.
 
-    A residual is not a rating, so `rate()` rejects it.
+    `RatingT` is the rating class it modifies. A residual is not a rating, so
+    `rate()` rejects it. Subclasses become frozen, keyword-only dataclasses.
     """
+
+    def __init_subclass__(cls, **options: Any) -> None:
+        super().__init_subclass__(**options)
+        dataclass(frozen=True, kw_only=True)(cls)
 
     def factors(self) -> dict[str, object]:
         """The factor values by name, without the ones that aren't given."""
         return {
             item.name: value
-            for item in fields(self)
+            for item in fields(self)  # pyright: ignore[reportArgumentType]
             if (value := getattr(self, item.name)) is not None
         }
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SimpleResidual(Residual):
-    """The residual of the simple scheme."""
-
-    level: RiskLevel | Rated[RiskLevel] | None = None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class SimpleRating(Rating):
     """A rating of the simple scheme: the risk level is the only factor."""
 
-    level: RiskLevel | Rated[RiskLevel]
+    level: Factor[RiskLevel]
 
     @classmethod
-    def residual(
-        cls, *, level: RiskLevel | Rated[RiskLevel] | None = None
-    ) -> SimpleResidual:
+    def residual(cls, *, level: Factor[RiskLevel] | None = None) -> SimpleResidual:
         """The residual: the factors that change, the others keep their value."""
         return SimpleResidual(level=level)
 
 
+class SimpleResidual(Residual[SimpleRating]):
+    """The residual of the simple scheme."""
+
+    level: Factor[RiskLevel] | None = None
+
+
+SchemeRatingT = TypeVar("SchemeRatingT", bound=Rating)
+"""For the overloads of `Model` and `Profile`, which pick the type parameter."""
+
+ResidualT = TypeVar("ResidualT", bound=Residual[Any], default=Any)
+"""The residual class of a scheme."""
+
+
 @dataclass(frozen=True, slots=True)
-class RatingScheme:
+class RatingScheme(Generic[RatingT, ResidualT]):
     """What the front end knows about a scheme. The core does the arithmetic."""
 
     id: str
@@ -111,8 +136,8 @@ class RatingScheme:
     """The scale of the risk level."""
     factors: Mapping[str, type[Scale]]
     """The scale of each factor."""
-    rating: type[Rating]
-    residual: type[Residual]
+    rating: type[RatingT]
+    residual: type[ResidualT]
 
 
 simple = RatingScheme(

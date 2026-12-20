@@ -35,7 +35,7 @@ from threatweaver import (
 )
 from threatweaver._lower import IR, lower
 from threatweaver.assessment import Eliminate
-from threatweaver.profiles import generic
+from threatweaver.profiles import generic, simple
 from threatweaver.rating import RiskLevel
 
 TAMPERING = "STRIDE.T.flow-tampering@f-order"
@@ -67,7 +67,7 @@ def shop(*threats: ManualThreat, profile: bool = True) -> Shop:
     model = Model(
         "shop",
         "Shop",
-        profile=generic.profile if profile else None,
+        profile=simple.profile if profile else None,
         flows=[f_order],
         components=[component],
         boundaries=[Boundary("internet", "Internet", [customer])],
@@ -595,7 +595,7 @@ def test_a_manual_threat_has_the_controls_of_its_element_and_can_set_their_state
     api = Process("api", "API", controls=[signing])
     flow = Flow("f", "F", customer, api)
     threat = ManualThreat("x", "X", element=api)
-    plain = Model("m", "M", profile=generic.profile, flows=[flow], threats=[threat])
+    plain = Model("m", "M", profile=simple.profile, flows=[flow], threats=[threat])
 
     def state(assessment: Assessment | None) -> ControlState:
         (control,) = analyze(plain, assessment).threat("x@api").controls

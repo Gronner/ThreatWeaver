@@ -48,7 +48,7 @@ from threatweaver import (
     prop,
 )
 from threatweaver._lower import lower
-from threatweaver.profiles import generic
+from threatweaver.profiles import generic, simple
 
 REPUDIATION = "STRIDE.R.no-audit-logging@orders/api"
 DISCLOSURE = "STRIDE.I.unencrypted-confidential-flow@f-order"
@@ -531,8 +531,8 @@ def test_the_layers_are_the_profile_then_the_model_then_the_call() -> None:
 
         configured = Profile(
             "p",
-            rules=generic.profile.rules,
-            rating_scheme=generic.profile.rating_scheme,
+            rules=simple.profile.rules,
+            rating_scheme=simple.profile.rating_scheme,
             lints=config(profile),
         )
         built = Model(
@@ -559,8 +559,8 @@ def test_the_risk_level_is_layered_like_the_levels() -> None:
     def untreated(profile: LintConfig, model: LintConfig) -> list[tuple[str, ...]]:
         configured = Profile(
             "p",
-            rules=generic.profile.rules,
-            rating_scheme=generic.profile.rating_scheme,
+            rules=simple.profile.rules,
+            rating_scheme=simple.profile.rating_scheme,
             lints=profile,
         )
         built = Model(
@@ -647,9 +647,6 @@ def test_the_risk_level_must_come_from_the_scale_of_the_scheme() -> None:
     not_a_scale = LintConfig(untreated_risk_above="HIGH")  # pyright: ignore[reportArgumentType]
     with pytest.raises(ModelError, match="expected a member of a Scale"):
         analyze(web_shop, lints=not_a_scale)
-    model, _ = disconnected()
-    with pytest.raises(ModelError, match="has no rating scheme"):
-        analyze(model, lints=LintConfig(untreated_risk_above=RiskLevel.HIGH))
 
 
 def test_a_lint_config_does_not_change_with_the_dict_it_was_made_from() -> None:

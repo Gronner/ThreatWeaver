@@ -37,7 +37,7 @@ from threatweaver import (
 )
 from threatweaver._lower import IR, lower
 from threatweaver.assessment import Treatment
-from threatweaver.profiles import generic
+from threatweaver.profiles import simple
 from threatweaver.rating import RiskLevel
 
 SPOOFING = "STRIDE.S.external-entity@customer"
@@ -79,7 +79,7 @@ def shop(*assumptions: Assumption) -> Shop:
     model = Model(
         "shop",
         "Shop",
-        profile=generic.profile,
+        profile=simple.profile,
         flows=[f_order],
         components=[component],
         boundaries=[internet],

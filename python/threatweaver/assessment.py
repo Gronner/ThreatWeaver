@@ -10,10 +10,10 @@ from __future__ import annotations
 import datetime
 from collections.abc import Sequence
 from dataclasses import KW_ONLY, dataclass
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, Self, overload
 
 from threatweaver.model import Assumption, Control, Element
-from threatweaver.rating import Rating, Residual
+from threatweaver.rating import RatingT, Residual
 from threatweaver.rules import ManualThreat, Rule
 
 if TYPE_CHECKING:
@@ -34,8 +34,11 @@ __all__ = [
 
 
 @dataclass(frozen=True, slots=True)
-class Treatment:
+class Treatment(Generic[RatingT]):
     """Base of the treatments. The rationale comes first (ADR-0011).
+
+    `RatingT` is the rating class of the scheme the treatment's residual belongs to.
+    A treatment without a residual fits every scheme.
 
     `references` are ticket or requirement IDs, plain strings. `Sequence[str]`
     accepts a `str`, which lowering rejects. `assumptions` are the assumptions
@@ -47,7 +50,7 @@ class Treatment:
 
 
 @dataclass(frozen=True, slots=True)
-class Accept(Treatment):
+class Accept(Treatment[Any]):
     """The risk is retained, with a justification. Its residual is the rating."""
 
     _: KW_ONLY
@@ -57,11 +60,11 @@ class Accept(Treatment):
 
 
 @dataclass(frozen=True, slots=True)
-class Mitigate(Treatment):
+class Mitigate(Treatment[RatingT]):
     """Controls reduce the risk. The residual is required."""
 
     _: KW_ONLY
-    residual: Residual
+    residual: Residual[RatingT]
     controls: Sequence[Control] = ()
     references: Sequence[str] = ()
     assumptions: Sequence[Assumption] = ()
@@ -69,7 +72,7 @@ class Mitigate(Treatment):
 
 
 @dataclass(frozen=True, slots=True)
-class Transfer(Treatment):
+class Transfer(Treatment[RatingT]):
     """The risk is shared with or moved to another party, e.g. a supplier.
 
     Without a residual, it is the original rating. The party is named in the
@@ -77,14 +80,14 @@ class Transfer(Treatment):
     """
 
     _: KW_ONLY
-    residual: Residual | None = None
+    residual: Residual[RatingT] | None = None
     references: Sequence[str] = ()
     assumptions: Sequence[Assumption] = ()
     kind: ClassVar[str] = "transfer"
 
 
 @dataclass(frozen=True, slots=True)
-class Eliminate(Treatment):
+class Eliminate(Treatment[RatingT]):
     """The cause is removed, usually by a model change.
 
     `change_reference` names the change (an ADR, a commit, a ticket). Without a
@@ -93,7 +96,7 @@ class Eliminate(Treatment):
 
     _: KW_ONLY
     change_reference: str
-    residual: Residual | None = None
+    residual: Residual[RatingT] | None = None
     references: Sequence[str] = ()
     assumptions: Sequence[Assumption] = ()
     kind: ClassVar[str] = "eliminate"
@@ -142,7 +145,7 @@ def _reference(arguments: Sequence[object]) -> ThreatReference:
             )
 
 
-class Entry:
+class Entry(Generic[RatingT]):
     """The decisions about one threat. Methods record and return the entry.
 
     The lists hold every call in call order. A method called twice is reported
@@ -151,17 +154,17 @@ class Entry:
 
     def __init__(self, threat: ThreatReference) -> None:
         self.threat = threat
-        self.ratings: list[Rating] = []
-        self.treatments: list[Treatment] = []
+        self.ratings: list[RatingT] = []
+        self.treatments: list[Treatment[RatingT]] = []
         self.verifications: list[Verification] = []
         self.triages: list[Triage] = []
 
-    def rate(self, rating: Rating) -> Self:
+    def rate(self, rating: RatingT) -> Self:
         """Record the rating, an instance of the rating class of the scheme."""
         self.ratings.append(rating)
         return self
 
-    def treat(self, treatment: Treatment) -> Self:
+    def treat(self, treatment: Treatment[RatingT]) -> Self:
         """Record the treatment."""
         self.treatments.append(treatment)
         return self
@@ -198,20 +201,22 @@ class Entry:
         return f"Entry({self.threat.id or self.threat!r})"
 
 
-class Assessment:
+class Assessment(Generic[RatingT]):
     """The assessment of one model. Pass it to `analyze` with that model."""
 
-    def __init__(self, model: Model) -> None:
+    def __init__(self, model: Model[RatingT]) -> None:
         self.model = model
-        self.entries: list[Entry] = []
+        self.entries: list[Entry[RatingT]] = []
 
     @overload
-    def threat[E: Element[Any]](self, rule: Rule[E], element: E, /) -> Entry: ...
+    def threat[E: Element[Any]](
+        self, rule: Rule[E], element: E, /
+    ) -> Entry[RatingT]: ...
     @overload
-    def threat(self, threat: ManualThreat, /) -> Entry: ...
+    def threat(self, threat: ManualThreat, /) -> Entry[RatingT]: ...
     @overload
-    def threat(self, threat_id: str, /) -> Entry: ...
-    def threat(self, *arguments: Any) -> Entry:
+    def threat(self, threat_id: str, /) -> Entry[RatingT]: ...
+    def threat(self, *arguments: Any) -> Entry[RatingT]:
         """The entry for a threat, named by a rule and an element, by a manual
         threat or by its ID.
 
@@ -220,6 +225,6 @@ class Assessment:
         components and removed elements. A string that names no threat is
         reported as an orphan.
         """
-        entry = Entry(_reference(arguments))
+        entry = Entry[RatingT](_reference(arguments))
         self.entries.append(entry)
         return entry
