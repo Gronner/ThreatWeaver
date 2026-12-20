@@ -175,7 +175,7 @@ M0 is done when:
 |------|-------------|-------|
 | ISO/SAE 21434 profile | Element types, asset extensions with damage scenarios, impact (S/F/O/P) and attack feasibility rating, report template | SR-RAT-05. Not scheduled yet. |
 | IEC 62443 profile | Zones/conduits vocabulary, security levels (SL-T, SL-C), owner-defined risk matrix | SR-RAT-06. Not scheduled yet. |
-| CVSS Threat, Environmental and Supplemental metrics | Rate with CVSS-BT, CVSS-BE and CVSS-BTE (v4.0) and the Temporal and Environmental scores (v3.1), and show the Supplemental metrics of v4.0 | v1 rates with the Base metrics only (chapter 8.6). The `cvss` crate already computes the other groups ([ADR-0028](adr/0028-cvss-scores-from-the-cvss-crate.md)). Needs factors that can stay Not Defined. |
+| CVSS Threat, Environmental and Supplemental metrics | Rate with CVSS-BT, CVSS-BE and CVSS-BTE (v4.0) and the Temporal and Environmental scores (v3.1), and show the Supplemental metrics of v4.0 | SR-RAT-07.3. v1 rates with the Base metrics only (chapter 8.6). The `cvss` crate already computes the other groups ([ADR-0028](adr/0028-cvss-scores-from-the-cvss-crate.md)). Needs factors that can stay Not Defined. |
 | Structured result export | JSON export of the analysis result | SR-RPT-07. Uses the report data model. |
 | DOT export | The DOT text of the overview diagram, to render with a system Graphviz in any format and without the size limit | The core generates the DOT for the report anyway. |
 | Diagram-only export | The overview diagram as a PDF (and perhaps SVG) of its own, for use outside the report | Compiles a document with only the diagram. SVG needs the `typst-svg` crate, whose size isn't measured. |

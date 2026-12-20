@@ -18,8 +18,9 @@ requirements that are already done or listed here:
 
 - in v1: SR-ASM-12, SR-CHK-04, SR-RPT-08, SR-DIST-08, SR-DIST-09, SR-DIST-10;
 - after v1, as planned in the roadmap: SR-RAT-05 (ISO/SAE 21434), SR-RAT-06
-  (IEC 62443) and SR-RPT-07 (structured export). They stay in the
-  requirements, since they are planned and not postponed.
+  (IEC 62443), SR-RAT-07.3 (the CVSS metric groups beyond the Base metrics)
+  and SR-RPT-07 (structured export). They stay in the requirements, since
+  they are planned and not postponed.
 
 Three steps aren't requirements but are part of v1 all the same: a refactoring
 before 1.0 as a quality step (work package 7), benchmarks that fix the
@@ -133,8 +134,9 @@ the work package that closes the gap.
 | SR-RAT-05 | after v1 | | Roadmap: ISO/SAE 21434 profile. | |
 | SR-RAT-06 | after v1 | | Roadmap: IEC 62443 profile. | |
 | SR-RAT-07 | missing | | No CVSS. | 1 |
-| SR-RAT-07.1 | missing | | CVSS v3.1. | 1 |
-| SR-RAT-07.2 | missing | | CVSS v4.0. | 1 |
+| SR-RAT-07.1 | missing | | CVSS v3.1, Base metrics. | 1 |
+| SR-RAT-07.2 | missing | | CVSS v4.0, Base metrics. | 1 |
+| SR-RAT-07.3 | after v1 | | The other metric groups of both versions; planned in the roadmap. | |
 | SR-RAT-08 | partial | a `RatingScheme` of kind `simple` with another level scale | Custom factors and their combination don't exist, and no test runs a custom scheme end to end. | 1 |
 | SR-RAT-09 | partial | one scheme per model through its profile | A model can't choose another scheme than its profile's (ADR-0012, 8.6). | 1 |
 | SR-RAT-10 | partial | residual recomputed by the core, factors and rationales in the report | With one factor the residual is in effect set directly, so "follows from changed inputs" can't be shown; no test checks the original rationale in the report (scenario A1). | 1 |
