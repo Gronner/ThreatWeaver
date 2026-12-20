@@ -26,6 +26,7 @@ name = "_core"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+cvss = { version = "3.0.0", default-features = false, features = ["std", "v3", "v4"] }
 minijinja = { version = "3.1.0", default-features = false, features = ["builtins", "fuel", "serde"] }
 pyo3 = { version = "0.30", features = ["abi3-py312"] }
 rayon = "1.12.0"

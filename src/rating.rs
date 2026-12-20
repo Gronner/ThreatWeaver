@@ -6,6 +6,7 @@
 //! written in it. The scales of the factors are enums of the IR. Their
 //! variants are ordered by their numbers, the weights.
 
+pub mod cvss;
 mod steps;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,13 +26,29 @@ pub const COMPOSED: &str = "composed";
 pub enum Kind {
     /// The level, and the value, come from steps of the vocabulary.
     Composed,
+    /// CVSS v3.1 Base metrics, scored by the `cvss` crate.
+    Cvss31,
+    /// CVSS v4.0 Base metrics, scored by the `cvss` crate.
+    Cvss40,
 }
 
 impl Kind {
     pub fn parse(name: &str) -> Option<Self> {
         match name {
             COMPOSED => Some(Self::Composed),
-            _ => None,
+            name => match cvss::version_of_kind(name)?.module {
+                "cvss31" => Some(Self::Cvss31),
+                _ => Some(Self::Cvss40),
+            },
+        }
+    }
+
+    /// The CVSS table, for the CVSS kinds.
+    pub fn cvss(self) -> Option<&'static cvss::Version> {
+        match self {
+            Self::Composed => None,
+            Self::Cvss31 => Some(&cvss::V31),
+            Self::Cvss40 => Some(&cvss::V40),
         }
     }
 }
@@ -52,7 +69,7 @@ pub struct Scheme {
     pub levels: String,
     /// In the order of the rating class's fields.
     pub factors: Vec<SchemeFactor>,
-    level: Step,
+    level: Option<Step>,
     value: Option<Step>,
 }
 
@@ -110,6 +127,12 @@ impl Scheme {
             factors.insert(factor.name.clone(), factor.scale.clone());
         }
         let mut steps_ok = problems.is_empty();
+        if let Some(version) = kind.and_then(Kind::cvss)
+            && problems.is_empty()
+        {
+            problems.extend(check_cvss(definition, version, schemas));
+            steps_ok = problems.is_empty();
+        }
         if kind == Some(Kind::Composed) && problems.is_empty() {
             let mut used = BTreeSet::new();
             let mut checker = Checker {
@@ -157,24 +180,22 @@ impl Scheme {
         for scale in &scales {
             problems.extend(equal_weights(id, scale, schemas));
         }
-        match (kind, &definition.level) {
-            (Some(kind @ Kind::Composed), Some(level)) if problems.is_empty() && steps_ok => {
-                Ok(Self {
-                    id: id.clone(),
-                    kind,
-                    levels: definition.levels.clone(),
-                    factors: definition
-                        .factors
-                        .iter()
-                        .map(|factor| SchemeFactor {
-                            name: factor.name.clone(),
-                            scale: factor.scale.clone(),
-                        })
-                        .collect(),
-                    level: level.clone(),
-                    value: definition.value.clone(),
-                })
-            }
+        match kind {
+            Some(kind) if problems.is_empty() && steps_ok => Ok(Self {
+                id: id.clone(),
+                kind,
+                levels: definition.levels.clone(),
+                factors: definition
+                    .factors
+                    .iter()
+                    .map(|factor| SchemeFactor {
+                        name: factor.name.clone(),
+                        scale: factor.scale.clone(),
+                    })
+                    .collect(),
+                level: definition.level.clone(),
+                value: definition.value.clone(),
+            }),
             _ => Err(problems),
         }
     }
@@ -194,8 +215,97 @@ impl Scheme {
 
     /// Whether the scheme computes a risk value.
     pub fn has_value(&self) -> bool {
-        self.value.is_some()
+        self.value.is_some() || self.kind.cvss().is_some()
     }
+}
+
+/// The problems of a CVSS scheme: it has the factors of the table with the
+/// scales of the table, the level scale `RiskLevel`, and no steps.
+fn check_cvss(
+    definition: &RatingSchemeDefinition,
+    version: &cvss::Version,
+    schemas: &Schemas,
+) -> Vec<String> {
+    let id = &definition.id;
+    let mut problems = Vec::new();
+    if definition.level.is_some() || definition.value.is_some() {
+        problems.push(format!(
+            "rating scheme '{id}': a '{}' scheme has no level and no value steps",
+            version.kind
+        ));
+    }
+    if definition.levels != cvss::LEVELS {
+        problems.push(format!(
+            "rating scheme '{id}': the level scale of a '{}' scheme is '{}', got '{}'",
+            version.kind,
+            cvss::LEVELS,
+            definition.levels
+        ));
+    } else if let Some(variants) = schemas.enum_variants(&definition.levels) {
+        for name in cvss::LEVEL_NAMES {
+            if !variants.contains_key(name) {
+                problems.push(format!(
+                    "rating scheme '{id}': the level scale '{}' has no variant '{name}'",
+                    definition.levels
+                ));
+            }
+        }
+    }
+    let expected: Vec<&str> = version.metrics.iter().map(|metric| metric.field).collect();
+    let given: Vec<&str> = definition
+        .factors
+        .iter()
+        .map(|factor| factor.name.as_str())
+        .collect();
+    if given != expected {
+        problems.push(format!(
+            "rating scheme '{id}': the factors of a '{}' scheme are {}, got {}",
+            version.kind,
+            quoted(&expected),
+            quoted(&given)
+        ));
+        return problems;
+    }
+    for (metric, factor) in version.metrics.iter().zip(&definition.factors) {
+        let scale = version.scale_id(metric.scale);
+        if factor.scale != scale {
+            problems.push(format!(
+                "rating scheme '{id}': the scale of factor '{}' is '{scale}', got '{}'",
+                factor.name, factor.scale
+            ));
+            continue;
+        }
+        let Some(variants) = schemas.enum_variants(&scale) else {
+            continue;
+        };
+        let wanted: Vec<(&str, i64)> = metric
+            .values
+            .iter()
+            .map(|value| (value.member, value.rank))
+            .collect();
+        let mut found: Vec<(&str, i64)> = variants
+            .iter()
+            .map(|(name, weight)| (name.as_str(), *weight))
+            .collect();
+        found.sort_by_key(|(name, _)| *name);
+        let mut wanted_sorted = wanted.clone();
+        wanted_sorted.sort_by_key(|(name, _)| *name);
+        if found != wanted_sorted {
+            problems.push(format!(
+                "rating scheme '{id}': the scale '{scale}' differs from the table of '{}'",
+                version.kind
+            ));
+        }
+    }
+    problems
+}
+
+fn quoted(names: &[&str]) -> String {
+    names
+        .iter()
+        .map(|name| format!("'{name}'"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// A problem for every pair of variants with the same weight. Weights are
@@ -313,11 +423,14 @@ impl Scheme {
 
     /// The level and the value the scheme computes from the factors.
     fn result(&self, schemas: &Schemas, factors: Vec<FactorResult>) -> Option<RatingResult> {
+        if let Some(version) = self.kind.cvss() {
+            return self.cvss_result(version, schemas, factors);
+        }
         let Evaluated::Member {
             scale,
             variant,
             weight,
-        } = evaluate(&self.level, &factors, schemas)?
+        } = evaluate(self.level.as_ref()?, &factors, schemas)?
         else {
             return None;
         };
@@ -337,6 +450,34 @@ impl Scheme {
             },
             value,
             vector: None,
+        })
+    }
+
+    /// The vector string of the factors, the score the crate gives it, and the
+    /// level of that score.
+    fn cvss_result(
+        &self,
+        version: &cvss::Version,
+        schemas: &Schemas,
+        factors: Vec<FactorResult>,
+    ) -> Option<RatingResult> {
+        let vector = version.vector(|field| {
+            factors
+                .iter()
+                .find(|factor| factor.name == field)
+                .map(|factor| factor.variant.as_str())
+        })?;
+        let (value, tenths) = cvss::format_score(version.score(&vector)?);
+        let variant = cvss::level_name(tenths);
+        Some(RatingResult {
+            level: LevelResult {
+                scale: self.levels.clone(),
+                variant: variant.to_owned(),
+                weight: schemas.enum_number(&self.levels, variant)?,
+            },
+            factors,
+            value: Some(value),
+            vector: Some(vector),
         })
     }
 

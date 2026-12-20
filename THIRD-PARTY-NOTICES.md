@@ -64,6 +64,19 @@ line) are kept here: `licenses/wasmi-MIT.txt` and
 `licenses/wasmi-APACHE-2.0.txt`, from
 <https://github.com/wasmi-labs/wasmi/tree/v1.1.0>.
 
+## CVSS
+
+CVSS is owned by FIRST.Org, Inc. (FIRST) and used by permission
+(<https://www.first.org/cvss/>). The Base scores of CVSS v3.1 and v4.0 are
+computed by the `cvss` crate (version 3.0.0, Apache-2.0 OR MIT, listed with the
+other Rust crates below). The scoring tables of its CVSS v4.0 module are derived
+from the reference calculator of FIRST
+(<https://github.com/FIRSTdotorg/cvss-v4-calculator>, commit `c5b0d40`), although
+the crate ships no notice of its own for them. They are credited here.
+
+- License of the calculator: BSD-2-Clause, Copyright (c) 2023 FIRST.ORG, Inc.,
+  Red Hat, and contributors (`licenses/first-cvss-v4-calculator-BSD-2-Clause.txt`).
+
 ## Rust crates
 
 The license texts of the Rust crates linked into the native module, and a copy

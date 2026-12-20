@@ -356,6 +356,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "cvss"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "11147ff68f855ef1b74c07e9b64489d0967baf41047e82505e13f0a96cf41360"
+
+[[package]]
 name = "data-url"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2121,6 +2127,7 @@ dependencies = [
 name = "threatweaver-core"
 version = "0.1.0-rc.1"
 dependencies = [
+ "cvss",
  "minijinja",
  "pyo3",
  "rayon",
