@@ -1319,6 +1319,7 @@ mod tests {
                 ("missing-required-property", "deny", 0),
                 ("mitigation-without-control", "warn", 0),
                 ("orphaned-assessment", "warn", 1),
+                ("paired-flows-not-opposite", "warn", 0),
                 ("residual-above-rating", "warn", 0),
                 ("treatment-relies-on-invalid-assumption", "deny", 0),
                 ("unassessed-threat", "warn", 1),

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
-from typing import assert_type
+from typing import Any, assert_type
 
 from threatweaver import (
     Accept,
@@ -44,6 +44,7 @@ from threatweaver import (
     Prop,
     Rated,
     RatingView,
+    RequestResponse,
     RiskLevel,
     Rule,
     Scale,
@@ -54,7 +55,9 @@ from threatweaver import (
     Verification,
     analyze,
     prop,
+    request_response,
 )
+from threatweaver._expr import PairExpr
 from threatweaver.profiles import generic, simple
 from threatweaver.rating import (
     Factor,
@@ -115,6 +118,10 @@ def check_instances_hold_plain_values() -> None:
     assert_type(mine.props.retries, int)
     assert_type(mine.props.encrypted, bool)  # inherited field
 
+    assert_type(flow.pair, Flow[Any] | None)
+    assert_type(request_response("i", "I", entity, api), RequestResponse)
+    assert_type(request_response("i", "I", entity, api).request, Flow[Any])
+
     assert_type(DataStore("db", "DB").props, DataStoreProps)
     assert_type(entity.props, ExternalEntityProps)
     assert_type(Process("p", "P").props, ProcessProps)
@@ -128,6 +135,9 @@ def check_classes_give_expressions() -> None:
     assert_type(DataAsset.confidentiality, Expr[Level])
     assert_type(Flow.data, ListExpr[DataAsset])
     assert_type(Flow.crosses_boundary, Expr[bool])
+    assert_type(Flow.pair, PairExpr)
+    assert_type(Flow.pair.where(~FlowProps.encrypted), Expr[bool])
+    assert_type(Flow.pair.is_set(), Expr[bool])
 
     assert_type(~FlowProps.encrypted, Expr[bool])
     assert_type(FlowProps.protocol == "https", Expr[bool])
@@ -271,6 +281,7 @@ def check_misuse_is_rejected() -> None:
     _ = FlowProps.encrypted & FlowProps.protocol  # pyright: ignore[reportOperatorIssue, reportUnknownVariableType]
     _ = Flow.data.any(DataAsset.confidentiality)  # pyright: ignore[reportArgumentType]
     _ = Flow.data.any(Level.HIGH)  # pyright: ignore[reportArgumentType]
+    _ = Flow.pair.where(FlowProps.protocol)  # pyright: ignore[reportArgumentType]
     if FlowProps.encrypted:  # pyright: ignore[reportGeneralTypeIssues]
         pass
 

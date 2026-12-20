@@ -5,12 +5,21 @@ from __future__ import annotations
 import typing
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Generic, cast, overload
+from typing import TYPE_CHECKING, Any, Generic, NamedTuple, cast, overload
 
 import typing_extensions
 from typing_extensions import TypeVar
 
-from threatweaver._fields import Derived, Prop, Rel, Schema, as_items, object_id, prop
+from threatweaver._fields import (
+    Counterpart,
+    Derived,
+    Prop,
+    Rel,
+    Schema,
+    as_items,
+    object_id,
+    prop,
+)
 from threatweaver.errors import ModelError
 from threatweaver.lints import LintConfig
 from threatweaver.props import (
@@ -176,6 +185,9 @@ class Flow(Element[FlowPropsT]):
 
     data: Rel[DataAsset] = Rel(DataAsset)
     crosses_boundary: Derived[bool] = Derived()
+    pair: Counterpart[Flow[Any]] = Counterpart()
+    """The counterpart of a request/response pair. On the class, `where` and
+    `is_set` build rule conditions (8.4)."""
 
     def __init__(
         self,
@@ -198,11 +210,6 @@ class Flow(Element[FlowPropsT]):
         if pair is not None:
             self.pair_with(pair)
 
-    @property
-    def pair(self) -> Flow[Any] | None:
-        """The counterpart of a request/response pair."""
-        return self._pair
-
     def pair_with(self, other: Flow[Any]) -> None:
         """Link this flow and `other` as request and response."""
         if other is self:
@@ -214,6 +221,60 @@ class Flow(Element[FlowPropsT]):
                 )
         self._pair = other
         other._pair = self
+
+
+class RequestResponse(NamedTuple):
+    """The two paired flows of an interaction, as `request_response` creates them."""
+
+    request: Flow[Any]
+    response: Flow[Any]
+
+
+def request_response(
+    id: str,
+    name: str,
+    source: Element[Any],
+    destination: Element[Any],
+    *,
+    data: Sequence[DataAsset] = (),
+    response_data: Sequence[DataAsset] = (),
+    props: FlowProps | None = None,
+    response_props: FlowProps | None = None,
+    controls: Sequence[Control] = (),
+    response_controls: Sequence[Control] = (),
+    description: str = "",
+) -> RequestResponse:
+    """Create the request and the response flow of an interaction, paired.
+
+    The request runs from `source` to `destination` and has the ID
+    `<id>-request` and the name `<name> (request)`. The response runs the
+    other way, with `<id>-response` and `<name> (response)`. The parameters
+    with the prefix `response_` are for the response, `data`, `props` and
+    `controls` for the request, and the description is for both. The flows
+    keep their own IDs, properties and threats (ADR-0019).
+    """
+    request = Flow(
+        f"{id}-request",
+        f"{name} (request)",
+        source,
+        destination,
+        data=data,
+        props=props,
+        description=description,
+        controls=controls,
+    )
+    response = Flow(
+        f"{id}-response",
+        f"{name} (response)",
+        destination,
+        source,
+        data=response_data,
+        props=response_props,
+        description=description,
+        controls=response_controls,
+        pair=request,
+    )
+    return RequestResponse(request, response)
 
 
 def element_schema(cls: type[Element[Any]]) -> type[Props]:

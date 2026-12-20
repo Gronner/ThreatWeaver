@@ -13,7 +13,7 @@ use rayon::prelude::*;
 use crate::assessment::Assessed;
 use crate::ids::threat_id;
 use crate::ir::{ElementDefinition, Expr, ManualThreatDefinition, RefKind, RuleDefinition, Value};
-use crate::model::{Derived, Model, Relation};
+use crate::model::{Derived, FLOW, Model, PAIR, Relation};
 use crate::threat::{Category, Threat};
 
 /// A truth value that may be unknown.
@@ -277,6 +277,7 @@ impl Evaluator<'_> {
                 }
             }
             Expr::Derived { owner, name } => self.derived(owner, name),
+            Expr::Pair { owner, predicate } => self.pair(owner, predicate),
             Expr::Rel { name, .. } => Err(format!("the relation '{name}' needs any or all")),
             Expr::Any {
                 relation,
@@ -328,7 +329,15 @@ impl Evaluator<'_> {
                             .prop_value(object.schema, object.props, name)
                             .is_some(),
                 )),
-                _ => Err("is_set needs a property".into()),
+                Some(Expr::Rel { owner, name }) if owner == FLOW && name == PAIR => {
+                    let flow = self
+                        .element
+                        .flow
+                        .as_ref()
+                        .ok_or_else(|| format!("'{}' is not a flow", self.element.id))?;
+                    Ok(RuntimeValue::Bool(flow.pair.is_some()))
+                }
+                _ => Err("is_set needs a property or the pair of a flow".into()),
             },
             Expr::Not { args } => Ok(truth_value(!self.truth(first(args)?, object)?)),
             Expr::And { args } => {
@@ -414,6 +423,34 @@ impl Evaluator<'_> {
                 .ok_or_else(|| format!("'{}' has no endpoints", element.id)),
             None => Err(format!("unknown derived value '{name}' of {owner}")),
         }
+    }
+
+    /// The predicate of `Flow.pair.where(...)` on the counterpart of the
+    /// target, which is the target of the predicate: its derived values and
+    /// relations are the counterpart's. Unknown for an unpaired flow.
+    fn pair(&self, owner: &str, predicate: &Expr) -> EvalResult<RuntimeValue> {
+        let element = self.element;
+        let flow = element
+            .flow
+            .as_ref()
+            .filter(|_| element.types.iter().any(|type_id| type_id == owner))
+            .ok_or_else(|| format!("'pair' of {owner} is not available on '{}'", element.id))?;
+        let Some(counterpart_id) = &flow.pair else {
+            return Ok(RuntimeValue::Unknown);
+        };
+        let counterpart = self
+            .model
+            .element(counterpart_id)
+            .ok_or_else(|| format!("unknown counterpart '{counterpart_id}'"))?;
+        let evaluator = Evaluator {
+            model: self.model,
+            element: counterpart,
+        };
+        let object = Object {
+            schema: &counterpart.schema,
+            props: &counterpart.props,
+        };
+        evaluator.truth(predicate, object).map(truth_value)
     }
 
     /// `any` (`true`) or `all` (`false`) over a relation of the target.

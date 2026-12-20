@@ -92,6 +92,31 @@ class Expr[T]:
         return Expr(Node("not", (self.node,)))
 
 
+class PairExpr:
+    """The counterpart of a paired flow, as `Flow.pair` is on the class.
+
+    It has no value of its own: `where` asks something of the counterpart,
+    `is_set` whether the flow is paired.
+    """
+
+    __slots__ = ("node",)
+
+    def __init__(self, node: Node) -> None:
+        self.node = node
+
+    def where(self, predicate: Expr[bool]) -> Expr[bool]:
+        """Evaluate the predicate on the counterpart.
+
+        The result is unknown for an unpaired flow, so guard it with
+        `is_set()` where that matters (ADR-0005).
+        """
+        return Expr(Node("pair", (self.node, predicate.node)))
+
+    def is_set(self) -> Expr[bool]:
+        """Whether the flow is paired. Never unknown."""
+        return Expr(Node("is_set", (self.node,)))
+
+
 class ListExpr[T]:
     """An expression yielding the related objects of type `T`."""
 

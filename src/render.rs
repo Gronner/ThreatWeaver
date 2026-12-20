@@ -15,12 +15,15 @@
 //! - `target`: the element, with `id`, `name`, `description`, `props` (all
 //!   properties of its schema, `None` if unset), `controls`, `boundary` and
 //!   `component` (IDs or `none`). Flows also have `source` and `destination`
-//!   (elements with `id`, `name` and `description`), flows and data stores
-//!   `data`.
-//! - `source`, `destination`, `data` and `controls`: shortcuts for the same
-//!   fields of the target. `source`, `destination` and `data` only exist where
-//!   the target has them. `data` is a list of assets with `id`, `name`,
-//!   `description` and `props`.
+//!   (elements with `id`, `name` and `description`) and `pair`, flows and data
+//!   stores `data`.
+//! - `source`, `destination`, `data`, `pair` and `controls`: shortcuts for the
+//!   same fields of the target. `source`, `destination`, `data` and `pair` only
+//!   exist where the target has them. `data` is a list of assets with `id`,
+//!   `name`, `description` and `props`. `pair` is the counterpart of a paired
+//!   flow (`id`, `name`, `description`, `props`, `source` and `destination`)
+//!   and `none` for an unpaired one, so a template guards it with
+//!   `{% if pair %}`.
 //!
 //! A property value renders as its natural form: an enum as the name of its
 //! variant, a reference as the ID of the element or asset.
@@ -183,6 +186,18 @@ fn context(model: &Model, element: &ElementDefinition) -> Json {
             }
         }
     }
+    if let Some(flow) = &element.flow {
+        // `none` for an unpaired flow, so that a template can test it.
+        let pair = flow
+            .pair
+            .as_deref()
+            .and_then(|id| model.element(id))
+            .map_or(Json::Null, |counterpart| {
+                counterpart_value(model, counterpart)
+            });
+        target.insert("pair".into(), pair.clone());
+        shortcuts.push(("pair", pair));
+    }
     let data = match (&element.flow, &element.store) {
         (Some(flow), _) => Some(&flow.data),
         (None, Some(store)) => Some(&store.data),
@@ -205,6 +220,33 @@ fn context(model: &Model, element: &ElementDefinition) -> Json {
     }
     root.insert("target".into(), Json::Object(target));
     Json::Object(root)
+}
+
+/// The counterpart of a paired flow, with its endpoints.
+fn counterpart_value(model: &Model, counterpart: &ElementDefinition) -> Json {
+    let endpoint = |id: &str| {
+        model.element(id).map_or(Json::Null, |element| {
+            json!({
+                "id": element.id,
+                "name": element.name,
+                "description": element.description,
+            })
+        })
+    };
+    let (source, destination) = counterpart
+        .flow
+        .as_ref()
+        .map_or((Json::Null, Json::Null), |flow| {
+            (endpoint(&flow.source), endpoint(&flow.destination))
+        });
+    json!({
+        "id": counterpart.id,
+        "name": counterpart.name,
+        "description": counterpart.description,
+        "props": props(model, &counterpart.schema, &counterpart.props),
+        "source": source,
+        "destination": destination,
+    })
 }
 
 fn asset_value(model: &Model, asset: &AssetDefinition) -> Json {

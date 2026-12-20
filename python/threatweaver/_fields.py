@@ -12,7 +12,7 @@ import copy
 from collections.abc import Iterable, Sequence
 from typing import Any, cast, overload
 
-from threatweaver._expr import Expr, ListExpr, Node
+from threatweaver._expr import Expr, ListExpr, Node, PairExpr
 
 _MISSING: Any = object()
 
@@ -130,6 +130,34 @@ class Rel[T]:
 
     def __set__(self, obj: object, value: Sequence[T]) -> None:
         obj.__dict__[self.name] = list(value)
+
+
+class Counterpart[T]:
+    """The counterpart of a paired flow.
+
+    Class access yields an expression with `where` and `is_set`, instance
+    access the counterpart or `None`. The link is made with `pair_with`.
+    """
+
+    def __init__(self) -> None:
+        self.name = ""
+        self.owner: type[Any] | None = None
+
+    def __set_name__(self, owner: type[Any], name: str) -> None:
+        self.name = name
+        self.owner = owner
+
+    @overload
+    def __get__(self, obj: None, owner: type[object]) -> PairExpr: ...
+    @overload
+    def __get__(self, obj: object, owner: type[object]) -> T | None: ...
+    def __get__(self, obj: object | None, owner: type[object]) -> PairExpr | T | None:
+        if obj is None:
+            return PairExpr(Node("rel", (self.owner, self.name)))
+        return obj.__dict__.get("_pair")
+
+    def __set__(self, obj: object, value: object) -> None:
+        raise AttributeError(f"'{self.name}' is set with pair_with")
 
 
 class Derived[T]:

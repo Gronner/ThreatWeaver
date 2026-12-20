@@ -120,6 +120,13 @@ def no_data() -> Built:
     return Model("m", "M", flows=[flow]), None
 
 
+def not_opposite() -> Built:
+    source, destination = Process("a", "A"), Process("b", "B")
+    first = Flow("f-a", "A", source, destination, data=[order_data])
+    second = Flow("f-b", "B", source, destination, data=[order_data], pair=first)
+    return Model("m", "M", flows=[first, second]), None
+
+
 def eliminated() -> Built:
     assessment = fresh()
     assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
@@ -256,6 +263,13 @@ CASES = [
     Case(Lint.DISCONNECTED_ELEMENT, LintLevel.WARN, disconnected, (), ("lonely",)),
     Case(Lint.FLOW_WITHOUT_DATA, LintLevel.WARN, no_data, (), ("f",)),
     Case(
+        Lint.PAIRED_FLOWS_NOT_OPPOSITE,
+        LintLevel.WARN,
+        not_opposite,
+        (),
+        ("f-a", "f-b"),
+    ),
+    Case(
         Lint.FACTOR_WITHOUT_RATIONALE,
         LintLevel.WARN,
         no_rationale,
@@ -341,6 +355,7 @@ def test_the_lint_ids_are_stable() -> None:
         "eliminated-threat-still-present",
         "disconnected-element",
         "flow-without-data",
+        "paired-flows-not-opposite",
         "factor-without-rationale",
         "unverified-treatment",
         "untreated-risk-above",

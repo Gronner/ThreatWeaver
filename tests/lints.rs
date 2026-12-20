@@ -250,6 +250,16 @@ fn cases() -> Vec<Case> {
             expected: vec![expect(&[], &["f-confirm"], &[])],
         },
         Case {
+            lint: "paired-flows-not-opposite",
+            default: Level::Warn,
+            trigger: |ir| {
+                // Both flows now run from the customer to the API.
+                element(ir, "f-confirm")["flow"]["source"] = json!("customer");
+                element(ir, "f-confirm")["flow"]["destination"] = json!("orders/api");
+            },
+            expected: vec![expect(&[], &["f-confirm", "f-order"], &[])],
+        },
+        Case {
             lint: "factor-without-rationale",
             default: Level::Warn,
             trigger: |ir| {
@@ -384,7 +394,7 @@ fn the_registry_has_stable_ids_and_the_documented_default_levels() {
         .collect();
     expected.sort();
     assert_eq!(settings, expected);
-    assert_eq!(settings.len(), 14);
+    assert_eq!(settings.len(), 15);
     for setting in &analysis.lint_settings {
         assert_eq!(setting.level, setting.default, "{}", setting.id);
     }
@@ -577,6 +587,36 @@ fn flows_are_no_disconnected_elements_and_ports_count() {
     flow["flow"]["pair"] = Value::Null;
     ir["elements"].as_array_mut().unwrap().push(flow);
     assert!(found(&run(&ir), "disconnected-element").is_empty());
+}
+
+#[test]
+fn a_pair_has_one_finding_and_names_both_flows() {
+    let mut ir = golden();
+    element(&mut ir, "f-confirm")["flow"]["source"] = json!("customer");
+    element(&mut ir, "f-confirm")["flow"]["destination"] = json!("orders/api");
+    let analysis = run(&ir);
+    let findings = found(&analysis, "paired-flows-not-opposite");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(
+        findings[0].message,
+        "flows 'f-confirm' and 'f-order' are paired, but don't run in opposite directions"
+    );
+}
+
+#[test]
+fn a_pair_that_runs_in_opposite_directions_and_unpaired_flows_have_no_finding() {
+    // The golden pair runs in opposite directions, `orders/f-store` is unpaired.
+    assert!(found(&run(&golden()), "paired-flows-not-opposite").is_empty());
+}
+
+#[test]
+fn a_pair_that_shares_only_one_endpoint_is_not_opposite() {
+    let mut ir = golden();
+    // f-confirm: orders/api -> orders/db. It starts where f-order ends, but
+    // doesn't end where f-order starts.
+    element(&mut ir, "f-confirm")["flow"]["destination"] = json!("orders/db");
+    let analysis = run(&ir);
+    assert_eq!(found(&analysis, "paired-flows-not-opposite").len(), 1);
 }
 
 #[test]
@@ -806,6 +846,7 @@ fn all_findings_are_collected_and_sorted() {
             "missing-required-property",
             "mitigation-without-control",
             "orphaned-assessment",
+            "paired-flows-not-opposite",
             "residual-above-rating",
             "treatment-relies-on-invalid-assumption",
             "unassessed-threat",

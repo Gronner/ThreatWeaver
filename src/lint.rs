@@ -113,6 +113,11 @@ pub const LINTS: &[Lint] = &[
         check: orphaned_assessment,
     },
     Lint {
+        id: "paired-flows-not-opposite",
+        default: Level::Warn,
+        check: paired_flows_not_opposite,
+    },
+    Lint {
         id: "residual-above-rating",
         default: Level::Warn,
         check: residual_above_rating,
@@ -435,6 +440,36 @@ fn disconnected_element(input: &Input) -> Vec<Draft> {
             message: format!("element '{}' has no flow", element.id),
             elements: vec![element.id.clone()],
             ..Draft::default()
+        })
+        .collect()
+}
+
+/// A request/response pair whose flows don't run in opposite directions: the
+/// source of one isn't the destination of the other. One finding per pair, on
+/// the flow with the lower ID.
+fn paired_flows_not_opposite(input: &Input) -> Vec<Draft> {
+    let model = input.model;
+    model
+        .ir
+        .elements
+        .iter()
+        .filter_map(|element| {
+            let flow = element.flow.as_ref()?;
+            let counterpart = model.counterpart(element)?;
+            let other = counterpart.flow.as_ref()?;
+            if element.id > counterpart.id
+                || (flow.source == other.destination && flow.destination == other.source)
+            {
+                return None;
+            }
+            Some(Draft {
+                message: format!(
+                    "flows '{}' and '{}' are paired, but don't run in opposite directions",
+                    element.id, counterpart.id
+                ),
+                elements: vec![element.id.clone(), counterpart.id.clone()],
+                ..Draft::default()
+            })
         })
         .collect()
 }
