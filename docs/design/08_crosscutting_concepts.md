@@ -1025,6 +1025,12 @@ vector string
 | Score | Base Score (section 7.1) | CVSS-B (sections 1.3 and 8.2) |
 | Level | Table 14 (section 5) | Table 22 (section 6) |
 
+`threatweaver.rating` is a package: `rating/__init__.py` holds scales, rating
+classes, the vocabulary and the simple and matrix schemes, and each CVSS
+version is a submodule of its own. Both versions name their scales alike
+(`AttackVector`, `Impact`), so the module keeps them apart, and the generated
+files sit apart from hand-written code.
+
 The fields are named after the metrics, the scales after the metric (one
 `Impact` scale for the impact metrics), and the members after the metric
 values:
