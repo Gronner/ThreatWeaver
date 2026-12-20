@@ -8,7 +8,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Never
+from typing import TYPE_CHECKING, Any, Never
+
+if TYPE_CHECKING:
+    from threatweaver.model import Asset
 
 
 @dataclass(frozen=True, eq=False)
@@ -132,3 +135,11 @@ class ListExpr[T]:
     def all(self, predicate: Expr[bool]) -> Expr[bool]:
         """True if the predicate holds for every related object."""
         return Expr(Node("all", (self.node, predicate.node)))
+
+    def of_type[A: Asset](self, cls: type[A]) -> ListExpr[A]:
+        """Keep the assets whose type chain contains `cls`, typed with it.
+
+        The predicate of `any` and `all` may then use the properties of `cls`.
+        Assets of other types are left out.
+        """
+        return ListExpr(Node("of_type", (self.node, cls)))

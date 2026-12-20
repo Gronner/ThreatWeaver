@@ -59,7 +59,6 @@ from threatweaver.model import (
     Boundary,
     Component,
     Control,
-    DataAsset,
     DataStore,
     Element,
     Flow,
@@ -165,7 +164,7 @@ class _Collected:
     elements: dict[int, Element[Any]] = field(default_factory=lambda: {})
     components: dict[int, Component] = field(default_factory=lambda: {})
     boundaries: dict[int, Boundary] = field(default_factory=lambda: {})
-    assets: dict[int, DataAsset] = field(default_factory=lambda: {})
+    assets: dict[int, Asset] = field(default_factory=lambda: {})
     controls: dict[int, Control] = field(default_factory=lambda: {})
     assumptions: dict[int, Assumption] = field(default_factory=lambda: {})
     manual_threats: dict[int, ManualThreat] = field(default_factory=lambda: {})
@@ -307,17 +306,25 @@ class _Lowering:
                 collected.elements[object_id(obj)] = obj
                 if obj.component is not None:
                     pending.append(obj.component)
-                if isinstance(obj, (DataStore, Flow)):
-                    # Wrong items are reported once the element has its ID.
-                    for asset in obj.data:
-                        if isinstance(asset, DataAsset):
-                            collected.assets[object_id(asset)] = asset
+                # Wrong items are reported once the element has its ID.
+                for asset in _element_assets(obj):
+                    if isinstance(asset, Asset):
+                        collected.assets[object_id(asset)] = asset
                 if isinstance(obj, Flow):
                     pending.extend((obj.source, obj.destination))
                     if obj.pair is not None:
                         pending.append(obj.pair)
             else:
                 self.problems.append(f"{obj!r} is not a model element")
+        reported_assets: set[str] = set()
+        for asset in self.model.assets:
+            if isinstance(asset, Asset):
+                collected.assets[object_id(asset)] = asset
+                continue
+            problem = f"{asset!r} is not an asset"
+            if problem not in reported_assets:
+                reported_assets.add(problem)
+                self.problems.append(problem)
         for assumption in self.model.assumptions:
             if isinstance(assumption, Assumption):
                 collected.assumptions[object_id(assumption)] = assumption
@@ -389,13 +396,14 @@ class _Lowering:
                         " is not a control"
                     )
         for element in self.collected.elements.values():
-            if isinstance(element, (DataStore, Flow)):
-                for asset in element.data:
-                    if not isinstance(asset, DataAsset):
-                        self.problems.append(
-                            f"'{self.element_ids[object_id(element)]}': {asset!r}"
-                            " is not a data asset"
-                        )
+            for asset in _element_assets(element):
+                if not isinstance(asset, Asset):
+                    problem = (
+                        f"'{self.element_ids[object_id(element)]}': {asset!r}"
+                        " is not an asset"
+                    )
+                    if problem not in self.problems:
+                        self.problems.append(problem)
         for control in self.collected.controls.values():
             register("control", self._local_id(control), control, self.control_ids)
         for asset in self.collected.assets.values():
@@ -606,6 +614,13 @@ class _Lowering:
                     if isinstance(control, Control)
                 }
             ),
+            "assets": sorted(
+                {
+                    self.asset_ids[object_id(asset)]
+                    for asset in element.assets
+                    if isinstance(asset, Asset)
+                }
+            ),
         }
         if isinstance(element, Flow):
             flow: Flow[Any] = element
@@ -615,7 +630,7 @@ class _Lowering:
                 "data": sorted(
                     self.asset_ids[object_id(asset)]
                     for asset in flow.data
-                    if isinstance(asset, DataAsset)
+                    if isinstance(asset, Asset)
                 ),
                 "pair": None
                 if flow.pair is None
@@ -626,7 +641,7 @@ class _Lowering:
                 "data": sorted(
                     self.asset_ids[object_id(asset)]
                     for asset in element.data
-                    if isinstance(asset, DataAsset)
+                    if isinstance(asset, Asset)
                 )
             }
         return result
@@ -645,7 +660,7 @@ class _Lowering:
             return ""
         return self.element_ids[object_id(endpoint)]
 
-    def _asset(self, asset: DataAsset) -> IR:
+    def _asset(self, asset: Asset) -> IR:
         asset_id = self.asset_ids[object_id(asset)]
         self._schema(type(asset))
         return {
@@ -1579,13 +1594,28 @@ class _Lowering:
                 "owner": self._type_id_of(owner),
                 "name": name,
             }
+        if operation == "of_type":
+            relation, cls = node.args
+            relation_ir = self._expr(relation, scope, where)
+            if not _is_asset_class(cls):
+                name = cls.__name__ if isinstance(cls, type) else repr(cls)
+                self.problems.append(f"{where}: '{name}' is not an asset class")
+                return {"op": "of_type", "relation": relation_ir, "schema": ""}
+            self._schema(cls)
+            return {
+                "op": "of_type",
+                "relation": relation_ir,
+                "schema": self._type_id_of(cls),
+            }
         if operation in ("any", "all"):
             relation, predicate = node.args
             relation_ir = self._expr(relation, scope, where)
-            _owner, name = relation.args
             item = _rel_item(relation)
             if item is None:
-                self.problems.append(f"{where}: '{name}' is not a relation")
+                # `of_type` has reported its class already.
+                if relation.op != "of_type":
+                    _owner, name = relation.args
+                    self.problems.append(f"{where}: '{name}' is not a relation")
                 return {
                     "op": operation,
                     "relation": relation_ir,
@@ -1604,7 +1634,21 @@ class _Lowering:
         }
 
 
+def _is_asset_class(cls: object) -> bool:
+    return isinstance(cls, type) and issubclass(cls, Asset)
+
+
+def _element_assets(element: Element[Any]) -> list[Any]:
+    """The carried or held and the named assets of an element, wrong items too."""
+    held: list[Any] = element.__dict__.get("data", [])
+    named: list[Any] = element.__dict__.get("assets", [])
+    return [*held, *named]
+
+
 def _rel_item(node: Node) -> type[Any] | None:
+    if node.op == "of_type":
+        cls = node.args[1]
+        return cls if _is_asset_class(cls) else None
     owner, name = node.args
     descriptor = vars(owner).get(name)
     return descriptor.item if isinstance(descriptor, Rel) else None

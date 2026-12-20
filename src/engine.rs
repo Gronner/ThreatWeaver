@@ -12,8 +12,11 @@ use rayon::prelude::*;
 
 use crate::assessment::Assessed;
 use crate::ids::threat_id;
-use crate::ir::{ElementDefinition, Expr, ManualThreatDefinition, RefKind, RuleDefinition, Value};
-use crate::model::{Derived, FLOW, Model, PAIR, Relation};
+use crate::ir::{
+    AssetDefinition, ElementDefinition, Expr, ManualThreatDefinition, RefKind, RuleDefinition,
+    Value,
+};
+use crate::model::{Derived, FLOW, Model, PAIR, Relation, affected_assets};
 use crate::threat::{Category, Threat};
 
 /// A truth value that may be unknown.
@@ -174,7 +177,7 @@ fn manual_threat(manual: &ManualThreatDefinition, element: &ElementDefinition) -
         },
         title: manual.title.clone(),
         description: manual.description.clone(),
-        affected_assets: related_assets(element),
+        affected_assets: affected_assets(element),
         references: manual.references.clone(),
         undecided: false,
         assessment: Assessed::default(),
@@ -228,24 +231,12 @@ fn evaluate(
         },
         title: rendered.title,
         description: rendered.description,
-        affected_assets: related_assets(element),
+        affected_assets: affected_assets(element),
         references: rule.references.clone(),
         // Unknown means the data to decide is missing.
         undecided: matches == Truth::Unknown,
         assessment: Assessed::default(),
     }))
-}
-
-/// The assets a flow carries or a data store holds, sorted.
-fn related_assets(element: &ElementDefinition) -> Vec<String> {
-    let mut assets: Vec<String> = match (&element.flow, &element.store) {
-        (Some(flow), _) => flow.data.clone(),
-        (None, Some(store)) => store.data.clone(),
-        (None, None) => Vec::new(),
-    };
-    assets.sort();
-    assets.dedup();
-    assets
 }
 
 impl Evaluator<'_> {
@@ -279,6 +270,7 @@ impl Evaluator<'_> {
             Expr::Derived { owner, name } => self.derived(owner, name),
             Expr::Pair { owner, predicate } => self.pair(owner, predicate),
             Expr::Rel { name, .. } => Err(format!("the relation '{name}' needs any or all")),
+            Expr::OfType { .. } => Err("'of_type' needs any or all".into()),
             Expr::Any {
                 relation,
                 predicate,
@@ -455,29 +447,10 @@ impl Evaluator<'_> {
 
     /// `any` (`true`) or `all` (`false`) over a relation of the target.
     fn quantify(&self, relation: &Expr, predicate: &Expr, any: bool) -> EvalResult<RuntimeValue> {
-        let Expr::Rel { owner, name } = relation else {
-            return Err("any and all need a relation".into());
-        };
-        let element = self.element;
-        if !element.types.iter().any(|type_id| type_id == owner) {
-            return Err(format!(
-                "'{name}' of {owner} is not available on '{}'",
-                element.id
-            ));
-        }
-        let asset_ids = Relation::parse(owner, name)
-            .ok_or_else(|| format!("unknown relation '{name}' of {owner}"))?
-            .assets(element)
-            .ok_or_else(|| format!("'{}' has no '{name}'", element.id))?;
-
         // `any` is an or over the items and `all` an and, so unknown items
         // only decide the result if nothing else does.
         let mut result = if any { Truth::False } else { Truth::True };
-        for asset_id in asset_ids {
-            let asset = self
-                .model
-                .asset(asset_id)
-                .ok_or_else(|| format!("unknown asset '{asset_id}'"))?;
+        for asset in self.related_assets(relation)? {
             let item = Object {
                 schema: &asset.schema,
                 props: &asset.props,
@@ -490,6 +463,39 @@ impl Evaluator<'_> {
             };
         }
         Ok(truth_value(result))
+    }
+
+    /// The assets of a relation of the target: `Flow.data` and the like, or
+    /// those of another relation that `of_type` keeps.
+    fn related_assets(&self, relation: &Expr) -> EvalResult<Vec<&AssetDefinition>> {
+        match relation {
+            Expr::Rel { owner, name } => {
+                let element = self.element;
+                if !element.types.iter().any(|type_id| type_id == owner) {
+                    return Err(format!(
+                        "'{name}' of {owner} is not available on '{}'",
+                        element.id
+                    ));
+                }
+                Relation::parse(owner, name)
+                    .ok_or_else(|| format!("unknown relation '{name}' of {owner}"))?
+                    .assets(element)
+                    .ok_or_else(|| format!("'{}' has no '{name}'", element.id))?
+                    .iter()
+                    .map(|asset_id| {
+                        self.model
+                            .asset(asset_id)
+                            .ok_or_else(|| format!("unknown asset '{asset_id}'"))
+                    })
+                    .collect()
+            }
+            Expr::OfType { relation, schema } => {
+                let mut assets = self.related_assets(relation)?;
+                assets.retain(|asset| asset.types.contains(schema));
+                Ok(assets)
+            }
+            _ => Err("any and all need a relation".into()),
+        }
     }
 }
 

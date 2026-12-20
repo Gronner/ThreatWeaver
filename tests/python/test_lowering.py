@@ -15,11 +15,11 @@ import pytest
 import m0_web_shop
 from threatweaver import (
     Assessment,
+    Asset,
     Assumption,
     Boundary,
     Component,
     Control,
-    DataAsset,
     DataStore,
     ExternalEntity,
     Flow,
@@ -177,8 +177,8 @@ def test_a_component_id_clashes_with_an_element_id() -> None:
 def test_duplicate_assets_boundaries_and_rules_are_errors() -> None:
     a, b = ExternalEntity("a", "A"), Process("b", "B")
     flows = [
-        Flow("f1", "F1", a, b, data=[DataAsset("d", "D1")]),
-        Flow("f2", "F2", a, b, data=[DataAsset("d", "D2")]),
+        Flow("f1", "F1", a, b, data=[Asset("d", "D1")]),
+        Flow("f2", "F2", a, b, data=[Asset("d", "D2")]),
     ]
     rules = [Rule(id="r", target=Process, title=t) for t in ("one", "two")]
     model = Model(
@@ -479,7 +479,7 @@ def test_membership_and_enum_literals() -> None:
         target=Flow,
         title="t",
         when=FlowProps.protocol.in_(["http", "ftp"])
-        & Flow.data.any(DataAsset.confidentiality >= Level.HIGH),
+        & Flow.data.any(Asset.confidentiality >= Level.HIGH),
     )
     when = lowered_when(rule)
     membership, collection = when["args"]
@@ -539,7 +539,7 @@ def test_relations_are_only_available_on_their_own_element_type() -> None:
         id="r",
         target=Process,
         title="t",
-        when=Flow.data.any(DataAsset.confidentiality >= Level.HIGH),
+        when=Flow.data.any(Asset.confidentiality >= Level.HIGH),
     )
     found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert found == ["rule 'r': 'data' of Flow is not available on Process"]
@@ -554,7 +554,7 @@ def test_predicates_are_checked_against_the_related_type() -> None:
     )
     found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert len(found) == 1
-    assert "property 'encrypted' of FlowProps is not part of DataAsset" in found[0]
+    assert "property 'encrypted' of FlowProps is not part of Asset" in found[0]
 
 
 def test_a_rule_target_must_be_an_element_type() -> None:
@@ -598,7 +598,7 @@ def test_all_lowers_like_any() -> None:
         id="r",
         target=Flow,
         title="t",
-        when=Flow.data.all(DataAsset.confidentiality.is_set()),
+        when=Flow.data.all(Asset.confidentiality.is_set()),
     )
     when = lowered_when(rule)
     assert when["op"] == "all"
@@ -607,7 +607,7 @@ def test_all_lowers_like_any() -> None:
         "args": [
             {
                 "op": "prop",
-                "schema": "threatweaver.model.DataAsset",
+                "schema": "threatweaver.model.Asset",
                 "name": "confidentiality",
             }
         ],
@@ -650,7 +650,7 @@ def test_the_ir_does_not_depend_on_the_order_of_the_model_inputs() -> None:
             return items[::-1] if reverse else items
 
         a, b, c = ExternalEntity("a", "A"), Process("b", "B"), DataStore("c", "C")
-        d1, d2 = DataAsset("d1", "D1"), DataAsset("d2", "D2")
+        d1, d2 = Asset("d1", "D1"), Asset("d2", "D2")
         flows = [
             Flow("f1", "F1", a, b, data=order([d1, d2])),
             Flow("f2", "F2", b, c, data=[d2]),
@@ -703,7 +703,7 @@ def test_wrong_list_items_and_enums_of_another_type_are_reported() -> None:
 
 
 def test_asset_problems_name_the_asset() -> None:
-    asset = DataAsset("d", "D", confidentiality="high")  # pyright: ignore[reportArgumentType]
+    asset = Asset("d", "D", confidentiality="high")  # pyright: ignore[reportArgumentType]
     flow = Flow("f", "F", ExternalEntity("a", "A"), Process("b", "B"), data=[asset])
     found = problems(Model("m", "M", flows=[flow]))
     assert found == ["asset 'd' property 'confidentiality': expected Level, got 'high'"]
@@ -806,7 +806,7 @@ def test_a_property_declared_on_an_element_type_is_rejected() -> None:
 
 
 def test_data_stores_list_the_assets_they_store() -> None:
-    asset = DataAsset("secrets", "Secrets", confidentiality=Level.HIGH)
+    asset = Asset("secrets", "Secrets", confidentiality=Level.HIGH)
     store = DataStore("db", "DB", data=[asset])
     ir = lower(Model("m", "M", elements=[store]))
     assert by_id(ir["elements"])["db"]["store"] == {"data": ["secrets"]}
@@ -963,7 +963,7 @@ def test_schemas_list_their_mro_in_the_order_of_python() -> None:
 
 
 class HoldsAssetProps(ProcessProps):
-    held: Prop[DataAsset | None] = prop()
+    held: Prop[Asset | None] = prop()
 
 
 class HoldsAsset(Process[HoldsAssetProps]):
@@ -971,7 +971,7 @@ class HoldsAsset(Process[HoldsAssetProps]):
 
 
 def test_a_reference_says_whether_it_points_to_an_element_or_an_asset() -> None:
-    asset = DataAsset("shared", "Shared")
+    asset = Asset("shared", "Shared")
     same_id = Process("shared", "Same ID as the asset")
     holder = HoldsAsset("t", "T", HoldsAssetProps(held=asset))
     store = DataStore("db", "DB", data=[asset])
@@ -1186,14 +1186,14 @@ def test_a_string_instead_of_a_list_of_controls_in_a_mitigation() -> None:
     "wrong", [3, "xy", Process("x", "X")], ids=["int", "str", "element"]
 )
 def test_wrong_data_items_are_problems(wrong: Any) -> None:
-    asset = DataAsset("orders", "Orders")
+    asset = Asset("orders", "Orders")
     a, b = Process("a", "A"), Process("b", "B")
     flow = Flow("f", "F", a, b, data=[asset, wrong])
     store = DataStore("db", "DB", data=[wrong])
     model = Model("m", "M", flows=[flow], elements=[store])
     assert problems(model) == [
-        f"'db': {wrong!r} is not a data asset",
-        f"'f': {wrong!r} is not a data asset",
+        f"'db': {wrong!r} is not an asset",
+        f"'f': {wrong!r} is not an asset",
     ]
 
 
@@ -1201,8 +1201,8 @@ def test_a_string_as_data_is_one_wrong_item() -> None:
     store = DataStore("db", "DB", data=cast("Any", "xy"))
     flow = Flow("f", "F", Process("a", "A"), store, data=cast("Any", "uv"))
     assert problems(Model("m", "M", flows=[flow])) == [
-        "'f': 'uv' is not a data asset",
-        "'db': 'xy' is not a data asset",
+        "'f': 'uv' is not an asset",
+        "'db': 'xy' is not an asset",
     ]
 
 

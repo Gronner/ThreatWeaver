@@ -11,13 +11,13 @@ from threatweaver import (
     Accept,
     Analysis,
     Assessment,
+    Asset,
     Assumption,
     AssumptionStatus,
     AssumptionView,
     Boundary,
     Component,
     Control,
-    DataAsset,
     Eliminate,
     ExternalEntity,
     Flow,
@@ -53,7 +53,7 @@ class Shop:
     customer: ExternalEntity
     api: Process
     f_order: Flow[FlowProps]
-    orders: DataAsset
+    orders: Asset
     internet: Boundary
     signing: Control
     component: Component
@@ -62,7 +62,7 @@ class Shop:
 
 def shop(*assumptions: Assumption) -> Shop:
     signing = Control("signing", "Signed orders")
-    orders = DataAsset("orders", "Orders", confidentiality=Level.LOW)
+    orders = Asset("orders", "Orders", confidentiality=Level.LOW)
     customer = ExternalEntity("customer", "Customer")
     api = Process("api", "API", controls=[signing])
     f_order = Flow(
@@ -225,7 +225,7 @@ def test_related_objects_must_be_part_of_the_model() -> None:
     other = Process("other", "Other")
     loose = Component("loose", "Loose")
     hidden = Boundary("hidden", "Hidden")
-    secret = DataAsset("secret", "Secret")
+    secret = Asset("secret", "Secret")
     unattached = Control("tls", "TLS")
     vpn = Assumption(
         "vpn",

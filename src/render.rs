@@ -16,11 +16,13 @@
 //!   properties of its schema, `None` if unset), `controls`, `boundary` and
 //!   `component` (IDs or `none`). Flows also have `source` and `destination`
 //!   (elements with `id`, `name` and `description`) and `pair`, flows and data
-//!   stores `data`.
-//! - `source`, `destination`, `data`, `pair` and `controls`: shortcuts for the
-//!   same fields of the target. `source`, `destination`, `data` and `pair` only
-//!   exist where the target has them. `data` is a list of assets with `id`,
-//!   `name`, `description` and `props`. `pair` is the counterpart of a paired
+//!   stores `data`, and every element `affected_assets`.
+//! - `source`, `destination`, `data`, `affected_assets`, `pair` and `controls`:
+//!   shortcuts for the same fields of the target. `source`, `destination`,
+//!   `data` and `pair` only exist where the target has them. `data` is a list
+//!   of the carried or stored assets, `affected_assets` of all affected ones
+//!   (carried, stored and named), each with `id`, `name`, `description` and
+//!   `props`, sorted by ID. `pair` is the counterpart of a paired
 //!   flow (`id`, `name`, `description`, `props`, `source` and `destination`)
 //!   and `none` for an unpaired one, so a template guards it with
 //!   `{% if pair %}`.
@@ -35,7 +37,7 @@ use minijinja::{AutoEscape, Environment, UndefinedBehavior};
 use serde_json::{Map, Value as Json, json};
 
 use crate::ir::{AssetDefinition, ElementDefinition, RuleDefinition, Value};
-use crate::model::Model;
+use crate::model::{Model, affected_assets};
 
 /// Work a single render may do. Bounds nested loops. (`range` alone refuses
 /// more than 100000 items by itself.)
@@ -198,6 +200,13 @@ fn context(model: &Model, element: &ElementDefinition) -> Json {
         target.insert("pair".into(), pair.clone());
         shortcuts.push(("pair", pair));
     }
+    let affected: Vec<Json> = affected_assets(element)
+        .iter()
+        .filter_map(|id| model.asset(id))
+        .map(|asset| asset_value(model, asset))
+        .collect();
+    target.insert("affected_assets".into(), Json::Array(affected.clone()));
+    shortcuts.push(("affected_assets", Json::Array(affected)));
     let data = match (&element.flow, &element.store) {
         (Some(flow), _) => Some(&flow.data),
         (None, Some(store)) => Some(&store.data),

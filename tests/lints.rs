@@ -519,7 +519,7 @@ fn a_required_property_with_a_default_or_a_value_is_not_missing() {
 #[test]
 fn a_required_property_of_an_asset_names_the_asset() {
     let mut ir = golden();
-    require(&mut ir, "threatweaver.model.DataAsset", "confidentiality");
+    require(&mut ir, "threatweaver.model.Asset", "confidentiality");
     remove_prop(&mut ir, "assets", "order-data", "confidentiality");
     let analysis = run(&ir);
     let findings = found(&analysis, "missing-required-property");

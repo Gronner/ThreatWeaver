@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use crate::ids::{is_full_id, is_local_id, is_rule_id};
 use crate::ir::{ElementDefinition, Expr, FieldType, Ir, RefKind, RuleDefinition, Value};
 use crate::model::{
-    AssumptionStatus, DATA_ASSET, DATA_STORE, Derived, FLOW, FLOW_PROPS, Model, PAIR, Relation,
+    ASSET, AssumptionStatus, DATA_STORE, Derived, FLOW, FLOW_PROPS, Model, PAIR, Relation,
 };
 use crate::render::Part;
 use crate::schema::kind;
@@ -426,6 +426,12 @@ impl Checker<'_> {
                         .push(format!("{subject}: unknown control '{control}'"));
                 }
             }
+            for asset in &element.assets {
+                if self.model.asset(asset).is_none() {
+                    self.problems
+                        .push(format!("{subject}: names unknown asset '{asset}'"));
+                }
+            }
             self.flow(&subject, element);
             self.store(&subject, element);
         }
@@ -719,6 +725,12 @@ impl Checker<'_> {
                 ));
                 ConditionType::Any
             }
+            Expr::OfType { .. } => {
+                self.problems.push(format!(
+                    "{subject}: 'of_type' can only be used with any or all"
+                ));
+                ConditionType::Any
+            }
             Expr::Pair {
                 owner: owner_type,
                 predicate,
@@ -779,7 +791,7 @@ impl Checker<'_> {
             } => {
                 let item_schema = self.relation(subject, expr, relation, scope);
                 let inner = Scope {
-                    schema: item_schema.unwrap_or(DATA_ASSET).to_owned(),
+                    schema: item_schema.unwrap_or_else(|| ASSET.to_owned()),
                     target: false,
                     in_pair: false,
                 };
@@ -886,8 +898,29 @@ impl Checker<'_> {
         quantifier: &Expr,
         relation: &Expr,
         scope: &Scope,
-    ) -> Option<&'static str> {
+    ) -> Option<String> {
         match relation {
+            Expr::OfType {
+                relation: inner,
+                schema,
+            } => {
+                // The inner relation is checked first, and it names the
+                // operation if it isn't a relation.
+                let inner_schema = self.relation(subject, relation, inner, scope);
+                let schemas = &self.model.schemas;
+                if schemas.get(schema).is_none() {
+                    self.problems
+                        .push(format!("{subject}: of_type: unknown schema '{schema}'"));
+                    return inner_schema;
+                }
+                if !schemas.is_schema(schema, ASSET) {
+                    self.problems.push(format!(
+                        "{subject}: of_type: '{schema}' is not an asset schema"
+                    ));
+                    return inner_schema;
+                }
+                Some(schema.clone())
+            }
             Expr::Rel {
                 owner: owner_type,
                 name,
@@ -898,7 +931,7 @@ impl Checker<'_> {
                         "{subject}: unknown relation '{name}' of {owner_type}"
                     ));
                 }
-                found.map(Relation::item_schema)
+                found.map(|relation| relation.item_schema().to_owned())
             }
             Expr::Rel { .. } => {
                 self.problems
@@ -1029,7 +1062,12 @@ fn target_owner_types<'a>(expr: &'a Expr, found: &mut Vec<&'a str>) {
             target_owner_types(predicate, found);
         }
         Expr::Any { relation, .. } | Expr::All { relation, .. } => {
-            if let Expr::Rel { owner, .. } = &**relation {
+            // `of_type` keeps the owner of the relation inside.
+            let mut inner = &**relation;
+            while let Expr::OfType { relation, .. } = inner {
+                inner = relation;
+            }
+            if let Expr::Rel { owner, .. } = inner {
                 add(found, owner);
             }
         }
@@ -1056,6 +1094,6 @@ fn target_owner_types<'a>(expr: &'a Expr, found: &mut Vec<&'a str>) {
                 }
             }
         }
-        Expr::Lit { .. } | Expr::Prop { .. } | Expr::Rel { .. } => {}
+        Expr::Lit { .. } | Expr::Prop { .. } | Expr::Rel { .. } | Expr::OfType { .. } => {}
     }
 }

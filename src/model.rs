@@ -24,8 +24,10 @@ pub const EXTERNAL_ENTITY: &str = "threatweaver.model.ExternalEntity";
 pub const FLOW_PROPS: &str = "threatweaver.props.FlowProps";
 /// The name of the relation to the counterpart of a paired flow.
 pub const PAIR: &str = "pair";
-/// Schema ID of data assets.
-pub const DATA_ASSET: &str = "threatweaver.model.DataAsset";
+/// Type ID of the base class of the DFD elements.
+pub const ELEMENT: &str = "threatweaver.model.Element";
+/// Schema ID of assets, which every asset schema derives from.
+pub const ASSET: &str = "threatweaver.model.Asset";
 
 /// The kind of a DFD element: the built-in type its type chain contains.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -84,6 +86,10 @@ pub enum Relation {
     FlowData,
     /// `DataStore.data`: the assets a data store holds.
     StoreData,
+    /// `Element.assets`: the assets an element names.
+    ElementAssets,
+    /// `Element.affected_assets`: the carried, held and named assets.
+    AffectedAssets,
 }
 
 impl Relation {
@@ -92,6 +98,8 @@ impl Relation {
         match (owner, name) {
             (FLOW, "data") => Some(Self::FlowData),
             (DATA_STORE, "data") => Some(Self::StoreData),
+            (ELEMENT, "assets") => Some(Self::ElementAssets),
+            (ELEMENT, "affected_assets") => Some(Self::AffectedAssets),
             _ => None,
         }
     }
@@ -100,17 +108,33 @@ impl Relation {
     /// belong to.
     pub fn item_schema(self) -> &'static str {
         match self {
-            Self::FlowData | Self::StoreData => DATA_ASSET,
+            Self::FlowData | Self::StoreData | Self::ElementAssets | Self::AffectedAssets => ASSET,
         }
     }
 
     /// The IDs of the related assets, if the element has the relation.
-    pub fn assets(self, element: &ElementDefinition) -> Option<&[String]> {
+    pub fn assets(self, element: &ElementDefinition) -> Option<Vec<String>> {
         match self {
-            Self::FlowData => element.flow.as_ref().map(|flow| flow.data.as_slice()),
-            Self::StoreData => element.store.as_ref().map(|store| store.data.as_slice()),
+            Self::FlowData => element.flow.as_ref().map(|flow| flow.data.clone()),
+            Self::StoreData => element.store.as_ref().map(|store| store.data.clone()),
+            Self::ElementAssets => Some(element.assets.clone()),
+            Self::AffectedAssets => Some(affected_assets(element)),
         }
     }
+}
+
+/// The assets that affect an element: the ones a flow carries or a data store
+/// holds, and the ones the element names, each once and sorted by ID.
+pub fn affected_assets(element: &ElementDefinition) -> Vec<String> {
+    let held = match (&element.flow, &element.store) {
+        (Some(flow), _) => flow.data.as_slice(),
+        (None, Some(store)) => store.data.as_slice(),
+        (None, None) => &[],
+    };
+    let mut assets: Vec<String> = held.iter().chain(&element.assets).cloned().collect();
+    assets.sort();
+    assets.dedup();
+    assets
 }
 
 /// A value the core derives from the model.

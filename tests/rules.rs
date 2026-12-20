@@ -16,7 +16,7 @@ fn property(name: &str) -> Value {
 }
 
 fn confidentiality() -> Value {
-    json!({"op": "prop", "schema": "threatweaver.model.DataAsset", "name": "conf"})
+    json!({"op": "prop", "schema": "threatweaver.model.Asset", "name": "conf"})
 }
 
 fn operation(name: &str, args: &[Value]) -> Value {
@@ -58,7 +58,7 @@ fn base(props: Value, levels: &[Option<&str>]) -> Value {
                 None => json!({}),
             };
             json!({"id": format!("d{index}"), "name": "D", "description": "",
-                   "types": ["threatweaver.model.DataAsset"], "schema": "threatweaver.model.DataAsset", "props": props})
+                   "types": ["threatweaver.model.Asset"], "schema": "threatweaver.model.Asset", "props": props})
         })
         .collect();
     let data: Vec<String> = (0..levels.len()).map(|index| format!("d{index}")).collect();
@@ -66,7 +66,7 @@ fn base(props: Value, levels: &[Option<&str>]) -> Value {
         json!({"id": id, "name": id, "description": "",
                "types": ["threatweaver.model.Element", ty], "schema": schema,
                "props": props, "component": null, "boundary": null,
-               "controls": []})
+               "controls": [], "assets": []})
     };
     let mut flow = element("f", FLOW, "t.Empty", json!({}));
     flow["flow"] = json!({"source": "a", "destination": "b", "data": data, "pair": null});
@@ -80,7 +80,7 @@ fn base(props: Value, levels: &[Option<&str>]) -> Value {
             {"name": "LOW", "value": 1}, {"name": "HIGH", "value": 3}]}],
         "schemas": [
             {"id": "t.Empty", "mro": ["t.Empty"], "fields": []},
-            {"id": "threatweaver.model.DataAsset", "mro": ["threatweaver.model.DataAsset"], "fields": [
+            {"id": "threatweaver.model.Asset", "mro": ["threatweaver.model.Asset"], "fields": [
                 {"name": "conf", "type": {"type": "enum", "id": "t.Level"}, "required": false}]},
             {"id": "t.P", "mro": ["t.P"], "fields": [
                 {"name": "b", "type": {"type": "bool"}, "required": false},

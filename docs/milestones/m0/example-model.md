@@ -67,7 +67,7 @@ and `orders/db` into the boundary.
 | `f-order` | `Flow` customer → `orders/api` | `https`, `encrypted=False`, carries `card-data` and `order-data`, crosses `internet` → `cloud`, has the control `order-signing` |
 | `f-confirm` | `Flow` `orders/api` → customer | `https`, `encrypted=True`, carries `order-data`, paired with `f-order` |
 | `orders/f-store` | `Flow` `orders/api` → `orders/db` | `encrypted=False`, carries `order-data`, stays inside `cloud` |
-| `card-data`, `order-data` | `DataAsset` | Confidentiality `HIGH` and `MEDIUM` |
+| `card-data`, `order-data` | `Asset` | Confidentiality `HIGH` and `MEDIUM` |
 | `order-signing` | `Control` | The client signs each order, and the API checks the signature |
 
 What this covers: element types and a type chain (`WebApp` → `Process`), a

@@ -12,11 +12,11 @@ import pytest
 from threatweaver import (
     Analysis,
     Assessment,
+    Asset,
     Boundary,
     Component,
     Control,
     ControlState,
-    DataAsset,
     ExternalEntity,
     Flow,
     FlowProps,
@@ -51,7 +51,7 @@ class Shop:
 
 
 def shop(*threats: ManualThreat, profile: bool = True) -> Shop:
-    orders = DataAsset("orders", "Orders", confidentiality=Level.LOW)
+    orders = Asset("orders", "Orders", confidentiality=Level.LOW)
     customer = ExternalEntity("customer", "Customer")
     api = Process("api", "API")
     f_order = Flow(
