@@ -1,4 +1,4 @@
-"""The `generic` profile: STRIDE rules and the simple rating scheme.
+"""The `generic` profile: STRIDE rules and the CVSS v4.0 rating scheme.
 
 Only a subset so far.
 """
@@ -8,7 +8,7 @@ from __future__ import annotations
 from threatweaver.model import DataAsset, ExternalEntity, Flow
 from threatweaver.profiles import Profile
 from threatweaver.props import FlowProps, Level
-from threatweaver.rating import simple as simple_scheme
+from threatweaver.rating.cvss40 import scheme
 from threatweaver.rules import Rule, Stride
 
 spoofing = Rule(
@@ -40,5 +40,5 @@ unencrypted_confidential_flow = Rule(
 profile = Profile(
     "generic",
     rules=[spoofing, flow_tampering, unencrypted_confidential_flow],
-    rating_scheme=simple_scheme,
+    rating_scheme=scheme,
 )

@@ -67,8 +67,13 @@ from threatweaver.rating import (
     Sum,
     Thresholds,
     composed_scheme,
+    cvss31,
     matrix,
 )
+from threatweaver.rating.cvss31 import AttackVector as Cvss31AttackVector
+from threatweaver.rating.cvss31 import Cvss31Rating
+from threatweaver.rating.cvss40 import AttackVector as Cvss40AttackVector
+from threatweaver.rating.cvss40 import Cvss40Rating
 
 
 class WebAppProps(ProcessProps):
@@ -336,7 +341,12 @@ def check_the_scheme_picks_the_rating_class() -> None:
     assert_type(other_scheme, RatingScheme[OtherRating, OtherResidual])
     assert_type(Model("m", "M"), Model[SimpleRating])
     assert_type(Model("m", "M", profile=simple.profile), Model[SimpleRating])
-    assert_type(Model("m", "M", profile=generic.profile), Model[SimpleRating])
+    assert_type(Model("m", "M", profile=generic.profile), Model[Cvss40Rating])
+    assert_type(
+        Model("m", "M", profile=generic.profile, rating_scheme=cvss31.scheme),
+        Model[Cvss31Rating],
+    )
+    assert_type(generic.profile, Profile[Cvss40Rating])
     assert_type(Model("m", "M", rating_scheme=other_scheme), Model[OtherRating])
     assert_type(
         Model("m", "M", profile=simple.profile, rating_scheme=other_scheme),
@@ -357,6 +367,20 @@ def check_the_scheme_picks_the_rating_class() -> None:
     assert_type(entry.treat(Mitigate("done", residual=residual)), Entry[OtherRating])
     assert_type(entry.treat(Transfer("insured")), Entry[OtherRating])
     assert_type(entry.treat(Accept("fine")), Entry[OtherRating])
+
+
+def check_a_cvss_rating_of_another_version_is_rejected() -> None:
+    # Variation 9.
+    entry = Assessment(Model("m", "M", profile=generic.profile)).threat("r@e")
+    entry.treat(Mitigate("done", residual=Cvss31Rating.residual()))  # pyright: ignore[reportArgumentType]
+    entry.treat(Transfer("insured", residual=Cvss31Rating.residual()))  # pyright: ignore[reportArgumentType]
+    entry.treat(
+        Mitigate(
+            "done",
+            residual=Cvss40Rating.residual(attack_vector=Cvss40AttackVector.LOCAL),
+        )
+    )
+    Cvss40Rating.residual(attack_vector=Cvss31AttackVector.LOCAL)  # pyright: ignore[reportArgumentType]
 
 
 def check_another_scheme_is_rejected(analysis: Analysis) -> None:
