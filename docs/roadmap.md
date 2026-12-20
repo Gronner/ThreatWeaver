@@ -18,13 +18,15 @@ the Should and Could requirements the
 
 - Python front end: elements, typed property schemas, components, assets,
   controls, assumptions, manual threats
-- Declarative rules evaluated in the Rust core; `generic` profile with STRIDE
-  rules
+- Declarative rules evaluated in the Rust core; `generic` and `simple`
+  profiles with STRIDE rules
 - Canonical threat IDs, assessment layer, treatments, verification, derived
   status
-- Rating schemes: simple, likelihood × impact matrix and CVSS v3.1/4.0 (not the
-  default, since CVSS scores vulnerabilities rather than threats), with scales
-  as Python enums and a rationale per factor value
+- Rating schemes: simple, likelihood × impact matrix, custom schemes from the
+  combination vocabulary and CVSS v3.1/4.0 (Base metrics; the `generic`
+  profile rates with CVSS v4.0, the `simple` profile and models without a
+  profile with the simple scheme), with scales as Python enums and a rationale
+  per factor value
 - Configurable lints, with the initial set in
   [chapter 8.8](design/08_crosscutting_concepts.md), including
   `residual-above-rating` and `mitigation-without-control`
@@ -42,15 +44,15 @@ code and plans the work that is left in work packages.
 
 A proposed order of implementation (to be refined):
 
-1. **Early spikes** for the riskiest assumptions. All are done. Embedded
-   Typst with vendored diagraph works, with a size limit for the overview
-   diagram; the result is in
-   [ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md), the risks R1,
-   R2 and R4 and [docs/spikes/typst-report.md](spikes/typst-report.md). The
-   typing of property descriptors and expressions works with pyright
-   ([ADR-0004](adr/0004-typed-extensible-property-schemas.md)), and mypy is
-   an open follow-up. The PyO3/maturin abi3 build is covered by the project
-   skeleton.
+1. **Early spikes** for the riskiest assumptions. All are done. Embedded Typst
+   with vendored diagraph works, with a size limit for the overview diagram; the
+   result is in [ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md), the
+   risks R1, R2 and R4 and
+   [docs/spikes/typst-report.md](spikes/typst-report.md). The typing of property
+   descriptors and expressions works with pyright
+   ([ADR-0004](adr/0004-typed-extensible-property-schemas.md)). mypy and pyrefly
+   are best effort (decision 5 of the v1 milestone). The PyO3/maturin abi3 build
+   is covered by the project skeleton.
 2. Front end data model, lowering to the IR, validation.
 3. Rule expressions and engine, threat IDs, `generic` profile.
 4. Assessment merge, status, ratings and residual risk. Done for the simple
@@ -74,8 +76,9 @@ A proposed order of implementation (to be refined):
 The rest of v1, in the order of the
 [v1 milestone](milestones/v1/README.md):
 
-8. Rating schemes: the likelihood × impact matrix and CVSS v3.1 and v4.0,
-   designed first, since chapter 8.6 specifies the simple scheme only.
+8. Rating schemes: the likelihood × impact matrix, custom schemes and CVSS
+   v3.1 and v4.0, designed in chapter 8.6 and the
+   [worked example](milestones/v1/rating-schemes.md).
 9. Model and rule features: assets outside the diagram, control kinds and
    `addressed_by`, component namespaces for controls and data assets, and the
    request/response pair helper, navigation and lint.
@@ -172,6 +175,7 @@ M0 is done when:
 |------|-------------|-------|
 | ISO/SAE 21434 profile | Element types, asset extensions with damage scenarios, impact (S/F/O/P) and attack feasibility rating, report template | SR-RAT-05. Not scheduled yet. |
 | IEC 62443 profile | Zones/conduits vocabulary, security levels (SL-T, SL-C), owner-defined risk matrix | SR-RAT-06. Not scheduled yet. |
+| CVSS Threat, Environmental and Supplemental metrics | Rate with CVSS-BT, CVSS-BE and CVSS-BTE (v4.0) and the Temporal and Environmental scores (v3.1), and show the Supplemental metrics of v4.0 | v1 rates with the Base metrics only (chapter 8.6). The `cvss` crate already computes the other groups ([ADR-0028](adr/0028-cvss-scores-from-the-cvss-crate.md)). Needs factors that can stay Not Defined. |
 | Structured result export | JSON export of the analysis result | SR-RPT-07. Uses the report data model. |
 | DOT export | The DOT text of the overview diagram, to render with a system Graphviz in any format and without the size limit | The core generates the DOT for the report anyway. |
 | Diagram-only export | The overview diagram as a PDF (and perhaps SVG) of its own, for use outside the report | Compiles a document with only the diagram. SVG needs the `typst-svg` crate, whose size isn't measured. |
@@ -194,6 +198,7 @@ M0 is done when:
 | Automatic element IDs | Revisit user-provided element IDs, e.g. generated or derived IDs, or assisted renaming that re-keys assessment entries. | User-provided IDs for now ([ADR-0006](adr/0006-user-provided-element-ids-with-component-namespaces.md)). |
 | Additional report formats | Formats other than PDF (e.g. HTML). | PDF only for now ([ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md)). |
 | Free-threaded Python wheels | Separate wheels for free-threaded CPython builds (3.13t and newer), which can't use abi3 wheels. | [ADR-0015](adr/0015-python-3-12-and-abi3-wheels.md). |
+| pyrefly as type checker | Test the typing with pyrefly instead of, or next to, pyright. It is fast, and the typing prototype of the rating classes passes it with the same errors as pyright. | pyright is the checker we test with; mypy and pyrefly are best effort (chapter 8.6, decision 5 of the [v1 milestone](milestones/v1/README.md)). |
 | Licensing review | Reconsider copyleft (e.g. AGPL) or dual licensing to protect against proprietary integration without contribution. Dual licensing would require contributor agreements, ideally introduced before significant outside contributions. | Apache-2.0 for now ([ADR-0016](adr/0016-apache-2-0-license.md)). |
 
 ## Far future
