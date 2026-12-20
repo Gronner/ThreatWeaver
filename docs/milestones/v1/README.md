@@ -124,24 +124,24 @@ the work package that closes the gap.
 
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
-| SR-RAT-01 | partial | `RatingScheme` in `rating.py`, `Profile(rating_scheme=...)` | The core knows the kind `simple` only; there is no combination vocabulary (8.6). `RatingScheme` isn't exported. | 1 |
-| SR-RAT-02 | partial | `RatingView.level`, risk counts in the report | One scheme only, and `RatingView.level` is typed `RiskLevel`. | 1 |
-| SR-RAT-02.1 | done | ordered levels by weight; `test_rating.py::test_risk_level_weights_order_the_levels` | Simple scheme only. | 1 |
-| SR-RAT-02.2 | missing | | No scheme computes the level from likelihood and impact. | 1 |
-| SR-RAT-02.3 | missing | | No numeric risk value in the IR, the views or the report. | 1 |
+| SR-RAT-01 | done | `RatingScheme[R, X]` in `rating/__init__.py`, `Profile(rating_scheme=...)`, `Model(rating_scheme=...)`; `tests/rating_schemes.rs`, `test_rating_schemes.py` | | 1 |
+| SR-RAT-02 | done | `RatingView.level`, risk counts in the report; `test_rating_schemes.py`, `test_cvss.py` | | 1 |
+| SR-RAT-02.1 | done | ordered levels by weight; `test_rating.py::test_risk_level_weights_order_the_levels`, the schemes of `test_rating_schemes.py` | | |
+| SR-RAT-02.2 | done | `matrix(...)`, `MatrixRating`; `tests/rating_schemes.rs`, `test_rating_schemes.py` (section 1) | | 1 |
+| SR-RAT-02.3 | done | risk `value` as decimal string and `Decimal`; `test_rating_schemes.py` (section 3), `test_cvss.py::test_score_level_and_vector_are_in_the_views`, `test_report.py` | | 1 |
 | SR-RAT-03 | done | `SimpleRating`, `rating.simple`; `test_rating.py::test_the_simple_scheme_describes_itself` | | |
-| SR-RAT-04 | missing | | No matrix scheme. | 1 |
+| SR-RAT-04 | done | `matrix(...)`; `tests/rating_schemes.rs`, `test_rating_schemes.py`, report matrix table (E2) | | 1 |
 | SR-RAT-05 | after v1 | | Roadmap: ISO/SAE 21434 profile. | |
 | SR-RAT-06 | after v1 | | Roadmap: IEC 62443 profile. | |
-| SR-RAT-07 | missing | | No CVSS. | 1 |
-| SR-RAT-07.1 | missing | | CVSS v3.1, Base metrics. | 1 |
-| SR-RAT-07.2 | missing | | CVSS v4.0, Base metrics. | 1 |
+| SR-RAT-07 | done | `tests/cvss_modules.rs`, `test_cvss.py` | Base metrics only (SR-RAT-07.3 is after v1). | 1 |
+| SR-RAT-07.1 | done | `cvss31.py`, core table `src/rating/cvss.rs`; `test_cvss.py[cvss31]` | Base metrics. | 1 |
+| SR-RAT-07.2 | done | `cvss40.py`; `test_cvss.py[cvss40]` (variations 9, 10, 14) | Base metrics; the crate rounds 522 of 104,976 vectors 0.1 above FIRST's web calculator (ADR-0028). | 1 |
 | SR-RAT-07.3 | after v1 | | The other metric groups of both versions; planned in the roadmap. | |
-| SR-RAT-08 | partial | a `RatingScheme` of kind `simple` with another level scale | Custom factors and their combination don't exist, and no test runs a custom scheme end to end. | 1 |
-| SR-RAT-09 | partial | one scheme per model through its profile | A model can't choose another scheme than its profile's (ADR-0012, 8.6). | 1 |
-| SR-RAT-10 | partial | residual recomputed by the core, factors and rationales in the report | With one factor the residual is in effect set directly, so "follows from changed inputs" can't be shown; no test checks the original rationale in the report (scenario A1). | 1 |
+| SR-RAT-08 | done | `composed_scheme(...)` and the vocabulary; `tests/rating_schemes.rs`, `test_rating_schemes.py` (section 3, variations 18 to 21) | | 1 |
+| SR-RAT-09 | done | `Model(rating_scheme=...)`; `test_rating_schemes.py`, `test_lints.py` (variations 15 to 17, 25, 26) | | 1 |
+| SR-RAT-10 | done | residual recomputed from changed factors, `changed` marks; `test_report.py`/`test_rating_schemes.py` (scenario A1) | | 1 |
 | SR-RAT-11 | done | `Scale.because`, lint `factor-without-rationale`; `test_rating.py::test_because_pairs_a_member_with_its_rationale` | | |
-| SR-RAT-12 | partial | factor values typed by scale; `test_typing.py` | pyright doesn't reject a rating class of another scheme; lowering does (ADR-0024; 8.6 plans the generic classes with the matrix scheme). | 1 |
+| SR-RAT-12 | done | generic `Profile`, `Model`, `Assessment`; `test_typing.py` (variations 7 to 9, 22, section 4) | Checked with pyright; mypy and pyrefly are best effort. | 1 |
 
 ### Profiles (PRF)
 
@@ -177,7 +177,7 @@ the work package that closes the gap.
 | SR-RPT-02 | done | `src/report/dot.rs`, `sections/diagram.typ`; `test_report.py::test_the_diagram_text_is_in_the_pdf` | Above 100 elements or 200 flows there is a notice instead of the diagram, as specified (8.9); hierarchical diagrams are planned after v1. | |
 | SR-RPT-03 | done | sections `threats`, `details`, `eliminated` | | |
 | SR-RPT-03.1 | done | `test_report.py::test_the_m0_report_is_a_pdf` | | |
-| SR-RPT-03.2 | done | `test_report.py::test_hostile_text_in_descriptions_and_the_assessment` | A rating with several factors is untested until WP1. | 1 |
+| SR-RPT-03.2 | done | `test_report.py::test_hostile_text_in_descriptions_and_the_assessment` | Ratings with several factors are covered by `test_rating_schemes.py` and `test_cvss.py` (report tests). | |
 | SR-RPT-03.3 | done | `test_report.py::test_the_assessment_branches_of_the_default_template`, `::test_the_report_lists_the_assumptions_and_what_relies_on_them` | | |
 | SR-RPT-04 | done | `sections/status.typ`; `test_report.py::test_the_status_section_counts_complete_closed_and_open_threats` | No test asserts the "Verified" and "Treated, not verified" rows. | 5 |
 | SR-RPT-05 | done | `template=`, `fonts=`, `language=` | | |
