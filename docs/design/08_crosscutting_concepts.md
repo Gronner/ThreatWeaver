@@ -973,6 +973,9 @@ acme = composed_scheme(
   class, read from their annotations (`Factor[S]`), so the classes must be
   defined at module level, like schema classes. The residual class has the same
   fields, each optional with the default `None`.
+- The scheme ID is any string and has no syntax check, since it only names the
+  scheme in messages and reports. Lowering checks that it is a string. A dotted
+  name like `acme.risk-4x4` is the convention.
 - `composed_scheme(...)` returns a `RatingScheme[AcmeRating, AcmeResidual]`.
   Lowering reports a rating class that isn't a `Rating` subclass, a field that
   isn't a `Factor[S]`, residual fields that differ from the rating's or have no
@@ -1154,9 +1157,6 @@ Model("m", profile=shop, rating_scheme=simple)   # Model[SimpleRating]
 Assessment(model).threat(...)                    # Entry[R] with rate(rating: R)
 ```
 
-- The scheme ID is any string and has no syntax check, since it only names the
-  scheme in messages and reports. Lowering checks that it is a string. A dotted
-  name like `acme.risk-4x4` is the convention.
 - `composed_scheme(...)` doesn't tie its residual class to its rating class
   in the type: Python can't bound `X` by `Residual[R]` for another type
   variable. A residual class for the wrong rating class is reported by lowering

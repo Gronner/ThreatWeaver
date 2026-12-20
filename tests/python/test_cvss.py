@@ -400,6 +400,12 @@ def test_the_problems_of_a_residual_vector(version: Version) -> None:
     assert rating.residual_from_vector("PR:H/E:X") == rating.residual_from_vector(
         "PR:H"
     )
+    assert problems(lambda: rating.residual_from_vector("E:X")) == [
+        f"{prefix}: the vector has no Base metric"
+    ]
+    assert problems(
+        lambda: rating.residual_from_vector("PR:H/E:X", rationales={"E": "why"})
+    ) == [f"{prefix}: rationale for 'E', which isn't a metric of the vector"]
 
 
 def test_a_residual_vector_takes_any_order(version: Version) -> None:

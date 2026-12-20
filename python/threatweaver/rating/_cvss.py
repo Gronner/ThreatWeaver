@@ -71,6 +71,7 @@ def _metrics(
     by_abbreviation = {metric.abbreviation: metric for metric in spec.metrics}
     given: dict[str, str] = {}
     named: set[str] = set()
+    other_named: set[str] = set()
     for part in parts:
         abbreviation, separator, value = part.partition(":")
         if not separator or ":" in value or not abbreviation:
@@ -88,9 +89,9 @@ def _metrics(
                 given[abbreviation] = value
             named.add(abbreviation)
         elif abbreviation in spec.other_metrics:
-            if abbreviation in named:
+            if abbreviation in other_named:
                 problems.append(f"{label}: metric '{abbreviation}' is given twice")
-            named.add(abbreviation)
+            other_named.add(abbreviation)
             if value != "X":
                 problems.append(
                     f"{label}: metric '{abbreviation}' isn't supported, only Base"
