@@ -267,7 +267,11 @@ yet:
 - the type parameters of the generic classes and how the views type `level`.
 
 So the package starts with a design change to 8.6, 8.10 and a worked example
-in this folder, reviewed before the code, as the assessment was for M0.
+in this folder, reviewed before the code, as the assessment was for M0. The
+design is in chapter 8.6 and
+[ADR-0028](../../adr/0028-cvss-scores-from-the-cvss-crate.md), the worked
+example, its variations and the order of the implementation in
+[rating-schemes.md](rating-schemes.md).
 
 ### 2. Model and rule features
 
@@ -288,8 +292,10 @@ open (e.g. the shape of control kinds).
 ### 3. Profiles and the v1 example
 
 - The `generic` profile with STRIDE per element (SR-GEN-05, 8.7): rules for
-  every element type and the STRIDE categories that apply to it, with the
-  matrix or simple scheme and lint defaults.
+  every element type and the STRIDE categories that apply to it, rated with
+  CVSS v4.0, and lint defaults. The `simple` profile has the same rules and
+  the simple scheme (work package 1 introduces both profiles with the current
+  rules).
 - What a `Profile` carries (SR-PRF-02, decision 2), and overriding parts of a
   profile (8.7, ADR-0013).
 - A v1 example model in this folder, like the M0 web shop: the generic
@@ -488,8 +494,14 @@ Decided by the maintainer on 2026-12-19:
    versioning of the Python API; which formats are public (the report data
    and the template interface; the IR stays internal); how deprecations work;
    accepted ADRs are superseded instead of amended from 1.0 on.
-5. **mypy is decided in work package 1**, when the typing of the rating
-   classes changes anyway. The typing spike left it open (roadmap item 1).
+5. **pyright is the type checker we test with; mypy and pyrefly are best
+   effort** (decided in work package 1, 2026-12-20). A prototype of the
+   generic rating classes passes all three with the same errors, but mypy
+   (2.5.0, strict) reports eight errors in the package and treats the code
+   after `if FlowProps.encrypted:` as unreachable, so its users miss those
+   errors. Running a second checker in CI would mean a second ignore comment
+   on every misuse line of `test_typing.py`. A later switch to pyrefly is on
+   the [roadmap](../../roadmap.md).
 6. **GitHub Pages hosts the documentation, for now.** It needs no third-party
    service, shows no ads and keeps building and publishing in our pinned CI;
    the docs can be built from the tested wheel, so autodoc imports the real
