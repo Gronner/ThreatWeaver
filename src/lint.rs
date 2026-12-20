@@ -165,7 +165,7 @@ pub struct Finding {
     pub message: String,
     /// The IDs of the elements it concerns, sorted.
     pub elements: Vec<String>,
-    /// The IDs of the data assets it concerns, sorted.
+    /// The IDs of the assets it concerns, sorted.
     pub assets: Vec<String>,
     /// The IDs of the assumptions it concerns, sorted.
     pub assumptions: Vec<String>,

@@ -210,6 +210,12 @@ are affected assets of every threat on `f-brake`. The standards define their
 own scales and impact categories, so the profiles for ISO/SAE 21434 and
 IEC 62443 ship their own subclasses. The core ships none.
 
+A property the class doesn't have (`Asset("a", "A", colour=...)`) raises
+`TypeError` when the asset is created, as for a property schema: type checkers
+catch it, and it is not a collected model problem. The typing base class of
+`Asset` is not part of the IR; the schema of an asset has the asset classes
+in its `mro`, ending in `Asset`.
+
 ### Request/response pairs
 
 `request_response` creates both flows of an interaction and pairs them:
@@ -1861,7 +1867,8 @@ Required properties are not checked here. That is the lint
   `untreated_risk_above`.
 - Version 7 made `assets` hold all assets (there is no separate data asset
   schema), added `component` to assets and controls, `kinds` and `evidence` to
-  controls, `assets` to elements, `addressed_by` to rules, the expression
+  controls, `assets` to elements (always present, `[]` if the element names
+  none, also in hand-written IR), `addressed_by` to rules, the expression
   nodes `pair` and `of_type`, `rel` over `Element.assets` and
   `Element.affected_assets`, `is_set` over `rel` for `Flow.pair`, and
   `addressed_by` to manual threats.

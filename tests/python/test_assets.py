@@ -94,6 +94,15 @@ def test_a_subclass_takes_typed_properties_after_the_id_and_the_name() -> None:
     assert set(entry["props"]) == {"confidentiality", "severity"}
 
 
+def test_the_typing_base_class_is_not_part_of_the_ir() -> None:
+    injury = SafetyAsset("injury", "Injury", severity=Severity.SEVERE)
+    ir = lower(Model("m", "M", assets=[injury]))
+    by_id = {schema["id"]: schema for schema in ir["schemas"]}
+    assert by_id[type_id(SafetyAsset)]["mro"] == [type_id(SafetyAsset), ASSET_ID]
+    assert by_id[ASSET_ID]["mro"] == [ASSET_ID]
+    assert "threatweaver.model.AssetBase" not in by_id
+
+
 def test_a_property_the_class_does_not_have_is_rejected() -> None:
     with pytest.raises(TypeError, match="no property colour"):
         Asset("a", "A", colour=Level.LOW)  # pyright: ignore[reportCallIssue]
