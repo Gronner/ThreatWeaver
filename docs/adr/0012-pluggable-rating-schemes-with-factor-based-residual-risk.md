@@ -16,11 +16,12 @@ Rating code must run in the Rust core without Python callbacks (ADR-0005).
 
 ## Decision
 
-We will make rating schemes pluggable. Every scheme turns its input factors
-into a **risk level** on an ordered scale (e.g. none, low, medium, high,
-critical). The lowest level is always `none`, which stands for a removed or
-fully mitigated risk. The risk level is the only result all schemes share.
-Reports, status overviews and lints rely on it alone.
+We will make rating schemes pluggable. Every scheme turns its input factors into
+a **risk level** on an ordered scale (e.g. none, low, medium, high, critical).
+The lowest level stands for a removed or fully mitigated risk. Its name is up to
+the scheme (`none` in the built-in scale, but an organization's matrix may start
+at `low`). The risk level is the only result all schemes share. Reports, status
+overviews and lints rely on it alone.
 
 Beyond that, schemes provide what their standard or method defines:
 
@@ -35,16 +36,23 @@ Schemes work as follows:
 
 - Schemes are defined as data: factor scales, combination steps (`Sum`, `Max`,
   `Min`, `Lookup`, `Matrix`) and `Thresholds`. Users define custom schemes in
-  Python with this vocabulary.
-- Formula-based schemes (CVSS v3.1 and v4.0) are built into the core.
+  Python with this vocabulary. The built-in simple and matrix schemes are
+  written in it, too.
+- Formula-based schemes (CVSS v3.1 and v4.0) are built into the core
+  (ADR-0028).
 - Residual risk is expressed as changes to factors and recomputed with the same
   scheme. Results can't be overridden. A treatment that leaves the risk as it
   is, i.e. `Accept` (ADR-0011), has no residual rating of its own. Its residual
-  risk is the original rating.
+  risk is the original rating. An `Eliminate` without a residual of its own has
+  no factors to change, because the cause of the threat is removed: its residual
+  risk is the lowest level, without factors and without a numerical value.
+  Setting every factor to its lowest value instead would leave many matrices
+  with a residual risk above the lowest level.
 - Each model uses exactly one scheme. Its profile prescribes the scheme, and the
   user can replace it by choosing another scheme explicitly, e.g. because the
   organization rates differently than the profile's default. Standards such as
-  ISO/SAE 21434 don't mandate one method either.
+  ISO/SAE 21434 don't mandate one method either. A model without a profile and
+  without a scheme of its own uses the simple scheme.
 
 ## Consequences
 
@@ -55,6 +63,9 @@ Schemes work as follows:
 - Organizations can use their own matrices without writing code outside Python.
 - Schemes that need arbitrary logic beyond the vocabulary need a built-in
   implementation in Rust.
-- Profile rules, lint defaults and report templates rely on the risk level
-  only, so they keep working when a model replaces its profile's scheme.
+- Profile rules and report templates rely on the risk level only, so they keep
+  working when a model replaces its profile's scheme. A lint threshold of the
+  profile is a level of the profile's scale. If the replacing scheme has another
+  level scale, the threshold doesn't apply, and a lint reports that instead of
+  the check failing silently.
 - Mixing schemes within one model isn't possible.
