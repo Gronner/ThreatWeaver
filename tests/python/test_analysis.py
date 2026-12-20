@@ -9,8 +9,8 @@ from m0_web_shop import WebApp, WebAppProps
 from m0_web_shop import model as web_shop
 from threatweaver import (
     Analysis,
+    Asset,
     Boundary,
-    DataAsset,
     DataStore,
     Expr,
     ExternalEntity,
@@ -126,7 +126,7 @@ def test_every_operator_of_the_rule_language_reaches_the_core() -> None:
     # shows when the core parses the IR.
     props = ScoreProps(score=5, tier=Level.MEDIUM, note=None)
     element = Scored("s", "S", props)
-    secret = DataAsset("secret", "Secret", confidentiality=Level.HIGH)
+    secret = Asset("secret", "Secret", confidentiality=Level.HIGH)
     a, b = ExternalEntity("a", "A"), Process("b", "B")
     flow = Flow("f", "F", a, b, data=[secret], props=FlowProps(encrypted=False))
     s = ScoreProps
@@ -146,8 +146,8 @@ def test_every_operator_of_the_rule_language_reaches_the_core() -> None:
         ~(s.score == 4) & (s.score == 5),
     ]
     true_on_f: list[Expr[bool]] = [
-        Flow.data.all(DataAsset.confidentiality == Level.HIGH),
-        Flow.data.any(DataAsset.confidentiality == Level.HIGH),
+        Flow.data.all(Asset.confidentiality == Level.HIGH),
+        Flow.data.any(Asset.confidentiality == Level.HIGH),
         ~FlowProps.encrypted & ~Flow.crosses_boundary,
     ]
     rules: list[Rule[Any]] = [
@@ -184,7 +184,7 @@ def test_the_core_rejects_other_ir_versions_and_garbage() -> None:
 
 
 def test_a_rule_on_a_flow_with_data_and_a_boundary_free_model() -> None:
-    secret = DataAsset("secret", "Secret", confidentiality=Level.HIGH)
+    secret = Asset("secret", "Secret", confidentiality=Level.HIGH)
     a, b = ExternalEntity("a", "A"), Process("b", "B")
     flow = Flow("f", "F", a, b, data=[secret], props=FlowProps())
     rule = Rule(
@@ -192,8 +192,7 @@ def test_a_rule_on_a_flow_with_data_and_a_boundary_free_model() -> None:
         target=Flow,
         category=Stride.INFORMATION_DISCLOSURE,
         title="Leak",
-        when=~FlowProps.encrypted
-        & Flow.data.any(DataAsset.confidentiality >= Level.HIGH),
+        when=~FlowProps.encrypted & Flow.data.any(Asset.confidentiality >= Level.HIGH),
     )
     model = Model("m", "M", flows=[flow], profile=Profile("p", rules=[rule]))
     (threat,) = analyze(model).threats
@@ -267,8 +266,8 @@ def test_properties_render_with_defaults_and_in_their_natural_form() -> None:
 
 
 def test_a_data_store_has_its_data_sorted_and_once() -> None:
-    low = DataAsset("b-low", "Low", confidentiality=Level.LOW)
-    high = DataAsset("a-high", "High", confidentiality=Level.HIGH)
+    low = Asset("b-low", "Low", confidentiality=Level.LOW)
+    high = Asset("a-high", "High", confidentiality=Level.HIGH)
     store = DataStore("db", "DB", data=[low, high, low])
     rule = Rule(
         id="X.store",
@@ -346,7 +345,7 @@ def test_inherited_fields_follow_the_python_mro() -> None:
 
 
 class SecretRefProps(ProcessProps):
-    secret: Prop[DataAsset | None] = prop()
+    secret: Prop[Asset | None] = prop()
 
 
 class SecretRef(Process[SecretRefProps]):
@@ -354,7 +353,7 @@ class SecretRef(Process[SecretRefProps]):
 
 
 def test_a_reference_to_an_asset_that_shares_its_id_with_an_element() -> None:
-    asset = DataAsset("x", "X", confidentiality=Level.HIGH)
+    asset = Asset("x", "X", confidentiality=Level.HIGH)
     store = DataStore("db", "DB", data=[asset])
     holder = SecretRef("r", "R", SecretRefProps(secret=asset))
     model = Model("m", "M", elements=[Process("x", "X"), holder, store])

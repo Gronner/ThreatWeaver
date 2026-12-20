@@ -9,6 +9,7 @@ they only have to type-check, and some would fail at runtime on purpose.
 from __future__ import annotations
 
 from datetime import date
+from enum import Enum
 from pathlib import Path
 from typing import Any, assert_type
 
@@ -16,12 +17,12 @@ from threatweaver import (
     Accept,
     Analysis,
     Assessment,
+    Asset,
     Assumption,
     AssumptionStatus,
     AssumptionView,
     Boundary,
     Component,
-    DataAsset,
     DataStore,
     DataStoreProps,
     Eliminate,
@@ -88,6 +89,15 @@ class WebApp(Process[WebAppProps]):
     pass
 
 
+class Severity(Enum):
+    MODERATE = 2
+    SEVERE = 4
+
+
+class SafetyAsset(Asset):
+    severity: Prop[Severity] = prop()
+
+
 class MyFlowProps(FlowProps):
     retries: Prop[int] = prop(default=0)
 
@@ -108,11 +118,11 @@ def check_instances_hold_plain_values() -> None:
 
     entity = ExternalEntity("user", "User")
     flow = Flow(
-        "f", "F", entity, api, data=[DataAsset("d", "D", confidentiality=Level.HIGH)]
+        "f", "F", entity, api, data=[Asset("d", "D", confidentiality=Level.HIGH)]
     )
     assert_type(flow, Flow[FlowProps])  # the default schema
     assert_type(flow.props.encrypted, bool)
-    assert_type(flow.data, list[DataAsset])
+    assert_type(flow.data, list[Asset])
 
     mine = MyFlow("m", "M", entity, api, props=MyFlowProps(retries=2))
     assert_type(mine.props.retries, int)
@@ -132,8 +142,8 @@ def check_classes_give_expressions() -> None:
     assert_type(FlowProps.protocol, Expr[str])
     assert_type(MyFlowProps.retries, Expr[int])
     assert_type(MyFlowProps.encrypted, Expr[bool])
-    assert_type(DataAsset.confidentiality, Expr[Level])
-    assert_type(Flow.data, ListExpr[DataAsset])
+    assert_type(Asset.confidentiality, Expr[Level])
+    assert_type(Flow.data, ListExpr[Asset])
     assert_type(Flow.crosses_boundary, Expr[bool])
     assert_type(Flow.pair, PairExpr)
     assert_type(Flow.pair.where(~FlowProps.encrypted), Expr[bool])
@@ -145,9 +155,44 @@ def check_classes_give_expressions() -> None:
     assert_type(FlowProps.protocol.in_(["https", "mqtts"]), Expr[bool])
     assert_type(FlowProps.encrypted.is_set(), Expr[bool])
     assert_type(MyFlowProps.retries >= 3, Expr[bool])
-    assert_type(DataAsset.confidentiality >= Level.HIGH, Expr[bool])
+    assert_type(Asset.confidentiality >= Level.HIGH, Expr[bool])
     assert_type(
-        ~FlowProps.encrypted & Flow.data.any(DataAsset.confidentiality >= Level.HIGH),
+        ~FlowProps.encrypted & Flow.data.any(Asset.confidentiality >= Level.HIGH),
+        Expr[bool],
+    )
+
+
+def check_assets() -> None:
+    injury = SafetyAsset("injury", "Injury", severity=Severity.SEVERE)
+    assert_type(injury, SafetyAsset)
+    assert_type(injury.severity, Severity)
+    assert_type(injury.confidentiality, Level)  # inherited from Asset
+    SafetyAsset("injury", "Injury", confidentiality=Level.LOW, description="d")
+
+    assert_type(Asset.confidentiality, Expr[Level])
+    assert_type(Asset.integrity, Expr[Level])
+    assert_type(Asset.availability, Expr[Level])
+    assert_type(SafetyAsset.severity, Expr[Severity])
+    assert_type(SafetyAsset.severity >= Severity.MODERATE, Expr[bool])
+
+    entity, api = ExternalEntity("user", "User"), Process("api", "API")
+    flow = Flow("f", "F", entity, api, assets=[injury])
+    assert_type(flow.assets, list[Asset])
+    assert_type(flow.affected_assets, list[Asset])
+    assert_type(api.affected_assets, list[Asset])
+    assert_type(
+        DataStore("db", "DB", data=[injury], assets=[injury]).assets, list[Asset]
+    )
+    Model("m", "M", assets=[injury])
+
+    assert_type(Flow.assets, ListExpr[Asset])
+    assert_type(Flow.affected_assets, ListExpr[Asset])
+    assert_type(Process.affected_assets, ListExpr[Asset])
+    assert_type(Flow.affected_assets.of_type(SafetyAsset), ListExpr[SafetyAsset])
+    assert_type(
+        Flow.affected_assets.of_type(SafetyAsset).any(
+            SafetyAsset.severity >= Severity.SEVERE
+        ),
         Expr[bool],
     )
 
@@ -208,7 +253,7 @@ def check_assessment() -> None:
         "vpn",
         "VPN",
         status=AssumptionStatus.VALIDATED,
-        relates_to=[customer, f_order, DataAsset("d", "D"), Boundary("b", "B")],
+        relates_to=[customer, f_order, Asset("d", "D"), Boundary("b", "B")],
         evidence=["NET-1"],
     )
     assert_type(Model("m", "M", assumptions=[vpn]), Model[SimpleRating])
@@ -276,20 +321,27 @@ def check_misuse_is_rejected() -> None:
 
     _ = FlowProps.encrypted >= 1  # pyright: ignore[reportOperatorIssue, reportUnknownVariableType]
     _ = FlowProps.protocol.is_(3)  # pyright: ignore[reportArgumentType]
-    _ = DataAsset.confidentiality >= 5  # pyright: ignore[reportOperatorIssue, reportUnknownVariableType]
+    _ = Asset.confidentiality >= 5  # pyright: ignore[reportOperatorIssue, reportUnknownVariableType]
     _ = FlowProps.protocol & FlowProps.encrypted  # pyright: ignore[reportOperatorIssue, reportUnknownVariableType]
     _ = FlowProps.encrypted & FlowProps.protocol  # pyright: ignore[reportOperatorIssue, reportUnknownVariableType]
-    _ = Flow.data.any(DataAsset.confidentiality)  # pyright: ignore[reportArgumentType]
+    _ = Flow.data.any(Asset.confidentiality)  # pyright: ignore[reportArgumentType]
     _ = Flow.data.any(Level.HIGH)  # pyright: ignore[reportArgumentType]
     _ = Flow.pair.where(FlowProps.protocol)  # pyright: ignore[reportArgumentType]
     if FlowProps.encrypted:  # pyright: ignore[reportGeneralTypeIssues]
         pass
 
     Process("p", "P", FlowProps())  # pyright: ignore[reportArgumentType]
-    DataAsset("d", "D", confidentiality="high")  # pyright: ignore[reportArgumentType]
+    Asset("d", "D", confidentiality="high")  # pyright: ignore[reportArgumentType]
     Flow("f", "F", entity, api, data=[api])  # pyright: ignore[reportArgumentType]
-    Component("c", "C", ports={"x": DataAsset("d", "D")})  # pyright: ignore[reportArgumentType]
-    Boundary("b", "B", [DataAsset("d", "D")])  # pyright: ignore[reportArgumentType]
+    SafetyAsset("i", "I", severity=3)  # pyright: ignore[reportArgumentType]
+    SafetyAsset("i", "I", colour=1)  # pyright: ignore[reportCallIssue]
+    Asset("d", "D", severity=Severity.SEVERE)  # pyright: ignore[reportCallIssue]
+    Flow("f", "F", entity, api, assets=[api])  # pyright: ignore[reportArgumentType]
+    Model("m", "M", assets=[api])  # pyright: ignore[reportArgumentType]
+    _ = Flow.affected_assets.of_type(Process)  # pyright: ignore[reportArgumentType, reportUnknownVariableType]
+    _ = Flow.affected_assets.of_type(SafetyAsset).any(Level.HIGH)  # pyright: ignore[reportArgumentType]
+    Component("c", "C", ports={"x": Asset("d", "D")})  # pyright: ignore[reportArgumentType]
+    Boundary("b", "B", [Asset("d", "D")])  # pyright: ignore[reportArgumentType]
     Model("m", "M", flows=[api])  # pyright: ignore[reportArgumentType]
 
     Rule(id="r", target=Flow, title="t", when=Flow.data)  # pyright: ignore[reportArgumentType]

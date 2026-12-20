@@ -5,7 +5,7 @@ Only a subset so far.
 
 from __future__ import annotations
 
-from threatweaver.model import DataAsset, ExternalEntity, Flow
+from threatweaver.model import Asset, ExternalEntity, Flow
 from threatweaver.profiles import Profile
 from threatweaver.props import FlowProps, Level
 from threatweaver.rating.cvss40 import scheme
@@ -32,7 +32,7 @@ unencrypted_confidential_flow = Rule(
     id="STRIDE.I.unencrypted-confidential-flow",
     category=Stride.INFORMATION_DISCLOSURE,
     target=Flow,
-    when=~FlowProps.encrypted & Flow.data.any(DataAsset.confidentiality >= Level.HIGH),
+    when=~FlowProps.encrypted & Flow.data.any(Asset.confidentiality >= Level.HIGH),
     title="Confidential data sent unencrypted over {{ target.name }}",
     description="{{ data | map(attribute='name') | join(', ') }} is sent unencrypted.",
 )

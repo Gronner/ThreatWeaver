@@ -682,7 +682,7 @@ fn an_element_and_an_asset_may_share_an_id_and_a_reference_says_which() {
         .find(|schema| schema["id"] == "m0_web_shop.WebAppProps")
         .unwrap();
     web_app["fields"].as_array_mut().unwrap().push(json!(
-        {"name": "data", "type": {"type": "ref", "target": "threatweaver.model.DataAsset"},
+        {"name": "data", "type": {"type": "ref", "target": "threatweaver.model.Asset"},
          "required": false}
     ));
     element(&mut ir, "orders/api")["props"]["data"] =
@@ -692,7 +692,7 @@ fn an_element_and_an_asset_may_share_an_id_and_a_reference_says_which() {
         json!({"type": "ref", "kind": "element", "value": "customer"});
     assert_eq!(
         problems(&ir),
-        ["element 'orders/api': property 'data': 'customer' is not a threatweaver.model.DataAsset"]
+        ["element 'orders/api': property 'data': 'customer' is not a threatweaver.model.Asset"]
     );
 }
 
@@ -722,7 +722,7 @@ fn a_rule_may_only_use_properties_of_its_own_schema() {
         problems(&ir),
         [
             "rule 'STRIDE.I.unencrypted-confidential-flow': the property 'encrypted' of \
-             'threatweaver.props.FlowProps' is not available on 'threatweaver.model.DataAsset'",
+             'threatweaver.props.FlowProps' is not available on 'threatweaver.model.Asset'",
             "rule 'STRIDE.T.flow-tampering': the property 'audit_logging' of \
              'm0_web_shop.WebAppProps' is not available on 'threatweaver.props.FlowProps'",
         ]

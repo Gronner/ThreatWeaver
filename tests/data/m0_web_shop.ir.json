@@ -102,15 +102,8 @@
     {
       "id": "threatweaver.model.Asset",
       "mro": [
-        "threatweaver.model.Asset"
-      ],
-      "fields": []
-    },
-    {
-      "id": "threatweaver.model.DataAsset",
-      "mro": [
-        "threatweaver.model.DataAsset",
-        "threatweaver.model.Asset"
+        "threatweaver.model.Asset",
+        "threatweaver.model.AssetBase"
       ],
       "fields": [
         {
@@ -120,8 +113,31 @@
             "id": "threatweaver.props.Level"
           },
           "required": false
+        },
+        {
+          "name": "integrity",
+          "type": {
+            "type": "enum",
+            "id": "threatweaver.props.Level"
+          },
+          "required": false
+        },
+        {
+          "name": "availability",
+          "type": {
+            "type": "enum",
+            "id": "threatweaver.props.Level"
+          },
+          "required": false
         }
       ]
+    },
+    {
+      "id": "threatweaver.model.AssetBase",
+      "mro": [
+        "threatweaver.model.AssetBase"
+      ],
+      "fields": []
     },
     {
       "id": "threatweaver.props.DataStoreProps",
@@ -216,10 +232,9 @@
       "name": "Card data",
       "description": "",
       "types": [
-        "threatweaver.model.Asset",
-        "threatweaver.model.DataAsset"
+        "threatweaver.model.Asset"
       ],
-      "schema": "threatweaver.model.DataAsset",
+      "schema": "threatweaver.model.Asset",
       "props": {
         "confidentiality": {
           "type": "enum",
@@ -233,10 +248,9 @@
       "name": "Order data",
       "description": "",
       "types": [
-        "threatweaver.model.Asset",
-        "threatweaver.model.DataAsset"
+        "threatweaver.model.Asset"
       ],
-      "schema": "threatweaver.model.DataAsset",
+      "schema": "threatweaver.model.Asset",
       "props": {
         "confidentiality": {
           "type": "enum",
@@ -267,7 +281,8 @@
       "props": {},
       "component": null,
       "boundary": "internet",
-      "controls": []
+      "controls": [],
+      "assets": []
     },
     {
       "id": "f-confirm",
@@ -291,6 +306,7 @@
       "component": null,
       "boundary": null,
       "controls": [],
+      "assets": [],
       "flow": {
         "source": "orders/api",
         "destination": "customer",
@@ -324,6 +340,7 @@
       "controls": [
         "order-signing"
       ],
+      "assets": [],
       "flow": {
         "source": "customer",
         "destination": "orders/api",
@@ -352,7 +369,8 @@
       },
       "component": "orders",
       "boundary": "cloud",
-      "controls": []
+      "controls": [],
+      "assets": []
     },
     {
       "id": "orders/db",
@@ -367,6 +385,7 @@
       "component": "orders",
       "boundary": "cloud",
       "controls": [],
+      "assets": [],
       "store": {
         "data": [
           "order-data"
@@ -391,6 +410,7 @@
       "component": "orders",
       "boundary": null,
       "controls": [],
+      "assets": [],
       "flow": {
         "source": "orders/api",
         "destination": "orders/db",
@@ -436,7 +456,7 @@
               "args": [
                 {
                   "op": "prop",
-                  "schema": "threatweaver.model.DataAsset",
+                  "schema": "threatweaver.model.Asset",
                   "name": "confidentiality"
                 },
                 {

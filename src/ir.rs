@@ -216,6 +216,9 @@ pub struct ElementDefinition {
     pub boundary: Option<String>,
     /// The IDs of the controls attached to the element.
     pub controls: Vec<String>,
+    /// The IDs of the assets the element names (`assets=`), not the ones it
+    /// carries or holds.
+    pub assets: Vec<String>,
     #[serde(default)]
     pub flow: Option<FlowDefinition>,
     #[serde(default)]
@@ -512,6 +515,12 @@ pub enum Expr {
         owner: String,
         predicate: Box<Expr>,
     },
+    /// `relation.of_type(cls)`: the related assets whose type chain contains
+    /// the schema. Only valid as the relation of `any` and `all`.
+    OfType {
+        relation: Box<Expr>,
+        schema: String,
+    },
     Any {
         relation: Box<Expr>,
         predicate: Box<Expr>,
@@ -564,6 +573,7 @@ impl Expr {
             Self::Rel { .. } => "rel",
             Self::Derived { .. } => "derived",
             Self::Pair { .. } => "pair",
+            Self::OfType { .. } => "of_type",
             Self::Any { .. } => "any",
             Self::All { .. } => "all",
             Self::Eq { .. } => "eq",

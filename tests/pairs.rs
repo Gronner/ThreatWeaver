@@ -151,7 +151,7 @@ fn relations_in_where_refer_to_the_counterpart() {
         "op": "any",
         "relation": {"op": "rel", "owner": FLOW, "name": "data"},
         "predicate": {"op": "ge", "args": [
-            {"op": "prop", "schema": "threatweaver.model.DataAsset", "name": "confidentiality"},
+            {"op": "prop", "schema": "threatweaver.model.Asset", "name": "confidentiality"},
             {"op": "lit", "value": {
                 "type": "enum", "id": "threatweaver.props.Level", "variant": "HIGH"}},
         ]},

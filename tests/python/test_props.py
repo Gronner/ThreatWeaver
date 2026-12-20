@@ -1,7 +1,7 @@
 import pytest
 
 from threatweaver import (
-    DataAsset,
+    Asset,
     Expr,
     ExternalEntity,
     Flow,
@@ -66,8 +66,8 @@ def test_inherited_property_keeps_its_defining_schema() -> None:
 
 
 def test_comparisons_build_expressions() -> None:
-    assert DataAsset.confidentiality.node.op == "prop"
-    expr = DataAsset.confidentiality >= Level.HIGH
+    assert Asset.confidentiality.node.op == "prop"
+    expr = Asset.confidentiality >= Level.HIGH
     assert expr.node.op == "ge"
     left, right = expr.node.args
     assert left.op == "prop"
@@ -103,14 +103,14 @@ def test_expressions_are_not_hashable() -> None:
 def test_relations_and_derived_values_are_expressions_on_the_class() -> None:
     assert Flow.data.node.op == "rel"
     assert Flow.crosses_boundary.node.op == "derived"
-    predicate = DataAsset.confidentiality >= Level.HIGH
+    predicate = Asset.confidentiality >= Level.HIGH
     assert Flow.data.any(predicate).node.op == "any"
     assert Flow.data.all(predicate).node.op == "all"
 
 
 def test_relation_on_an_instance_is_a_list() -> None:
     entity = ExternalEntity("a", "A")
-    asset = DataAsset("d", "D")
+    asset = Asset("d", "D")
     flow = Flow("f", "F", entity, entity, data=[asset])
     assert flow.data == [asset]
 

@@ -9,7 +9,7 @@ from threatweaver._fields import Prop, Schema, all_fields, prop
 
 
 class Level(Enum):
-    """Ordered level, e.g. for the confidentiality of a data asset."""
+    """Ordered level, e.g. for the confidentiality of an asset."""
 
     LOW = 1
     MEDIUM = 2

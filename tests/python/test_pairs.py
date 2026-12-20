@@ -7,10 +7,10 @@ import pytest
 
 from threatweaver import (
     Analysis,
+    Asset,
     Boundary,
     Component,
     Control,
-    DataAsset,
     Expr,
     ExternalEntity,
     Flow,
@@ -65,8 +65,8 @@ def test_the_result_is_a_named_tuple_with_request_and_response() -> None:
 
 def test_every_keyword_goes_to_the_right_flow() -> None:
     customer, api = endpoints()
-    order = DataAsset("order", "Order")
-    receipt = DataAsset("receipt", "Receipt")
+    order = Asset("order", "Order")
+    receipt = Asset("receipt", "Receipt")
     signing = Control("signing", "Signing")
     audit = Control("audit", "Audit")
     request_props = FlowProps(protocol="https")
@@ -96,7 +96,7 @@ def test_every_keyword_goes_to_the_right_flow() -> None:
 
 def test_the_response_has_nothing_unless_it_is_given() -> None:
     customer, api = endpoints()
-    order = DataAsset("order", "Order")
+    order = Asset("order", "Order")
     request, response = request_response(
         "order", "Order", customer, api, data=[order], props=FlowProps(protocol="x")
     )
@@ -186,7 +186,7 @@ def test_the_predicate_may_use_derived_values_and_relations_of_the_counterpart()
     customer, api = endpoints()
     flow = Flow("f", "F", customer, api)
     when = Flow.pair.where(
-        Flow.crosses_boundary & Flow.data.any(DataAsset.confidentiality >= Level.HIGH)
+        Flow.crosses_boundary & Flow.data.any(Asset.confidentiality >= Level.HIGH)
     )
     assert rule_ir(model_with(flow_rule(when), flow))["op"] == "pair"
 
@@ -229,7 +229,7 @@ def test_a_pair_inside_any_is_not_available_on_assets() -> None:
     flow = Flow("f", "F", customer, api)
     when = Flow.data.any(Flow.pair.is_set())
     assert lowering_problems(model_with(flow_rule(when), flow)) == [
-        "rule 'r': 'pair' of Flow is not available on DataAsset"
+        "rule 'r': 'pair' of Flow is not available on Asset"
     ]
 
 
@@ -288,7 +288,7 @@ def test_the_is_set_guard_leaves_only_the_decided_threat() -> None:
 
 def same_direction_model(*, config: LintConfig | None = None) -> Model[SimpleRating]:
     customer, api = endpoints()
-    order = DataAsset("d", "D")
+    order = Asset("d", "D")
     first = Flow("f-a", "A", customer, api, data=[order])
     second = Flow("f-b", "B", customer, api, data=[order], pair=first)
     return Model("m", "M", flows=[first, second], lints=config)
@@ -320,8 +320,8 @@ def test_the_helper_never_makes_the_finding() -> None:
         "Order",
         customer,
         api,
-        data=[DataAsset("d", "D")],
-        response_data=[DataAsset("e", "E")],
+        data=[Asset("d", "D")],
+        response_data=[Asset("e", "E")],
     )
     analysis = analyze(Model("m", "M", flows=[request, response]))
     assert pair_findings(analysis) == []
@@ -341,7 +341,7 @@ def test_the_finding_can_be_denied_or_allowed() -> None:
 def test_pairs_across_components_with_different_data_are_fine() -> None:
     """Variation 27."""
     customer, api = endpoints()
-    request = Flow("a-request", "A", customer, api, data=[DataAsset("x", "X")])
+    request = Flow("a-request", "A", customer, api, data=[Asset("x", "X")])
     response = Flow("a-response", "A", api, customer, pair=request)
     web = Component("web", "Web", elements=[customer], ports={"customer": customer})
     shop = Component("shop", "Shop", elements=[api], ports={"api": api})

@@ -363,9 +363,12 @@ first:
    `Element.assets` and `Element.affected_assets`, `of_type`, affected assets,
    references. For the typing of `SafetyAsset("id", "name", severity=...)`,
    `dataclass_transform` goes on a base class above `Asset`, and `prop` is not
-   a field specifier, as for `Props`. pyright then accepts the positional ID and
-   name and the typed keyword properties, and rejects a wrong enum. `required`
-   isn't checked statically, as for `Props` today.
+   a field specifier, as for `Props`. `id` and `name` are positional through a
+   private field specifier that only the type checker sees (the decorated base
+   class itself isn't a dataclass, so `Asset` declares them). pyright then
+   accepts the positional ID and name and the typed keyword properties, and
+   rejects a wrong enum. `required` isn't checked statically, as for `Props`
+   today.
 4. Component ownership of controls and assets.
 5. Control kinds, `evidence`, `addressed_by` (rules and manual threats) and
    `relevant_controls`.

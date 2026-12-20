@@ -403,7 +403,7 @@ class LintFinding:
     elements: tuple[str, ...]
     """The IDs of the elements it concerns, sorted."""
     assets: tuple[str, ...]
-    """The IDs of the data assets it concerns, sorted."""
+    """The IDs of the assets it concerns, sorted."""
     assumptions: tuple[str, ...]
     """The IDs of the assumptions it concerns, sorted."""
     threats: tuple[str, ...]

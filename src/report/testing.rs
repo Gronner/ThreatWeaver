@@ -95,7 +95,7 @@ pub fn generated(
                 "types": ["threatweaver.model.Element", "threatweaver.model.ExternalEntity"],
                 "schema": "threatweaver.props.ExternalEntityProps",
                 "props": {}, "component": null, "boundary": boundary_of(index),
-                "controls": [],
+                "controls": [], "assets": [],
             })
         })
         .collect();
@@ -110,6 +110,7 @@ pub fn generated(
                     "types": ["threatweaver.model.Element", "threatweaver.model.Flow"],
                     "schema": "threatweaver.props.FlowProps",
                     "props": {}, "component": null, "boundary": null, "controls": [],
+                    "assets": [],
                     "flow": {
                         "source": format!("n-{source}"),
                         "destination": format!("n-{destination}"),

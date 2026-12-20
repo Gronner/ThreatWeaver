@@ -6,10 +6,10 @@ from datetime import date
 
 from threatweaver import (
     Assessment,
+    Asset,
     Boundary,
     Component,
     Control,
-    DataAsset,
     DataStore,
     ExternalEntity,
     Flow,
@@ -46,8 +46,8 @@ no_audit_logging = Rule(
     title="No audit logging in {{ target.name }}",
 )
 
-card_data = DataAsset("card-data", "Card data", confidentiality=Level.HIGH)
-order_data = DataAsset("order-data", "Order data", confidentiality=Level.MEDIUM)
+card_data = Asset("card-data", "Card data", confidentiality=Level.HIGH)
+order_data = Asset("order-data", "Order data", confidentiality=Level.MEDIUM)
 
 
 def orders(id: str) -> Component:

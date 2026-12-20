@@ -5,17 +5,27 @@ from __future__ import annotations
 import typing
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Generic, NamedTuple, cast, overload
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Generic,
+    NamedTuple,
+    cast,
+    dataclass_transform,
+    overload,
+)
 
 import typing_extensions
 from typing_extensions import TypeVar
 
 from threatweaver._fields import (
+    Affected,
     Counterpart,
     Derived,
     Prop,
     Rel,
     Schema,
+    all_fields,
     as_items,
     object_id,
     prop,
@@ -59,34 +69,68 @@ _TYPE_VARS = (typing.TypeVar, typing_extensions.TypeVar)
 # --------------------------------------------------------------------------
 
 
-class Asset(Schema):
-    """Something worth protecting. Assets are model elements with an ID."""
+def _positional(*, kw_only: bool) -> Any:
+    """Field specifier for the type checkers: `id` and `name` are positional.
 
-    def __init__(self, id: str, name: str, *, description: str = "") -> None:
+    It is never called. It only appears in the `dataclass_transform` of
+    `AssetBase`, so pyright gives the subclasses of `Asset` a constructor
+    `(id, name, *, description, <typed properties>)`.
+    """
+    raise NotImplementedError
+
+
+@dataclass_transform(kw_only_default=True, field_specifiers=(_positional,))
+class AssetBase(Schema):
+    """Base of `Asset`, so that its subclasses get a typed constructor.
+
+    `prop` is not a field specifier here, as for `Props`: the properties of a
+    subclass are keyword-only arguments typed by their `Prop[T]`. `required`
+    isn't checked statically.
+    """
+
+    def __init__(
+        self, id: str, name: str, *, description: str = "", **values: Any
+    ) -> None:
+        fields = all_fields(type(self))
+        unknown = sorted(values.keys() - fields.keys())
+        if unknown:
+            raise TypeError(
+                f"{type(self).__name__} has no property {', '.join(unknown)}"
+            )
         self.id = id
         self.name = name
         self.description = description
+        for field_name, value in values.items():
+            setattr(self, field_name, value)
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.id!r})"
 
 
-class DataAsset(Asset):
-    """Data that flows carry and data stores hold."""
+class Asset(AssetBase):
+    """Something worth protecting: data, user safety, firmware IP, reputation.
 
+    The three levels say how much the security property matters for the asset.
+    They are optional, and an unset one is unknown in rules (ADR-0005). A
+    subclass adds typed properties, like a property schema does:
+
+        class SafetyAsset(Asset):
+            severity: Prop[Severity] = prop()
+
+        SafetyAsset("injury", "Injury to a person", severity=Severity.SEVERE)
+
+    Flows carry assets and data stores hold them (`data=[...]`). Any element can
+    name the assets it affects with `assets=[...]`, and `Model(assets=[...])`
+    adds assets that no element names.
+    """
+
+    if TYPE_CHECKING:
+        id: str = _positional(kw_only=False)
+        name: str = _positional(kw_only=False)
+    description: str = ""
     confidentiality: Prop[Level] = prop()
-
-    def __init__(
-        self,
-        id: str,
-        name: str,
-        *,
-        confidentiality: Level | None = None,
-        description: str = "",
-    ) -> None:
-        super().__init__(id, name, description=description)
-        if confidentiality is not None:
-            self.confidentiality = confidentiality
+    integrity: Prop[Level] = prop()
+    availability: Prop[Level] = prop()
 
 
 # --------------------------------------------------------------------------
@@ -116,7 +160,15 @@ class Control:
 
 
 class Element(Generic[PropsT]):
-    """A DFD element. Generic over its property schema (ADR-0004)."""
+    """A DFD element. Generic over its property schema (ADR-0004).
+
+    `assets` are the assets it affects without carrying or holding them.
+    `affected_assets` on an instance lists the carried, held and named assets
+    without duplicates. On the class, both are relations for rules.
+    """
+
+    assets: Rel[Asset] = Rel(Asset)
+    affected_assets: Affected[Asset] = Affected(Asset)
 
     def __init__(
         self,
@@ -125,11 +177,13 @@ class Element(Generic[PropsT]):
         props: PropsT | None = None,
         *,
         description: str = "",
+        assets: Sequence[Asset] = (),
         controls: Sequence[Control] = (),
     ) -> None:
         self.id = id
         self.name = name
         self.description = description
+        self.assets = as_items(assets)
         self.controls = as_items(controls)
         self._props = props
         self._component: Component | None = None
@@ -164,7 +218,7 @@ class Process(Element[ProcessPropsT]):
 class DataStore(Element[DataStorePropsT]):
     """Something that holds data at rest."""
 
-    data: Rel[DataAsset] = Rel(DataAsset)
+    data: Rel[Asset] = Rel(Asset)
 
     def __init__(
         self,
@@ -172,18 +226,21 @@ class DataStore(Element[DataStorePropsT]):
         name: str,
         props: DataStorePropsT | None = None,
         *,
-        data: Sequence[DataAsset] = (),
+        data: Sequence[Asset] = (),
         description: str = "",
+        assets: Sequence[Asset] = (),
         controls: Sequence[Control] = (),
     ) -> None:
-        super().__init__(id, name, props, description=description, controls=controls)
+        super().__init__(
+            id, name, props, description=description, assets=assets, controls=controls
+        )
         self.data = as_items(data)
 
 
 class Flow(Element[FlowPropsT]):
     """A one-way flow of data from a source to a destination (ADR-0019)."""
 
-    data: Rel[DataAsset] = Rel(DataAsset)
+    data: Rel[Asset] = Rel(Asset)
     crosses_boundary: Derived[bool] = Derived()
     pair: Counterpart[Flow[Any]] = Counterpart()
     """The counterpart of a request/response pair. On the class, `where` and
@@ -196,13 +253,16 @@ class Flow(Element[FlowPropsT]):
         source: Element[Any],
         destination: Element[Any],
         *,
-        data: Sequence[DataAsset] = (),
+        data: Sequence[Asset] = (),
         props: FlowPropsT | None = None,
         pair: Flow[Any] | None = None,
         description: str = "",
+        assets: Sequence[Asset] = (),
         controls: Sequence[Control] = (),
     ) -> None:
-        super().__init__(id, name, props, description=description, controls=controls)
+        super().__init__(
+            id, name, props, description=description, assets=assets, controls=controls
+        )
         self.source = source
         self.destination = destination
         self.data = as_items(data)
@@ -236,8 +296,8 @@ def request_response(
     source: Element[Any],
     destination: Element[Any],
     *,
-    data: Sequence[DataAsset] = (),
-    response_data: Sequence[DataAsset] = (),
+    data: Sequence[Asset] = (),
+    response_data: Sequence[Asset] = (),
     props: FlowProps | None = None,
     response_props: FlowProps | None = None,
     controls: Sequence[Control] = (),
@@ -536,9 +596,10 @@ class Model(Generic[RatingT]):
     """A threat model, built from explicitly passed values (ADR-0003).
 
     Everything reachable from the given flows, elements, components and
-    boundaries is part of the model: flow endpoints, carried data assets,
-    boundary children and complete components. Assumptions and manual threats
-    are part of it only if they are passed in `assumptions` and `threats`.
+    boundaries is part of the model: flow endpoints, carried, held and named
+    assets, boundary children and complete components. Assets that no element
+    names are part of it only if they are passed in `assets`, and assumptions
+    and manual threats only if they are passed in `assumptions` and `threats`.
 
     The model rates with one scheme: `rating_scheme` if given, otherwise the
     scheme of its profile, otherwise the simple scheme (8.6). Its type
@@ -559,6 +620,7 @@ class Model(Generic[RatingT]):
         boundaries: Sequence[Boundary] = (),
         assumptions: Sequence[Assumption] = (),
         threats: Sequence[ManualThreat] = (),
+        assets: Sequence[Asset] = (),
         description: str = "",
         lints: LintConfig | None = None,
     ) -> None: ...
@@ -576,6 +638,7 @@ class Model(Generic[RatingT]):
         boundaries: Sequence[Boundary] = (),
         assumptions: Sequence[Assumption] = (),
         threats: Sequence[ManualThreat] = (),
+        assets: Sequence[Asset] = (),
         description: str = "",
         lints: LintConfig | None = None,
     ) -> None: ...
@@ -593,6 +656,7 @@ class Model(Generic[RatingT]):
         boundaries: Sequence[Boundary] = (),
         assumptions: Sequence[Assumption] = (),
         threats: Sequence[ManualThreat] = (),
+        assets: Sequence[Asset] = (),
         description: str = "",
         lints: LintConfig | None = None,
     ) -> None: ...
@@ -609,6 +673,7 @@ class Model(Generic[RatingT]):
         boundaries: Sequence[Boundary] = (),
         assumptions: Sequence[Assumption] = (),
         threats: Sequence[ManualThreat] = (),
+        assets: Sequence[Asset] = (),
         description: str = "",
         lints: LintConfig | None = None,
     ) -> None:
@@ -624,3 +689,4 @@ class Model(Generic[RatingT]):
         self.boundaries = as_items(boundaries)
         self.assumptions = as_items(assumptions)
         self.threats = as_items(threats)
+        self.assets = as_items(assets)

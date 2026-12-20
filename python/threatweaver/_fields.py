@@ -132,6 +132,32 @@ class Rel[T]:
         obj.__dict__[self.name] = list(value)
 
 
+class Affected[T](Rel[T]):
+    """All assets that affect an element: carried, held and named.
+
+    Class access is a relation for rules, like `Rel`. Instance access lists the
+    carried or held (`data`) and then the named assets (`assets`), each once.
+    It is read-only.
+    """
+
+    @overload
+    def __get__(self, obj: None, owner: type[object]) -> ListExpr[T]: ...
+    @overload
+    def __get__(self, obj: object, owner: type[object]) -> list[T]: ...
+    def __get__(self, obj: object | None, owner: type[object]) -> ListExpr[T] | list[T]:
+        if obj is None:
+            return ListExpr(Node("rel", (self.owner, self.name)))
+        found: list[T] = []
+        for source in ("data", "assets"):
+            for item in obj.__dict__.get(source, []):
+                if not any(item is other for other in found):
+                    found.append(item)
+        return found
+
+    def __set__(self, obj: object, value: Sequence[T]) -> None:
+        raise AttributeError(f"'{self.name}' is derived from 'data' and 'assets'")
+
+
 class Counterpart[T]:
     """The counterpart of a paired flow.
 
