@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::assessment::{AssumptionView, EliminatedThreat, Orphan, Status, TreatmentResult};
 use crate::ir::{EntryDefinition, RatingDefinition, TreatmentDefinition, Value};
 use crate::model::{AssumptionStatus, ElementKind, Model};
-use crate::rating::RatingResult;
+use crate::rating::{RatingResult, Scheme};
 use crate::threat::Threat;
 
 /// How serious a finding of a lint is.
@@ -91,6 +91,11 @@ pub const LINTS: &[Lint] = &[
         id: "flow-without-data",
         default: Level::Warn,
         check: flow_without_data,
+    },
+    Lint {
+        id: "lint-config-not-applicable",
+        default: Level::Warn,
+        check: lint_config_not_applicable,
     },
     Lint {
         id: "missing-required-property",
@@ -217,10 +222,16 @@ pub fn check_configuration(model: &Model) -> Vec<String> {
                 ));
             }
             if value.id != scheme.levels {
-                problems.push(format!(
-                    "lint '{UNTREATED_RISK_ABOVE}': expected a level of '{}', got '{}'",
-                    scheme.levels, value.id
-                ));
+                // A threshold of the profile may not fit the scheme the model
+                // chose instead. That isn't a problem, the lint doesn't run
+                // (`lint-config-not-applicable`). The model and the call wrote
+                // theirs for this model.
+                if value.layer != "profile" {
+                    problems.push(format!(
+                        "lint '{UNTREATED_RISK_ABOVE}': expected a level of '{}', got '{}'",
+                        scheme.levels, value.id
+                    ));
+                }
             } else if model
                 .schemas
                 .enum_number(&value.id, &value.variant)
@@ -448,28 +459,31 @@ fn flow_without_data(input: &Input) -> Vec<Draft> {
         .collect()
 }
 
-/// The factors the user rated without a rationale, as `rating` or `residual`
-/// and the name of the factor. The residual an `Eliminate` or a `Transfer`
-/// computes isn't written by the user and isn't checked.
-fn unexplained_factors(entry: &EntryDefinition) -> Vec<(&'static str, &str)> {
-    fn collect<'a>(
-        found: &mut Vec<(&'static str, &'a str)>,
-        part: &'static str,
-        rating: &'a RatingDefinition,
-    ) {
-        for (name, factor) in &rating.factors {
-            if factor.rationale.is_none() {
-                found.push((part, name.as_str()));
-            }
-        }
-    }
+/// The factors the user rated without a rationale: for the rating and for the
+/// residual, the names in the order of the scheme. The residual an `Eliminate`
+/// or a `Transfer` computes isn't written by the user and isn't checked.
+fn unexplained_factors<'a>(
+    entry: &EntryDefinition,
+    scheme: &'a Scheme,
+) -> Vec<(&'static str, Vec<&'a str>)> {
+    let missing = |rating: &RatingDefinition| -> Vec<&'a str> {
+        scheme
+            .factor_names()
+            .filter(|name| {
+                rating
+                    .factors
+                    .get(*name)
+                    .is_some_and(|factor| factor.rationale.is_none())
+            })
+            .collect()
+    };
     let mut found = Vec::new();
     if let Some(rating) = &entry.rating {
-        collect(&mut found, "rating", rating);
+        found.push(("rating", missing(rating)));
     }
     match &entry.treatment {
         Some(TreatmentDefinition::Mitigate { residual, .. }) => {
-            collect(&mut found, "residual", residual);
+            found.push(("residual", missing(residual)));
         }
         Some(
             TreatmentDefinition::Transfer {
@@ -480,24 +494,32 @@ fn unexplained_factors(entry: &EntryDefinition) -> Vec<(&'static str, &str)> {
                 residual: Some(residual),
                 ..
             },
-        ) => collect(&mut found, "residual", residual),
+        ) => found.push(("residual", missing(residual))),
         _ => {}
     }
+    found.retain(|(_, names)| !names.is_empty());
     found
 }
 
 fn factor_without_rationale(input: &Input) -> Vec<Draft> {
+    let Some(scheme) = &input.model.scheme else {
+        return Vec::new();
+    };
     let entries = entries(input.model);
     let mut drafts = Vec::new();
     let mut report = |threat_id: &str, element_id: Option<&str>| {
         let Some(entry) = entries.get(threat_id) else {
             return;
         };
-        for (part, name) in unexplained_factors(entry) {
+        for (part, names) in unexplained_factors(entry, scheme) {
+            let listed: Vec<String> = names.iter().map(|name| format!("'{name}'")).collect();
+            let what = if let [only] = listed.as_slice() {
+                format!("factor {only} has")
+            } else {
+                format!("factors {} have", listed.join(", "))
+            };
             drafts.push(Draft {
-                message: format!(
-                    "threat '{threat_id}': the {part} factor '{name}' has no rationale"
-                ),
+                message: format!("threat '{threat_id}': the {part} {what} no rationale"),
                 elements: element_id.map(str::to_owned).into_iter().collect(),
                 threats: vec![threat_id.to_owned()],
                 ..Draft::default()
@@ -516,6 +538,35 @@ fn factor_without_rationale(input: &Input) -> Vec<Draft> {
         report(&threat.id, None);
     }
     drafts
+}
+
+fn lint_config_not_applicable(input: &Input) -> Vec<Draft> {
+    let model = input.model;
+    let Some(threshold) = &model.ir.lints.untreated_risk_above else {
+        return Vec::new();
+    };
+    let scheme = &model.ir.rating_scheme;
+    let untreated = lint(UNTREATED_RISK_ABOVE).expect("the lint is registered");
+    // A threshold that doesn't fit is a problem unless the profile wrote it, so
+    // only the profile's can get here. Without the lint nothing would run.
+    if threshold.id == scheme.levels || level_of(model, untreated) == Level::Allow {
+        return Vec::new();
+    }
+    let profile = model
+        .ir
+        .profile
+        .as_ref()
+        .map_or_else(String::new, |profile| {
+            format!(" from the profile '{}'", profile.id)
+        });
+    vec![Draft {
+        message: format!(
+            "{UNTREATED_RISK_ABOVE} doesn't run: its threshold '{}.{}'{profile} isn't on the \
+             level scale '{}' of the scheme '{}'",
+            threshold.id, threshold.variant, scheme.levels, scheme.id
+        ),
+        ..Draft::default()
+    }]
 }
 
 fn unverified_treatment(input: &Input) -> Vec<Draft> {
@@ -568,12 +619,13 @@ fn residual_above_rating(input: &Input) -> Vec<Draft> {
                      rating: &Option<RatingResult>,
                      residual: &Option<RatingResult>| {
         if let (Some(rating), Some(residual)) = (rating, residual)
-            && residual.level.weight > rating.level.weight
+            && residual.is_above(rating)
         {
             drafts.push(Draft {
                 message: format!(
                     "threat '{id}': the residual risk {} is above the rating {}",
-                    residual.level.variant, rating.level.variant
+                    describe(residual),
+                    describe(rating)
                 ),
                 elements: element_id.map(str::to_owned).into_iter().collect(),
                 threats: vec![id.to_owned()],
@@ -594,6 +646,14 @@ fn residual_above_rating(input: &Input) -> Vec<Draft> {
         check(&threat.id, None, &threat.rating, &threat.residual);
     }
     drafts
+}
+
+/// The level, with the risk value in brackets if the scheme has one.
+fn describe(rating: &RatingResult) -> String {
+    match &rating.value {
+        Some(value) => format!("{} ({value})", rating.level.variant),
+        None => rating.level.variant.clone(),
+    }
 }
 
 fn mitigation_without_control(input: &Input) -> Vec<Draft> {

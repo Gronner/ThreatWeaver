@@ -1245,6 +1245,7 @@ mod tests {
                 ("eliminated-threat-still-present", "warn", 0),
                 ("factor-without-rationale", "warn", 0),
                 ("flow-without-data", "warn", 0),
+                ("lint-config-not-applicable", "warn", 0),
                 ("missing-required-property", "deny", 0),
                 ("mitigation-without-control", "warn", 0),
                 ("orphaned-assessment", "warn", 1),

@@ -218,6 +218,29 @@ fn equal_weights(scheme: &str, scale: &str, schemas: &Schemas) -> Vec<String> {
         .collect()
 }
 
+/// The risk value as a number of billionths, to compare values exactly. `None`
+/// for a string that isn't a decimal number with at most nine decimals.
+fn value_number(text: &str) -> Option<i128> {
+    let (negative, digits) = match text.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, text),
+    };
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+    if whole.is_empty()
+        || fraction.len() > 9
+        || !whole
+            .chars()
+            .chain(fraction.chars())
+            .all(|c| c.is_ascii_digit())
+    {
+        return None;
+    }
+    let whole: i128 = whole.parse().ok()?;
+    let fraction: i128 = format!("{fraction:0<9}").parse().ok()?;
+    let magnitude = whole * 1_000_000_000 + fraction;
+    Some(if negative { -magnitude } else { magnitude })
+}
+
 /// One factor of a rating, with the scale member it has.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FactorResult {
@@ -250,6 +273,26 @@ pub struct RatingResult {
     pub value: Option<String>,
     /// The vector string of a CVSS rating, otherwise `None`.
     pub vector: Option<String>,
+}
+
+impl RatingResult {
+    /// Whether this result is above `other`: a higher level, or the same level
+    /// and a higher risk value (a CVSS score of 7.5 after 7.3).
+    pub fn is_above(&self, other: &Self) -> bool {
+        match self.level.weight.cmp(&other.level.weight) {
+            std::cmp::Ordering::Greater => true,
+            std::cmp::Ordering::Less => false,
+            std::cmp::Ordering::Equal => {
+                match (
+                    self.value.as_deref().and_then(value_number),
+                    other.value.as_deref().and_then(value_number),
+                ) {
+                    (Some(own), Some(theirs)) => own > theirs,
+                    _ => false,
+                }
+            }
+        }
+    }
 }
 
 impl Scheme {
@@ -363,4 +406,61 @@ fn factor_result(
         rationale: factor.rationale.clone(),
         changed,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn result(variant: &str, weight: i64, value: Option<&str>) -> RatingResult {
+        RatingResult {
+            factors: Vec::new(),
+            level: LevelResult {
+                scale: "e.Level".into(),
+                variant: variant.into(),
+                weight,
+            },
+            value: value.map(str::to_owned),
+            vector: None,
+        }
+    }
+
+    #[test]
+    fn values_compare_as_numbers_not_as_text() {
+        assert!(value_number("10") > value_number("9"));
+        assert!(value_number("7.5") > value_number("7.3"));
+        assert_eq!(value_number("9"), value_number("9.0"));
+        assert!(value_number("-1") < value_number("0"));
+        assert!(value_number("0.1") > value_number("0"));
+        assert_eq!(
+            value_number("9223372036854775807"),
+            Some(9_223_372_036_854_775_807 * 1_000_000_000)
+        );
+        assert_eq!(value_number("1.0000000001"), None);
+        assert_eq!(value_number("1e3"), None);
+        assert_eq!(value_number(""), None);
+        assert_eq!(value_number("."), None);
+    }
+
+    #[test]
+    fn the_level_decides_before_the_value() {
+        let high = result("HIGH", 3, Some("7.0"));
+        let medium = result("MEDIUM", 2, Some("6.9"));
+        assert!(high.is_above(&medium));
+        assert!(!medium.is_above(&high));
+        // A lower level with a higher value (another scheme's quirk) isn't above.
+        assert!(!result("MEDIUM", 2, Some("9")).is_above(&high));
+    }
+
+    #[test]
+    fn the_same_level_is_above_by_a_higher_value_only() {
+        let before = result("HIGH", 3, Some("7.3"));
+        let after = result("HIGH", 3, Some("7.5"));
+        assert!(after.is_above(&before));
+        assert!(!before.is_above(&after));
+        assert!(!before.is_above(&before));
+        // Without values, equal levels aren't above each other.
+        assert!(!result("HIGH", 3, None).is_above(&result("HIGH", 3, None)));
+        assert!(!result("HIGH", 3, Some("1")).is_above(&result("HIGH", 3, None)));
+    }
 }

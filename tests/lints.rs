@@ -262,6 +262,18 @@ fn cases() -> Vec<Case> {
             ],
         },
         Case {
+            lint: "lint-config-not-applicable",
+            default: Level::Warn,
+            trigger: |ir| {
+                // The profile's threshold is on another level scale than the
+                // scheme the model chose.
+                ir["lints"]["untreated_risk_above"] = json!({
+                    "id": "threatweaver.props.Level", "variant": "HIGH", "layer": "profile"});
+                set_level(ir, "untreated-risk-above", "warn");
+            },
+            expected: vec![expect(&[], &[], &[])],
+        },
+        Case {
             lint: "unverified-treatment",
             default: Level::Allow,
             trigger: |ir| entry(ir, TAMPERING)["verification"] = Value::Null,
@@ -372,7 +384,7 @@ fn the_registry_has_stable_ids_and_the_documented_default_levels() {
         .collect();
     expected.sort();
     assert_eq!(settings, expected);
-    assert_eq!(settings.len(), 13);
+    assert_eq!(settings.len(), 14);
     for setting in &analysis.lint_settings {
         assert_eq!(setting.level, setting.default, "{}", setting.id);
     }
@@ -781,8 +793,10 @@ fn all_findings_are_collected_and_sorted() {
     let analysis = run(&everything());
     let mut lints: Vec<&str> = lint_ids(&analysis);
     lints.dedup();
-    // Every lint but `eliminated-threat-still-present`, which this model
-    // can't trigger together with the others.
+    // Every lint but `eliminated-threat-still-present` and
+    // `lint-config-not-applicable`, which this model can't trigger together
+    // with the others (the second one needs the threshold of another scale,
+    // which `untreated-risk-above` needs on the scale of the scheme).
     assert_eq!(
         lints,
         [
