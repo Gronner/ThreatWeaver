@@ -1,14 +1,20 @@
 """Scales, rated values and the simple scheme (chapter 8.6)."""
 
 import dataclasses
+from typing import Any, cast
 
 import pytest
 
-from threatweaver import Profile
+from threatweaver import ModelError, Profile
+from threatweaver._lower import lower
+from threatweaver.model import Model
 from threatweaver.profiles import generic
+from threatweaver.profiles import simple as simple_profile
 from threatweaver.rating import (
     Rated,
     Rating,
+    RatingScheme,
+    Residual,
     RiskLevel,
     Scale,
     SimpleRating,
@@ -62,10 +68,65 @@ def test_the_simple_scheme_describes_itself() -> None:
 
 def test_the_generic_profile_prescribes_the_simple_scheme() -> None:
     assert generic.profile.rating_scheme is simple
-    assert Profile("bare").rating_scheme is None
+    assert Profile("bare").rating_scheme is simple
 
 
 def test_extended_profiles_keep_the_scheme() -> None:
     extended = generic.profile.extended("mine", generic.spoofing)
     assert extended.rating_scheme is simple
     assert Profile("other", rating_scheme=simple).extended("x").rating_scheme is simple
+
+
+def test_the_simple_profile_has_the_rules_of_generic() -> None:
+    assert simple_profile.profile.id == "simple"
+    assert simple_profile.profile.rules == generic.profile.rules
+    assert all(
+        left is right
+        for left, right in zip(
+            simple_profile.profile.rules, generic.profile.rules, strict=True
+        )
+    )
+    assert simple_profile.profile.rating_scheme is simple
+
+
+class OtherLevel(Scale):
+    LOW = 1
+    HIGH = 2
+
+
+class OtherRating(Rating):
+    level: OtherLevel
+
+
+class OtherResidual(Residual[OtherRating]):
+    level: OtherLevel | None = None
+
+
+other_scheme = RatingScheme(
+    id="test.other",
+    kind="simple",
+    levels=OtherLevel,
+    factors={"level": OtherLevel},
+    rating=OtherRating,
+    residual=OtherResidual,
+)
+
+
+def test_a_model_rates_with_its_own_scheme_first() -> None:
+    def scheme_of(model: Model[Any]) -> str:
+        return lower(model)["rating_scheme"]["id"]
+
+    assert scheme_of(Model("m", "M")) == "threatweaver.rating.simple"
+    own = Model("m", "M", rating_scheme=other_scheme)
+    assert scheme_of(own) == "test.other"
+    profile = Profile("p", rating_scheme=other_scheme)
+    assert scheme_of(Model("m", "M", profile=profile)) == "test.other"
+    replaced = Model("m", "M", profile=profile, rating_scheme=simple)
+    assert scheme_of(replaced) == "threatweaver.rating.simple"
+
+
+def test_a_rating_scheme_that_is_not_one_is_reported() -> None:
+    model = Model("m", "M", rating_scheme=cast("Any", "simple"))
+    with pytest.raises(ModelError) as info:
+        lower(model)
+    assert info.value.problems == ["'simple' is not a rating scheme"]

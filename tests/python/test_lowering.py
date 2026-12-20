@@ -39,7 +39,7 @@ from threatweaver import (
     prop,
 )
 from threatweaver._lower import IR_VERSION, lower, lower_with_scales, type_id
-from threatweaver.profiles import generic
+from threatweaver.profiles import generic, simple
 from threatweaver.rating import Scale
 
 GOLDEN = Path(__file__).parent.parent / "data" / "m0_web_shop.ir.json"
@@ -728,9 +728,9 @@ def test_a_built_in_element_cannot_carry_an_extended_schema() -> None:
 
 def test_reusing_the_same_rule_object_is_fine() -> None:
     # Ch. 8.3 and 8.10: only two *different* objects with one ID are an error.
-    from threatweaver.profiles import generic
+    from threatweaver.profiles import generic, simple
 
-    profile = generic.profile.extended("x", generic.spoofing)
+    profile = simple.profile.extended("x", generic.spoofing)
     assert len(lower(Model("m", "M", profile=profile))["rules"]) == 3
 
 
@@ -864,7 +864,7 @@ def test_a_rule_category_is_an_enum_value_of_its_own_type() -> None:
     rule = Rule(id="r", target=Process, title="t", category=Taxonomy.ONE)
     ir = lower(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert ir["rules"][0]["category"]["id"].endswith("Taxonomy")
-    assert [e["id"] for e in ir["enums"]] == [ir["rules"][0]["category"]["id"]]
+    assert ir["rules"][0]["category"]["id"] in [e["id"] for e in ir["enums"]]
 
 
 def test_a_main_module_gets_the_same_type_id_as_when_imported(
@@ -1034,12 +1034,12 @@ def test_something_that_is_not_a_control_is_a_problem() -> None:
 def test_without_an_assessment_the_ir_has_the_new_keys_empty() -> None:
     ir = lower(Model("m", "M"))
     assert ir["controls"] == []
-    assert ir["rating_scheme"] is None
+    assert ir["rating_scheme"]["id"] == "threatweaver.rating.simple"
     assert ir["assessment"] == []
 
 
 def test_the_rating_scheme_of_the_profile_is_lowered() -> None:
-    ir = lower(Model("m", "M", profile=generic.profile))
+    ir = lower(Model("m", "M", profile=simple.profile))
     assert ir["rating_scheme"] == {
         "id": "threatweaver.rating.simple",
         "kind": "simple",
@@ -1056,7 +1056,7 @@ def test_the_rating_scheme_of_the_profile_is_lowered() -> None:
 
 
 def test_scales_are_found_again_by_enum_id() -> None:
-    _ir, scales = lower_with_scales(Model("m", "M", profile=generic.profile))
+    _ir, scales = lower_with_scales(Model("m", "M", profile=simple.profile))
     assert scales == {"threatweaver.rating.RiskLevel": RiskLevel}
 
 
@@ -1166,7 +1166,7 @@ def test_a_string_instead_of_a_list_is_one_wrong_item(case: str) -> None:
 
 def test_a_string_instead_of_a_list_of_controls_in_a_mitigation() -> None:
     process = Process("a", "A")
-    model = Model("m", "M", elements=[process], profile=generic.profile)
+    model = Model("m", "M", elements=[process], profile=simple.profile)
     assessment = Assessment(model)
     assessment.threat("r@a").rate(SimpleRating(level=RiskLevel.LOW)).treat(
         Mitigate("m", residual=SimpleRating.residual(), controls=cast("Any", "xy"))

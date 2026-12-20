@@ -65,7 +65,7 @@ from threatweaver.model import (
     Model,
     element_schema,
 )
-from threatweaver.rating import Rated, Rating, RatingScheme, Residual, Scale
+from threatweaver.rating import Rated, Rating, RatingScheme, Residual, Scale, simple
 from threatweaver.rules import ManualThreat, Rule
 
 IR_VERSION = 5
@@ -161,6 +161,7 @@ class _Lowering:
         self.assessment = assessment
         self.lint_config = lints
         self.problems: list[str] = []
+        self.scheme_reported = False
         self.collected = _Collected()
         # object id -> full ID
         self.element_ids: dict[int, str] = {}
@@ -982,14 +983,21 @@ class _Lowering:
 
     # ------------------------------------------------------- rating scheme
 
-    def _scheme(self) -> RatingScheme | None:
+    def _scheme(self) -> RatingScheme[Any, Any]:
+        """The scheme of the model: its own, else its profile's, else simple."""
+        given = self.model.rating_scheme
+        if given is not None:
+            if isinstance(given, RatingScheme):
+                return given
+            if not self.scheme_reported:
+                self.scheme_reported = True
+                self.problems.append(f"{given!r} is not a rating scheme")
+            return simple
         profile = self.model.profile
-        return None if profile is None else profile.rating_scheme
+        return simple if profile is None else profile.rating_scheme
 
-    def _rating_scheme(self) -> IR | None:
+    def _rating_scheme(self) -> IR:
         scheme = self._scheme()
-        if scheme is None:
-            return None
         self._enum(scheme.levels)
         for scale in scheme.factors.values():
             self._enum(scale)
@@ -1201,30 +1209,25 @@ class _Lowering:
         base = Rating if role == "rating" else Residual
         label = "a rating" if role == "rating" else "a residual"
         if not isinstance(value, base):
-            where = (
-                ", the model has no rating scheme"
-                if scheme is None
-                else f" of the scheme '{scheme.id}'"
-            )
             self.problems.append(
-                f"{subject}: {type(value).__name__} is not {label}{where}"
+                f"{subject}: {type(value).__name__} is not {label} of the"
+                f" scheme '{scheme.id}'"
             )
             return None
-        if scheme is not None:
-            expected = scheme.rating if role == "rating" else scheme.residual
-            if type(value) is not expected:
-                self.problems.append(
-                    f"{subject}: {type(value).__name__} is not {label} of the"
-                    f" scheme '{scheme.id}'"
-                )
-                return None
+        expected = scheme.rating if role == "rating" else scheme.residual
+        if type(value) is not expected:
+            self.problems.append(
+                f"{subject}: {type(value).__name__} is not {label} of the"
+                f" scheme '{scheme.id}'"
+            )
+            return None
         factors: IR = {}
         for name, given in sorted(value.factors().items()):
             rationale: str | None = None
             member = given
             if isinstance(given, Rated):
                 member, rationale = given.value, given.rationale
-            scale = None if scheme is None else scheme.factors.get(name)
+            scale = scheme.factors.get(name)
             if scale is None:
                 valid = isinstance(member, Scale)
                 wanted = "a member of a Scale"

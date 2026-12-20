@@ -72,3 +72,6 @@ extend-exclude = ["docs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# Generic classes with a type parameter default (PEP 696) use `Generic[...]` and
+# typing_extensions.TypeVar: the `class C[T = X]` syntax needs Python 3.13.
+ignore = ["UP046"]

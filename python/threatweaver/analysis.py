@@ -22,7 +22,7 @@ from threatweaver._lower import lower_with_scales
 from threatweaver.errors import LintError, ModelError, ReportError
 from threatweaver.lints import Lint, LintLevel
 from threatweaver.model import AssumptionStatus
-from threatweaver.rating import RiskLevel, Scale
+from threatweaver.rating import RatingT, Scale
 
 if TYPE_CHECKING:
     from threatweaver.assessment import Assessment
@@ -154,8 +154,8 @@ class RatingView:
     """A rating, or a residual, with the risk level the core computed."""
 
     factors: tuple[FactorView, ...]
-    level: RiskLevel
-    """The risk level, a member of the level scale of the simple scheme."""
+    level: Scale
+    """The risk level, a member of the level scale of the model's scheme."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,7 +230,7 @@ def _rating(record: Record | None, scales: Scales) -> RatingView | None:
             )
             for name, factor in record["factors"].items()
         ),
-        level=cast("RiskLevel", scales[level["scale"]][level["variant"]]),
+        level=scales[level["scale"]][level["variant"]],
     )
 
 
@@ -583,8 +583,8 @@ class Analysis:
 
 
 def analyze(
-    model: Model,
-    assessment: Assessment | None = None,
+    model: Model[RatingT],
+    assessment: Assessment[RatingT] | None = None,
     *,
     lints: LintConfig | None = None,
     raise_on_deny: bool = True,

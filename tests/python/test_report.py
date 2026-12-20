@@ -48,7 +48,7 @@ from threatweaver import (
     analyze,
     prop,
 )
-from threatweaver.profiles import generic
+from threatweaver.profiles import generic, simple
 
 DATE = datetime.date(2027, 1, 15)
 
@@ -264,7 +264,7 @@ def hostile_model(text: str) -> Model:
     return Model(
         "hostile",
         f"M {text}",
-        profile=generic.profile.extended("hostile", rule),
+        profile=simple.profile.extended("hostile", rule),
         flows=[request, save],
         boundaries=[
             Boundary("internet", f"B1 {text}", [customer]),
@@ -503,7 +503,7 @@ def test_a_rule_without_a_category_on_an_element_of_another_type() -> None:
     model = Model(
         "devices",
         "Devices",
-        profile=generic.profile.extended("devices", unmanaged),
+        profile=simple.profile.extended("devices", unmanaged),
         flows=[Flow("f-use", "Use", user, gadget)],
     )
     text = text_of(analyze(model).report(creation_date=DATE))
@@ -517,7 +517,7 @@ def test_a_model_without_a_profile() -> None:
         "bare", "Bare", flows=[Flow("f-use", "Use", user, Process("app", "App"))]
     )
     text = text_of(analyze(model).report(creation_date=DATE))
-    assert "Rating scheme: none" in text
+    assert "Rating scheme: threatweaver.rating.simple" in text
     assert "The model has no rules." in text
     assert "No threats were identified." in text
 

@@ -27,7 +27,7 @@ from threatweaver import (
     Verification,
     prop,
 )
-from threatweaver.profiles import generic
+from threatweaver.profiles import generic, simple
 
 
 class WebAppProps(ProcessProps):
@@ -98,7 +98,7 @@ cloud = Boundary("cloud", "Cloud", [shop])
 model = Model(
     "shop",
     "Web shop",
-    profile=generic.profile.extended("shop", no_audit_logging),
+    profile=simple.profile.extended("shop", no_audit_logging),
     flows=[f_order, f_confirm],
     boundaries=[internet, cloud],
 )

@@ -5,7 +5,7 @@ from __future__ import annotations
 import typing
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Generic, cast
+from typing import TYPE_CHECKING, Any, Generic, cast, overload
 
 import typing_extensions
 from typing_extensions import TypeVar
@@ -21,6 +21,7 @@ from threatweaver.props import (
     ProcessProps,
     Props,
 )
+from threatweaver.rating import RatingScheme, RatingT, SchemeRatingT, SimpleRating
 
 if TYPE_CHECKING:
     from threatweaver.profiles import Profile
@@ -470,21 +471,77 @@ class Assumption:
 # --------------------------------------------------------------------------
 
 
-class Model:
+class Model(Generic[RatingT]):
     """A threat model, built from explicitly passed values (ADR-0003).
 
     Everything reachable from the given flows, elements, components and
     boundaries is part of the model: flow endpoints, carried data assets,
     boundary children and complete components. Assumptions and manual threats
     are part of it only if they are passed in `assumptions` and `threats`.
+
+    The model rates with one scheme: `rating_scheme` if given, otherwise the
+    scheme of its profile, otherwise the simple scheme (8.6). Its type
+    parameter is the rating class of that scheme.
     """
 
+    @overload
+    def __init__(
+        self: Model[SimpleRating],
+        id: str,
+        name: str,
+        *,
+        profile: None = None,
+        rating_scheme: None = None,
+        flows: Sequence[Flow[Any]] = (),
+        elements: Sequence[Element[Any]] = (),
+        components: Sequence[Component] = (),
+        boundaries: Sequence[Boundary] = (),
+        assumptions: Sequence[Assumption] = (),
+        threats: Sequence[ManualThreat] = (),
+        description: str = "",
+        lints: LintConfig | None = None,
+    ) -> None: ...
+    @overload
+    def __init__(
+        self: Model[SchemeRatingT],
+        id: str,
+        name: str,
+        *,
+        profile: Profile[SchemeRatingT],
+        rating_scheme: None = None,
+        flows: Sequence[Flow[Any]] = (),
+        elements: Sequence[Element[Any]] = (),
+        components: Sequence[Component] = (),
+        boundaries: Sequence[Boundary] = (),
+        assumptions: Sequence[Assumption] = (),
+        threats: Sequence[ManualThreat] = (),
+        description: str = "",
+        lints: LintConfig | None = None,
+    ) -> None: ...
+    @overload
+    def __init__(
+        self: Model[SchemeRatingT],
+        id: str,
+        name: str,
+        *,
+        profile: Profile[Any] | None = None,
+        rating_scheme: RatingScheme[SchemeRatingT, Any],
+        flows: Sequence[Flow[Any]] = (),
+        elements: Sequence[Element[Any]] = (),
+        components: Sequence[Component] = (),
+        boundaries: Sequence[Boundary] = (),
+        assumptions: Sequence[Assumption] = (),
+        threats: Sequence[ManualThreat] = (),
+        description: str = "",
+        lints: LintConfig | None = None,
+    ) -> None: ...
     def __init__(
         self,
         id: str,
         name: str,
         *,
-        profile: Profile | None = None,
+        profile: Profile[Any] | None = None,
+        rating_scheme: RatingScheme[Any, Any] | None = None,
         flows: Sequence[Flow[Any]] = (),
         elements: Sequence[Element[Any]] = (),
         components: Sequence[Component] = (),
@@ -498,6 +555,7 @@ class Model:
         self.name = name
         self.description = description
         self.profile = profile
+        self.rating_scheme = rating_scheme
         self.lints = LintConfig() if lints is None else lints
         self.flows = as_items(flows)
         self.elements = as_items(elements)
