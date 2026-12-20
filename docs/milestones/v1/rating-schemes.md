@@ -71,6 +71,16 @@ Decided by the maintainer after the review of the design, on 2026-12-20:
 13. **SR-RAT-07.1 and SR-RAT-07.2 cover the Base metrics**, and the new
     SR-RAT-07.3 (Should, planned after v1) the Temporal/Threat, Environmental
     and Supplemental metrics, so the v1 trace can mark the two Musts done.
+14. **`threatweaver.rating` becomes a package**: `rating/__init__.py` with the
+    vocabulary and the simple and matrix schemes, `cvss31.py` and `cvss40.py`
+    with the generated scales. Imports from `threatweaver.rating` keep working.
+15. **CVSS vector strings are parsed in Python.** `from_vector` and
+    `residual_from_vector` return the same rating and residual objects as the
+    typed fields, so both inputs take one path: lowering, validation and
+    scoring in the core. Parsing is a lookup in the generated table. The one
+    difference is when mistakes surface: a bad vector raises `ModelError` when
+    `from_vector` is called, as `Component` does when it is created, while a
+    wrong field is reported by pyright and by lowering.
 
 ## 1. A matrix with the organization's own levels
 
@@ -418,21 +428,20 @@ passes `just lint` and `just test` on its own.
 
 ## Open decisions
 
-1. **Where vector strings are parsed.** The planning said the core parses them
-   with the crate. The design parses them in the front end instead:
-   `from_vector` must return a `Cvss40Rating` with its fields set, so that
-   entries, residuals, typing and views keep one shape, and the generated
-   module already has the abbreviations. The core then never sees a vector
-   string as input; it builds one from the fields for the crate. Costs: about
-   60 lines of Python, problems raised when `from_vector` is called rather
-   than collected with the other problems. The alternative keeps the string
-   in the rating (a second form of `Cvss40Rating` with no fields), which
-   pyright can't type and the views would have to rebuild. Proposal: parse in
-   the front end, as designed.
-2. **The name `custom_scheme(...)`.** `scheme` collides with the scheme objects
-   `cvss31.scheme` and `cvss40.scheme`. Proposal: `custom_scheme`.
-3. **`threatweaver.rating` becomes a package** (`rating/__init__.py` with the
-   vocabulary, `cvss31.py`, `cvss40.py`), so `from threatweaver.rating import
-   ...` keeps working. Proposal: yes.
+1. **The name of the builder for custom schemes.** Sketched as
+   `custom_scheme(...)`, because `scheme` is taken by the scheme objects
+   `cvss31.scheme` and `cvss40.scheme`. The other built-in builder is
+   `matrix(...)`, a function named after what it returns, like `dataclass` or
+   `field` in the standard library. Options:
+   - (a) `custom_scheme(...)`: says who it is for, not what it builds.
+   - (b) `composed_scheme(...)`: names what it builds, a scheme composed from
+     the vocabulary, which is also the IR kind (`composed`) and the word 8.6
+     uses. Pairs with `matrix(...)`.
+   - (c) Class methods `RatingScheme.composed(...)` and
+     `RatingScheme.matrix(...)`: the builder pattern in the class, one place
+     to look. Changes the matrix call too and is longer to write.
+   - (d) A verb, `build_scheme(...)`: the builder in the name, but in the
+     front end nouns build objects (`Model`, `Rule`, `matrix`) and verbs run
+     actions (`analyze`).
 
-The reviewer of the design agreed with the proposals of decisions 1 to 3.
+   Proposal: (b).
