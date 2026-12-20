@@ -54,6 +54,7 @@ from threatweaver.errors import ModelError
 from threatweaver.lints import LintConfig, LintLevel
 from threatweaver.model import (
     Asset,
+    AssetBase,
     Assumption,
     AssumptionStatus,
     Boundary,
@@ -776,7 +777,10 @@ class _Lowering:
         mro = [
             klass
             for klass in cls.__mro__
-            if issubclass(klass, Schema) and klass is not Schema
+            if issubclass(klass, Schema)
+            and klass is not Schema
+            # A base class that only exists for the type checkers.
+            and klass is not AssetBase
         ]
         for base in mro[1:]:
             self._schema(base)

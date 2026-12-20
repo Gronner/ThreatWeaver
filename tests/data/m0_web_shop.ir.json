@@ -102,8 +102,7 @@
     {
       "id": "threatweaver.model.Asset",
       "mro": [
-        "threatweaver.model.Asset",
-        "threatweaver.model.AssetBase"
+        "threatweaver.model.Asset"
       ],
       "fields": [
         {
@@ -131,13 +130,6 @@
           "required": false
         }
       ]
-    },
-    {
-      "id": "threatweaver.model.AssetBase",
-      "mro": [
-        "threatweaver.model.AssetBase"
-      ],
-      "fields": []
     },
     {
       "id": "threatweaver.props.DataStoreProps",

@@ -10,7 +10,6 @@ use serde_json::{Value, json};
 const ELEMENT: &str = "threatweaver.model.Element";
 const FLOW: &str = "threatweaver.model.Flow";
 const ASSET: &str = "threatweaver.model.Asset";
-const ASSET_BASE: &str = "threatweaver.model.AssetBase";
 const LEVEL: &str = "threatweaver.props.Level";
 const PROPS: &str = "threatweaver.props.Props";
 const SAFETY: &str = "test.SafetyAsset";
@@ -85,7 +84,7 @@ fn name_assets(ir: &mut Value, id: &str, assets: &[&str]) {
 fn add_safety_asset(ir: &mut Value, severity: Option<i64>) {
     ir["schemas"].as_array_mut().unwrap().push(json!({
         "id": SAFETY,
-        "mro": [SAFETY, ASSET, ASSET_BASE],
+        "mro": [SAFETY, ASSET],
         "fields": [{"name": "severity", "type": {"type": "int"}, "required": false}]
     }));
     let props = match severity {
