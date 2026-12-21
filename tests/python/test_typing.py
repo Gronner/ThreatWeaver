@@ -23,6 +23,7 @@ from threatweaver import (
     AssumptionView,
     Boundary,
     Component,
+    Control,
     DataStore,
     DataStoreProps,
     Eliminate,
@@ -197,6 +198,16 @@ def check_assets() -> None:
     )
 
 
+def check_ownership() -> None:
+    lock = Control("lock-auth", "Lock auth")
+    injury = SafetyAsset("injury", "Injury", severity=Severity.SEVERE)
+    component = Component("locker", "Locker", controls=[lock], assets=[injury])
+    assert_type(component.controls, tuple[Control, ...])
+    assert_type(component.assets, tuple[Asset, ...])
+    assert_type(lock.component, Component | None)
+    assert_type(injury.component, Component | None)
+
+
 def check_rules() -> None:
     rule = Rule(id="r", target=WebApp, title="t", when=~WebAppProps.audit_logging)
     assert_type(rule.target, type[WebApp])
@@ -340,6 +351,8 @@ def check_misuse_is_rejected() -> None:
     Model("m", "M", assets=[api])  # pyright: ignore[reportArgumentType]
     _ = Flow.affected_assets.of_type(Process)  # pyright: ignore[reportArgumentType, reportUnknownVariableType]
     _ = Flow.affected_assets.of_type(SafetyAsset).any(Level.HIGH)  # pyright: ignore[reportArgumentType]
+    Component("c", "C", controls=[api])  # pyright: ignore[reportArgumentType]
+    Component("c", "C", assets=[Control("x", "X")])  # pyright: ignore[reportArgumentType]
     Component("c", "C", ports={"x": Asset("d", "D")})  # pyright: ignore[reportArgumentType]
     Boundary("b", "B", [Asset("d", "D")])  # pyright: ignore[reportArgumentType]
     Model("m", "M", flows=[api])  # pyright: ignore[reportArgumentType]

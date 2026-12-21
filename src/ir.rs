@@ -171,6 +171,8 @@ pub struct AssetDefinition {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// The component that owns the asset. Its path is in front of the ID.
+    pub component: Option<String>,
     pub types: Vec<String>,
     pub schema: String,
     pub props: BTreeMap<String, Value>,
@@ -182,6 +184,8 @@ pub struct ControlDefinition {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// The component that owns the control. Its path is in front of the ID.
+    pub component: Option<String>,
 }
 
 /// A premise the model relies on.

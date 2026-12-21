@@ -100,8 +100,14 @@ class AssetBase(Schema):
         self.id = id
         self.name = name
         self.description = description
+        self._component: Component | None = None
         for field_name, value in values.items():
             setattr(self, field_name, value)
+
+    @property
+    def component(self) -> Component | None:
+        """The component that owns this asset (`Component(assets=[...])`)."""
+        return self._component
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.id!r})"
@@ -141,14 +147,21 @@ class Asset(AssetBase):
 class Control:
     """A security measure attached to elements with `controls=[...]`.
 
-    A control never suppresses a threat (ADR-0010). Its ID must be unique in
-    the model, since it isn't namespaced by component yet.
+    A control never suppresses a threat (ADR-0010). A component can own it
+    (`Component(controls=[...])`), which puts the component path in front of its
+    ID. The ID of a control without an owner must be unique in the whole model.
     """
 
     def __init__(self, id: str, name: str, *, description: str = "") -> None:
         self.id = id
         self.name = name
         self.description = description
+        self._component: Component | None = None
+
+    @property
+    def component(self) -> Component | None:
+        """The component that owns this control."""
+        return self._component
 
     def __repr__(self) -> str:
         return f"Control({self.id!r})"
@@ -364,6 +377,15 @@ def element_schema(cls: type[Element[Any]]) -> type[Props]:
 # --------------------------------------------------------------------------
 
 
+def _distinct[T](items: Iterable[T]) -> list[T]:
+    """The items without repeats of the same object, in their order."""
+    found: list[T] = []
+    for item in items:
+        if not any(item is other for other in found):
+            found.append(item)
+    return found
+
+
 class Component:
     """A namespaced, reusable group of elements and flows.
 
@@ -373,6 +395,10 @@ class Component:
     unless an endpoint already belongs to another component. An element belongs
     to one component. Connections to elements outside are made by flows outside,
     through ports.
+
+    A component owns the `controls` and `assets` it is given, which puts its
+    path in front of their IDs. Ownership is explicit: using a control in an
+    element of the component doesn't make it the component's.
 
     Nothing is assigned if the constructor raises, so the elements stay free.
     """
@@ -386,6 +412,8 @@ class Component:
         flows: Sequence[Flow[Any]] = (),
         components: Sequence[Component] = (),
         ports: Mapping[str, Element[Any]] | None = None,
+        controls: Sequence[Control] = (),
+        assets: Sequence[Asset] = (),
         description: str = "",
     ) -> None:
         self.id = id
@@ -396,6 +424,8 @@ class Component:
         self._flows: list[Flow[Any]] = []
         self._components: list[Component] = []
         self._ports: dict[str, Element[Any]] = dict(ports or {})
+        self._controls: list[Control] = []
+        self._assets: list[Asset] = []
 
         # First pass: decide what belongs to this component, assign nothing.
         problems: list[str] = []
@@ -414,6 +444,15 @@ class Component:
         elements = checked(elements, Element, "an element")
         flows = checked(flows, Flow, "a flow")
         components = checked(components, Component, "a component")
+        controls = _distinct(checked(controls, Control, "a control"))
+        assets = _distinct(checked(assets, Asset, "an asset"))
+        for kind, owned in (("control", controls), ("asset", assets)):
+            for item in owned:
+                if item.component is not None:
+                    problems.append(
+                        f"{kind} '{item.id}' already belongs to component"
+                        f" '{item.component.id}' and can't also belong to '{id}'"
+                    )
 
         def claim(element: Element[Any], explicit: bool) -> None:
             if any(element is other for other in claimed):
@@ -472,6 +511,12 @@ class Component:
             if not isinstance(element, Flow):
                 self._elements.append(element)
         self._flows = own_flows
+        for control in controls:
+            control._component = self  # pyright: ignore[reportPrivateUsage]
+        for asset in assets:
+            asset._component = self  # pyright: ignore[reportPrivateUsage]
+        self._controls = controls
+        self._assets = assets
         for component in components:
             component._parent = self
             self._components.append(component)
@@ -495,6 +540,16 @@ class Component:
     def components(self) -> tuple[Component, ...]:
         """The nested components."""
         return tuple(self._components)
+
+    @property
+    def controls(self) -> tuple[Control, ...]:
+        """The controls this component owns."""
+        return tuple(self._controls)
+
+    @property
+    def assets(self) -> tuple[Asset, ...]:
+        """The assets this component owns."""
+        return tuple(self._assets)
 
     @property
     def ports(self) -> dict[str, Element[Any]]:

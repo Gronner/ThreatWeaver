@@ -226,6 +226,7 @@
       "types": [
         "threatweaver.model.Asset"
       ],
+      "component": null,
       "schema": "threatweaver.model.Asset",
       "props": {
         "confidentiality": {
@@ -242,6 +243,7 @@
       "types": [
         "threatweaver.model.Asset"
       ],
+      "component": null,
       "schema": "threatweaver.model.Asset",
       "props": {
         "confidentiality": {
@@ -256,7 +258,8 @@
     {
       "id": "order-signing",
       "name": "Signed orders",
-      "description": "The client signs each order, and the API checks the signature."
+      "description": "The client signs each order, and the API checks the signature.",
+      "component": null
     }
   ],
   "assumptions": [],
