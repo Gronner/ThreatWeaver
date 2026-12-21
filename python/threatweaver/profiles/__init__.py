@@ -9,14 +9,12 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Final, Generic, cast, overload
 
-from threatweaver._fields import as_items
+from threatweaver._fields import StrPath, as_items
 from threatweaver.errors import ModelError
 from threatweaver.lints import LintConfig
 from threatweaver.rating import RatingScheme, RatingT, SchemeRatingT, SimpleRating
 from threatweaver.rating import simple as simple_scheme
 from threatweaver.rules import Rule
-
-type TemplatePath = str | os.PathLike[str]
 
 
 class Keep(Enum):
@@ -34,12 +32,22 @@ def _as_rule(item: object) -> Rule[Any] | None:
     return cast("Rule[Any]", item) if isinstance(item, Rule) else None
 
 
+def _as_scheme(item: object) -> RatingScheme[Any, Any] | None:
+    """The item if it is a rating scheme (a wrong one is for lowering to report)."""
+    if isinstance(item, RatingScheme):
+        return cast("RatingScheme[Any, Any]", item)
+    return None
+
+
 def _fspath(template: object) -> str | None:
-    """The file system path of a `str` or path-like object, else `None`."""
+    """The file system path of a `str` or path-like object, else `None`.
+
+    An empty path is none: it would be the working directory.
+    """
     if not isinstance(template, (str, os.PathLike)):
         return None
     path = cast("object", os.fspath(cast("os.PathLike[str]", template)))
-    return path if isinstance(path, str) else None
+    return path if isinstance(path, str) and path != "" else None
 
 
 def _template_path(
@@ -75,7 +83,7 @@ class Profile(Generic[RatingT]):
         rules: Sequence[Rule[Any]] = (),
         rating_scheme: None = None,
         lints: LintConfig | None = None,
-        template: TemplatePath | None = None,
+        template: StrPath | None = None,
     ) -> None: ...
     @overload
     def __init__(
@@ -85,7 +93,7 @@ class Profile(Generic[RatingT]):
         rules: Sequence[Rule[Any]] = (),
         rating_scheme: RatingScheme[SchemeRatingT, Any],
         lints: LintConfig | None = None,
-        template: TemplatePath | None = None,
+        template: StrPath | None = None,
     ) -> None: ...
     def __init__(
         self,
@@ -94,7 +102,7 @@ class Profile(Generic[RatingT]):
         rules: Sequence[Rule[Any]] = (),
         rating_scheme: RatingScheme[Any, Any] | None = None,
         lints: LintConfig | None = None,
-        template: TemplatePath | None = None,
+        template: StrPath | None = None,
     ) -> None:
         self.id = id
         self.rules = as_items(rules)
@@ -118,7 +126,7 @@ class Profile(Generic[RatingT]):
         remove: Sequence[Rule[Any] | str] = (),
         rating_scheme: Keep = KEEP,
         lints: LintConfig | None = None,
-        template: TemplatePath | Keep | None = KEEP,
+        template: StrPath | Keep | None = KEEP,
     ) -> Profile[RatingT]: ...
     @overload
     def derive(
@@ -130,7 +138,7 @@ class Profile(Generic[RatingT]):
         remove: Sequence[Rule[Any] | str] = (),
         rating_scheme: None,
         lints: LintConfig | None = None,
-        template: TemplatePath | Keep | None = KEEP,
+        template: StrPath | Keep | None = KEEP,
     ) -> Profile[SimpleRating]: ...
     @overload
     def derive(
@@ -142,7 +150,7 @@ class Profile(Generic[RatingT]):
         remove: Sequence[Rule[Any] | str] = (),
         rating_scheme: RatingScheme[SchemeRatingT, Any],
         lints: LintConfig | None = None,
-        template: TemplatePath | Keep | None = KEEP,
+        template: StrPath | Keep | None = KEEP,
     ) -> Profile[SchemeRatingT]: ...
     def derive(
         self,
@@ -153,7 +161,7 @@ class Profile(Generic[RatingT]):
         remove: Sequence[Rule[Any] | str] = (),
         rating_scheme: RatingScheme[Any, Any] | Keep | None = KEEP,
         lints: LintConfig | None = None,
-        template: TemplatePath | Keep | None = KEEP,
+        template: StrPath | Keep | None = KEEP,
     ) -> Profile[Any]:
         """A new profile made from this one. This profile stays as it is.
 
@@ -175,6 +183,8 @@ class Profile(Generic[RatingT]):
         own_rules: list[Any] = self.rules  # a wrong item is for lowering to report
         for item in own_rules:
             if (rule := _as_rule(item)) is not None:
+                # The first of two rules with one ID counts. The parent is wrong
+                # then, and lowering reports the duplicate.
                 own.setdefault(rule.id, rule)
         named: list[str] = []
         removed: set[str] = set()
@@ -234,7 +244,8 @@ class Profile(Generic[RatingT]):
             else _template_path(id, template, problems)
         )
         if problems:
-            raise ModelError(problems)
+            # A wrong item that is repeated is reported once.
+            raise ModelError(list(dict.fromkeys(problems)))
 
         rules: list[Any] = []
         for item in own_rules:
@@ -251,7 +262,8 @@ class Profile(Generic[RatingT]):
             scheme = self.rating_scheme
         else:
             scheme = simple_scheme if rating_scheme is None else rating_scheme
-            base = base.on_scale(scheme.levels)
+            if _as_scheme(scheme) is not None:  # else lowering reports it
+                base = base.on_scale(scheme.levels)
         return Profile(
             id,
             rules=rules,

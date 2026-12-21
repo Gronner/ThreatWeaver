@@ -1511,7 +1511,7 @@ profile = generic.profile.derive(
   The parent's `untreated_risk_above` stays if it is a member of the new
   scheme's level scale. Otherwise it is dropped, and the lint goes back to
   `allow` with it, unless `lints` sets a level. The user turns it on with a
-  threshold in `lints` (or on the model). `untreated-risk-above` at `warn`
+  level and a threshold in `lints` (or on the model). `untreated-risk-above` at `warn`
   or `deny` needs a threshold (8.8).
 - `lints` is merged over the parent's configuration: a level that is given wins
   for its lint, the others stay, and `untreated_risk_above` replaces the

@@ -167,8 +167,8 @@ class Profile[R]:
   stays if it is a member of the new scheme's level scale. Otherwise it's
   dropped, and so is the level the parent gave `untreated-risk-above`: the
   lint goes back to `allow`, since its threshold was written for the old
-  scale. The user turns it on again with a threshold in `lints=`, or on the
-  model. (Leaving it at `warn` would make `generic.profile.derive(...,
+  scale. The user turns it on again with a level and a threshold in `lints=`,
+  or on the model. (Leaving it at `warn` would make `generic.profile.derive(...,
   rating_scheme=acme)` fail at `analyze`, while `Model(rating_scheme=acme)`
   only warns.)
 - **`lints`** merges over the parent's configuration: a level that is given
@@ -558,8 +558,8 @@ Each step is green on its own (`just lint`, `just test`).
 3. **`profile-derive`**: `Profile.derive`, `extended` on top of it, `Keep`,
    `template` on `Profile`, the merge of lints, `test_profiles.py` (variations
    14 to 22) and the typing checks (`test_typing.py`).
-   Files: `profiles/__init__.py`, `lints.py` (a merge helper), `__init__.py`
-   (exports), `test_profiles.py`, `test_typing.py`.
+   Files: `profiles/__init__.py`, `lints.py` (`LintConfig.on_scale`),
+   `_fields.py` (`StrPath`), `test_profiles.py`, `test_typing.py`.
 4. **`profile-rules`**: the 15 rules in `profiles/generic.py` with the new
    names and IDs, `simple.py`, the lint defaults, the rule tests of variations 1
    to 13, 27 and 28. Files: `profiles/generic.py`, `profiles/simple.py`,
