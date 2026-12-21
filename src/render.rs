@@ -182,11 +182,16 @@ fn context(model: &Model, element: &ElementDefinition, addressed_by: &[Value]) -
             "kinds": kinds,
         })
     };
-    let controls: Vec<Json> = element_controls.iter().map(|c| control_value(c)).collect();
+    let controls: Vec<Json> = element_controls
+        .iter()
+        .copied()
+        .map(control_value)
+        .collect();
     let relevant: Vec<Json> = element_controls
         .iter()
+        .copied()
         .filter(|control| is_relevant(control, addressed_by))
-        .map(|c| control_value(c))
+        .map(control_value)
         .collect();
     target.insert("controls".into(), Json::Array(controls));
 
