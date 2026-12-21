@@ -324,8 +324,11 @@ class KeyStore(DataStore[KeyStoreProps]):
   owns it (`Component(controls=..., assets=...)`), never from the elements that
   use it. Otherwise the ID would change when a second element starts to use the
   control, and assessment entries that reference it would break. The front end
-  puts the path in front, so a `/` in a local ID is a problem. The core checks
-  that the prefix of an owned control or asset is the path of its component.
+  puts the path in front, so a `/` in a local ID is a problem, reported with the
+  ID the user wrote (`control 'a/b'`). Any other invalid character is found by
+  the core, which reports the full ID (`control 'web/Sig'`). The core also
+  checks that the prefix of an owned control or asset is the path of its
+  component.
 - Threat IDs are deterministic. They depend only on the rule (or manual threat)
   ID and the element ID, so they stay valid when a rule's wording or condition
   is revised
