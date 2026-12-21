@@ -566,11 +566,12 @@ Each step is green on its own (`just lint`, `just test`).
    `test_generic_profile.py`. The old IDs (`STRIDE.T.flow-tampering`,
    `STRIDE.I.unencrypted-confidential-flow`, `generic.flow_tampering`,
    `generic.unencrypted_confidential_flow`) are renamed in
-   `docs/design/08_crosscutting_concepts.md` (15 places, where the examples
-   mean the built-in rules), `docs/adr/0007-...` and
-   `docs/design/12_glossary.md` (examples of the ID format). They stay in
-   `tests/data/webshop.md`,
-   `tests/python/three_rules.py` and its users, and in `rating-schemes.md`
+   `docs/design/08_crosscutting_concepts.md` (16 places, where the examples
+   mean the built-in rules), `docs/design/06_runtime_view.md`,
+   `docs/adr/0007-...` and `docs/design/12_glossary.md` (examples of the ID
+   format). They stay in `tests/data/webshop.md`, `tests/python/three_rules.py`
+   and its users, the Rust tests and the golden IR of the fixture, and in
+   `rating-schemes.md`
    and `model-features.md`, whose examples describe the web shop fixture:
    each of the two has a note at its top that says so, and that its Python
    identifiers are sketches. ADR-0029 names the old IDs on purpose.

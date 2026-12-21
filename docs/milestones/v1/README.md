@@ -87,7 +87,7 @@ the work package that closes the gap.
 | SR-GEN-02 | done | `Expr` operators; `test_analysis.py::test_every_operator_of_the_rule_language_reaches_the_core`; `Flow.pair.where(...)`, `Flow.pair.is_set()` and `of_type(...)`: `pairs.rs::where_evaluates_the_predicate_on_the_counterpart`, `assets.rs::of_type_keeps_the_assets_of_the_class_and_skips_the_others` | | |
 | SR-GEN-03 | done | `Rule.id`, `src/ids.rs`; `webshop.rs::id_syntax_is_checked` | | |
 | SR-GEN-04 | done | `Threat.affected_assets` (carried, stored and named assets); `webshop.rs::threats_carry_their_rule_data_and_affected_assets`, `assets.rs::the_threat_lists_carried_stored_and_named_assets_once_and_sorted` | | |
-| SR-GEN-05 | partial | `profiles/generic.py` | Three rules (spoofing of external entities, tampering and disclosure on flows). STRIDE per element needs rules for every element type and category: 15 rules, designed in [profiles.md](profiles.md). | 3 |
+| SR-GEN-05 | done | `profiles/generic.py` (15 rules, STRIDE per element), `Profile.derive` to extend or replace; `test_generic_profile.py::test_the_generic_profile_has_the_15_rules_in_order`, `::test_the_web_shop_has_the_13_expected_threats`, `test_profiles.py::test_replace_puts_the_new_rule_in_the_place_of_the_old_one` | | |
 | SR-GEN-06 | done | `Rule`, `ManualThreat`, `Profile.extended`; `test_manual_threats.py::test_manual_threats_work_without_a_profile` | | |
 | SR-GEN-07 | done | controls never hide threats; `Threat.controls` and `Threat.relevant_controls`; `test_control_kinds.py::test_the_relevant_controls_of_a_rule_with_a_category`, `control_kinds.rs::a_control_is_relevant_if_one_of_its_kinds_is_addressed` | | |
 | SR-GEN-07.1 | done | the engine never reads controls; `assessment.rs::a_control_may_come_from_another_element` | | |
@@ -149,7 +149,7 @@ the work package that closes the gap.
 |----|--------|----------|-----|----|
 | SR-PRF-01 | done | optional profile; `test_lowering.py::test_a_model_without_a_profile_has_no_rules` | | |
 | SR-PRF-02 | partial | `Profile(rules, rating_scheme, lints)` | 8.7 lists element types, property schemas, asset types and report templates as well. Decision 2: a `template` on `Profile`, the types stay package exports (designed in [profiles.md](profiles.md)). | 3 |
-| SR-PRF-03 | done | public `Profile`, `extended`; `test_lowering.py::test_a_wrong_rule_in_a_profile_is_a_problem` | Overriding parts of a profile (8.7, ADR-0013) works only by building a new `Profile`. `Profile.derive` replaces and removes rules (ADR-0029, [profiles.md](profiles.md)). | 3 |
+| SR-PRF-03 | done | public `Profile`, `Profile.derive` (add, replace, remove, scheme, lints, template; ADR-0029); `test_profiles.py::test_derive_adds_rules_after_those_of_the_parent`, `::test_remove_by_rule_and_by_id_give_the_same_rules`, `::test_derive_collects_every_problem_in_one_model_error`; `test_lowering.py::test_a_wrong_rule_in_a_profile_is_a_problem` | | |
 | SR-PRF-04 | done | `Model(profile=...)` takes one profile | | |
 
 ### Lints (CHK)
