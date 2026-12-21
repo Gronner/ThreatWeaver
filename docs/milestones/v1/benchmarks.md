@@ -33,6 +33,9 @@ chapter 10. Check it manually before releases, not on shared CI runners.
 
 ## Workloads
 
+DFD elements include both nodes and flows. The overview diagram limits nodes
+and flows separately; trust boundaries count toward neither limit.
+
 One service has a client outside a component, a gateway exposed as a port,
 a worker and a data store. Two request/response pairs connect client to
 gateway and gateway to worker. Two unpaired flows read and write the store.
@@ -72,9 +75,9 @@ Only `unassessed-threat` fires. Expect no undecided threats or orphans.
 
 ### Reports
 
-Use three rules across domains: a client reminder, missing gateway logging
-and boundary crossings. Rate only the client threats as above. Count nodes
-separately from flows as in chapter
+Both report sizes use the same three rules in total, shared by all domains:
+a client reminder, missing gateway logging and boundary crossings. Rate only
+the client threats as above. Count nodes separately from flows as in chapter
 [8.9](../../design/08_crosscutting_concepts.md#89-reporting).
 Only the overview diagram is subject to the 100-node and 200-flow limits.
 
@@ -135,7 +138,7 @@ measurements, not a baseline for refactoring. Each row used a fresh process,
 warm-up and ten flat samples. Times exclude inspection of the result. The
 median empty Python call in this harness was 28 ns.
 
-| Public operation | Rayon threads | Median | Minimum | Pages | Bytes | Peak RSS (KiB) |
+| Operation | Rayon threads | Median | Minimum | Pages | Bytes | Peak RSS (KiB) |
 |---|---:|---:|---:|---:|---:|---:|
 | P1 | 1 | 10.314 s | 10.166 s | – | – | 333,280 |
 | P1 | 24 | 9.864 s | 9.694 s | – | – | 335,412 |
@@ -167,7 +170,7 @@ release recipe, not timing tests in the normal test suite.
 | 3 | Inspect a client pair, an internal pair and a store flow. | Only the first pair crosses a boundary. Both pairs match the counterpart rule; the unpaired flow does not. |
 | 4 | One service, report rules. | Four threats, one entry, three findings. A default PDF includes the diagram. |
 | 5 | Run from a checkout with a dev installation. | Both Python modules come from the fresh environment. Reject a wrong import before collecting samples. The dev installation is unchanged. |
-| 6 | Run the analysis group. | Both thread counts yield the P1 row above, the same IDs and findings, and separate samples for the public call and each phase. |
+| 6 | Run the analysis group. | Both thread counts match the 200-service row in the analysis table and yield identical threat IDs and findings. Sample the public call and engine at both thread counts, the remaining phases at the full thread count. |
 | 7 | Read views repeatedly. | Each timed first read starts uncached. A second read on the same handle returns the cached tuple and is not timed. |
 | 8 | Run the scaling group. | All five rows match, with 500 rules throughout. Reject a count mismatch rather than reporting a faster run. |
 | 9 | Render the small and large cases. | Both rows match. Check diagram status and PDF contents, including the omission notice and the last service in the large report. Record pages, bytes and peak RSS. |
@@ -185,8 +188,11 @@ Each step has its own review. The design is reviewed before step 1.
    Criterion and the core phases, `Cargo.toml`, `Cargo.lock`, `justfile` and
    `tests/python/test_benchmarks.py`. Register a `harness = false` bench
    target and a Criterion dev-dependency. Check variations 5 to 8 and 10,
-   mutations of any statistics we calculate, dependency checks and the wheel
-   from the sdist. Keep the benchmarks outside distribution artifacts.
+   mutations of any statistics we calculate and the wheel from the sdist.
+   Run `just audit`, `just sbom`, `just notices` and `just notices-check`.
+   Review any changes to `THIRD-PARTY-LICENSES.md`. Add a new license to
+   `deny.toml` only after checking its compatibility with Apache-2.0.
+   Keep the benchmarks outside distribution artifacts.
 3. `bench-report`: extend the same harness, recipes and tests with variation
    9. In `Cargo.toml` and `src/report/mod.rs`, gate access to layout and
    export behind a non-default benchmark feature. No new Python API or change

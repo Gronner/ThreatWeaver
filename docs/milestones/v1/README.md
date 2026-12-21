@@ -491,7 +491,8 @@ about 5 and 3 minutes; it is not measured yet.
 ## Done when
 
 - every requirement in scope is *done* in the tables above;
-- every quality scenario is shown by a test, P1 against its target;
+- P1 is checked manually before release against the target set in work
+  package 7; every other quality scenario is shown by a test;
 - the v1 example gives its expected threats, statuses and report, from an
   installed wheel on every platform of the matrix;
 - the refactoring findings the maintainer chose are applied;
