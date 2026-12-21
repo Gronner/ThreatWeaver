@@ -19,6 +19,7 @@
 | Damage scenario | ISO/SAE 21434 term for an adverse consequence involving an asset. Supported through the ISO/SAE 21434 profile. |
 | Data flow diagram (DFD) | A graph of external entities, processes, data stores and flows, structured by trust boundaries. |
 | Data store | A DFD element that stores data. |
+| Derived profile | A profile made from another with `Profile.derive`: rules added, replaced (same ID, same place) or removed, and optionally another rating scheme, lint configuration or template. |
 | Derived status | The lifecycle state of a threat: identified, triaged, rated, treated, verified or eliminated. The core derives it from the threat's assessment entry. Users never set it. |
 | DFD element | A visual element of the data flow diagram, i.e. a node or an edge: external entity, process, data store or flow. In code, this is the `Element` base class. Trust boundaries are drawn in the diagram as well, but they are modeled separately because they group DFD elements. Threats are generated for DFD elements. |
 | diagraph | A Typst package that renders Graphviz DOT graphs through a WebAssembly build of Graphviz. |
@@ -37,12 +38,13 @@
 | Open (threat) | A threat that is neither complete nor closed by triage (8.6). |
 | Orphaned assessment | An assessment entry whose threat ID names no generated threat and that doesn't document an elimination, e.g. after an element was renamed. Also a duplicate whose original is no longer generated. It's reported with a reason (unknown element, unknown rule, the rule doesn't match the element, or an unknown duplicate target) and suggestions for the new threat ID. |
 | Process | A DFD element that operates on data. |
-| Profile | A bundle of element types, property schemas, asset types, rules, rating scheme, lint defaults and report templates that tailors ThreatWeaver to a standard or organization. |
+| Profile | A bundle of rules, a rating scheme, lint defaults and a report template, together with the element types, property schemas and asset types that its package exports. It tailors ThreatWeaver to a standard or organization. A profile can be derived from another (replace, remove, add). |
 | Property schema | A typed definition of the properties a model element type carries. |
 | Rating class | A typed class provided by a rating scheme, with one field per factor, used to record ratings. Its residual class has the same fields, all optional, and records residual ratings. |
 | Rating | The factor values a user assigns to a threat (and, for residual risk, the changed factor values), with a rationale for each. The rating scheme computes the risk level from them. |
 | Rating scheme | A method that turns the factors of a rating into a risk level. Every scheme produces a risk level. Most schemes use likelihood and impact as factors, and some also produce a numerical risk value. Schemes are data built from combination steps, except CVSS, which is built into the core. |
 | Request/response pair | Two flows in opposite directions that are linked as counterparts of one interaction. Each keeps its own ID and threats. |
+| Reminder | A rule without a condition. It produces one threat per element of its type, since nothing in the model can rule it out. The user triages it or removes the rule. Most rules of the `generic` profile for processes are reminders. |
 | Residual risk | The risk remaining after a treatment, computed from the original factors modified by the treatment. For `Accept`, which changes nothing, it's the original rating. For an `Eliminate` without a residual, it's the lowest risk level, without factors. |
 | Risk level | The ordered result every rating scheme produces, e.g. none, low, medium, high, critical. The lowest level stands for no risk, whatever its name. Reports, status overviews and lints rely on it. |
 | Risk value | An optional numerical result of a rating scheme, e.g. a CVSS score or a risk value from 1 to 5 in ISO/SAE 21434. |
