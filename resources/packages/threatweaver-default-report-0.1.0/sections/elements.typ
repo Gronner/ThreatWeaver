@@ -54,25 +54,44 @@
 
   heading(level: 2)[Data flows]
   if flows.len() == 0 [The model has no data flows.] else {
+    // The two flows of a pair follow each other and name their counterpart.
+    // Without a pair the order is by ID, and there is no extra column.
+    let paired = flows.any(flow => flow.flow.pair != none)
+    let ordered = ()
+    let seen = ()
+    for flow in flows {
+      if flow.id not in seen {
+        ordered.push(flow)
+        seen.push(flow.id)
+        let other = flow.flow.pair
+        if other != none and other in lookup and other not in seen {
+          ordered.push(lookup.at(other))
+          seen.push(other)
+        }
+      }
+    }
     table(
-      columns: (auto, 1fr, 1fr, 1fr, 1.2fr, auto),
-      table.header[ID][Name][From][To][Data][Crosses boundary],
-      ..flows.map(flow => (
+      columns: if paired { (auto, 1fr, 1fr, 1fr, 1.2fr, 1fr, auto) } else { (auto, 1fr, 1fr, 1fr, 1.2fr, auto) },
+      table.header(..([ID], [Name], [From], [To], [Data], ..if paired { ([Paired with],) } else { () }, [Crosses boundary])),
+      ..ordered.map(flow => (
         id-text(flow.id),
         flow.name,
         name-of(lookup, flow.flow.source),
         name-of(lookup, flow.flow.destination),
         names-text(flow.flow.data, assets),
+        ..if paired { (if flow.flow.pair == none [–] else [#name-of(lookup, flow.flow.pair)],) } else { () },
         if flow.flow.crosses_boundary [yes] else [no],
       )).flatten(),
     )
   }
 
   heading(level: 2)[Data assets]
+  // An element that names an asset (`assets=`) uses it without carrying it.
+  let named = data.elements.any(element => element.assets.len() > 0)
   if data.assets.len() == 0 [The model has no data assets.] else {
     table(
       columns: (auto, 1fr, 1.2fr, 1.2fr),
-      table.header[ID][Name][Carried or held by][Properties],
+      table.header[ID][Name][#if named [Carried, held or named by] else [Carried or held by]][Properties],
       ..data.assets.map(asset => (
         id-text(asset.id),
         [#asset.name#if asset.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#asset.description]]],

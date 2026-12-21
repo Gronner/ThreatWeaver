@@ -68,6 +68,40 @@ pub fn with_manual_threats() -> Value {
     ir
 }
 
+/// The golden IR with the features of work package 2: the component `orders`
+/// owns the control `order-signing` (kinds integrity and authentication, two
+/// evidence entries) and the asset `order-data`, and the customer names the
+/// asset `card-data`, which `f-order` carries, too. The rule
+/// `STRIDE.T.flow-tampering` addresses integrity.
+pub fn with_ownership_and_kinds() -> Value {
+    let kind = |variant: &str| json!({"type": "enum", "id": "threatweaver.model.ControlKind", "variant": variant});
+    let text = golden()
+        .to_string()
+        .replace("\"order-signing\"", "\"orders/order-signing\"")
+        .replace("\"order-data\"", "\"orders/order-data\"");
+    let mut ir: Value = serde_json::from_str(&text).unwrap();
+    let control = &mut ir["controls"][0];
+    control["component"] = json!("orders");
+    control["kinds"] = json!([kind("AUTHENTICATION"), kind("INTEGRITY")]);
+    control["evidence"] = json!(["DOC-31", "AUDIT-2"]);
+    for asset in ir["assets"].as_array_mut().unwrap() {
+        if asset["id"] == "orders/order-data" {
+            asset["component"] = json!("orders");
+        }
+    }
+    for element in ir["elements"].as_array_mut().unwrap() {
+        if element["id"] == "customer" {
+            element["assets"] = json!(["card-data"]);
+        }
+    }
+    for rule in ir["rules"].as_array_mut().unwrap() {
+        if rule["id"] == "STRIDE.T.flow-tampering" {
+            rule["addressed_by"] = json!([kind("INTEGRITY")]);
+        }
+    }
+    ir
+}
+
 pub fn analysis_of(ir: &Value) -> Analysis {
     analyze(&ir.to_string()).unwrap_or_else(|problems| panic!("invalid IR: {problems:?}"))
 }

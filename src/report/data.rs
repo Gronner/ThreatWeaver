@@ -32,7 +32,7 @@ use crate::render::props;
 use crate::threat::{Category, Threat};
 
 /// The version of the shape of the data.
-pub const FORMAT_VERSION: u32 = 5;
+pub const FORMAT_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ReportData {
@@ -129,6 +129,10 @@ pub struct ComponentData {
     pub parent: Option<String>,
     /// The elements of the component, flows included.
     pub elements: Vec<String>,
+    /// The IDs of the controls it owns, sorted.
+    pub controls: Vec<String>,
+    /// The IDs of the assets it owns, sorted.
+    pub assets: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -138,7 +142,10 @@ pub struct AssetData {
     pub description: String,
     pub schema: String,
     pub props: Json,
-    /// The flows that carry the asset and the data stores that hold it.
+    /// The component that owns it.
+    pub component: Option<String>,
+    /// The flows that carry the asset, the data stores that hold it and the
+    /// elements that name it, each once.
     pub elements: Vec<String>,
 }
 
@@ -155,6 +162,9 @@ pub struct ElementData {
     pub boundary: Option<String>,
     /// The IDs of the controls, sorted.
     pub controls: Vec<String>,
+    /// The IDs of the assets it names (`assets=`), sorted. The assets a flow
+    /// carries are in `flow`, those of a data store in `store`.
+    pub assets: Vec<String>,
     pub flow: Option<FlowData>,
     /// The assets of a data store, sorted.
     pub store: Option<Vec<String>>,
@@ -177,6 +187,12 @@ pub struct ControlData {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// The security properties it provides, as the IR has them.
+    pub kinds: Vec<Category>,
+    /// In the order of the user.
+    pub evidence: Vec<String>,
+    /// The component that owns it.
+    pub component: Option<String>,
     pub state: ControlState,
     /// The elements the control is attached to.
     pub elements: Vec<String>,
@@ -494,8 +510,39 @@ fn components(model: &Model, elements: &[&ElementDefinition]) -> Vec<ComponentDa
                 .filter(|element| element.component.as_deref() == Some(component.id.as_str()))
                 .map(|element| element.id.clone())
                 .collect(),
+            controls: owned_by(
+                model.ir.controls.iter().map(|c| (&c.id, &c.component)),
+                component,
+            ),
+            assets: owned_by(
+                model.ir.assets.iter().map(|a| (&a.id, &a.component)),
+                component,
+            ),
         })
         .collect()
+}
+
+/// The kinds of a control, sorted by enum and variant, so the data doesn't
+/// depend on the order of the IR.
+fn sorted_kinds(control: &ControlDefinition) -> Vec<Category> {
+    let mut kinds: Vec<Category> = control.kinds.iter().filter_map(Category::of).collect();
+    kinds.sort_by(|left, right| {
+        (&left.enum_id, &left.variant).cmp(&(&right.enum_id, &right.variant))
+    });
+    kinds
+}
+
+/// The IDs of the objects a component owns, sorted.
+fn owned_by<'a>(
+    objects: impl Iterator<Item = (&'a String, &'a Option<String>)>,
+    component: &ComponentDefinition,
+) -> Vec<String> {
+    let mut ids: Vec<String> = objects
+        .filter(|(_, owner)| owner.as_deref() == Some(component.id.as_str()))
+        .map(|(id, _)| id.clone())
+        .collect();
+    ids.sort();
+    ids
 }
 
 fn assets(model: &Model, elements: &[&ElementDefinition]) -> Vec<AssetData> {
@@ -509,9 +556,13 @@ fn assets(model: &Model, elements: &[&ElementDefinition]) -> Vec<AssetData> {
             description: asset.description.clone(),
             schema: asset.schema.clone(),
             props: props(model, &asset.schema, &asset.props),
+            component: asset.component.clone(),
             elements: elements
                 .iter()
-                .filter(|element| carried_assets(element).contains(&asset.id))
+                .filter(|element| {
+                    carried_assets(element).contains(&asset.id)
+                        || element.assets.contains(&asset.id)
+                })
                 .map(|element| element.id.clone())
                 .collect(),
         })
@@ -543,6 +594,7 @@ fn element_data(
         component: element.component.clone(),
         boundary: element.boundary.clone(),
         controls: sorted_ids(&element.controls),
+        assets: sorted_ids(&element.assets),
         flow: element.flow.as_ref().map(|flow| FlowData {
             source: flow.source.clone(),
             destination: flow.destination.clone(),
@@ -578,6 +630,9 @@ fn controls(analysis: &Analysis, elements: &[&ElementDefinition]) -> Vec<Control
             id: control.id.clone(),
             name: control.name.clone(),
             description: control.description.clone(),
+            kinds: sorted_kinds(control),
+            evidence: control.evidence.clone(),
+            component: control.component.clone(),
             state: analysis.control_state(&control.id),
             elements: elements
                 .iter()
@@ -740,7 +795,9 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::report::testing::{analysis_of, golden, with_assumptions, with_manual_threats};
+    use crate::report::testing::{
+        analysis_of, golden, with_assumptions, with_manual_threats, with_ownership_and_kinds,
+    };
 
     fn data_of(ir: &Value) -> Value {
         serde_json::to_value(build(&analysis_of(ir))).unwrap()
@@ -757,7 +814,7 @@ mod tests {
     #[test]
     fn the_model_and_its_scheme() {
         let data = data_of(&golden());
-        assert_eq!(data["format_version"], 5);
+        assert_eq!(data["format_version"], 6);
         assert_eq!(data["model"]["name"], "Web shop");
         assert_eq!(data["profile"], "shop");
         assert_eq!(data["rating_scheme"]["id"], "threatweaver.rating.simple");
@@ -823,6 +880,166 @@ mod tests {
             .map(|rule| rule["threats"].as_u64().unwrap())
             .sum();
         assert_eq!(rule_threats, 4);
+    }
+
+    fn find<'a>(list: &'a Value, id: &str) -> &'a Value {
+        list.as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == id)
+            .unwrap_or_else(|| panic!("no item {id}"))
+    }
+
+    #[test]
+    fn a_control_has_kinds_evidence_and_its_component() {
+        let data = data_of(&with_ownership_and_kinds());
+        let control = find(&data["controls"], "orders/order-signing");
+        assert_eq!(control["component"], "orders");
+        let kinds: Vec<&str> = control["kinds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|kind| kind["variant"].as_str().unwrap())
+            .collect();
+        assert_eq!(kinds, ["AUTHENTICATION", "INTEGRITY"]);
+        assert_eq!(
+            control["kinds"][0]["enum_id"],
+            "threatweaver.model.ControlKind"
+        );
+        // In the order of the user, not sorted.
+        assert_eq!(control["evidence"], json!(["DOC-31", "AUDIT-2"]));
+        assert_eq!(control["elements"], json!(["f-order"]));
+    }
+
+    #[test]
+    fn a_control_without_an_owner_or_kinds_has_none() {
+        let data = data_of(&golden());
+        let control = find(&data["controls"], "order-signing");
+        assert_eq!(control["component"], Value::Null);
+        assert_eq!(control["kinds"], json!([]));
+        assert_eq!(control["evidence"], json!([]));
+    }
+
+    #[test]
+    fn a_component_lists_the_controls_and_assets_it_owns() {
+        let data = data_of(&with_ownership_and_kinds());
+        let component = find(&data["components"], "orders");
+        assert_eq!(component["controls"], json!(["orders/order-signing"]));
+        assert_eq!(component["assets"], json!(["orders/order-data"]));
+        let plain = data_of(&golden());
+        let component = find(&plain["components"], "orders");
+        assert_eq!(component["controls"], json!([]));
+        assert_eq!(component["assets"], json!([]));
+    }
+
+    #[test]
+    fn components_list_only_their_own_controls_and_assets_sorted() {
+        let mut ir = with_ownership_and_kinds();
+        ir["components"].as_array_mut().unwrap().push(json!({
+            "id": "shipping", "name": "Shipping", "description": "",
+            "parent": null, "ports": {}
+        }));
+        ir["controls"].as_array_mut().unwrap().extend([
+            json!({"id": "orders/audit", "name": "Audit", "description": "",
+                   "component": "orders"}),
+            json!({"id": "shipping/seal", "name": "Seal", "description": "",
+                   "component": "shipping"}),
+            json!({"id": "loose", "name": "Loose", "description": ""}),
+        ]);
+        ir["assets"].as_array_mut().unwrap().extend([
+            json!({"id": "orders/address", "name": "Address", "description": "",
+                   "component": "orders", "types": ["threatweaver.model.Asset"],
+                   "schema": "threatweaver.model.Asset", "props": {}}),
+            json!({"id": "shipping/parcel", "name": "Parcel", "description": "",
+                   "component": "shipping", "types": ["threatweaver.model.Asset"],
+                   "schema": "threatweaver.model.Asset", "props": {}}),
+        ]);
+        let data = data_of(&ir);
+        let orders = find(&data["components"], "orders");
+        assert_eq!(
+            orders["controls"],
+            json!(["orders/audit", "orders/order-signing"])
+        );
+        assert_eq!(
+            orders["assets"],
+            json!(["orders/address", "orders/order-data"])
+        );
+        let shipping = find(&data["components"], "shipping");
+        assert_eq!(shipping["controls"], json!(["shipping/seal"]));
+        assert_eq!(shipping["assets"], json!(["shipping/parcel"]));
+    }
+
+    #[test]
+    fn an_asset_has_its_owner_and_the_elements_that_carry_or_name_it() {
+        let data = data_of(&with_ownership_and_kinds());
+        let owned = find(&data["assets"], "orders/order-data");
+        assert_eq!(owned["component"], "orders");
+        let named = find(&data["assets"], "card-data");
+        assert_eq!(named["component"], Value::Null);
+        // `f-order` carries it and the customer names it, each once, sorted.
+        assert_eq!(named["elements"], json!(["customer", "f-order"]));
+    }
+
+    #[test]
+    fn an_asset_that_an_element_both_carries_and_names_is_listed_once() {
+        let mut ir = golden();
+        for element in ir["elements"].as_array_mut().unwrap() {
+            if element["id"] == "f-order" {
+                element["assets"] = json!(["card-data"]);
+            }
+        }
+        let data = data_of(&ir);
+        assert_eq!(
+            find(&data["assets"], "card-data")["elements"],
+            json!(["f-order"])
+        );
+    }
+
+    #[test]
+    fn an_element_lists_the_assets_it_names() {
+        let data = data_of(&with_ownership_and_kinds());
+        assert_eq!(
+            find(&data["elements"], "customer")["assets"],
+            json!(["card-data"])
+        );
+        assert_eq!(find(&data["elements"], "f-order")["assets"], json!([]));
+    }
+
+    #[test]
+    fn a_threat_has_its_relevant_controls_and_affected_assets() {
+        let data = data_of(&with_ownership_and_kinds());
+        let tampering = find(&data["threats"], "STRIDE.T.flow-tampering@f-order");
+        let relevant: Vec<&str> = tampering["relevant_controls"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|control| control["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(relevant, ["orders/order-signing"]);
+        assert_eq!(tampering["relevant_controls"][0]["evidence"][0], "DOC-31");
+        // The spoofing rule has the default of no rule here: nothing addressed.
+        let spoofing = find(&data["threats"], "STRIDE.S.external-entity@customer");
+        assert_eq!(spoofing["relevant_controls"], json!([]));
+        // The customer names `card-data`.
+        assert_eq!(spoofing["affected_assets"], json!(["card-data"]));
+    }
+
+    #[test]
+    fn the_ownership_data_doesnt_depend_on_the_order_of_the_ir() {
+        let ir = with_ownership_and_kinds();
+        let expected = data_of(&ir);
+        let mut reversed = ir.clone();
+        for key in ["controls", "assets", "components", "elements", "rules"] {
+            reversed[key].as_array_mut().unwrap().reverse();
+        }
+        reversed["controls"][0]["kinds"]
+            .as_array_mut()
+            .unwrap()
+            .reverse();
+        let actual = data_of(&reversed);
+        for key in ["controls", "components", "assets", "elements"] {
+            assert_eq!(actual[key], expected[key], "{key}");
+        }
     }
 
     #[test]

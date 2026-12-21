@@ -84,7 +84,16 @@
           #if verification.by != none [ \ By: #verification.by]
         ])
       }
-      if threat.controls.len() > 0 {
+      // The controls that address the threat first, then the other ones.
+      let relevant = threat.relevant_controls
+      if relevant.len() > 0 {
+        items.push(terms.item[Relevant controls][#relevant.map(control-text).join[, ]])
+        let relevant-ids = relevant.map(control => control.id)
+        let others = threat.controls.filter(control => control.id not in relevant-ids)
+        if others.len() > 0 {
+          items.push(terms.item[Other controls on the element][#others.map(control-text).join[, ]])
+        }
+      } else if threat.controls.len() > 0 {
         items.push(terms.item[Controls on the element][#threat.controls.map(control-text).join[, ]])
       }
       block(breakable: true, terms(..items))

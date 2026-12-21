@@ -1,0 +1,136 @@
+=== page 1 ===
+Plain
+Threat model report
+1 Scope
+Model: plain
+Report date: 2027-01-15
+Profile: generic
+Rating scheme: threatweaver.rating.cvss40, levels NONE, LOW, MEDIUM, HIGH, CRITICAL
+Size: 2 elements, 1 flow, 0 trust boundaries, 0 data assets, 0 controls
+Threats: 1 threat identified by 3 rules
+Assumptions: none
+1.1 Rating scheme
+Factor Values, lowest first
+Attack vector PHYSICAL, LOCAL, ADJACENT, NETWORK
+Attack complexity HIGH, LOW
+Attack requirements PRESENT, NONE
+Privileges required HIGH, LOW, NONE
+User interaction ACTIVE, PASSIVE, NONE
+Vulnerable confidentiality NONE, LOW, HIGH
+Vulnerable integrity NONE, LOW, HIGH
+Vulnerable availability NONE, LOW, HIGH
+Subsequent confidentiality NONE, LOW, HIGH
+Subsequent integrity NONE, LOW, HIGH
+Subsequent availability NONE, LOW, HIGH
+Ratings of this scheme have a risk value.CVSS is owned by FIRST.Org, Inc. (FIRST) and used by permission.
+Plain 1 / 10
+=== page 2 ===
+2 System overview
+AppUseUser
+Boxes are external entities, ellipses processes, cylinders data stores, hexagons other element types. Dashed frames are trust boundaries. 
+Arrows are data flows, labeled with the name of the flow.
+Plain 2 / 10
+=== page 3 ===
+3 Elements and assets
+3.1 Trust boundaries
+The model has no trust boundaries.
+3.2 Elements
+ID Name Type Boundary Properties
+app App Process – –
+user User ExternalEntity – –
+3.3 Data flows
+ID Name From To Data Crosses boundary
+f-use Use User App – no
+3.4 Data assets
+The model has no data assets.
+Plain 3 / 10
+=== page 4 ===
+4 Threats per element
+4.1 User user
+Rule or threat Threat Status Risk
+STRIDE.S.external-entity User can be spoofed Identified –
+Plain 4 / 10
+=== page 5 ===
+5 Threat details
+5.1 User can be spoofed
+ID: STRIDE.S.external-entity@user
+Element: User user
+Category: Spoofing
+Status: Identified
+Description: An attacker may pose as User.
+Plain 5 / 10
+=== page 6 ===
+6 Controls
+The model has no controls.
+Plain 6 / 10
+=== page 7 ===
+7 Mitigation status
+0 of 1 threat (0 %) are settled. 0 are complete: verified, or accepted (an acceptance can’t be verified). 0 are closed by 
+triage: not applicable or duplicate. 1 is open.
+7.1 Threats by status
+Status Threats
+Identified, no decision yet 1
+Triaged, not applicable or duplicate 0
+Rated 0
+Treated, not verified 0
+Verified 0
+7.2 Threats by treatment
+Treatment Threats
+Accept 0
+Mitigate 0
+Transfer 0
+Eliminate 0
+7.3 Risk before and after treatment
+Risk level Rated After treatment
+NONE 0 0
+LOW 0 0
+MEDIUM 0 0
+HIGH 0 0
+CRITICAL 0 0
+A threat without a treatment keeps its rating. Threats that are not rated are not counted.
+Plain 7 / 10
+=== page 8 ===
+8 Lint summary
+2 findings: 0 at level deny, 2 at level warn.
+8.1 Lints
+Lint Level Findings
+disconnected-element warn 0
+eliminated-threat-still-present warn 0
+factor-without-rationale warn 0
+flow-without-data warn 1
+lint-config-not-applicable warn 0
+missing-required-property deny 0
+mitigation-without-control warn 0
+orphaned-assessment warn 0
+paired-flows-not-opposite warn 0
+residual-above-rating warn 0
+treatment-relies-on-invalid-assumption deny 0
+unassessed-threat warn 1
+untreated-risk-above allow not evaluated
+unvalidated-assumption warn 0
+unverified-treatment allow not evaluated
+8.2 Findings
+Level Lint Finding Concerns
+warn flow-without-data flow 'f-use' carries no data asset f-use
+warn unassessed-threat threat 'STRIDE.S.external-entity@user' is 
+identified: the assessment has no valid 
+entry for it
+STRIDE.S.external-
+entity@user, user
+Plain 8 / 10
+=== page 9 ===
+9 Eliminated threats
+9.1 Eliminated
+No threat was eliminated.
+9.2 Assessment entries without a threat
+Every assessment entry names a threat.
+Plain 9 / 10
+=== page 10 ===
+10 Rules used
+Rule Category Target Threats References
+STRIDE.I.unencrypted-
+confidential-flow
+Information disclosure Flow 0 –
+STRIDE.S.external-entity Spoofing ExternalEntity 1 –
+STRIDE.T.flow-tampering Tampering Flow 0 –
+Plain 10 / 10
