@@ -37,6 +37,7 @@ from threatweaver import (
     Stride,
     analyze,
 )
+from threatweaver._lower import lower
 from threatweaver.profiles import generic, simple
 from threatweaver.rating import cvss40
 from threatweaver.rating import simple as simple_scheme
@@ -228,6 +229,11 @@ def test_the_web_shop_has_the_13_expected_threats() -> None:
     assert [t.id for t in analysis.threats if t.undecided] == ["STRIDE.D.flow@f-order"]
 
 
+def test_the_web_shop_lowers_without_problems() -> None:
+    # Variation 9: every rule targets the type that declares what it reads.
+    assert len(lower(shop_model())["rules"]) == 15
+
+
 # -- 4 and 5: data stores ----------------------------------------------------
 
 
@@ -316,7 +322,7 @@ def test_disclosure_of_a_flow_needs_confidential_data_and_no_encryption() -> Non
     unknown = flow_between(encrypted=False, data=data(None))
     assert undecided(unknown, rule_id) == ["f"]
     description = next(t for t in unknown.threats if t.rule_id == rule_id).description
-    assert "A" in description
+    assert description == "A is sent unencrypted."
 
 
 def test_denial_of_service_of_a_flow_looks_at_the_availability_of_its_data() -> None:
@@ -424,6 +430,22 @@ def test_every_title_and_description_renders_for_bare_elements() -> None:
         assert "{{" not in threat.description and "{%" not in threat.description, (
             threat.id
         )
+        assert "None" not in threat.description, threat.id
+        assert "  " not in threat.description, threat.id  # an empty list of names
+    descriptions = {t.id: t.description for t in analysis.threats}
+    assert descriptions["STRIDE.T.data-store@loaded-store"] == (
+        "An attacker may change Vault in Loaded store."
+    )
+    assert descriptions["STRIDE.I.data-store@loaded-store"] == (
+        "Someone who shouldn't may read Vault in Loaded store."
+    )
+    assert descriptions["STRIDE.D.data-store@loaded-store"] == (
+        "Loaded store may become unavailable, and with it Vault."
+    )
+    assert descriptions["STRIDE.D.flow@f-order"] == (
+        "Place order may be blocked or slowed down, so that Card data, Order data"
+        " doesn't arrive."
+    )
 
 
 # -- 27 and 28: lint defaults ------------------------------------------------
