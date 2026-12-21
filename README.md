@@ -15,8 +15,7 @@ implemented in Rust.
 > are part of the model, the lints and the report. Further rating schemes are
 > not implemented. A first release candidate, 0.1.0-rc.1, is on PyPI as
 > `threatweaverlib`. The design documents describe the planned v1. See the
-> [roadmap](docs/roadmap.md) for what M0 covers and what comes next, and the [M0
-> example model](docs/milestones/m0/example-model.md) for what it does.
+> [roadmap](docs/roadmap.md) for what is done and what comes next.
 > Everything may still change before 1.0.
 
 ## Features

@@ -649,6 +649,9 @@ and return the entry, so calls can be chained:
   | `Transfer(rationale, residual=...)` | Risk is shared with or moved to another party (e.g. a supplier or insurance) | Yes | Factor modification, optional. Defaults to the original rating |
   | `Eliminate(rationale, change_reference=...)` | The cause is removed, usually by a model change; records the change reference (e.g. ADR, commit, ticket) | No | Factor modification, optional. Defaults to the lowest risk level, without factors (8.6) |
 
+  `Transfer` has no field for the party that takes the risk. The transfer
+  happens outside the threat model, and the rationale names the party.
+
   `Accept` takes no residual: nothing is done about the risk, so the residual
   risk is the original rating. It needs a rating, because only a rated risk
   can be accepted. For `Mitigate` and `Transfer`, the residual is a
@@ -778,7 +781,8 @@ To help with renames and typos, an orphan carries up to three suggestions:
 current threats of the same rule or manual threat (for `unknown_element`) or
 on the same element (for `unknown_rule`), ranked by the edit distance
 (Levenshtein) between the old and the new element or rule ID, ties broken by
-the threat order (8.10). For
+the threat order (8.10). A suggestion may name a threat that already has an
+entry, and the user decides what to do with it. For
 `unknown_duplicate_target`, the suggestions are computed the same way for the
 target ID. `no_match` has no suggestions, and neither has
 `unknown_duplicate_target` if the target fails with `no_match`. After renaming
@@ -1980,7 +1984,8 @@ Required properties are not checked here. That is the lint
   string, plus the `threats` whose surviving treatment relies on it (threats
   and eliminated threats, sorted like threats). Assumptions are sorted by
   ID.
-- A golden file of the M0 example, including its assessment, is checked in as
+- A golden file of the web shop fixture
+  (`tests/data/webshop.md`), including its assessment, is checked in as
   `tests/data/webshop.ir.json` and tested against the front end. The core
   can use it as input.
 
@@ -2018,8 +2023,9 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
   - The front end has lowering tests, including the problems only it can find
     (object identity, plain strings for lists). `tests/data/webshop.ir.json`
     is the golden IR, rewritten with `UPDATE_GOLDEN=1 pytest`.
-  - `tests/python/test_assessment.py` runs every variation of the M0 example
-    end to end and compares the statuses, the views and the exact `text()`.
+  - `tests/python/test_assessment.py` runs every variation of the web shop
+    fixture end to end and compares the statuses, the views and the exact
+    `text()`.
     Static misuse is tested in `test_typing.py`, where a wrong call carries a
     rule-specific `# pyright: ignore[...]`. An ignore that has no error to
     suppress fails the check.
