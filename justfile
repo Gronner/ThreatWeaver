@@ -33,6 +33,11 @@ fmt:
     uv run ruff check --fix
     uv run ruff format
 
+# Local release benchmarks: [analyze|scaling] [--save-baseline NAME|--baseline NAME].
+[positional-arguments]
+bench *args:
+    uv run --locked --no-sync python -I benchmarks/run.py "$@"
+
 # Run all tests.
 test: test-rust test-python
 

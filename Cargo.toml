@@ -36,6 +36,14 @@ typst = "=0.15.1"
 typst-layout = "=0.15.1"
 typst-pdf = "=0.15.1"
 
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false }
+
+[[bench]]
+name = "analysis"
+path = "benchmarks/main.rs"
+harness = false
+
 [lints.rust]
 unsafe_code = "forbid"
 
