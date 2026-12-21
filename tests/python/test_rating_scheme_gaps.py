@@ -9,9 +9,9 @@ from decimal import Decimal
 
 import pytest
 
+import three_rules
 from test_cvss import V31, V40, model_of
 from threatweaver import Assessment, Mitigate, ModelError, RiskLevel, analyze
-from threatweaver.profiles import generic
 from threatweaver.rating import cvss31, cvss40
 from webshop import f_order
 
@@ -22,7 +22,7 @@ SCOPE_CHANGED = "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H"
 def residual_of(vector: str, residual: cvss31.Cvss31Residual) -> tuple[str, str]:
     model = model_of(V31)
     assessment = Assessment(model)
-    assessment.threat(generic.flow_tampering, f_order).rate(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
         cvss31.Cvss31Rating.from_vector(vector)
     ).treat(Mitigate("m", residual=residual))
     threat = next(
@@ -56,7 +56,7 @@ def test_a_residual_that_changes_scope_rescores_privileges_required() -> None:
 def test_a_residual_value_is_a_decimal_with_one_place() -> None:
     model = model_of(V31)
     assessment = Assessment(model)
-    assessment.threat(generic.flow_tampering, f_order).rate(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
         cvss31.Cvss31Rating.from_vector(SCOPE_UNCHANGED)
     ).treat(
         Mitigate("m", residual=cvss31.Cvss31Rating.residual(scope=cvss31.Scope.CHANGED))

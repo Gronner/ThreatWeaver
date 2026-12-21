@@ -11,11 +11,10 @@ The model and its assessment are written in `tests/python/webshop.py`.
 `test_assessment.py` and `tests/assessment.rs` run the variations at the end of
 this file. The fixture is a test fixture, not an example for users, and it
 doesn't use the rule set of a built-in profile: its profile `shop` lists the
-three rule objects of `generic` that it needs, and one rule of its own. The
-IDs below are those of these objects. The work package 3 design
-(`docs/milestones/v1/profiles.md`, order of the implementation) gives the
-fixture copies of the three rules, so that it doesn't follow the rule set of
-`generic` when that is renamed.
+three rules of `tests/python/three_rules.py` that it needs, and one rule of
+its own. `three_rules.py` holds copies of the first three rules of `generic`
+with their IDs of work package 1, so the fixture doesn't follow the rule set
+of `generic` when that grows or is renamed.
 
 
 ## Data flow diagram
@@ -82,9 +81,10 @@ covered by the lowering unit tests.
 
 ## Rules
 
-The profile `shop` holds these four rules. The first three are the rule objects
-`generic.spoofing`, `generic.flow_tampering` and
-`generic.unencrypted_confidential_flow`, the fourth is defined in the fixture.
+The profile `shop` holds these four rules. The first three are
+`three_rules.spoofing`, `three_rules.flow_tampering` and
+`three_rules.unencrypted_confidential_flow`, the fourth is defined in the
+fixture.
 
 | Rule ID | Target | Condition | Tests |
 |---------|--------|-----------|-------|

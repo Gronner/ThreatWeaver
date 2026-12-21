@@ -4,7 +4,7 @@ Threat model report
 1 Scope
 Model: plain
 Report date: 2027-01-15
-Profile: generic
+Profile: three-rules-cvss
 Rating scheme: threatweaver.rating.cvss40, levels NONE, LOW, MEDIUM, HIGH, CRITICAL
 Size: 2 elements, 1 flow, 0 trust boundaries, 0 data assets, 0 controls
 Threats: 1 threat identified by 3 rules

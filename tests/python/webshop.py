@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import date
 
+import three_rules
 from threatweaver import (
     Assessment,
     Asset,
@@ -31,7 +32,7 @@ from threatweaver import (
     Verification,
     prop,
 )
-from threatweaver.profiles import Profile, generic
+from threatweaver.profiles import Profile
 from threatweaver.rating import simple as simple_scheme
 
 
@@ -103,9 +104,9 @@ cloud = Boundary("cloud", "Cloud", [shop])
 profile = Profile(
     "shop",
     rules=[
-        generic.spoofing,
-        generic.flow_tampering,
-        generic.unencrypted_confidential_flow,
+        three_rules.spoofing,
+        three_rules.flow_tampering,
+        three_rules.unencrypted_confidential_flow,
         no_audit_logging,
     ],
     rating_scheme=simple_scheme,
@@ -121,7 +122,7 @@ model = Model(
 
 assessment = Assessment(model)
 
-assessment.threat(generic.flow_tampering, f_order).rate(
+assessment.threat(three_rules.flow_tampering, f_order).rate(
     SimpleRating(level=RiskLevel.HIGH.because("Orders cross the internet unencrypted."))
 ).treat(
     Mitigate(
@@ -133,11 +134,11 @@ assessment.threat(generic.flow_tampering, f_order).rate(
     )
 ).verify(Verification(evidence=["TEST-117"], date=date(2027, 1, 15), by="QA"))
 
-assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+assessment.threat(three_rules.unencrypted_confidential_flow, f_order).rate(
     SimpleRating(level=RiskLevel.HIGH.because("Card data is readable on the way."))
 )
 
-assessment.threat(generic.spoofing, customer).not_applicable(
+assessment.threat(three_rules.spoofing, customer).not_applicable(
     "The shop has no customer accounts. Posing as a customer gains nothing."
 )
 

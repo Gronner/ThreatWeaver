@@ -13,6 +13,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, assert_type
 
+import three_rules
 from threatweaver import (
     Accept,
     Analysis,
@@ -238,16 +239,16 @@ def check_ratings() -> None:
 
 
 def check_assessment() -> None:
-    model = Model("m", "M", profile=simple.profile)
+    model = Model("m", "M", profile=three_rules.profile)
     assessment = Assessment(model)
     customer = ExternalEntity("customer", "Customer")
     f_order = Flow("f-order", "Order", customer, customer)
     rating = SimpleRating(level=RiskLevel.HIGH)
     residual = SimpleRating.residual(level=RiskLevel.LOW)
 
-    entry = assessment.threat(generic.flow_tampering, f_order)
+    entry = assessment.threat(three_rules.flow_tampering, f_order)
     assert_type(entry, Entry[SimpleRating])
-    assert_type(assessment.threat(generic.spoofing, customer), Entry[SimpleRating])
+    assert_type(assessment.threat(three_rules.spoofing, customer), Entry[SimpleRating])
     assert_type(
         assessment.threat("STRIDE.T.flow-tampering@f-order"), Entry[SimpleRating]
     )
@@ -271,7 +272,8 @@ def check_assessment() -> None:
         Entry[SimpleRating],
     )
     assert_type(
-        entry.duplicate_of(generic.flow_tampering, f_order, "same"), Entry[SimpleRating]
+        entry.duplicate_of(three_rules.flow_tampering, f_order, "same"),
+        Entry[SimpleRating],
     )
 
     vpn = Assumption(
@@ -384,9 +386,9 @@ def check_misuse_is_rejected() -> None:
     f_order = Flow("f-order", "Order", entity, api)
     SimpleRating(level=Level.HIGH)  # pyright: ignore[reportArgumentType]
     RiskLevel.HIGH.because(3)  # pyright: ignore[reportArgumentType]
-    assessment.threat(generic.flow_tampering, entity)  # pyright: ignore[reportArgumentType]
-    assessment.threat(generic.flow_tampering)  # pyright: ignore[reportArgumentType, reportCallIssue]
-    entry = assessment.threat(generic.flow_tampering, f_order)
+    assessment.threat(three_rules.flow_tampering, entity)  # pyright: ignore[reportArgumentType]
+    assessment.threat(three_rules.flow_tampering)  # pyright: ignore[reportArgumentType, reportCallIssue]
+    entry = assessment.threat(three_rules.flow_tampering, f_order)
     entry.rate(RiskLevel.HIGH)  # pyright: ignore[reportArgumentType]
     entry.rate(residual)  # pyright: ignore[reportArgumentType]
     entry.treat(Mitigate("done"))  # pyright: ignore[reportCallIssue]
@@ -394,7 +396,7 @@ def check_misuse_is_rejected() -> None:
     entry.treat(Eliminate("gone"))  # pyright: ignore[reportCallIssue]
     entry.treat(rating)  # pyright: ignore[reportArgumentType]
     entry.verify(Verification(evidence=["T-1"], date="2027-01-01"))  # pyright: ignore[reportArgumentType]
-    entry.duplicate_of(generic.flow_tampering, entity, "same")  # pyright: ignore[reportArgumentType]
+    entry.duplicate_of(three_rules.flow_tampering, entity, "same")  # pyright: ignore[reportArgumentType]
 
     ManualThreat("m", "M", element="api")  # pyright: ignore[reportArgumentType]
     ManualThreat("m", "M")  # pyright: ignore[reportCallIssue]
@@ -572,7 +574,7 @@ def check_a_matrix_is_typed_by_its_scales() -> None:
 
 def check_a_custom_scheme_is_typed_by_its_classes() -> None:
     assert_type(acme, RatingScheme[AcmeRating, AcmeResidual])
-    model = Model("m", "M", profile=simple.profile, rating_scheme=acme)
+    model = Model("m", "M", profile=three_rules.profile, rating_scheme=acme)
     assert_type(model, Model[AcmeRating])
     entry = Assessment(model).threat("r@e")
     rating = acme.rating(exposure=Exposure.REMOTE, safety=Harm.GRAVE.because("x"))

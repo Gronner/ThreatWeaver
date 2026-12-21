@@ -10,6 +10,7 @@ from typing import Any, cast
 
 import pytest
 
+import three_rules
 import webshop
 from threatweaver import (
     Accept,
@@ -37,7 +38,6 @@ from threatweaver import (
 from threatweaver._lower import lower
 from threatweaver.assessment import Entry
 from threatweaver.model import Element
-from threatweaver.profiles import generic
 from threatweaver.rating import (
     Rated,
     Rating,
@@ -55,9 +55,9 @@ from webshop import model as web_shop
 
 def test_threat_takes_a_rule_and_an_element_or_an_id() -> None:
     assessment = Assessment(web_shop)
-    by_objects = assessment.threat(generic.flow_tampering, f_order)
+    by_objects = assessment.threat(three_rules.flow_tampering, f_order)
     by_string = assessment.threat("STRIDE.T.flow-tampering@orders/f-store")
-    assert by_objects.threat.rule is generic.flow_tampering
+    assert by_objects.threat.rule is three_rules.flow_tampering
     assert by_objects.threat.element is f_order
     assert by_objects.threat.id is None
     assert by_string.threat.id == "STRIDE.T.flow-tampering@orders/f-store"
@@ -69,7 +69,7 @@ def test_threat_rejects_other_arguments() -> None:
     assessment = Assessment(web_shop)
     wrong: list[tuple[Any, ...]] = [
         (),
-        (generic.spoofing,),
+        (three_rules.spoofing,),
         ("id", customer),
         (customer, "x"),
         (1,),
@@ -84,7 +84,7 @@ def test_methods_record_and_return_the_entry() -> None:
     residual = SimpleRating.residual(level=RiskLevel.LOW)
     treatment = Mitigate("done", residual=residual)
     verification = Verification(evidence=["T-1"], date=date(2027, 1, 15), by="QA")
-    entry = Assessment(web_shop).threat(generic.flow_tampering, f_order)
+    entry = Assessment(web_shop).threat(three_rules.flow_tampering, f_order)
     assert entry.rate(rating).treat(treatment).verify(verification) is entry
     assert entry.ratings == [rating]
     assert entry.treatments == [treatment]
@@ -94,7 +94,9 @@ def test_methods_record_and_return_the_entry() -> None:
 
 def test_triage_records_its_kind_and_target() -> None:
     assessment = Assessment(web_shop)
-    first = assessment.threat(generic.spoofing, customer).not_applicable("No accounts.")
+    first = assessment.threat(three_rules.spoofing, customer).not_applicable(
+        "No accounts."
+    )
     assert [(t.kind, t.justification, t.of) for t in first.triages] == [
         ("not_applicable", "No accounts.", None)
     ]
@@ -102,14 +104,14 @@ def test_triage_records_its_kind_and_target() -> None:
     (triage,) = by_string.triages
     assert triage.of is not None and triage.of.id == "c@d"
     by_objects = assessment.threat("a@b").duplicate_of(
-        generic.flow_tampering, f_order, "Same."
+        three_rules.flow_tampering, f_order, "Same."
     )
     (triage,) = by_objects.triages
     assert triage.of is not None
-    assert triage.of.rule is generic.flow_tampering
+    assert triage.of.rule is three_rules.flow_tampering
     assert triage.of.element is f_order
     with pytest.raises(TypeError):
-        by_string.duplicate_of(generic.spoofing, "Same.")  # pyright: ignore[reportArgumentType, reportCallIssue]
+        by_string.duplicate_of(three_rules.spoofing, "Same.")  # pyright: ignore[reportArgumentType, reportCallIssue]
 
 
 def test_a_method_called_twice_keeps_both_calls() -> None:
@@ -387,7 +389,7 @@ def test_the_order_and_the_form_of_the_entries_do_not_change_the_ir() -> None:
     reordered.threat(f"{DISCLOSURE}@f-order").rate(
         SimpleRating(level=RiskLevel.HIGH.because("Card data is readable on the way."))
     )
-    reordered.threat(generic.flow_tampering, shop.f_order).verify(
+    reordered.threat(three_rules.flow_tampering, shop.f_order).verify(
         Verification(evidence=["TEST-117"], date=date(2027, 1, 15), by="QA")
     ).treat(
         Mitigate(
@@ -499,7 +501,7 @@ def test_a_duplicate_of_the_right_target_is_triaged() -> None:
     shop = fresh_shop()
     disclosure = shop.assessment.entries[1]
     disclosure.ratings.clear()
-    disclosure.duplicate_of(generic.flow_tampering, shop.f_order, "Same cause.")
+    disclosure.duplicate_of(three_rules.flow_tampering, shop.f_order, "Same cause.")
     analysis = analyze(shop.model, shop.assessment)
     threat = analysis.threat(f"{DISCLOSURE}@f-order")
     assert threat.status is Status.TRIAGED
@@ -602,7 +604,7 @@ def test_an_elimination_without_a_rating_shows_the_residual_risk() -> None:
 def test_an_unset_value_keeps_the_assessed_threat_undecided() -> None:
     shop = fresh_shop()
     shop.f_confirm.props.__dict__.pop("encrypted")
-    shop.assessment.threat(generic.flow_tampering, shop.f_confirm).rate(
+    shop.assessment.threat(three_rules.flow_tampering, shop.f_confirm).rate(
         SimpleRating(level=RiskLevel.LOW)
     )
     analysis = analyze(shop.model, shop.assessment)
@@ -619,7 +621,7 @@ def test_an_unset_value_keeps_the_assessed_threat_undecided() -> None:
 
 def test_a_scale_from_another_enum_is_a_problem() -> None:
     shop = fresh_shop()
-    shop.assessment.threat(generic.flow_tampering, shop.f_order).rate(
+    shop.assessment.threat(three_rules.flow_tampering, shop.f_order).rate(
         SimpleRating(level=Level.HIGH)  # pyright: ignore[reportArgumentType]
     )
     with pytest.raises(ModelError) as info:
@@ -694,7 +696,7 @@ def test_an_assessment_of_another_model() -> None:
 def test_an_element_object_that_is_not_part_of_the_model() -> None:
     shop = fresh_shop()
     stray = Flow("f-old", "Old", shop.customer, shop.api)
-    shop.assessment.threat(generic.flow_tampering, stray).rate(
+    shop.assessment.threat(three_rules.flow_tampering, stray).rate(
         SimpleRating(level=RiskLevel.LOW)
     )
     assert lowering_problems(shop) == [
@@ -707,7 +709,7 @@ def test_an_element_inside_a_component_gets_its_full_id() -> None:
     shop = fresh_shop()
     inner = Process("inner", "Inner")
     Component("loose", "Loose", elements=[inner])
-    shop.assessment.threat(generic.spoofing, inner).not_applicable("No.")  # pyright: ignore[reportArgumentType]
+    shop.assessment.threat(three_rules.spoofing, inner).not_applicable("No.")  # pyright: ignore[reportArgumentType]
     assert lowering_problems(shop) == [
         "assessment entry 'STRIDE.S.external-entity@loose/inner': element"
         " 'loose/inner' is not part of the model"
@@ -889,7 +891,7 @@ def test_problems_are_collected_not_stopped_at_the_first() -> None:
         SimpleRating(level=RiskLevel.LOW)
     )
     shop.assessment.threat(
-        generic.flow_tampering, Flow("f-old", "Old", shop.customer, shop.api)
+        three_rules.flow_tampering, Flow("f-old", "Old", shop.customer, shop.api)
     )
     shop.assessment.threat("c@d").verify(Verification(evidence="x"))
     assert len(lowering_problems(shop)) == 3

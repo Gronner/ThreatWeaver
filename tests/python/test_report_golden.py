@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 from pypdf import PdfReader
 
+import three_rules
 import webshop
 from threatweaver import (
     Analysis,
@@ -27,7 +28,6 @@ from threatweaver import (
     Process,
     analyze,
 )
-from threatweaver.profiles import generic
 
 DATA = Path(__file__).parent.parent / "data" / "report"
 DATE = datetime.date(2027, 1, 15)
@@ -58,7 +58,7 @@ def plain_model() -> Model:
     return Model(
         "plain",
         "Plain",
-        profile=generic.profile,
+        profile=three_rules.cvss_profile,
         flows=[Flow("f-use", "Use", user, app)],
     )
 

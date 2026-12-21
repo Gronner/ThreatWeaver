@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+import three_rules
 from test_rating_schemes import (
     AcmeLevel,
     Exposure,
@@ -48,7 +49,6 @@ from threatweaver import (
     prop,
 )
 from threatweaver._lower import lower
-from threatweaver.profiles import generic, simple
 from threatweaver.rating import simple as simple_scheme
 from webshop import assessment as web_shop_assessment
 from webshop import (
@@ -129,7 +129,7 @@ def not_opposite() -> Built:
 
 def eliminated() -> Built:
     assessment = fresh()
-    assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+    assessment.threat(three_rules.unencrypted_confidential_flow, f_order).rate(
         rated_high()
     ).treat(Eliminate("Use TLS.", change_reference="ADR-12"))
     return web_shop, assessment
@@ -137,7 +137,7 @@ def eliminated() -> Built:
 
 def no_rationale() -> Built:
     assessment = fresh()
-    assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+    assessment.threat(three_rules.unencrypted_confidential_flow, f_order).rate(
         rated_high(None)
     )
     return web_shop, assessment
@@ -145,7 +145,7 @@ def no_rationale() -> Built:
 
 def unverified() -> Built:
     assessment = fresh()
-    assessment.threat(generic.flow_tampering, f_order).rate(rated_high()).treat(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(rated_high()).treat(
         Mitigate(
             "Sign orders.",
             controls=[order_signing],
@@ -157,7 +157,7 @@ def unverified() -> Built:
 
 def no_control() -> Built:
     assessment = fresh()
-    assessment.threat(generic.flow_tampering, f_order).rate(rated_high()).treat(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(rated_high()).treat(
         Mitigate(
             "Sign orders.",
             residual=SimpleRating.residual(level=RiskLevel.LOW.because("Needs a key.")),
@@ -168,7 +168,7 @@ def no_control() -> Built:
 
 def residual_above() -> Built:
     assessment = fresh()
-    assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+    assessment.threat(three_rules.unencrypted_confidential_flow, f_order).rate(
         rated_high()
     ).treat(
         Transfer(
@@ -189,7 +189,7 @@ def acme_profile() -> Profile[Any]:
     """A profile with its own scheme and a threshold on that scheme's scale."""
     return Profile(
         "acme",
-        rules=simple.profile.rules,
+        rules=three_rules.profile.rules,
         rating_scheme=acme_risk,
         lints=LintConfig(
             {Lint.UNTREATED_RISK_ABOVE: LintLevel.WARN},
@@ -237,7 +237,7 @@ def invalid_assumption() -> Built:
     vpn = Assumption("vpn", "VPN", status=AssumptionStatus.VALIDATED)
     model = shop_with(pki, vpn)
     assessment = Assessment(model)
-    assessment.threat(generic.flow_tampering, f_order).rate(rated_high()).treat(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(rated_high()).treat(
         Accept("Signed orders are enough.", assumptions=[pki, vpn])
     )
     return model, assessment
@@ -417,11 +417,11 @@ def test_a_model_without_the_problem_has_no_finding(case: Case) -> None:
     # assessment that settles everything.
     model = web_shop
     assessment = Assessment(model)
-    assessment.threat(generic.spoofing, customer).not_applicable("Not needed.")
-    assessment.threat(generic.flow_tampering, f_order).not_applicable("Not needed.")
-    assessment.threat(generic.unencrypted_confidential_flow, f_order).not_applicable(
-        "Not needed."
-    )
+    assessment.threat(three_rules.spoofing, customer).not_applicable("Not needed.")
+    assessment.threat(three_rules.flow_tampering, f_order).not_applicable("Not needed.")
+    assessment.threat(
+        three_rules.unencrypted_confidential_flow, f_order
+    ).not_applicable("Not needed.")
     assessment.threat("STRIDE.R.no-audit-logging@orders/api").not_applicable(
         "Not needed."
     )
@@ -584,8 +584,8 @@ def test_the_layers_are_the_profile_then_the_model_then_the_call() -> None:
 
         configured = Profile(
             "p",
-            rules=simple.profile.rules,
-            rating_scheme=simple.profile.rating_scheme,
+            rules=three_rules.profile.rules,
+            rating_scheme=three_rules.profile.rating_scheme,
             lints=config(profile),
         )
         built = Model(
@@ -612,15 +612,15 @@ def test_the_risk_level_is_layered_like_the_levels() -> None:
     def untreated(profile: LintConfig, model: LintConfig) -> list[tuple[str, ...]]:
         configured = Profile(
             "p",
-            rules=simple.profile.rules,
-            rating_scheme=simple.profile.rating_scheme,
+            rules=three_rules.profile.rules,
+            rating_scheme=three_rules.profile.rating_scheme,
             lints=profile,
         )
         built = Model(
             "m", "M", profile=configured, flows=[f_order, f_confirm], lints=model
         )
         assessment = Assessment(built)
-        assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+        assessment.threat(three_rules.unencrypted_confidential_flow, f_order).rate(
             rated_high()
         )
         analysis = analyze(built, assessment, raise_on_deny=False)
@@ -798,7 +798,7 @@ def test_a_threshold_on_the_scale_of_the_scheme_runs_the_lint() -> None:
     model = Model(
         "shop",
         "Web shop",
-        profile=simple.profile,
+        profile=three_rules.profile,
         rating_scheme=acme_risk,
         flows=web_shop.flows,
         boundaries=web_shop.boundaries,
@@ -808,7 +808,7 @@ def test_a_threshold_on_the_scale_of_the_scheme_runs_the_lint() -> None:
         ),
     )
     assessment = Assessment(model)
-    assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+    assessment.threat(three_rules.unencrypted_confidential_flow, f_order).rate(
         acme_risk.rating(
             likelihood=Likelihood.LIKELY.because("Open."),
             impact=Impact.SEVERE.because("Card data."),
@@ -824,7 +824,7 @@ def test_a_profile_threshold_that_does_not_fit_its_own_scheme_is_a_problem() -> 
     # Variation 26.
     profile = Profile(
         "acme",
-        rules=simple.profile.rules,
+        rules=three_rules.profile.rules,
         rating_scheme=acme_risk,
         lints=LintConfig(untreated_risk_above=RiskLevel.HIGH),
     )
@@ -847,7 +847,7 @@ def acme_assessment() -> tuple[Model[Any], Assessment[Any]]:
     model = Model(
         "shop",
         "Web shop",
-        profile=simple.profile,
+        profile=three_rules.profile,
         rating_scheme=acme_risk,
         flows=web_shop.flows,
         boundaries=web_shop.boundaries,
@@ -857,7 +857,7 @@ def acme_assessment() -> tuple[Model[Any], Assessment[Any]]:
 
 def test_one_finding_per_rating_lists_the_factors_in_the_order_of_the_scheme() -> None:
     model, assessment = acme_assessment()
-    assessment.threat(generic.flow_tampering, f_order).rate(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
         acme_risk.rating(likelihood=Likelihood.POSSIBLE, impact=Impact.MAJOR)
     ).treat(
         Mitigate(
@@ -866,7 +866,7 @@ def test_one_finding_per_rating_lists_the_factors_in_the_order_of_the_scheme() -
             residual=acme_risk.residual(likelihood=Likelihood.RARE),
         )
     )
-    assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+    assessment.threat(three_rules.unencrypted_confidential_flow, f_order).rate(
         acme_risk.rating(
             likelihood=Likelihood.LIKELY.because("Open."), impact=Impact.SEVERE
         )
@@ -890,13 +890,13 @@ def test_a_residual_with_the_same_level_and_a_higher_value_is_above_the_rating()
     model = Model(
         "shop",
         "Web shop",
-        profile=simple.profile,
+        profile=three_rules.profile,
         rating_scheme=acme_5x5,
         flows=web_shop.flows,
         boundaries=web_shop.boundaries,
     )
     assessment = Assessment(model)
-    assessment.threat(generic.flow_tampering, f_order).rate(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
         acme_5x5.rating(
             exposure=Exposure.LIKELY.because("a"),
             safety=Harm.NOTICEABLE.because("b"),

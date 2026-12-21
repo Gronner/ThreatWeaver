@@ -11,10 +11,10 @@ with the changes to 8.5 and 8.8 to 8.10. As for work package 1
 acceptance tests, and the code is a sketch of the API designed there.
 
 > **The rule IDs in this document are those of the web shop fixture.** The
-> fixture lists three rule objects of `generic` under the IDs of work package 1
-> (`STRIDE.T.flow-tampering`, ...). Work package 3 renames the rules of the
-> built-in profiles ([profiles.md](profiles.md)) and gives the fixture copies
-> with the old IDs, so the IDs below stay correct.
+> fixture uses copies of three rules of `generic` under the IDs of work
+> package 1 (`STRIDE.T.flow-tampering`, ...). Work package 3 renames the rules
+> of the built-in profiles ([profiles.md](profiles.md)), and the copies keep
+> the old IDs, so the IDs below stay correct.
 
 ## Decisions
 
