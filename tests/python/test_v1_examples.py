@@ -1,0 +1,353 @@
+"""The two v1 examples in `examples/` (docs/milestones/v1/profiles.md, 29 to 34).
+
+`locker_shop` (example A) is the acceptance test of v1: the generic profile,
+a component used twice, a pair, assets outside the diagram, a control with a
+kind, an assumption, a manual threat and an assessment with a matrix scheme.
+`web_shop_cvss` (example B) rates with CVSS v4.0. Variation 35 (the wheel runs
+them) is the wheel check of CI: `scripts/test_wheel.py` runs this suite.
+
+The golden IR and the report texts are rewritten on purpose:
+`UPDATE_GOLDEN=1 pytest tests/python/test_v1_examples.py`.
+"""
+
+from __future__ import annotations
+
+import datetime
+import io
+import json
+import os
+from collections import Counter
+from decimal import Decimal
+from pathlib import Path
+
+import locker_shop
+import pytest
+import web_shop_cvss
+from pypdf import PdfReader
+
+from threatweaver import (
+    Analysis,
+    Assessment,
+    Level,
+    LintFinding,
+    Model,
+    Status,
+    analyze,
+)
+from threatweaver._lower import lower
+
+DATA = Path(__file__).parent.parent / "data"
+DATE = datetime.date(2027, 1, 15)
+
+
+def ids(analysis: Analysis) -> list[str]:
+    return [threat.id for threat in analysis.threats]
+
+
+def assessed_lines(analysis: Analysis) -> list[str]:
+    """The lines of `text()` of threats that are further than identified."""
+    return [
+        line
+        for line in analysis.text().splitlines()
+        if line.split(": ")[1].split(",")[0].split(" ")[0] != "identified"
+    ]
+
+
+def findings(analysis: Analysis, lint: str) -> list[LintFinding]:
+    return [finding for finding in analysis.lints if finding.lint == lint]
+
+
+# -- example A: the expected threats (the table of profiles.md) ----------------
+
+EXTERNAL = ["customer", "locker-berlin/lock", "locker-paris/lock"]
+PROCESSES = ["orders/api", "locker-berlin/controller", "locker-paris/controller"]
+
+
+def expected_threats() -> list[str]:
+    expected = [
+        f"STRIDE.{letter}.external-entity@{element}"
+        for letter in "SR"
+        for element in EXTERNAL
+    ]
+    expected += [
+        f"STRIDE.{letter}.process@{element}"
+        for letter in "STRIDE"
+        for element in PROCESSES
+    ]
+    expected += [
+        "STRIDE.T.data-store@orders/db",
+        "STRIDE.T.flow@f-order",
+        "STRIDE.T.flow@orders/f-store",
+        "STRIDE.T.flow@sync-berlin-response",
+        "STRIDE.I.flow@f-order",
+        "STRIDE.D.flow@f-order",
+        "STRIDE.D.flow@locker-berlin/f-unlock",
+        "STRIDE.D.flow@locker-paris/f-unlock",
+        "SHOP.no-audit-logging@orders/api",
+        "SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock",
+        "SHOP.flow-weaker-than-counterpart@f-order",
+        "SHOP.flow-weaker-than-counterpart@sync-berlin-response",
+        "locker-berlin/door-forced@locker-berlin/lock",
+    ]
+    return sorted(expected)
+
+
+UNDECIDED = [
+    "SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock",
+    "STRIDE.D.flow@f-order",
+]
+
+LINT_NOT_APPLICABLE = (
+    "untreated-risk-above doesn't run: its threshold "
+    "'threatweaver.rating.RiskLevel.HIGH' from the profile 'pickup' isn't on "
+    "the level scale 'locker_shop.AcmeLevel' of the scheme 'acme.risk-4x4'"
+)
+
+
+# 29
+def test_example_a_without_an_assessment() -> None:
+    analysis = analyze(locker_shop.model)
+    assert len(analysis.threats) == 37
+    assert sorted(ids(analysis)) == expected_threats()
+    assert {threat.status for threat in analysis.threats} == {Status.IDENTIFIED}
+    assert sorted(t.id for t in analysis.threats if t.undecided) == UNDECIDED
+    assert Counter(finding.lint for finding in analysis.lints) == {
+        "unassessed-threat": 37,
+        "unvalidated-assumption": 1,
+        "lint-config-not-applicable": 1,
+    }
+    (not_applicable,) = findings(analysis, "lint-config-not-applicable")
+    assert not_applicable.message == LINT_NOT_APPLICABLE
+    (assumption,) = findings(analysis, "unvalidated-assumption")
+    assert assumption.assumptions == ("brand-trust",)
+
+
+STATUSES = {
+    "STRIDE.T.flow@f-order": Status.VERIFIED,
+    "STRIDE.I.flow@f-order": Status.RATED,
+    "STRIDE.S.external-entity@customer": Status.TRIAGED,
+    "STRIDE.R.process@orders/api": Status.TREATED,
+    "locker-berlin/door-forced@locker-berlin/lock": Status.TREATED,
+}
+
+ASSESSED_LINES = [
+    "STRIDE.S.external-entity@customer: triaged, not applicable",
+    "STRIDE.I.flow@f-order: rated, risk HIGH",
+    "STRIDE.T.flow@f-order: verified, mitigate, risk CRITICAL -> MEDIUM",
+    "locker-berlin/door-forced@locker-berlin/lock: treated, transfer, risk CRITICAL",
+    "STRIDE.R.process@orders/api: treated, accept, risk MEDIUM",
+]
+
+
+# 30
+def test_example_a_with_the_assessment() -> None:
+    analysis = analyze(locker_shop.model, locker_shop.assessment)
+    assert sorted(ids(analysis)) == expected_threats()
+    for threat in analysis.threats:
+        assert threat.status is STATUSES.get(threat.id, Status.IDENTIFIED), threat.id
+    assert assessed_lines(analysis) == ASSESSED_LINES
+    assert Counter(finding.lint for finding in analysis.lints) == {
+        "unassessed-threat": 32,
+        "unvalidated-assumption": 1,
+        "lint-config-not-applicable": 1,
+    }
+    assert not analysis.orphans
+    (not_applicable,) = findings(analysis, "lint-config-not-applicable")
+    assert not_applicable.message == LINT_NOT_APPLICABLE
+
+
+# 31
+NON_MATCHES = {
+    "orders/db": ["STRIDE.I.data-store", "STRIDE.D.data-store", "STRIDE.R.data-store"],
+    "f-confirm": [
+        "STRIDE.T.flow",
+        "STRIDE.I.flow",
+        "SHOP.flow-weaker-than-counterpart",
+    ],
+    "sync-berlin-request": [
+        "STRIDE.T.flow",
+        "STRIDE.I.flow",
+        "SHOP.flow-weaker-than-counterpart",
+    ],
+    "sync-paris-request": [
+        "STRIDE.T.flow",
+        "STRIDE.I.flow",
+        "SHOP.flow-weaker-than-counterpart",
+    ],
+    "sync-paris-response": [
+        "STRIDE.T.flow",
+        "STRIDE.I.flow",
+        "SHOP.flow-weaker-than-counterpart",
+    ],
+    "orders/f-store": [
+        "STRIDE.I.flow",
+        "SHOP.flow-weaker-than-counterpart",
+        "STRIDE.D.flow",
+    ],
+    "locker-berlin/f-unlock": ["SAFETY.unauthenticated-safety-flow"],
+}
+for _flow in (
+    "f-confirm",
+    "sync-berlin-request",
+    "sync-berlin-response",
+    "sync-paris-request",
+    "sync-paris-response",
+):
+    NON_MATCHES.setdefault(_flow, []).append("STRIDE.D.flow")
+
+
+def test_example_a_has_none_of_the_non_matches() -> None:
+    present = set(ids(analyze(locker_shop.model)))
+    for element, rule_ids in NON_MATCHES.items():
+        for rule_id in rule_ids:
+            assert f"{rule_id}@{element}" not in present, f"{rule_id}@{element}"
+
+
+def test_example_a_affected_assets_and_relevant_controls() -> None:
+    analysis = analyze(locker_shop.model)
+    tampering = analysis.threat("STRIDE.T.flow@f-order")
+    assert tampering.affected_assets == ("card-data", "order-data")
+    assert [c.id for c in tampering.relevant_controls] == ["order-signing"]
+    safety = analysis.threat("SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock")
+    assert safety.affected_assets == ("locker-paris/command", "locker-paris/injury")
+    assert [c.id for c in safety.relevant_controls] == ["locker-paris/lock-auth"]
+    assert sorted(c.id for c in safety.controls) == [
+        "locker-paris/lock-auth",
+        "locker-paris/lock-signing",
+    ]
+    availability = analysis.threat("STRIDE.D.flow@locker-berlin/f-unlock")
+    assert availability.affected_assets == (
+        "locker-berlin/command",
+        "locker-berlin/injury",
+    )
+    assert availability.relevant_controls == ()
+
+
+# 32
+def check_text(name: str, text: str) -> None:
+    path = DATA / name
+    if os.environ.get("UPDATE_GOLDEN"):
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text)
+    assert text == path.read_text()
+
+
+def pages_of(pdf: bytes) -> str:
+    reader = PdfReader(io.BytesIO(pdf))
+    return "".join(
+        f"=== page {number} ===\n{page.extract_text()}\n"
+        for number, page in enumerate(reader.pages, start=1)
+    )
+
+
+def test_example_a_matches_the_golden_ir() -> None:
+    ir = lower(locker_shop.model, locker_shop.assessment)
+    check_text("locker_shop.ir.json", json.dumps(ir, indent=2) + "\n")
+
+
+@pytest.mark.parametrize("assessed", [False, True])
+def test_example_a_reports(assessed: bool) -> None:
+    analysis = (
+        analyze(locker_shop.model, locker_shop.assessment)
+        if assessed
+        else analyze(locker_shop.model)
+    )
+    pdf = analysis.report(creation_date=DATE)
+    check_text(
+        "report/locker-shop-assessed.txt" if assessed else "report/locker-shop.txt",
+        pages_of(pdf),
+    )
+    text = " ".join(
+        " ".join(page.extract_text().split())
+        for page in PdfReader(io.BytesIO(pdf)).pages
+    )
+    for threat in analysis.threats:
+        assert threat.title in text, threat.id
+    assert "acme.risk-4x4" in text
+    assert "Trust in the shop's brand" in text
+
+
+# 33
+def test_example_b() -> None:
+    analysis = analyze(web_shop_cvss.model, web_shop_cvss.assessment)
+    assert len(analysis.threats) == 13
+    assert sorted(ids(analysis)) == sorted(
+        [
+            "STRIDE.S.external-entity@customer",
+            "STRIDE.R.external-entity@customer",
+            *(f"STRIDE.{letter}.process@api" for letter in "STRIDE"),
+            "STRIDE.T.data-store@db",
+            "STRIDE.R.data-store@db",
+            "STRIDE.T.flow@f-order",
+            "STRIDE.I.flow@f-order",
+            "STRIDE.D.flow@f-order",
+        ]
+    )
+    assert [t.id for t in analysis.threats if t.undecided] == ["STRIDE.D.flow@f-order"]
+    assert analysis.text().count("verified") == 1
+    lines = assessed_lines(analysis)
+    assert lines == [
+        "STRIDE.S.external-entity@customer: triaged, not applicable",
+        "STRIDE.I.flow@f-order: rated, risk HIGH (8.7)",
+        "STRIDE.T.flow@f-order: verified, mitigate, risk HIGH (8.7) -> MEDIUM (5.9)",
+    ]
+    tampering = analysis.threat("STRIDE.T.flow@f-order")
+    disclosure = analysis.threat("STRIDE.I.flow@f-order")
+    assert tampering.rating is not None and tampering.residual is not None
+    assert disclosure.rating is not None
+    assert tampering.rating.value == Decimal("8.7")
+    assert tampering.residual.value == Decimal("5.9")
+    assert disclosure.rating.value == Decimal("8.7")
+    assert Counter(finding.lint for finding in analysis.lints) == {
+        "unassessed-threat": 10,
+        "untreated-risk-above": 1,
+    }
+    (untreated,) = findings(analysis, "untreated-risk-above")
+    assert untreated.message == (
+        "threat 'STRIDE.I.flow@f-order' is rated HIGH and has no treatment "
+        "(reported from HIGH)"
+    )
+
+
+def test_example_b_matches_the_golden_ir_and_report() -> None:
+    ir = lower(web_shop_cvss.model, web_shop_cvss.assessment)
+    check_text("web_shop_cvss.ir.json", json.dumps(ir, indent=2) + "\n")
+    analysis = analyze(web_shop_cvss.model, web_shop_cvss.assessment)
+    check_text(
+        "report/web-shop-cvss-assessed.txt",
+        pages_of(analysis.report(creation_date=DATE)),
+    )
+
+
+# 34
+def test_a_set_authenticated_removes_the_safety_threat() -> None:
+    shop = locker_shop.build(paris_authenticated=True)
+    analysis = analyze(shop.model, shop.assessment)
+    assert len(analysis.threats) == 36
+    assert "SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock" not in ids(
+        analysis
+    )
+    assert sorted(t.id for t in analysis.threats if t.undecided) == [
+        "STRIDE.D.flow@f-order"
+    ]
+
+
+def test_a_known_availability_removes_the_undecided_availability_threat() -> None:
+    shop = locker_shop.build(card_availability=Level.LOW)
+    analysis = analyze(shop.model, shop.assessment)
+    assert "STRIDE.D.flow@f-order" not in ids(analysis)
+    assert len(analysis.threats) == 36
+
+
+def test_the_default_flow_tampering_rule_needs_a_boundary() -> None:
+    shop = locker_shop.build(default_tampering=True)
+    analysis = analyze(shop.model, shop.assessment)
+    tampering = sorted(t.id for t in analysis.threats if t.rule_id == "STRIDE.T.flow")
+    assert tampering == ["STRIDE.T.flow@f-order", "STRIDE.T.flow@sync-berlin-response"]
+    assert len(analysis.threats) == 36
+
+
+def test_the_examples_are_models_and_assessments() -> None:
+    for module in (locker_shop, web_shop_cvss):
+        assert isinstance(module.model, Model)
+        assert isinstance(module.assessment, Assessment)

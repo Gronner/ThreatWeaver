@@ -140,6 +140,10 @@ needs, CI wheel builds.
 Parts of v1 that M0 left out, all done since (the
 [v1 milestone](milestones/v1/README.md) traces them):
 
+- in work package 3: the `generic` profile with STRIDE per element (15 rules),
+  `Profile.derive` and a `template` on `Profile`
+  ([ADR-0029](adr/0029-derived-profiles-and-the-generic-rule-set.md)), and the
+  two examples in `examples/`;
 - in work package 2: the pair helper and rule navigation to the counterpart of
   a flow ([ADR-0019](adr/0019-one-way-flows-with-request-response-pairing.md)),
   the lint for pairs whose flows don't run in opposite directions, controls

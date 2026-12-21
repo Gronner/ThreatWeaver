@@ -331,6 +331,9 @@ profiles, and a second example with CVSS.
   the matrix scheme, with its expected threats and report. It is the
   acceptance test of v1 and the running example of the user guide. A second,
   smaller example rates with CVSS.
+- The examples live in `examples/` (`locker_shop.py`, `web_shop_cvss.py`, with
+  an `examples/README.md`), so that users find them. They aren't in the wheel or
+  the sdist. The tests import them (`test_v1_examples.py`).
 
 ### 4. Benchmarks
 

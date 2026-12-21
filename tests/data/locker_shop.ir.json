@@ -1,0 +1,1937 @@
+{
+  "ir_version": 7,
+  "model": {
+    "id": "pickup",
+    "name": "Pickup shop",
+    "description": ""
+  },
+  "profile": {
+    "id": "pickup"
+  },
+  "enums": [
+    {
+      "id": "locker_shop.AcmeLevel",
+      "variants": [
+        {
+          "name": "LOW",
+          "value": 1
+        },
+        {
+          "name": "MEDIUM",
+          "value": 2
+        },
+        {
+          "name": "HIGH",
+          "value": 3
+        },
+        {
+          "name": "CRITICAL",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "locker_shop.Impact",
+      "variants": [
+        {
+          "name": "MINOR",
+          "value": 1
+        },
+        {
+          "name": "MODERATE",
+          "value": 2
+        },
+        {
+          "name": "MAJOR",
+          "value": 3
+        },
+        {
+          "name": "SEVERE",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "locker_shop.Likelihood",
+      "variants": [
+        {
+          "name": "RARE",
+          "value": 1
+        },
+        {
+          "name": "UNLIKELY",
+          "value": 2
+        },
+        {
+          "name": "POSSIBLE",
+          "value": 3
+        },
+        {
+          "name": "LIKELY",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "locker_shop.Severity",
+      "variants": [
+        {
+          "name": "NEGLIGIBLE",
+          "value": 1
+        },
+        {
+          "name": "MODERATE",
+          "value": 2
+        },
+        {
+          "name": "MAJOR",
+          "value": 3
+        },
+        {
+          "name": "SEVERE",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "threatweaver.model.ControlKind",
+      "variants": [
+        {
+          "name": "AUTHENTICATION",
+          "value": 0
+        },
+        {
+          "name": "INTEGRITY",
+          "value": 1
+        },
+        {
+          "name": "NON_REPUDIATION",
+          "value": 2
+        },
+        {
+          "name": "CONFIDENTIALITY",
+          "value": 3
+        },
+        {
+          "name": "AVAILABILITY",
+          "value": 4
+        },
+        {
+          "name": "AUTHORIZATION",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "threatweaver.props.Level",
+      "variants": [
+        {
+          "name": "LOW",
+          "value": 1
+        },
+        {
+          "name": "MEDIUM",
+          "value": 2
+        },
+        {
+          "name": "HIGH",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "threatweaver.rating.RiskLevel",
+      "variants": [
+        {
+          "name": "NONE",
+          "value": 0
+        },
+        {
+          "name": "LOW",
+          "value": 1
+        },
+        {
+          "name": "MEDIUM",
+          "value": 2
+        },
+        {
+          "name": "HIGH",
+          "value": 3
+        },
+        {
+          "name": "CRITICAL",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "threatweaver.rules.Stride",
+      "variants": [
+        {
+          "name": "SPOOFING",
+          "value": 0
+        },
+        {
+          "name": "TAMPERING",
+          "value": 1
+        },
+        {
+          "name": "REPUDIATION",
+          "value": 2
+        },
+        {
+          "name": "INFORMATION_DISCLOSURE",
+          "value": 3
+        },
+        {
+          "name": "DENIAL_OF_SERVICE",
+          "value": 4
+        },
+        {
+          "name": "ELEVATION_OF_PRIVILEGE",
+          "value": 5
+        }
+      ]
+    }
+  ],
+  "schemas": [
+    {
+      "id": "locker_shop.SafetyAsset",
+      "mro": [
+        "locker_shop.SafetyAsset",
+        "threatweaver.model.Asset"
+      ],
+      "fields": [
+        {
+          "name": "severity",
+          "type": {
+            "type": "enum",
+            "id": "locker_shop.Severity"
+          },
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "locker_shop.WebAppProps",
+      "mro": [
+        "locker_shop.WebAppProps",
+        "threatweaver.props.ProcessProps",
+        "threatweaver.props.Props"
+      ],
+      "fields": [
+        {
+          "name": "audit_logging",
+          "type": {
+            "type": "bool"
+          },
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "threatweaver.model.Asset",
+      "mro": [
+        "threatweaver.model.Asset"
+      ],
+      "fields": [
+        {
+          "name": "confidentiality",
+          "type": {
+            "type": "enum",
+            "id": "threatweaver.props.Level"
+          },
+          "required": false
+        },
+        {
+          "name": "integrity",
+          "type": {
+            "type": "enum",
+            "id": "threatweaver.props.Level"
+          },
+          "required": false
+        },
+        {
+          "name": "availability",
+          "type": {
+            "type": "enum",
+            "id": "threatweaver.props.Level"
+          },
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "threatweaver.props.DataStoreProps",
+      "mro": [
+        "threatweaver.props.DataStoreProps",
+        "threatweaver.props.Props"
+      ],
+      "fields": []
+    },
+    {
+      "id": "threatweaver.props.ExternalEntityProps",
+      "mro": [
+        "threatweaver.props.ExternalEntityProps",
+        "threatweaver.props.Props"
+      ],
+      "fields": []
+    },
+    {
+      "id": "threatweaver.props.FlowProps",
+      "mro": [
+        "threatweaver.props.FlowProps",
+        "threatweaver.props.Props"
+      ],
+      "fields": [
+        {
+          "name": "protocol",
+          "type": {
+            "type": "str"
+          },
+          "required": false
+        },
+        {
+          "name": "encrypted",
+          "type": {
+            "type": "bool"
+          },
+          "required": false
+        },
+        {
+          "name": "authenticated",
+          "type": {
+            "type": "bool"
+          },
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "threatweaver.props.ProcessProps",
+      "mro": [
+        "threatweaver.props.ProcessProps",
+        "threatweaver.props.Props"
+      ],
+      "fields": []
+    },
+    {
+      "id": "threatweaver.props.Props",
+      "mro": [
+        "threatweaver.props.Props"
+      ],
+      "fields": []
+    }
+  ],
+  "components": [
+    {
+      "id": "locker-berlin",
+      "name": "Pickup locker",
+      "description": "",
+      "parent": null,
+      "ports": {
+        "controller": "locker-berlin/controller",
+        "lock": "locker-berlin/lock"
+      }
+    },
+    {
+      "id": "locker-paris",
+      "name": "Pickup locker",
+      "description": "",
+      "parent": null,
+      "ports": {
+        "controller": "locker-paris/controller",
+        "lock": "locker-paris/lock"
+      }
+    },
+    {
+      "id": "orders",
+      "name": "Orders",
+      "description": "",
+      "parent": null,
+      "ports": {
+        "api": "orders/api"
+      }
+    }
+  ],
+  "boundaries": [
+    {
+      "id": "cloud",
+      "name": "Cloud",
+      "description": "",
+      "parent": null
+    },
+    {
+      "id": "field",
+      "name": "Field",
+      "description": "",
+      "parent": null
+    },
+    {
+      "id": "internet",
+      "name": "Internet",
+      "description": "",
+      "parent": null
+    }
+  ],
+  "assets": [
+    {
+      "id": "card-data",
+      "name": "Card data",
+      "description": "",
+      "types": [
+        "threatweaver.model.Asset"
+      ],
+      "component": null,
+      "schema": "threatweaver.model.Asset",
+      "props": {
+        "confidentiality": {
+          "type": "enum",
+          "id": "threatweaver.props.Level",
+          "variant": "HIGH"
+        },
+        "integrity": {
+          "type": "enum",
+          "id": "threatweaver.props.Level",
+          "variant": "HIGH"
+        }
+      }
+    },
+    {
+      "id": "locker-berlin/command",
+      "name": "Unlock command",
+      "description": "",
+      "types": [
+        "threatweaver.model.Asset"
+      ],
+      "component": "locker-berlin",
+      "schema": "threatweaver.model.Asset",
+      "props": {
+        "availability": {
+          "type": "enum",
+          "id": "threatweaver.props.Level",
+          "variant": "HIGH"
+        },
+        "confidentiality": {
+          "type": "enum",
+          "id": "threatweaver.props.Level",
+          "variant": "MEDIUM"
+        },
+        "integrity": {
+          "type": "enum",
+          "id": "threatweaver.props.Level",
+          "variant": "HIGH"
+        }
+      }
+    },
+    {
+      "id": "locker-berlin/injury",
+      "name": "Injury to a person at the locker",
+      "description": "",
+      "types": [
+        "threatweaver.model.Asset",
+        "locker_shop.SafetyAsset"
+      ],
+      "component": "locker-berlin",
+      "schema": "locker_shop.SafetyAsset",
+      "props": {
+        "severity": {
+          "type": "enum",
+          "id": "locker_shop.Severity",
+          "variant": "SEVERE"
+        }
+      }
+    },
+    {
+      "id": "locker-paris/command",
+      "name": "Unlock command",
+      "description": "",
+      "types": [
+        "threatweaver.model.Asset"
+      ],
+      "component": "locker-paris",
+      "schema": "threatweaver.model.Asset",
+      "props": {
+        "availability": {
+          "type": "enum",
+          "id": "threatweaver.props.Level",
+          "variant": "HIGH"
+        },
+        "confidentiality": {
+          "type": "enum",
+          "id": "threatweaver.props.Level",
+          "variant": "MEDIUM"
+        },
+        "integrity": {
+          "type": "enum",
+          "id": "threatweaver.props.Level",
+          "variant": "HIGH"
+        }
+      }
+    },
+    {
+      "id": "locker-paris/injury",
+      "name": "Injury to a person at the locker",
+      "description": "",
+      "types": [
+        "threatweaver.model.Asset",
+        "locker_shop.SafetyAsset"
+      ],
+      "component": "locker-paris",
+      "schema": "locker_shop.SafetyAsset",
+      "props": {
+        "severity": {
+          "type": "enum",
+          "id": "locker_shop.Severity",
+          "variant": "SEVERE"
+        }
+      }
+    },
+    {
+      "id": "order-data",
+      "name": "Order data",
+      "description": "",
+      "types": [
+        "threatweaver.model.Asset"
+      ],
+      "component": null,
+      "schema": "threatweaver.model.Asset",
+      "props": {
+        "availability": {
+          "type": "enum",
+          "id": "threatweaver.props.Level",
+          "variant": "LOW"
+        },
+        "confidentiality": {
+          "type": "enum",
+          "id": "threatweaver.props.Level",
+          "variant": "MEDIUM"
+        },
+        "integrity": {
+          "type": "enum",
+          "id": "threatweaver.props.Level",
+          "variant": "HIGH"
+        }
+      }
+    },
+    {
+      "id": "reputation",
+      "name": "Trust in the shop's brand",
+      "description": "",
+      "types": [
+        "threatweaver.model.Asset"
+      ],
+      "component": null,
+      "schema": "threatweaver.model.Asset",
+      "props": {}
+    }
+  ],
+  "controls": [
+    {
+      "id": "locker-berlin/lock-auth",
+      "name": "Lock checks the controller's identity",
+      "description": "",
+      "kinds": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "AUTHENTICATION"
+        },
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "AUTHORIZATION"
+        }
+      ],
+      "evidence": [
+        "DOC-31"
+      ],
+      "component": "locker-berlin"
+    },
+    {
+      "id": "locker-berlin/lock-signing",
+      "name": "Commands carry a MAC",
+      "description": "",
+      "kinds": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "INTEGRITY"
+        }
+      ],
+      "evidence": [],
+      "component": "locker-berlin"
+    },
+    {
+      "id": "locker-paris/lock-auth",
+      "name": "Lock checks the controller's identity",
+      "description": "",
+      "kinds": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "AUTHENTICATION"
+        },
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "AUTHORIZATION"
+        }
+      ],
+      "evidence": [
+        "DOC-31"
+      ],
+      "component": "locker-paris"
+    },
+    {
+      "id": "locker-paris/lock-signing",
+      "name": "Commands carry a MAC",
+      "description": "",
+      "kinds": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "INTEGRITY"
+        }
+      ],
+      "evidence": [],
+      "component": "locker-paris"
+    },
+    {
+      "id": "order-signing",
+      "name": "Signed orders",
+      "description": "",
+      "kinds": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "INTEGRITY"
+        }
+      ],
+      "evidence": [],
+      "component": null
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "brand-trust",
+      "name": "Customers trust the shop",
+      "description": "",
+      "status": "unvalidated",
+      "elements": [],
+      "boundaries": [],
+      "assets": [
+        "reputation"
+      ],
+      "controls": [],
+      "evidence": []
+    }
+  ],
+  "elements": [
+    {
+      "id": "customer",
+      "name": "Customer",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.ExternalEntity"
+      ],
+      "schema": "threatweaver.props.ExternalEntityProps",
+      "props": {},
+      "component": null,
+      "boundary": "internet",
+      "controls": [],
+      "assets": []
+    },
+    {
+      "id": "f-confirm",
+      "name": "Confirm order",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Flow"
+      ],
+      "schema": "threatweaver.props.FlowProps",
+      "props": {
+        "encrypted": {
+          "type": "bool",
+          "value": true
+        },
+        "protocol": {
+          "type": "str",
+          "value": "https"
+        }
+      },
+      "component": null,
+      "boundary": null,
+      "controls": [],
+      "assets": [],
+      "flow": {
+        "source": "orders/api",
+        "destination": "customer",
+        "data": [
+          "order-data"
+        ],
+        "pair": "f-order"
+      }
+    },
+    {
+      "id": "f-order",
+      "name": "Place order",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Flow"
+      ],
+      "schema": "threatweaver.props.FlowProps",
+      "props": {
+        "encrypted": {
+          "type": "bool",
+          "value": false
+        },
+        "protocol": {
+          "type": "str",
+          "value": "https"
+        }
+      },
+      "component": null,
+      "boundary": null,
+      "controls": [
+        "order-signing"
+      ],
+      "assets": [],
+      "flow": {
+        "source": "customer",
+        "destination": "orders/api",
+        "data": [
+          "card-data",
+          "order-data"
+        ],
+        "pair": "f-confirm"
+      }
+    },
+    {
+      "id": "locker-berlin/controller",
+      "name": "Locker controller",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Process"
+      ],
+      "schema": "threatweaver.props.ProcessProps",
+      "props": {},
+      "component": "locker-berlin",
+      "boundary": "field",
+      "controls": [],
+      "assets": []
+    },
+    {
+      "id": "locker-berlin/f-unlock",
+      "name": "Unlock door",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Flow"
+      ],
+      "schema": "threatweaver.props.FlowProps",
+      "props": {
+        "authenticated": {
+          "type": "bool",
+          "value": true
+        },
+        "encrypted": {
+          "type": "bool",
+          "value": true
+        }
+      },
+      "component": "locker-berlin",
+      "boundary": null,
+      "controls": [
+        "locker-berlin/lock-auth",
+        "locker-berlin/lock-signing"
+      ],
+      "assets": [
+        "locker-berlin/injury"
+      ],
+      "flow": {
+        "source": "locker-berlin/controller",
+        "destination": "locker-berlin/lock",
+        "data": [
+          "locker-berlin/command"
+        ],
+        "pair": null
+      }
+    },
+    {
+      "id": "locker-berlin/lock",
+      "name": "Door lock",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.ExternalEntity"
+      ],
+      "schema": "threatweaver.props.ExternalEntityProps",
+      "props": {},
+      "component": "locker-berlin",
+      "boundary": "field",
+      "controls": [],
+      "assets": []
+    },
+    {
+      "id": "locker-paris/controller",
+      "name": "Locker controller",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Process"
+      ],
+      "schema": "threatweaver.props.ProcessProps",
+      "props": {},
+      "component": "locker-paris",
+      "boundary": "field",
+      "controls": [],
+      "assets": []
+    },
+    {
+      "id": "locker-paris/f-unlock",
+      "name": "Unlock door",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Flow"
+      ],
+      "schema": "threatweaver.props.FlowProps",
+      "props": {
+        "encrypted": {
+          "type": "bool",
+          "value": true
+        }
+      },
+      "component": "locker-paris",
+      "boundary": null,
+      "controls": [
+        "locker-paris/lock-auth",
+        "locker-paris/lock-signing"
+      ],
+      "assets": [
+        "locker-paris/injury"
+      ],
+      "flow": {
+        "source": "locker-paris/controller",
+        "destination": "locker-paris/lock",
+        "data": [
+          "locker-paris/command"
+        ],
+        "pair": null
+      }
+    },
+    {
+      "id": "locker-paris/lock",
+      "name": "Door lock",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.ExternalEntity"
+      ],
+      "schema": "threatweaver.props.ExternalEntityProps",
+      "props": {},
+      "component": "locker-paris",
+      "boundary": "field",
+      "controls": [],
+      "assets": []
+    },
+    {
+      "id": "orders/api",
+      "name": "Orders API",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Process",
+        "locker_shop.WebApp"
+      ],
+      "schema": "locker_shop.WebAppProps",
+      "props": {
+        "audit_logging": {
+          "type": "bool",
+          "value": false
+        }
+      },
+      "component": "orders",
+      "boundary": "cloud",
+      "controls": [],
+      "assets": []
+    },
+    {
+      "id": "orders/db",
+      "name": "Orders database",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.DataStore"
+      ],
+      "schema": "threatweaver.props.DataStoreProps",
+      "props": {},
+      "component": "orders",
+      "boundary": "cloud",
+      "controls": [],
+      "assets": [],
+      "store": {
+        "data": [
+          "order-data"
+        ]
+      }
+    },
+    {
+      "id": "orders/f-store",
+      "name": "Store order",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Flow"
+      ],
+      "schema": "threatweaver.props.FlowProps",
+      "props": {
+        "encrypted": {
+          "type": "bool",
+          "value": false
+        }
+      },
+      "component": "orders",
+      "boundary": null,
+      "controls": [],
+      "assets": [],
+      "flow": {
+        "source": "orders/api",
+        "destination": "orders/db",
+        "data": [
+          "order-data"
+        ],
+        "pair": null
+      }
+    },
+    {
+      "id": "sync-berlin-request",
+      "name": "Locker sync (request)",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Flow"
+      ],
+      "schema": "threatweaver.props.FlowProps",
+      "props": {
+        "encrypted": {
+          "type": "bool",
+          "value": true
+        }
+      },
+      "component": null,
+      "boundary": null,
+      "controls": [],
+      "assets": [],
+      "flow": {
+        "source": "orders/api",
+        "destination": "locker-berlin/controller",
+        "data": [
+          "order-data"
+        ],
+        "pair": "sync-berlin-response"
+      }
+    },
+    {
+      "id": "sync-berlin-response",
+      "name": "Locker sync (response)",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Flow"
+      ],
+      "schema": "threatweaver.props.FlowProps",
+      "props": {
+        "encrypted": {
+          "type": "bool",
+          "value": false
+        }
+      },
+      "component": null,
+      "boundary": null,
+      "controls": [],
+      "assets": [],
+      "flow": {
+        "source": "locker-berlin/controller",
+        "destination": "orders/api",
+        "data": [
+          "order-data"
+        ],
+        "pair": "sync-berlin-request"
+      }
+    },
+    {
+      "id": "sync-paris-request",
+      "name": "Locker sync (request)",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Flow"
+      ],
+      "schema": "threatweaver.props.FlowProps",
+      "props": {
+        "encrypted": {
+          "type": "bool",
+          "value": true
+        }
+      },
+      "component": null,
+      "boundary": null,
+      "controls": [],
+      "assets": [],
+      "flow": {
+        "source": "orders/api",
+        "destination": "locker-paris/controller",
+        "data": [
+          "order-data"
+        ],
+        "pair": "sync-paris-response"
+      }
+    },
+    {
+      "id": "sync-paris-response",
+      "name": "Locker sync (response)",
+      "description": "",
+      "types": [
+        "threatweaver.model.Element",
+        "threatweaver.model.Flow"
+      ],
+      "schema": "threatweaver.props.FlowProps",
+      "props": {
+        "encrypted": {
+          "type": "bool",
+          "value": true
+        }
+      },
+      "component": null,
+      "boundary": null,
+      "controls": [],
+      "assets": [],
+      "flow": {
+        "source": "locker-paris/controller",
+        "destination": "orders/api",
+        "data": [
+          "order-data"
+        ],
+        "pair": "sync-paris-request"
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "SAFETY.unauthenticated-safety-flow",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "ELEVATION_OF_PRIVILEGE"
+      },
+      "target": "threatweaver.model.Flow",
+      "schema": "threatweaver.props.FlowProps",
+      "when": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "op": "prop",
+                "schema": "threatweaver.props.FlowProps",
+                "name": "authenticated"
+              }
+            ]
+          },
+          {
+            "op": "any",
+            "relation": {
+              "op": "of_type",
+              "relation": {
+                "op": "rel",
+                "owner": "threatweaver.model.Element",
+                "name": "affected_assets"
+              },
+              "schema": "locker_shop.SafetyAsset"
+            },
+            "predicate": {
+              "op": "ge",
+              "args": [
+                {
+                  "op": "prop",
+                  "schema": "locker_shop.SafetyAsset",
+                  "name": "severity"
+                },
+                {
+                  "op": "lit",
+                  "value": {
+                    "type": "enum",
+                    "id": "locker_shop.Severity",
+                    "variant": "MAJOR"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "title": "{{ target.name }} accepts commands from anyone",
+      "description": "",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "AUTHORIZATION"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "SHOP.flow-weaker-than-counterpart",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "INFORMATION_DISCLOSURE"
+      },
+      "target": "threatweaver.model.Flow",
+      "schema": "threatweaver.props.FlowProps",
+      "when": {
+        "op": "and",
+        "args": [
+          {
+            "op": "and",
+            "args": [
+              {
+                "op": "is_set",
+                "args": [
+                  {
+                    "op": "rel",
+                    "owner": "threatweaver.model.Flow",
+                    "name": "pair"
+                  }
+                ]
+              },
+              {
+                "op": "not",
+                "args": [
+                  {
+                    "op": "prop",
+                    "schema": "threatweaver.props.FlowProps",
+                    "name": "encrypted"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "pair",
+            "owner": "threatweaver.model.Flow",
+            "predicate": {
+              "op": "prop",
+              "schema": "threatweaver.props.FlowProps",
+              "name": "encrypted"
+            }
+          }
+        ]
+      },
+      "title": "{{ target.name }} is unencrypted, but its counterpart{% if pair %} {{ pair.name }}{% endif %} is encrypted",
+      "description": "",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "CONFIDENTIALITY"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "SHOP.no-audit-logging",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "REPUDIATION"
+      },
+      "target": "locker_shop.WebApp",
+      "schema": "locker_shop.WebAppProps",
+      "when": {
+        "op": "not",
+        "args": [
+          {
+            "op": "prop",
+            "schema": "locker_shop.WebAppProps",
+            "name": "audit_logging"
+          }
+        ]
+      },
+      "title": "No audit logging in {{ target.name }}",
+      "description": "",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "NON_REPUDIATION"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.D.data-store",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "DENIAL_OF_SERVICE"
+      },
+      "target": "threatweaver.model.DataStore",
+      "schema": "threatweaver.props.DataStoreProps",
+      "when": {
+        "op": "any",
+        "relation": {
+          "op": "rel",
+          "owner": "threatweaver.model.DataStore",
+          "name": "data"
+        },
+        "predicate": {
+          "op": "ge",
+          "args": [
+            {
+              "op": "prop",
+              "schema": "threatweaver.model.Asset",
+              "name": "availability"
+            },
+            {
+              "op": "lit",
+              "value": {
+                "type": "enum",
+                "id": "threatweaver.props.Level",
+                "variant": "MEDIUM"
+              }
+            }
+          ]
+        }
+      },
+      "title": "{{ target.name }} can be made unavailable",
+      "description": "{{ target.name }} may become unavailable, and with it {{ data | map(attribute='name') | join(', ') }}.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "AVAILABILITY"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.D.flow",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "DENIAL_OF_SERVICE"
+      },
+      "target": "threatweaver.model.Flow",
+      "schema": "threatweaver.props.FlowProps",
+      "when": {
+        "op": "any",
+        "relation": {
+          "op": "rel",
+          "owner": "threatweaver.model.Flow",
+          "name": "data"
+        },
+        "predicate": {
+          "op": "ge",
+          "args": [
+            {
+              "op": "prop",
+              "schema": "threatweaver.model.Asset",
+              "name": "availability"
+            },
+            {
+              "op": "lit",
+              "value": {
+                "type": "enum",
+                "id": "threatweaver.props.Level",
+                "variant": "MEDIUM"
+              }
+            }
+          ]
+        }
+      },
+      "title": "{{ target.name }} can be disrupted",
+      "description": "{{ target.name }} may be blocked or slowed down, so that {{ data | map(attribute='name') | join(', ') }} doesn't arrive.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "AVAILABILITY"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.D.process",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "DENIAL_OF_SERVICE"
+      },
+      "target": "threatweaver.model.Process",
+      "schema": "threatweaver.props.ProcessProps",
+      "when": null,
+      "title": "{{ target.name }} can be made unavailable",
+      "description": "An attacker may keep {{ target.name }} from serving requests, for example by exhausting its resources.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "AVAILABILITY"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.E.process",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "ELEVATION_OF_PRIVILEGE"
+      },
+      "target": "threatweaver.model.Process",
+      "schema": "threatweaver.props.ProcessProps",
+      "when": null,
+      "title": "{{ target.name }} can be made to do more than intended",
+      "description": "An attacker may make {{ target.name }} do something that its caller isn't allowed to do.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "AUTHORIZATION"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.I.data-store",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "INFORMATION_DISCLOSURE"
+      },
+      "target": "threatweaver.model.DataStore",
+      "schema": "threatweaver.props.DataStoreProps",
+      "when": {
+        "op": "any",
+        "relation": {
+          "op": "rel",
+          "owner": "threatweaver.model.DataStore",
+          "name": "data"
+        },
+        "predicate": {
+          "op": "ge",
+          "args": [
+            {
+              "op": "prop",
+              "schema": "threatweaver.model.Asset",
+              "name": "confidentiality"
+            },
+            {
+              "op": "lit",
+              "value": {
+                "type": "enum",
+                "id": "threatweaver.props.Level",
+                "variant": "HIGH"
+              }
+            }
+          ]
+        }
+      },
+      "title": "Data in {{ target.name }} can be disclosed",
+      "description": "Someone who shouldn't may read {{ data | map(attribute='name') | join(', ') }} in {{ target.name }}.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "CONFIDENTIALITY"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.I.flow",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "INFORMATION_DISCLOSURE"
+      },
+      "target": "threatweaver.model.Flow",
+      "schema": "threatweaver.props.FlowProps",
+      "when": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "op": "prop",
+                "schema": "threatweaver.props.FlowProps",
+                "name": "encrypted"
+              }
+            ]
+          },
+          {
+            "op": "any",
+            "relation": {
+              "op": "rel",
+              "owner": "threatweaver.model.Flow",
+              "name": "data"
+            },
+            "predicate": {
+              "op": "ge",
+              "args": [
+                {
+                  "op": "prop",
+                  "schema": "threatweaver.model.Asset",
+                  "name": "confidentiality"
+                },
+                {
+                  "op": "lit",
+                  "value": {
+                    "type": "enum",
+                    "id": "threatweaver.props.Level",
+                    "variant": "HIGH"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "title": "Confidential data sent unencrypted over {{ target.name }}",
+      "description": "{{ data | map(attribute='name') | join(', ') }} is sent unencrypted.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "CONFIDENTIALITY"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.I.process",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "INFORMATION_DISCLOSURE"
+      },
+      "target": "threatweaver.model.Process",
+      "schema": "threatweaver.props.ProcessProps",
+      "when": null,
+      "title": "{{ target.name }} can disclose information",
+      "description": "{{ target.name }} may reveal information to someone who shouldn't see it, for example through errors, logs or side channels.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "CONFIDENTIALITY"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.R.external-entity",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "REPUDIATION"
+      },
+      "target": "threatweaver.model.ExternalEntity",
+      "schema": "threatweaver.props.ExternalEntityProps",
+      "when": null,
+      "title": "{{ target.name }} can deny its actions",
+      "description": "{{ target.name }} may deny having sent or done something, and nothing in the system proves otherwise.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "NON_REPUDIATION"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.R.process",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "REPUDIATION"
+      },
+      "target": "threatweaver.model.Process",
+      "schema": "threatweaver.props.ProcessProps",
+      "when": null,
+      "title": "Actions of {{ target.name }} can be denied",
+      "description": "{{ target.name }} may act without leaving a record that ties the action to whoever caused it.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "NON_REPUDIATION"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.S.external-entity",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "SPOOFING"
+      },
+      "target": "threatweaver.model.ExternalEntity",
+      "schema": "threatweaver.props.ExternalEntityProps",
+      "when": null,
+      "title": "{{ target.name }} can be spoofed",
+      "description": "An attacker may pose as {{ target.name }}.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "AUTHENTICATION"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.S.process",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "SPOOFING"
+      },
+      "target": "threatweaver.model.Process",
+      "schema": "threatweaver.props.ProcessProps",
+      "when": null,
+      "title": "{{ target.name }} can be spoofed",
+      "description": "An attacker may pose as {{ target.name }} to the elements it talks to.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "AUTHENTICATION"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.T.data-store",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "TAMPERING"
+      },
+      "target": "threatweaver.model.DataStore",
+      "schema": "threatweaver.props.DataStoreProps",
+      "when": {
+        "op": "any",
+        "relation": {
+          "op": "rel",
+          "owner": "threatweaver.model.DataStore",
+          "name": "data"
+        },
+        "predicate": {
+          "op": "ge",
+          "args": [
+            {
+              "op": "prop",
+              "schema": "threatweaver.model.Asset",
+              "name": "integrity"
+            },
+            {
+              "op": "lit",
+              "value": {
+                "type": "enum",
+                "id": "threatweaver.props.Level",
+                "variant": "MEDIUM"
+              }
+            }
+          ]
+        }
+      },
+      "title": "Data in {{ target.name }} can be tampered with",
+      "description": "An attacker may change {{ data | map(attribute='name') | join(', ') }} in {{ target.name }}.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "INTEGRITY"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.T.flow",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "TAMPERING"
+      },
+      "target": "threatweaver.model.Flow",
+      "schema": "threatweaver.props.FlowProps",
+      "when": {
+        "op": "not",
+        "args": [
+          {
+            "op": "prop",
+            "schema": "threatweaver.props.FlowProps",
+            "name": "encrypted"
+          }
+        ]
+      },
+      "title": "Data on {{ target.name }} can be tampered with",
+      "description": "",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "INTEGRITY"
+        }
+      ],
+      "references": []
+    },
+    {
+      "id": "STRIDE.T.process",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "TAMPERING"
+      },
+      "target": "threatweaver.model.Process",
+      "schema": "threatweaver.props.ProcessProps",
+      "when": null,
+      "title": "{{ target.name }} can be tampered with",
+      "description": "An attacker may change the code, the configuration or the memory of {{ target.name }}.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "INTEGRITY"
+        }
+      ],
+      "references": []
+    }
+  ],
+  "manual_threats": [
+    {
+      "id": "locker-berlin/door-forced",
+      "element": "locker-berlin/lock",
+      "title": "Door forced open by hand",
+      "description": "",
+      "category": {
+        "type": "enum",
+        "id": "threatweaver.rules.Stride",
+        "variant": "TAMPERING"
+      },
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "INTEGRITY"
+        }
+      ],
+      "references": []
+    }
+  ],
+  "rating_scheme": {
+    "id": "acme.risk-4x4",
+    "kind": "composed",
+    "levels": "locker_shop.AcmeLevel",
+    "factors": [
+      {
+        "name": "likelihood",
+        "scale": "locker_shop.Likelihood"
+      },
+      {
+        "name": "impact",
+        "scale": "locker_shop.Impact"
+      }
+    ],
+    "level": {
+      "op": "matrix",
+      "row": {
+        "op": "factor",
+        "name": "likelihood"
+      },
+      "column": {
+        "op": "factor",
+        "name": "impact"
+      },
+      "cells": [
+        {
+          "variant": "LIKELY",
+          "results": [
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "MEDIUM"
+            },
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "HIGH"
+            },
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "CRITICAL"
+            },
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "CRITICAL"
+            }
+          ]
+        },
+        {
+          "variant": "POSSIBLE",
+          "results": [
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "MEDIUM"
+            },
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "MEDIUM"
+            },
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "HIGH"
+            },
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "CRITICAL"
+            }
+          ]
+        },
+        {
+          "variant": "RARE",
+          "results": [
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "LOW"
+            },
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "LOW"
+            },
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "MEDIUM"
+            },
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "MEDIUM"
+            }
+          ]
+        },
+        {
+          "variant": "UNLIKELY",
+          "results": [
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "LOW"
+            },
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "MEDIUM"
+            },
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "MEDIUM"
+            },
+            {
+              "type": "enum",
+              "id": "locker_shop.AcmeLevel",
+              "variant": "HIGH"
+            }
+          ]
+        }
+      ]
+    },
+    "value": null
+  },
+  "assessment": [
+    {
+      "threat": "STRIDE.I.flow@f-order",
+      "triage": null,
+      "rating": {
+        "factors": {
+          "impact": {
+            "value": {
+              "type": "enum",
+              "id": "locker_shop.Impact",
+              "variant": "MAJOR"
+            },
+            "rationale": "Card data is readable."
+          },
+          "likelihood": {
+            "value": {
+              "type": "enum",
+              "id": "locker_shop.Likelihood",
+              "variant": "POSSIBLE"
+            },
+            "rationale": "The flow is unencrypted."
+          }
+        }
+      },
+      "treatment": null,
+      "verification": null
+    },
+    {
+      "threat": "STRIDE.R.process@orders/api",
+      "triage": null,
+      "rating": {
+        "factors": {
+          "impact": {
+            "value": {
+              "type": "enum",
+              "id": "locker_shop.Impact",
+              "variant": "MODERATE"
+            },
+            "rationale": "Small amounts."
+          },
+          "likelihood": {
+            "value": {
+              "type": "enum",
+              "id": "locker_shop.Likelihood",
+              "variant": "UNLIKELY"
+            },
+            "rationale": "Few disputes."
+          }
+        }
+      },
+      "treatment": {
+        "kind": "accept",
+        "rationale": "Disputes are handled by support.",
+        "references": [],
+        "assumptions": []
+      },
+      "verification": null
+    },
+    {
+      "threat": "STRIDE.S.external-entity@customer",
+      "triage": {
+        "kind": "not_applicable",
+        "justification": "The shop has no accounts."
+      },
+      "rating": null,
+      "treatment": null,
+      "verification": null
+    },
+    {
+      "threat": "STRIDE.T.flow@f-order",
+      "triage": null,
+      "rating": {
+        "factors": {
+          "impact": {
+            "value": {
+              "type": "enum",
+              "id": "locker_shop.Impact",
+              "variant": "MAJOR"
+            },
+            "rationale": "A changed order ships goods to the wrong address."
+          },
+          "likelihood": {
+            "value": {
+              "type": "enum",
+              "id": "locker_shop.Likelihood",
+              "variant": "LIKELY"
+            },
+            "rationale": "Orders cross the internet."
+          }
+        }
+      },
+      "treatment": {
+        "kind": "mitigate",
+        "rationale": "The client signs every order.",
+        "residual": {
+          "factors": {
+            "likelihood": {
+              "value": {
+                "type": "enum",
+                "id": "locker_shop.Likelihood",
+                "variant": "UNLIKELY"
+              },
+              "rationale": "Changing an order needs the signing key."
+            }
+          }
+        },
+        "controls": [
+          "order-signing"
+        ],
+        "references": [],
+        "assumptions": []
+      },
+      "verification": {
+        "evidence": [
+          "TEST-117"
+        ],
+        "date": "2027-01-15",
+        "by": "QA"
+      }
+    },
+    {
+      "threat": "locker-berlin/door-forced@locker-berlin/lock",
+      "triage": null,
+      "rating": {
+        "factors": {
+          "impact": {
+            "value": {
+              "type": "enum",
+              "id": "locker_shop.Impact",
+              "variant": "SEVERE"
+            },
+            "rationale": "Parcels are stolen."
+          },
+          "likelihood": {
+            "value": {
+              "type": "enum",
+              "id": "locker_shop.Likelihood",
+              "variant": "POSSIBLE"
+            },
+            "rationale": "Lockers stand in public."
+          }
+        }
+      },
+      "treatment": {
+        "kind": "transfer",
+        "rationale": "The locker vendor insures the door.",
+        "residual": null,
+        "references": [],
+        "assumptions": []
+      },
+      "verification": null
+    }
+  ],
+  "lints": {
+    "levels": {
+      "untreated-risk-above": "warn"
+    },
+    "untreated_risk_above": {
+      "id": "threatweaver.rating.RiskLevel",
+      "variant": "HIGH",
+      "layer": "profile"
+    }
+  }
+}

@@ -7,7 +7,7 @@ fresh virtual environment from it (standard library `venv`, so it also works in
 bare containers without uv), installs the pinned test dependencies with
 `pip --require-hashes` and the wheel without dependencies, checks that
 `threatweaver` is imported from the environment and not from the source tree,
-and runs pytest from the root of the repository. Only `tests/` and the
+and runs pytest from the root of the repository. Only `tests/`, `examples/` and the
 resources the tests read come from the checkout, so the repository can be
 mounted read-only: no bytecode and no pytest cache are written.
 
