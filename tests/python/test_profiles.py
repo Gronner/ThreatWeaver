@@ -335,7 +335,9 @@ def test_a_level_without_a_threshold_on_the_new_scale_is_the_problem_of_8_8() ->
     )
     with pytest.raises(ModelError) as raised:
         analyze(_model(derived))
-    assert "untreated-risk-above" in raised.value.problems[0]
+    assert raised.value.problems == [
+        "lint 'untreated-risk-above' is enabled, but no risk level is configured"
+    ]
 
 
 def test_a_scheme_on_the_same_scale_keeps_threshold_and_level() -> None:
@@ -422,3 +424,63 @@ def test_a_path_like_object_that_gives_bytes_is_no_path() -> None:
     assert problems_of(lambda: Profile("p", template=cast("Any", BytesPath()))) == [
         "profile 'p': the template BytesPath() is not a path"
     ]
+
+
+# -- review findings -----------------------------------------------------------
+
+
+@pytest.mark.xfail(strict=True, reason="derive crashes on a wrong scheme")
+def test_a_wrong_scheme_is_reported_by_lowering_not_a_crash() -> None:
+    derived = parent().derive("x", rating_scheme=cast("Any", "cvss"))
+    with pytest.raises(ModelError) as raised:
+        lower(_model(derived))
+    assert raised.value.problems == ["profile 'x': 'cvss' is not a rating scheme"]
+
+
+@pytest.mark.xfail(strict=True, reason="repeated wrong items are reported twice")
+def test_a_repeated_unknown_id_is_reported_once() -> None:
+    assert problems_of(lambda: parent().derive("x", remove=["NOPE", "NOPE"])) == [
+        "profile 'x': remove: the profile 'parent' has no rule 'NOPE'",
+        "profile 'x': the rule ID 'NOPE' is given twice",
+    ]
+
+
+@pytest.mark.xfail(strict=True, reason="repeated wrong items are reported twice")
+def test_a_repeated_item_that_is_no_rule_is_reported_once() -> None:
+    problems = problems_of(
+        lambda: parent().derive(
+            "x",
+            add=[cast("Any", 1), cast("Any", 1)],
+            replace=[cast("Any", "r"), cast("Any", "r")],
+            remove=[cast("Any", 2.5), cast("Any", 2.5)],
+        )
+    )
+    assert problems == [
+        "profile 'x': remove: 2.5 is not a rule or a rule ID",
+        "profile 'x': replace: 'r' is not a rule",
+        "profile 'x': add: 1 is not a rule",
+    ]
+
+
+@pytest.mark.xfail(strict=True, reason="an empty template is the working directory")
+def test_an_empty_template_is_no_path() -> None:
+    assert problems_of(lambda: Profile("p", template="")) == [
+        "profile 'p': the template '' is not a path"
+    ]
+    assert problems_of(lambda: parent().derive("x", template="")) == [
+        "profile 'x': the template '' is not a path"
+    ]
+
+
+def test_of_two_rules_with_one_id_in_the_parent_the_first_counts() -> None:
+    # The parent is wrong (lowering reports the duplicate ID). `derive` looks a
+    # rule up by ID in the first one and doesn't hide the second.
+    broken = Profile("broken", rules=[spoofing, OTHER_SPOOFING])
+    assert problems_of(lambda: broken.derive("x", remove=[OTHER_SPOOFING])) == [
+        "profile 'x': remove: the rule 'STRIDE.S.external-entity' is not the rule "
+        "of that ID in the profile 'broken'"
+    ]
+    assert broken.derive("y", remove=[spoofing]).rules == []
+    with pytest.raises(ModelError) as raised:
+        lower(_model(broken))
+    assert raised.value.problems == ["duplicate rule ID 'STRIDE.S.external-entity'"]
