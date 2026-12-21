@@ -530,7 +530,9 @@ exactly and problems word for word.
 31. Every non-match of the table, and the affected assets and relevant
     controls of the table.
 32. Example A: the golden IR (`UPDATE_GOLDEN=1`), the golden reports, and the
-    report data counts (`statistics`) and the matrix in the scope section.
+    numbers of the scope section and the lint summary and the matrix in the
+    scope section (the report data isn't reachable from Python, so the PDF text
+    is what is checked).
 33. Example B: the 13 threats, the statuses, the text output, the scores 8.7,
     8.7 and 5.9, and the findings above.
 34. Changing example A: `authenticated=True` on `locker-paris` removes

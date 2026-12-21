@@ -321,7 +321,7 @@ Residual risk: MEDIUM
 • Likelihood: UNLIKELY (changed) – Changing an order needs the signing key.
 • Impact: MAJOR – A changed order ships goods to the wrong address.
 Verification: Evidence: TEST-117
-Date: 2027-01-15
+Date: 2026-12-15
 By: QA
 Relevant controls: Signed orders (implemented)
 5.7 Locker controller can be made unavailable

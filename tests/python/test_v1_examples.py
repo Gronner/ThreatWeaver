@@ -348,7 +348,6 @@ def test_the_default_flow_tampering_rule_needs_a_boundary() -> None:
     assert len(analysis.threats) == 36
 
 
-@pytest.mark.xfail(strict=True, reason="the examples verify in the future")
 def test_the_examples_verify_in_the_past() -> None:
     today = datetime.date.today()
     for module in (locker_shop, web_shop_cvss):

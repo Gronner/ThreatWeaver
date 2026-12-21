@@ -389,7 +389,7 @@ def build(
                 ),
             ),
         )
-    ).verify(Verification(evidence=["TEST-117"], date=date(2027, 1, 15), by="QA"))
+    ).verify(Verification(evidence=["TEST-117"], date=date(2026, 12, 15), by="QA"))
     # Rated, not treated yet.
     assessment.threat(generic.disclosure_flow, place_order).rate(
         acme_risk.rating(
@@ -424,8 +424,13 @@ assessment = shop.assessment
 def main() -> None:
     analysis = analyze(model, assessment)
     print(analysis.text())
+    # The assessment is partial on purpose: say how many threats are open
+    # instead of printing one line for each.
+    unassessed = [f for f in analysis.lints if f.lint == "unassessed-threat"]
+    print(f"{len(unassessed)} threats have no assessment entry yet.")
     for finding in analysis.lints:
-        print(f"{finding.level.value}: {finding.lint}: {finding.message}")
+        if finding.lint != "unassessed-threat":
+            print(f"{finding.level.value}: {finding.lint}: {finding.message}")
     output = Path(__file__).with_suffix(".pdf")
     analysis.report(output)
     print(f"Report: {output}")
