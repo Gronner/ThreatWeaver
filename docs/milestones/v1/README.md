@@ -100,7 +100,7 @@ the work package that closes the gap.
 | SR-ASM-01 | done | `Assessment`, `src/assessment.rs` `merge`; `assessment.rs::the_example_gives_the_expected_statuses_and_order` | | |
 | SR-ASM-01.1 | done | `Assessment`, `Entry`; `test_assessment.py::test_methods_record_and_return_the_entry` | | |
 | SR-ASM-01.2 | done | `analyze(model, assessment)`; `test_assessment.py::test_an_assessment_of_another_model` | | |
-| SR-ASM-01.3 | done | `tests/python/m0_web_shop.py` has both | | |
+| SR-ASM-01.3 | done | `tests/python/webshop.py` has both | | |
 | SR-ASM-02 | done | `Entry.rate`, `Entry.treat`; `test_assessment.py::test_the_views_of_the_mitigated_threat` | | |
 | SR-ASM-03 | done | `Triage`; `test_assessment.py::test_triage_records_its_kind_and_target` | | |
 | SR-ASM-03.1 | done | `Entry.not_applicable`; `validate/assessment.rs::empty_text_is_a_problem` | | |

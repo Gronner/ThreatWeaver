@@ -8,8 +8,8 @@ matches at least one element, and most also have an element they must not
 match.
 
 > The model and its assessment are written in Python in
-> `tests/python/m0_web_shop.py`, and their lowered form is checked in as
-> `tests/data/m0_web_shop.ir.json`
+> `tests/python/webshop.py`, and their lowered form is checked in as
+> `tests/data/webshop.ir.json`
 > ([lowering and the IR](../../design/08_crosscutting_concepts.md)). Boundary
 > crossings are exposed as the derived value `Flow.crosses_boundary`. The code
 > is not a final API.
@@ -120,7 +120,7 @@ Variations for the tests:
 
 ## Assessment
 
-The assessment is written next to the model in `tests/python/m0_web_shop.py` and
+The assessment is written next to the model in `tests/python/webshop.py` and
 lowered into the same golden IR. It uses the simple rating scheme of the
 `generic` profile, since v1 that of the `simple` profile, which has the same
 rules ([assessment and rating
@@ -251,9 +251,9 @@ an orphan with suggestions.
 
 ### Tests
 
-- **Golden IR**: `tests/data/m0_web_shop.ir.json` moves to `ir_version` 2 with
+- **Golden IR**: `tests/data/webshop.ir.json` moves to `ir_version` 2 with
   `controls`, `rating_scheme` and `assessment` (`UPDATE_GOLDEN=1 pytest`
-  rewrites it). The hand-written IR in `tests/m0.rs`, `tests/rules.rs` and the
+  rewrites it). The hand-written IR in `tests/webshop.rs`, `tests/rules.rs` and the
   schema unit tests gains the new keys.
 - **Rust unit tests**: threat ID parsing in `ids` (valid, no `@`, invalid rule
   or element part, component paths). The simple scheme in `rating` (the level is
@@ -268,7 +268,7 @@ an orphan with suggestions.
   suggestions (ranking, ties, at most three, none for `no_match`, computed on
   the target for `unknown_duplicate_target`) and the edit distance. Every core
   problem listed in chapter 8.5 in `validate`.
-- **Rust integration tests** (`tests/m0.rs` for the IR version,
+- **Rust integration tests** (`tests/webshop.rs` for the IR version,
   `tests/assessment.rs` for the rest): the golden IR gives the expected
   statuses, residual and orphan. Shuffled entries give the same JSON. IR
   version 1 is rejected. The variations above as edited IR. Assessment

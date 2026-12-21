@@ -9,11 +9,11 @@ from decimal import Decimal
 
 import pytest
 
-from m0_web_shop import f_order
 from test_cvss import V31, V40, model_of
 from threatweaver import Assessment, Mitigate, ModelError, RiskLevel, analyze
 from threatweaver.profiles import generic
 from threatweaver.rating import cvss31, cvss40
+from webshop import f_order
 
 SCOPE_UNCHANGED = "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H"
 SCOPE_CHANGED = "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H"

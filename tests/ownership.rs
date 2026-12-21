@@ -6,7 +6,7 @@ use _core::analysis::analyze;
 use serde_json::{Value, json};
 
 fn golden() -> Value {
-    let text = include_str!("data/m0_web_shop.ir.json");
+    let text = include_str!("data/webshop.ir.json");
     serde_json::from_str(text).expect("the golden file is JSON")
 }
 

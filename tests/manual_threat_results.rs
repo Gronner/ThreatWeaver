@@ -1,5 +1,5 @@
 //! Manual threats in the assessment: statuses, orphans, eliminations and
-//! duplicates, against the golden IR of the M0 web shop.
+//! duplicates, against the golden IR of the web shop.
 
 use _core::analysis::{Analysis, analyze};
 use serde_json::{Value, json};
@@ -11,7 +11,7 @@ const DISCLOSURE: &str = "STRIDE.I.unencrypted-confidential-flow@f-order";
 const SUPPLY_CHAIN: &str = "supply-chain@f-order";
 
 fn golden() -> Value {
-    serde_json::from_str(include_str!("data/m0_web_shop.ir.json")).expect("the golden file is JSON")
+    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
 }
 
 fn run(ir: &Value) -> Analysis {

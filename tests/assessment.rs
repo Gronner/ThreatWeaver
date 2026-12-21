@@ -1,5 +1,5 @@
-//! The assessment against the golden IR of the M0 web shop: the expected
-//! statuses and every variation of `docs/milestones/m0/example-model.md`.
+//! The assessment against the golden IR of the web shop: the expected
+//! statuses and every variation of `tests/data/webshop.md`.
 
 use _core::analysis::{Analysis, analyze};
 use serde_json::{Value, json};
@@ -12,7 +12,7 @@ const STORE: &str = "STRIDE.T.flow-tampering@orders/f-store";
 const LEVEL: &str = "threatweaver.rating.RiskLevel";
 
 fn golden() -> Value {
-    serde_json::from_str(include_str!("data/m0_web_shop.ir.json")).expect("the golden file is JSON")
+    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
 }
 
 fn run(ir: &Value) -> Analysis {

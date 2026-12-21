@@ -12,7 +12,7 @@ const GONE: &str = "STRIDE.I.unencrypted-flow@f-debug-port";
 const INVALID_LINT: &str = "treatment-relies-on-invalid-assumption";
 
 fn golden() -> Value {
-    serde_json::from_str(include_str!("data/m0_web_shop.ir.json")).expect("the golden file is JSON")
+    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
 }
 
 fn run(ir: &Value) -> Analysis {
@@ -71,7 +71,7 @@ fn invalid_findings(analysis: &Analysis) -> Vec<&_core::lint::Finding> {
         .collect()
 }
 
-/// The M0 example with the invalid assumption `pki`, which nothing relies on.
+/// The web shop with the invalid assumption `pki`, which nothing relies on.
 fn with_invalid() -> Value {
     let mut ir = golden();
     add_assumption(&mut ir, assumption("pki", "invalid"));

@@ -108,7 +108,7 @@ fn with_template(directory: &Scratch) -> Options {
 }
 
 #[test]
-fn the_m0_report_is_a_pdf_with_every_section() {
+fn the_web_shop_report_is_a_pdf_with_every_section() {
     let pdf = pdf_of(&golden(), &options());
     assert!(pdf.starts_with(b"%PDF-"));
     let pages = pages_of(&golden(), &options());

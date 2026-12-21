@@ -9,7 +9,6 @@ from typing import Any, cast
 
 import pytest
 
-from m0_web_shop import cloud, f_confirm, f_order, internet
 from test_cvss import V31, V40
 from threatweaver import (
     Assessment,
@@ -38,6 +37,7 @@ from threatweaver.rating import (
     cvss40,
     matrix,
 )
+from webshop import cloud, f_confirm, f_order, internet
 
 TAMPERING = "STRIDE.T.flow-tampering@f-order"
 

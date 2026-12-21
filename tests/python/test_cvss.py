@@ -18,14 +18,6 @@ from typing import Any
 
 import pytest
 
-from m0_web_shop import (
-    cloud,
-    f_confirm,
-    f_order,
-    internet,
-    no_audit_logging,
-    order_signing,
-)
 from test_report import text_of
 from threatweaver import (
     Assessment,
@@ -40,6 +32,14 @@ from threatweaver import (
 from threatweaver._lower import lower
 from threatweaver.profiles import generic, simple
 from threatweaver.rating import Residual
+from webshop import (
+    cloud,
+    f_confirm,
+    f_order,
+    internet,
+    no_audit_logging,
+    order_signing,
+)
 
 TAMPERING = "STRIDE.T.flow-tampering@f-order"
 DATE = datetime.date(2027, 1, 15)

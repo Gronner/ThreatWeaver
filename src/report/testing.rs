@@ -4,9 +4,9 @@ use serde_json::{Value, json};
 
 use crate::analysis::{Analysis, analyze};
 
-/// The IR of the M0 web shop, with its assessment.
+/// The IR of the web shop, with its assessment.
 pub fn golden() -> Value {
-    serde_json::from_str(include_str!("../../tests/data/m0_web_shop.ir.json"))
+    serde_json::from_str(include_str!("../../tests/data/webshop.ir.json"))
         .expect("the golden file is JSON")
 }
 
