@@ -144,18 +144,50 @@ class Asset(AssetBase):
 # --------------------------------------------------------------------------
 
 
+class ControlKind(Enum):
+    """The security property a control provides: the six that STRIDE threats
+    violate. They are coarse on purpose. What a control exactly does goes in its
+    name, description and evidence. A profile with a finer taxonomy may use any
+    other `Enum` for the kinds of its controls."""
+
+    AUTHENTICATION = "authentication"
+    INTEGRITY = "integrity"
+    NON_REPUDIATION = "non-repudiation"
+    CONFIDENTIALITY = "confidentiality"
+    AVAILABILITY = "availability"
+    AUTHORIZATION = "authorization"
+
+
 class Control:
     """A security measure attached to elements with `controls=[...]`.
 
     A control never suppresses a threat (ADR-0010). A component can own it
     (`Component(controls=[...])`), which puts the component path in front of its
     ID. The ID of a control without an owner must be unique in the whole model.
+
+    `kinds` say which security properties it provides (any number, members of
+    `ControlKind` or of an enum of a profile). A rule shows the controls of its
+    element whose kinds it addresses next to its threat. `evidence` are plain
+    strings (documents, tickets, test reports) in the user's order.
     """
 
-    def __init__(self, id: str, name: str, *, description: str = "") -> None:
+    def __init__(
+        self,
+        id: str,
+        name: str,
+        *,
+        description: str = "",
+        kinds: Sequence[Enum] = (),
+        evidence: Sequence[str] = (),
+    ) -> None:
         self.id = id
         self.name = name
         self.description = description
+        self.kinds = as_items(kinds)
+        # A plain string is kept as given, so lowering can report it.
+        self.evidence: Sequence[str] = (
+            evidence if isinstance(evidence, str) else list(evidence)
+        )
         self._component: Component | None = None
 
     @property

@@ -7,6 +7,7 @@ from enum import Enum
 from typing import Any
 
 from threatweaver._expr import Expr, ListExpr
+from threatweaver._fields import as_items
 from threatweaver.model import Element
 
 __all__ = ["Expr", "ListExpr", "ManualThreat", "Rule", "Stride"]
@@ -32,7 +33,8 @@ class ManualThreat:
     threats and is not the ID of a rule of the profile. `title` and
     `description` are plain text, not templates. `references` are plain
     strings, e.g. CAPEC or CWE IDs: `Sequence[str]` accepts a `str`, which
-    lowering rejects.
+    lowering rejects. `addressed_by` is as for rules (the default comes from the
+    category).
     """
 
     def __init__(
@@ -43,6 +45,7 @@ class ManualThreat:
         element: Element[Any],
         description: str = "",
         category: Enum | None = None,
+        addressed_by: Sequence[Enum] | None = None,
         references: Sequence[str] = (),
     ) -> None:
         self.id = id
@@ -50,6 +53,7 @@ class ManualThreat:
         self.element = element
         self.description = description
         self.category = category
+        self.addressed_by = None if addressed_by is None else as_items(addressed_by)
         # A plain string is kept as given, so lowering can report it.
         self.references: Sequence[str] = (
             references if isinstance(references, str) else list(references)
@@ -62,6 +66,9 @@ class ManualThreat:
 class Rule[E: Element[Any]]:
     """A rule produces at most one threat per matching element (ADR-0008).
 
+    `addressed_by` are the control kinds that address its threats. Without it, a
+    STRIDE category addresses the kind of the violated property, and any other
+    category none. An empty list means none, too.
     `target` is the element type the rule applies to. It must be the type that
     declares every property `when` uses (ADR-0023). `title` and `description`
     are templates that the core renders.
@@ -76,6 +83,7 @@ class Rule[E: Element[Any]]:
         when: Expr[bool] | None = None,
         category: Enum | None = None,
         description: str = "",
+        addressed_by: Sequence[Enum] | None = None,
         references: Sequence[str] = (),
     ) -> None:
         self.id = id
@@ -83,6 +91,7 @@ class Rule[E: Element[Any]]:
         self.title = title
         self.when = when
         self.category = category
+        self.addressed_by = None if addressed_by is None else as_items(addressed_by)
         self.description = description
         # A plain string is kept as given, so lowering can report it.
         self.references: Sequence[str] = (

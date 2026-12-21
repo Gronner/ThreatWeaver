@@ -144,6 +144,13 @@ def test_a_manual_threat_is_lowered() -> None:
                 "id": "threatweaver.rules.Stride",
                 "variant": "TAMPERING",
             },
+            "addressed_by": [
+                {
+                    "type": "enum",
+                    "id": "threatweaver.model.ControlKind",
+                    "variant": "INTEGRITY",
+                }
+            ],
             "references": ["CAPEC-538", "CWE-1357"],
         }
     ]

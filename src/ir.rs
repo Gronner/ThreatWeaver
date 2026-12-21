@@ -186,6 +186,13 @@ pub struct ControlDefinition {
     pub description: String,
     /// The component that owns the control. Its path is in front of the ID.
     pub component: Option<String>,
+    /// The security properties it provides, enum values (`ControlKind` or an
+    /// enum of a profile). A missing key is an empty list.
+    #[serde(default)]
+    pub kinds: Vec<Value>,
+    /// Plain strings in the order of the user. A missing key is an empty list.
+    #[serde(default)]
+    pub evidence: Vec<String>,
 }
 
 /// A premise the model relies on.
@@ -254,6 +261,10 @@ pub struct RuleDefinition {
     pub when: Option<Expr>,
     pub title: String,
     pub description: String,
+    /// The control kinds that address its threats, enum values. The front end
+    /// fills in the default of the category. A missing key is an empty list.
+    #[serde(default)]
+    pub addressed_by: Vec<Value>,
     pub references: Vec<String>,
 }
 
@@ -269,6 +280,9 @@ pub struct ManualThreatDefinition {
     pub description: String,
     /// An enum value. Checked by validation, like the category of a rule.
     pub category: Option<Value>,
+    /// As for rules.
+    #[serde(default)]
+    pub addressed_by: Vec<Value>,
     pub references: Vec<String>,
 }
 

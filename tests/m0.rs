@@ -464,7 +464,13 @@ fn a_port_may_expose_an_element_of_a_nested_component() {
 #[test]
 fn schemas_and_enums_are_validated() {
     let mut ir = golden();
-    ir["enums"][0]["variants"]
+    let level = ir["enums"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|definition| definition["id"] == "threatweaver.props.Level")
+        .unwrap();
+    level["variants"]
         .as_array_mut()
         .unwrap()
         .push(json!({"name": "LOW", "value": 9}));
@@ -501,7 +507,7 @@ fn duplicate_schemas_enums_components_and_boundaries_are_reported() {
         problems(&ir),
         [
             "duplicate schema ID 'm0_web_shop.WebAppProps'",
-            "duplicate enum ID 'threatweaver.props.Level'",
+            "duplicate enum ID 'threatweaver.model.ControlKind'",
             "duplicate component ID 'orders'",
             "duplicate boundary ID 'cloud'",
         ]

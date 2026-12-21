@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use crate::ids::index_by;
 use crate::ir::{
     AssetDefinition, AssumptionDefinition, ComponentDefinition, ControlDefinition,
-    ElementDefinition, Ir, ManualThreatDefinition,
+    ElementDefinition, Ir, ManualThreatDefinition, Value,
 };
 use crate::rating::Scheme;
 use crate::render::Templates;
@@ -121,6 +121,16 @@ impl Relation {
             Self::AffectedAssets => Some(affected_assets(element)),
         }
     }
+}
+
+/// Whether a control is relevant to a threat whose rule or manual threat has
+/// the given `addressed_by`: one of its kinds is addressed. Kinds match by enum
+/// and member.
+pub fn is_relevant(control: &ControlDefinition, addressed_by: &[Value]) -> bool {
+    control
+        .kinds
+        .iter()
+        .any(|kind| addressed_by.iter().any(|addressed| addressed == kind))
 }
 
 /// The assets that affect an element: the ones a flow carries or a data store

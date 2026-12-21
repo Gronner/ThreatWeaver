@@ -10,6 +10,35 @@
   },
   "enums": [
     {
+      "id": "threatweaver.model.ControlKind",
+      "variants": [
+        {
+          "name": "AUTHENTICATION",
+          "value": 0
+        },
+        {
+          "name": "INTEGRITY",
+          "value": 1
+        },
+        {
+          "name": "NON_REPUDIATION",
+          "value": 2
+        },
+        {
+          "name": "CONFIDENTIALITY",
+          "value": 3
+        },
+        {
+          "name": "AVAILABILITY",
+          "value": 4
+        },
+        {
+          "name": "AUTHORIZATION",
+          "value": 5
+        }
+      ]
+    },
+    {
       "id": "threatweaver.props.Level",
       "variants": [
         {
@@ -259,6 +288,8 @@
       "id": "order-signing",
       "name": "Signed orders",
       "description": "The client signs each order, and the API checks the signature.",
+      "kinds": [],
+      "evidence": [],
       "component": null
     }
   ],
@@ -469,6 +500,13 @@
       },
       "title": "Confidential data sent unencrypted over {{ target.name }}",
       "description": "{{ data | map(attribute='name') | join(', ') }} is sent unencrypted.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "CONFIDENTIALITY"
+        }
+      ],
       "references": []
     },
     {
@@ -492,6 +530,13 @@
       },
       "title": "No audit logging in {{ target.name }}",
       "description": "",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "NON_REPUDIATION"
+        }
+      ],
       "references": []
     },
     {
@@ -506,6 +551,13 @@
       "when": null,
       "title": "{{ target.name }} can be spoofed",
       "description": "An attacker may pose as {{ target.name }}.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "AUTHENTICATION"
+        }
+      ],
       "references": []
     },
     {
@@ -539,6 +591,13 @@
       },
       "title": "Data on {{ target.name }} can be tampered with",
       "description": "{{ target.name }} crosses a trust boundary without encryption.",
+      "addressed_by": [
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "INTEGRITY"
+        }
+      ],
       "references": []
     }
   ],

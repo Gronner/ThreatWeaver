@@ -104,6 +104,9 @@ class ControlView:
     id: str
     name: str
     description: str
+    kinds: tuple[Category, ...]
+    """The security properties it provides, as enum values."""
+    evidence: tuple[str, ...]
     state: ControlState
 
 
@@ -194,6 +197,8 @@ def _control(record: Record) -> ControlView:
         id=record["id"],
         name=record["name"],
         description=record["description"],
+        kinds=tuple(Category(**kind) for kind in record["kinds"]),
+        evidence=tuple(record["evidence"]),
         state=ControlState(record["state"]),
     )
 
@@ -322,6 +327,8 @@ class Threat:
     status: Status
     controls: tuple[ControlView, ...]
     """The controls of the element of the threat, with their state."""
+    relevant_controls: tuple[ControlView, ...]
+    """The ones among them whose kinds the rule or manual threat addresses."""
     relies_on_invalid_assumption: bool
     """The treatment relies on an invalid assumption. It doesn't change the status."""
     triage: TriageView | None
@@ -446,6 +453,9 @@ class Analysis:
                     undecided=record["undecided"],
                     status=Status(record["status"]),
                     controls=tuple(_control(control) for control in record["controls"]),
+                    relevant_controls=tuple(
+                        _control(control) for control in record["relevant_controls"]
+                    ),
                     relies_on_invalid_assumption=record["relies_on_invalid_assumption"],
                     triage=_triage(record["triage"]),
                     rating=_rating(record["rating"], scales),

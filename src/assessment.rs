@@ -13,11 +13,11 @@ use serde::Serialize;
 use crate::ids::parse_threat_id;
 use crate::ir::{
     ElementDefinition, EntryDefinition, ManualThreatDefinition, RuleDefinition,
-    TreatmentDefinition, TriageDefinition, VerificationDefinition,
+    TreatmentDefinition, TriageDefinition, Value, VerificationDefinition,
 };
-use crate::model::{AssumptionStatus, Model};
+use crate::model::{AssumptionStatus, Model, is_relevant};
 use crate::rating::{RatingResult, Scheme};
-use crate::threat::Threat;
+use crate::threat::{Category, Threat};
 
 /// How far a threat has come, derived from its entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
@@ -49,6 +49,10 @@ pub struct ControlView {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// The security properties it provides, in the order of the IR.
+    pub kinds: Vec<Category>,
+    /// In the order of the user.
+    pub evidence: Vec<String>,
     pub state: ControlState,
 }
 
@@ -112,6 +116,8 @@ pub struct Assessed {
     pub status: Status,
     /// The controls of the element of the threat.
     pub controls: Vec<ControlView>,
+    /// The ones among them that address the rule or the manual threat.
+    pub relevant_controls: Vec<ControlView>,
     /// The treatment relies on an invalid assumption. A flag, independent of
     /// the status.
     pub relies_on_invalid_assumption: bool,
@@ -218,16 +224,17 @@ pub fn merge(model: &Model, mut threats: Vec<Threat>) -> Result<Merged, Vec<Stri
         assumptions: &assumptions,
     };
 
+    let addressed = Addressed::new(model);
     for threat in &mut threats {
         let Some(entry) = entries
             .get(threat.id.as_str())
             .filter(|entry| counts(entry))
         else {
-            threat.assessment.controls = element_controls(model, &threat.element_id, &states);
+            set_controls(model, threat, &states, &addressed);
             continue;
         };
         threat.assessment = assess(model, entry, &derived);
-        threat.assessment.controls = element_controls(model, &threat.element_id, &states);
+        set_controls(model, threat, &states, &addressed);
     }
 
     let mut eliminated = Vec::new();
@@ -389,6 +396,18 @@ fn control_view(
         id: control.id.clone(),
         name: control.name.clone(),
         description: control.description.clone(),
+        kinds: control
+            .kinds
+            .iter()
+            .filter_map(|kind| match kind {
+                Value::Enum { id, variant } => Some(Category {
+                    enum_id: id.clone(),
+                    variant: variant.clone(),
+                }),
+                _ => None,
+            })
+            .collect(),
+        evidence: control.evidence.clone(),
         state: states.get(id).copied().unwrap_or(ControlState::Implemented),
     })
 }
@@ -408,6 +427,62 @@ fn element_controls(
     ids.into_iter()
         .filter_map(|id| control_view(model, id, states))
         .collect()
+}
+
+/// The `addressed_by` of every rule and manual threat, by ID.
+struct Addressed<'a> {
+    rules: HashMap<&'a str, &'a [Value]>,
+    manual: HashMap<&'a str, &'a [Value]>,
+}
+
+impl<'a> Addressed<'a> {
+    fn new(model: &'a Model) -> Self {
+        Self {
+            rules: model
+                .ir
+                .rules
+                .iter()
+                .map(|rule| (rule.id.as_str(), rule.addressed_by.as_slice()))
+                .collect(),
+            manual: model
+                .ir
+                .manual_threats
+                .iter()
+                .map(|threat| (threat.id.as_str(), threat.addressed_by.as_slice()))
+                .collect(),
+        }
+    }
+
+    /// The kinds the rule or the manual threat of `threat` addresses.
+    fn of(&self, threat: &Threat) -> &'a [Value] {
+        let source = if threat.manual {
+            &self.manual
+        } else {
+            &self.rules
+        };
+        source.get(threat.rule_id.as_str()).copied().unwrap_or(&[])
+    }
+}
+
+/// The controls of the element of a threat, and the ones that are relevant.
+fn set_controls(
+    model: &Model,
+    threat: &mut Threat,
+    states: &HashMap<String, ControlState>,
+    addressed: &Addressed,
+) {
+    let addressed_by = addressed.of(threat);
+    let controls = element_controls(model, &threat.element_id, states);
+    threat.assessment.relevant_controls = controls
+        .iter()
+        .filter(|view| {
+            model
+                .control(&view.id)
+                .is_some_and(|control| is_relevant(control, addressed_by))
+        })
+        .cloned()
+        .collect();
+    threat.assessment.controls = controls;
 }
 
 fn treatment_result(
@@ -586,6 +661,7 @@ fn assess(model: &Model, entry: &EntryDefinition, derived: &Derived) -> Assessed
     Assessed {
         status,
         controls: Vec::new(),
+        relevant_controls: Vec::new(),
         relies_on_invalid_assumption: treatment
             .as_ref()
             .is_some_and(TreatmentResult::relies_on_invalid_assumption),
