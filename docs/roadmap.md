@@ -110,9 +110,10 @@ of v1 to ship. The design may change based on what it shows, and chapter 8 and
 the affected ADRs get amended accordingly (accepted ADRs may be amended in
 place before 1.0).
 
-The reference model (a web shop with a component, two boundaries and four
-STRIDE rules), its expected threats and the assessment scenario are in
-[M0 example model](milestones/m0/example-model.md).
+The reference model was a web shop with a component, two boundaries and four
+STRIDE rules. It lives on as the test fixture described in
+[`tests/data/webshop.md`](../tests/data/webshop.md). The design questions the
+slice answered are in chapter 8 and the ADRs.
 
 In scope:
 
@@ -157,12 +158,12 @@ M0 is done when:
 - the example model yields exactly the four expected threats, in a
   deterministic order and with the expected non-matches;
 - the example assessment yields the expected statuses, orphans and text
-  output, and every variation in the example document gives its expected
+  output, and every variation of the fixture gives its expected
   result;
 - the property API type-checks cleanly under pyright;
 - a Python wheel builds locally and the example runs from it;
-- the open questions in the example document are answered, and the findings
-  are written back into the design documents.
+- the open questions of the design are answered, and the findings are written
+  back into the design documents.
 
 ## Maintenance with a deadline
 

@@ -6,8 +6,7 @@ control kinds and `addressed_by`, component ownership of controls and assets,
 and request/response pairs. The specification is chapter
 [8.1](../../design/08_crosscutting_concepts.md#81-domain-model) to
 [8.4](../../design/08_crosscutting_concepts.md#84-rules-and-threat-generation),
-with the changes to 8.5 and 8.8 to 8.10. As for M0
-([example-model.md](../m0/example-model.md)) and work package 1
+with the changes to 8.5 and 8.8 to 8.10. As for work package 1
 ([rating-schemes.md](rating-schemes.md)), the variations below are the
 acceptance tests, and the code is a sketch of the API designed there.
 
@@ -63,11 +62,11 @@ Added after the design review of this document, 2026-12-20:
 
 ## The example
 
-The example adds to the M0 web shop
-([model elements and rules](../m0/example-model.md#model-elements)). The M0
+The example adds to the web shop fixture
+([model elements and rules](../../../tests/data/webshop.md#model-elements)). Its
 elements and rules keep their IDs, and their four threats don't change, except
 that `card-data` and `order-data` are plain `Asset`s now. One new rule happens
-to match the M0 flow `f-order` as well.
+to match the flow `f-order` of the web shop as well.
 
 New elements: a pickup locker, a component that is used twice, in a new
 boundary `field`. Each locker has a controller and a lock. The controller
@@ -171,13 +170,13 @@ flow_weaker_than_counterpart = Rule(
 
 ### Expected threats
 
-The four M0 threats stay. The new ones:
+The four threats of the web shop stay. The new ones:
 
 | Threat ID | Why |
 |-----------|-----|
 | `SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock` | `authenticated` is unset (unknown, so *undecided*), and the flow affects `locker-paris/injury` (`SEVERE`) |
 | `EX.flow-weaker-than-counterpart@sync-berlin-response` | Unencrypted, and the counterpart `sync-berlin-request` is encrypted |
-| `EX.flow-weaker-than-counterpart@f-order` | The M0 pair: `f-order` is unencrypted and its counterpart `f-confirm` is encrypted |
+| `EX.flow-weaker-than-counterpart@f-order` | The pair of the web shop: `f-order` is unencrypted and its counterpart `f-confirm` is encrypted |
 | `STRIDE.T.flow-tampering@sync-berlin-response` | Unencrypted and crosses `cloud` → `field` |
 
 Non-matches:
@@ -189,10 +188,11 @@ Non-matches:
 | `sync-paris-request`, `sync-paris-response` | `EX.flow-weaker-than-counterpart`, `STRIDE.T.flow-tampering` | Both encrypted |
 | `f-confirm` | `EX.flow-weaker-than-counterpart` | Encrypted |
 
-So the example yields the four M0 threats and four new ones. The title of
-`EX.flow-weaker-than-counterpart` needs the `{% if pair %}` guard: the template
-is rendered for every flow, also for the unpaired `orders/f-store` and the
-`f-unlock` flows, and `{{ pair.name }}` would be a problem there.
+So the example yields the four threats of the web shop and four new ones. The
+title of `EX.flow-weaker-than-counterpart` needs the `{% if pair %}` guard:
+the template is rendered for every flow, also for the unpaired
+`orders/f-store` and the `f-unlock` flows, and `{{ pair.name }}` would be a
+problem there.
 
 ### Expected lint findings
 

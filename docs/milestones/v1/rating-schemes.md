@@ -7,12 +7,12 @@ model that chooses its own scheme, and the generic typing of profiles, models
 and assessments. The specification is chapter
 [8.6](../../design/08_crosscutting_concepts.md#86-rating-schemes) with the
 changes to 8.5, 8.7 to 8.10 and 8.12, and
-[ADR-0028](../../adr/0028-cvss-scores-from-the-cvss-crate.md). As for M0
-([example-model.md](../m0/example-model.md)), the variations below are the
-acceptance tests, and the code is a sketch of the API designed there.
+[ADR-0028](../../adr/0028-cvss-scores-from-the-cvss-crate.md). As for the first
+milestone, the variations below are the acceptance tests, and the code is a
+sketch of the API designed there.
 
-All examples use the M0 web shop
-([model elements and rules](../m0/example-model.md#model-elements)): the
+All examples use the web shop fixture
+([model elements and rules](../../../tests/data/webshop.md#model-elements)): the
 threats `STRIDE.T.flow-tampering@f-order`,
 `STRIDE.I.unencrypted-confidential-flow@f-order`,
 `STRIDE.S.external-entity@customer` and `STRIDE.R.no-audit-logging@orders/api`.
@@ -31,8 +31,8 @@ Decided by the maintainer on 2026-12-20:
    lowest vector by intent.
 3. **A model without a profile rates with the simple scheme.** The built-in
    `generic` profile rates with CVSS v4.0, and a new `simple` profile has the
-   same STRIDE rules with the simple scheme. The M0 example switches to the
-   `simple` profile.
+   same STRIDE rules with the simple scheme. The web shop fixture switches to
+   the `simple` profile.
 4. **A model can replace its profile's scheme** (`Model(rating_scheme=...)`,
    also without a profile). If the profile's `untreated_risk_above` is then
    on another level scale, `untreated-risk-above` doesn't run and the new lint
@@ -395,9 +395,9 @@ implementation.
   public API), `test_typing.py` (variations 7 to 9 and 22, the types of
   section 4), `test_lints.py` (15 to 17, 25, 26), `test_cvss.py` (9 to 14, 27),
   `test_report.py` (23, 24).
-- The M0 example (`webshop.py`) switches to the `simple` profile; its
+- The web shop fixture (`webshop.py`) switches to the `simple` profile; its
   golden IR changes in the IR version, the profile ID and the shape of
-  `rating_scheme`. Variation 4 changes one expectation of the M0 tests (the
+  `rating_scheme`. Variation 4 changes one expectation of the tests (the
   eliminated threat's residual has no factor).
 - New failing tests start as `xfail(strict=True)` where a review adds them.
 

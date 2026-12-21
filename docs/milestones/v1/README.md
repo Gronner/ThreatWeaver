@@ -39,18 +39,18 @@ the work package that closes the gap.
 
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
-| SR-MOD-01 | done | `model.py` `Model`, `analysis.py` `analyze`; `test_analysis.py::test_the_m0_example_yields_exactly_the_four_expected_threats` | | |
-| SR-MOD-02 | done | `model.py` `ExternalEntity`, `Process`, `DataStore`, `Flow`; `test_lowering.py::test_m0_type_chains_and_schemas` | | |
+| SR-MOD-01 | done | `model.py` `Model`, `analysis.py` `analyze`; `test_analysis.py::test_the_web_shop_yields_exactly_the_four_expected_threats` | | |
+| SR-MOD-02 | done | `model.py` `ExternalEntity`, `Process`, `DataStore`, `Flow`; `test_lowering.py::test_web_shop_type_chains_and_schemas` | | |
 | SR-MOD-03 | done | plain constructors, no registry; `test_lowering.py::test_the_same_component_twice_gets_distinct_prefixes`, `::test_the_ir_does_not_depend_on_the_order_of_the_model_inputs` | | |
-| SR-MOD-04 | done | `Flow(source, destination)`; `m0.rs::nested_boundaries_count_as_crossings` | | |
+| SR-MOD-04 | done | `Flow(source, destination)`; `webshop.rs::nested_boundaries_count_as_crossings` | | |
 | SR-MOD-04.1 | done | `Flow` has one source and one destination | | |
-| SR-MOD-04.2 | done | `Flow(pair=...)`, `pair_with`, `request_response(...)`, core checks in `src/validate.rs`; `test_model.py::test_flow_pairing_is_symmetric`, `m0.rs::a_flow_must_be_paired_back_and_not_with_itself`, `test_pairs.py::test_request_response_creates_two_paired_flows_in_opposite_directions` | | |
-| SR-MOD-05 | done | `Boundary`; `test_lowering.py::test_m0_boundaries_and_pairs` | | |
-| SR-MOD-05.1 | done | nested boundaries, cycle checks; `test_lowering.py::test_nested_boundaries_give_the_innermost`, `m0.rs::boundary_cycles_are_reported_once` | | |
+| SR-MOD-04.2 | done | `Flow(pair=...)`, `pair_with`, `request_response(...)`, core checks in `src/validate.rs`; `test_model.py::test_flow_pairing_is_symmetric`, `webshop.rs::a_flow_must_be_paired_back_and_not_with_itself`, `test_pairs.py::test_request_response_creates_two_paired_flows_in_opposite_directions` | | |
+| SR-MOD-05 | done | `Boundary`; `test_lowering.py::test_web_shop_boundaries_and_pairs` | | |
+| SR-MOD-05.1 | done | nested boundaries, cycle checks; `test_lowering.py::test_nested_boundaries_give_the_innermost`, `webshop.rs::boundary_cycles_are_reported_once` | | |
 | SR-MOD-05.2 | done | `Flow.crosses_boundary`, `src/model.rs`; `rules.rs::a_flow_between_elements_outside_any_boundary_does_not_cross` | | |
 | SR-MOD-06 | done | one `Asset` class with optional levels and typed subclasses, `assets=` on every element and `Model(assets=)`, `Element.assets` and `Element.affected_assets`; `test_assets.py::test_model_assets_are_part_of_the_model_and_an_assumption_can_name_them`, `::test_a_subclass_takes_typed_properties_after_the_id_and_the_name`, `assets.rs::element_affected_assets_holds_carried_stored_and_named_assets` | | |
 | SR-MOD-07 | done | `Asset`, `Flow.data`, `DataStore.data`; `test_lowering.py::test_data_stores_list_the_assets_they_store` | | |
-| SR-MOD-08 | done | `Component` with ports; `test_lowering.py::test_nested_components_get_nested_prefixes`, `m0.rs::components_are_validated` | | |
+| SR-MOD-08 | done | `Component` with ports; `test_lowering.py::test_nested_components_get_nested_prefixes`, `webshop.rs::components_are_validated` | | |
 | SR-MOD-09 | done | `Element[PropsT]`, type chains in the IR; `rules.rs::a_rule_matches_subtypes_of_its_target_but_not_parents` | | |
 | SR-MOD-10 | done | `Assumption`, `AssumptionStatus`; `test_assumptions.py`, `assumptions.rs`; `test_assets.py::test_model_assets_are_part_of_the_model_and_an_assumption_can_name_them` | | |
 | SR-MOD-11 | done | `Control` with `kinds` and `evidence`, `controls=[...]`, `Component(controls=[...])`; `test_lowering.py::test_controls_are_lowered_by_id_and_attached_by_id`, `test_control_kinds.py::test_kinds_are_enum_values_sorted_and_without_repeats`, `test_ownership.py::test_an_owning_component_prefixes_its_controls_and_assets` | | |
@@ -64,19 +64,19 @@ the work package that closes the gap.
 | SR-PROP-03 | done | `prop(default=..., required=...)`, `src/schema.rs`; `test_lowering.py::test_schema_ir_describes_types_defaults_and_required` | | |
 | SR-PROP-03.1 | done | defaults; `test_props.py::test_default_applies_until_overridden`, `rules.rs::a_default_is_used_and_a_set_value_wins_over_it` | | |
 | SR-PROP-03.2 | done | lint `missing-required-property`; `test_lints.py::test_a_missing_required_property_is_denied_by_default` | | |
-| SR-PROP-04 | done | value checks in lowering and `src/validate.rs`; `m0.rs::property_values_are_checked_against_the_schema` | | |
+| SR-PROP-04 | done | value checks in lowering and `src/validate.rs`; `webshop.rs::property_values_are_checked_against_the_schema` | | |
 
 ### Identifiers (ID)
 
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
-| SR-ID-01 | done | duplicate checks in `_lower.py`, `src/ids.rs`; `m0.rs::duplicate_ids_are_reported_per_kind`, `::id_syntax_is_checked` | | |
+| SR-ID-01 | done | duplicate checks in `_lower.py`, `src/ids.rs`; `webshop.rs::duplicate_ids_are_reported_per_kind`, `::id_syntax_is_checked` | | |
 | SR-ID-02 | done | component prefixes for elements, and for the controls and assets a component owns; `test_lowering.py::test_the_same_component_twice_gets_distinct_prefixes`, `test_ownership.py::test_without_ownership_the_second_instance_has_duplicate_ids`, `::test_an_owning_component_prefixes_its_controls_and_assets`, `ownership.rs::an_owned_control_has_the_path_of_its_component_in_front` | | |
 | SR-ID-03 | done | `src/ids.rs` `threat_id`; `test_assessment.py::test_threat_takes_a_rule_and_an_element_or_an_id` | | |
 | SR-ID-03.1 | done | `<rule-id>@<element-id>`; `test_analysis.py::test_a_threat_has_its_rule_data` | | |
-| SR-ID-03.2 | done | `test_analysis.py::test_the_analysis_is_deterministic`, `m0.rs::the_same_input_gives_the_same_json_every_time` | | |
+| SR-ID-03.2 | done | `test_analysis.py::test_the_analysis_is_deterministic`, `webshop.rs::the_same_input_gives_the_same_json_every_time` | | |
 | SR-ID-03.3 | partial | met by construction (the ID depends on the rule ID and the element ID only); reordering is tested | No test revises a rule's text or condition, or adds and removes unrelated elements, and checks that the IDs stay (scenario T1). | 5 |
-| SR-ID-03.4 | done | orphans with suggestions in `src/assessment.rs`; `m0.rs::renaming_an_element_changes_its_threat_ids`, `test_assessment.py::test_a_renamed_element_orphans_the_entry_and_suggests_the_new_id` | | |
+| SR-ID-03.4 | done | orphans with suggestions in `src/assessment.rs`; `webshop.rs::renaming_an_element_changes_its_threat_ids`, `test_assessment.py::test_a_renamed_element_orphans_the_entry_and_suggests_the_new_id` | | |
 | SR-ID-04 | done | `ManualThreat`; `test_manual_threats.py`, `manual_threats.rs` | | |
 
 ### Threat generation (GEN)
@@ -85,8 +85,8 @@ the work package that closes the gap.
 |----|--------|----------|-----|----|
 | SR-GEN-01 | done | `Rule(target, when)`, `src/engine.rs`; `rules.rs` (one test per operator) | | |
 | SR-GEN-02 | done | `Expr` operators; `test_analysis.py::test_every_operator_of_the_rule_language_reaches_the_core`; `Flow.pair.where(...)`, `Flow.pair.is_set()` and `of_type(...)`: `pairs.rs::where_evaluates_the_predicate_on_the_counterpart`, `assets.rs::of_type_keeps_the_assets_of_the_class_and_skips_the_others` | | |
-| SR-GEN-03 | done | `Rule.id`, `src/ids.rs`; `m0.rs::id_syntax_is_checked` | | |
-| SR-GEN-04 | done | `Threat.affected_assets` (carried, stored and named assets); `m0.rs::threats_carry_their_rule_data_and_affected_assets`, `assets.rs::the_threat_lists_carried_stored_and_named_assets_once_and_sorted` | | |
+| SR-GEN-03 | done | `Rule.id`, `src/ids.rs`; `webshop.rs::id_syntax_is_checked` | | |
+| SR-GEN-04 | done | `Threat.affected_assets` (carried, stored and named assets); `webshop.rs::threats_carry_their_rule_data_and_affected_assets`, `assets.rs::the_threat_lists_carried_stored_and_named_assets_once_and_sorted` | | |
 | SR-GEN-05 | partial | `profiles/generic.py` | Three rules (spoofing of external entities, tampering and disclosure on flows). STRIDE per element needs rules for every element type and category. | 3 |
 | SR-GEN-06 | done | `Rule`, `ManualThreat`, `Profile.extended`; `test_manual_threats.py::test_manual_threats_work_without_a_profile` | | |
 | SR-GEN-07 | done | controls never hide threats; `Threat.controls` and `Threat.relevant_controls`; `test_control_kinds.py::test_the_relevant_controls_of_a_rule_with_a_category`, `control_kinds.rs::a_control_is_relevant_if_one_of_its_kinds_is_addressed` | | |
@@ -173,10 +173,10 @@ the work package that closes the gap.
 
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
-| SR-RPT-01 | done | `Analysis.report`, `src/report/`; `test_report.py::test_the_m0_report_is_a_pdf` | | |
+| SR-RPT-01 | done | `Analysis.report`, `src/report/`; `test_report.py::test_the_web_shop_report_is_a_pdf` | | |
 | SR-RPT-02 | done | `src/report/dot.rs`, `sections/diagram.typ`; `test_report.py::test_the_diagram_text_is_in_the_pdf` | Above 100 elements or 200 flows there is a notice instead of the diagram, as specified (8.9); hierarchical diagrams are planned after v1. | |
 | SR-RPT-03 | done | sections `threats`, `details`, `eliminated` | | |
-| SR-RPT-03.1 | done | `test_report.py::test_the_m0_report_is_a_pdf` | | |
+| SR-RPT-03.1 | done | `test_report.py::test_the_web_shop_report_is_a_pdf` | | |
 | SR-RPT-03.2 | done | `test_report.py::test_hostile_text_in_descriptions_and_the_assessment` | Ratings with several factors are covered by `test_rating_schemes.py` and `test_cvss.py` (report tests). | |
 | SR-RPT-03.3 | done | `test_report.py::test_the_assessment_branches_of_the_default_template`, `::test_the_report_lists_the_assumptions_and_what_relies_on_them`; relevant controls, affected assets and pairs: `test_report_wp2.py`, the golden texts in `tests/data/report/` | | |
 | SR-RPT-04 | done | `sections/status.typ`; `test_report.py::test_the_status_section_counts_complete_closed_and_open_threats` | No test asserts the "Verified" and "Treated, not verified" rows. | 5 |
@@ -222,10 +222,10 @@ the work package that closes the gap.
 |----|--------|----------|-----|----|
 | U1 | done | `test_typing.py::check_misuse_is_rejected`, `test_lowering.py::test_values_of_the_wrong_type_are_reported` | | |
 | U2 | done | `test_lowering.py::test_the_same_component_twice_gets_distinct_prefixes` | | |
-| U3 | partial | `m0.rs::problems_are_collected_not_stopped_at_the_first`, `::duplicate_ids_are_reported_per_kind` | No test with three duplicates and one dangling reference in one run. | 5 |
+| U3 | partial | `webshop.rs::problems_are_collected_not_stopped_at_the_first`, `::duplicate_ids_are_reported_per_kind` | No test with three duplicates and one dangling reference in one run. | 5 |
 | T1 | partial | IDs by construction | No test revises a rule and checks IDs and attached entries. | 5 |
 | T2 | done | `assessment.rs::a_renamed_element_orphans_its_entry_with_a_suggestion`, `::an_elimination_survives_its_threat_and_other_entries_do_not` | | |
-| E1 | partial | `WebApp(Process[WebAppProps])` in the M0 example | No `DataStore` subclass (the scenario's `KeyStore`). | 5 |
+| E1 | partial | `WebApp(Process[WebAppProps])` in the web shop fixture | No `DataStore` subclass (the scenario's `KeyStore`). | 5 |
 | E2 | partial | `test_report.py::test_a_custom_template` | No matrix scheme for the 4×4 matrix. | 1 |
 | A1 | partial | rationales in the report | Needs a scheme with several factors; no test of the original rationale in the report. | 1 |
 | P1 | missing | | No benchmark, no target. | 4 |
@@ -268,8 +268,8 @@ yet:
 - the type parameters of the generic classes and how the views type `level`.
 
 So the package starts with a design change to 8.6, 8.10 and a worked example
-in this folder, reviewed before the code, as the assessment was for M0. The
-design is in chapter 8.6 and
+in this folder, reviewed before the code, as the assessment was for the first
+milestone. The design is in chapter 8.6 and
 [ADR-0028](../../adr/0028-cvss-scores-from-the-cvss-crate.md), the worked
 example, its variations and the order of the implementation in
 [rating-schemes.md](rating-schemes.md).
@@ -314,7 +314,7 @@ bump for the package, and only one pair lint.
   rules).
 - What a `Profile` carries (SR-PRF-02, decision 2), and overriding parts of a
   profile (8.7, ADR-0013).
-- A v1 example model in this folder, like the M0 web shop: the generic
+- A v1 example model in this folder, like the web shop fixture: the generic
   profile, a component used twice, a request/response pair, assets outside the
   diagram, a control with a kind, an assumption, a manual threat and an
   assessment with the matrix scheme, with its expected threats and report. It
