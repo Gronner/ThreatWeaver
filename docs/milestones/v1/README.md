@@ -87,7 +87,7 @@ the work package that closes the gap.
 | SR-GEN-02 | done | `Expr` operators; `test_analysis.py::test_every_operator_of_the_rule_language_reaches_the_core`; `Flow.pair.where(...)`, `Flow.pair.is_set()` and `of_type(...)`: `pairs.rs::where_evaluates_the_predicate_on_the_counterpart`, `assets.rs::of_type_keeps_the_assets_of_the_class_and_skips_the_others` | | |
 | SR-GEN-03 | done | `Rule.id`, `src/ids.rs`; `webshop.rs::id_syntax_is_checked` | | |
 | SR-GEN-04 | done | `Threat.affected_assets` (carried, stored and named assets); `webshop.rs::threats_carry_their_rule_data_and_affected_assets`, `assets.rs::the_threat_lists_carried_stored_and_named_assets_once_and_sorted` | | |
-| SR-GEN-05 | partial | `profiles/generic.py` | Three rules (spoofing of external entities, tampering and disclosure on flows). STRIDE per element needs rules for every element type and category. | 3 |
+| SR-GEN-05 | partial | `profiles/generic.py` | Three rules (spoofing of external entities, tampering and disclosure on flows). STRIDE per element needs rules for every element type and category: 15 rules, designed in [profiles.md](profiles.md). | 3 |
 | SR-GEN-06 | done | `Rule`, `ManualThreat`, `Profile.extended`; `test_manual_threats.py::test_manual_threats_work_without_a_profile` | | |
 | SR-GEN-07 | done | controls never hide threats; `Threat.controls` and `Threat.relevant_controls`; `test_control_kinds.py::test_the_relevant_controls_of_a_rule_with_a_category`, `control_kinds.rs::a_control_is_relevant_if_one_of_its_kinds_is_addressed` | | |
 | SR-GEN-07.1 | done | the engine never reads controls; `assessment.rs::a_control_may_come_from_another_element` | | |
@@ -148,8 +148,8 @@ the work package that closes the gap.
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
 | SR-PRF-01 | done | optional profile; `test_lowering.py::test_a_model_without_a_profile_has_no_rules` | | |
-| SR-PRF-02 | partial | `Profile(rules, rating_scheme, lints)` | 8.7 lists element types, property schemas, asset types and report templates as well. Decision 2: a `template` on `Profile`, the types stay package exports. | 3 |
-| SR-PRF-03 | done | public `Profile`, `extended`; `test_lowering.py::test_a_wrong_rule_in_a_profile_is_a_problem` | Overriding parts of a profile (8.7, ADR-0013) works only by building a new `Profile`. | 3 |
+| SR-PRF-02 | partial | `Profile(rules, rating_scheme, lints)` | 8.7 lists element types, property schemas, asset types and report templates as well. Decision 2: a `template` on `Profile`, the types stay package exports (designed in [profiles.md](profiles.md)). | 3 |
+| SR-PRF-03 | done | public `Profile`, `extended`; `test_lowering.py::test_a_wrong_rule_in_a_profile_is_a_problem` | Overriding parts of a profile (8.7, ADR-0013) works only by building a new `Profile`. `Profile.derive` replaces and removes rules (ADR-0029, [profiles.md](profiles.md)). | 3 |
 | SR-PRF-04 | done | `Model(profile=...)` takes one profile | | |
 
 ### Lints (CHK)
@@ -307,18 +307,30 @@ bump for the package, and only one pair lint.
 
 ### 3. Profiles and the v1 example
 
+The design is in chapter 8.7 (with small changes to 8.4, 8.8 and 8.9),
+[ADR-0013](../../adr/0013-profiles-on-a-standard-agnostic-core.md) (amended),
+[ADR-0029](../../adr/0029-derived-profiles-and-the-generic-rule-set.md) and
+[profiles.md](profiles.md), the rule table, the two worked examples, 35
+variations and the order of the implementation. No IR change (IR 7, report
+data format 6). Decided by the maintainer on 2026-12-21: STRIDE per element
+after Shostack with 15 rules, reminders for processes and external entities,
+no new properties, new rule IDs `STRIDE.<letter>.<element-type>`,
+`Profile.derive`, a `template` on `Profile`, lint defaults for the built-in
+profiles, and a second example with CVSS.
+
 - The `generic` profile with STRIDE per element (SR-GEN-05, 8.7): rules for
   every element type and the STRIDE categories that apply to it, rated with
   CVSS v4.0, and lint defaults. The `simple` profile has the same rules and
-  the simple scheme (work package 1 introduces both profiles with the current
-  rules).
-- What a `Profile` carries (SR-PRF-02, decision 2), and overriding parts of a
-  profile (8.7, ADR-0013).
-- A v1 example model in this folder, like the web shop fixture: the generic
-  profile, a component used twice, a request/response pair, assets outside the
-  diagram, a control with a kind, an assumption, a manual threat and an
-  assessment with the matrix scheme, with its expected threats and report. It
-  is the acceptance test of v1 and the running example of the user guide.
+  the simple scheme.
+- What a `Profile` carries (SR-PRF-02, decision 2): a `template`. Overriding
+  parts of a profile with `Profile.derive` (SR-PRF-03, 8.7, ADR-0013,
+  ADR-0029).
+- A v1 example model like the web shop fixture: the generic profile, a
+  component used twice, a request/response pair, assets outside the diagram, a
+  control with a kind, an assumption, a manual threat and an assessment with
+  the matrix scheme, with its expected threats and report. It is the
+  acceptance test of v1 and the running example of the user guide. A second,
+  smaller example rates with CVSS.
 
 ### 4. Benchmarks
 
