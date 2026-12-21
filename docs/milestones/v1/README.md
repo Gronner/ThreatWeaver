@@ -148,7 +148,7 @@ the work package that closes the gap.
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
 | SR-PRF-01 | done | optional profile; `test_lowering.py::test_a_model_without_a_profile_has_no_rules` | | |
-| SR-PRF-02 | partial | `Profile(rules, rating_scheme, lints)` | 8.7 lists element types, property schemas, asset types and report templates as well. Decision 2: a `template` on `Profile`, the types stay package exports (designed in [profiles.md](profiles.md)). | 3 |
+| SR-PRF-02 | done | `Profile(rules, rating_scheme, lints, template)`; `test_profile_template.py::test_the_template_of_the_profile_is_used`, `::test_a_missing_template_of_the_profile_is_a_report_error`, `::test_a_profile_template_changes_neither_the_ir_nor_a_report_of_a_call` | Element types, property schemas and asset types stay package exports (decision 2). | |
 | SR-PRF-03 | done | public `Profile`, `Profile.derive` (add, replace, remove, scheme, lints, template; ADR-0029); `test_profiles.py::test_derive_adds_rules_after_those_of_the_parent`, `::test_remove_by_rule_and_by_id_give_the_same_rules`, `::test_derive_collects_every_problem_in_one_model_error`; `test_lowering.py::test_a_wrong_rule_in_a_profile_is_a_problem` | | |
 | SR-PRF-04 | done | `Model(profile=...)` takes one profile | | |
 

@@ -422,9 +422,15 @@ class LintFinding:
 class Analysis:
     """The result of analyzing a model."""
 
-    def __init__(self, handle: _core.Analysis, scales: Scales) -> None:
+    def __init__(
+        self,
+        handle: _core.Analysis,
+        scales: Scales,
+        template: StrPath | None = None,
+    ) -> None:
         self._handle = handle
         self._scales = scales
+        self._template = template
         self._threats: tuple[Threat, ...] | None = None
         self._eliminated: tuple[EliminatedThreat, ...] | None = None
         self._orphans: tuple[Orphan, ...] | None = None
@@ -571,7 +577,8 @@ class Analysis:
           templates from trusted sources.** In particular, a template that
           loads a crafted CSL citation style can make report generation hang
           or run out of memory. A template reads files of its own directory
-          only.
+          only. Without it the template of the model's profile is used
+          (`Profile.template`, chapter 8.7), and without that the default.
         - `fonts`: extra font files, or directories of font files. They are
           tried before the bundled fonts.
         - `creation_date`: the date in the PDF, and what `datetime.today()`
@@ -589,6 +596,8 @@ class Analysis:
         """
         if creation_date is None:
             creation_date = datetime.date.today()
+        if template is None:
+            template = self._template  # the template of the model's profile
         font_paths = [fonts] if isinstance(fonts, (str, os.PathLike)) else list(fonts)
         try:
             pdf = self._handle.report(
@@ -632,7 +641,8 @@ def analyze(
     ir, scales = lower_with_scales(model, assessment, lints)
     text = json.dumps(ir, allow_nan=False)
     try:
-        analysis = Analysis(_core.analyze(text), scales)
+        template = None if model.profile is None else model.profile.template
+        analysis = Analysis(_core.analyze(text), scales, template)
     except _core.ValidationError as error:
         raise ModelError(error.args[0]) from None
     if raise_on_deny:
