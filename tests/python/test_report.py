@@ -13,6 +13,7 @@ from types import ModuleType
 import pytest
 from pypdf import PdfReader
 
+import three_rules
 import webshop
 from threatweaver import (
     Accept,
@@ -46,7 +47,6 @@ from threatweaver import (
     analyze,
     prop,
 )
-from threatweaver.profiles import generic, simple
 from webshop import assessment as web_shop_assessment
 from webshop import model as web_shop
 
@@ -264,7 +264,7 @@ def hostile_model(text: str) -> Model:
     return Model(
         "hostile",
         f"M {text}",
-        profile=simple.profile.extended("hostile", rule),
+        profile=three_rules.profile.extended("hostile", rule),
         flows=[request, save],
         boundaries=[
             Boundary("internet", f"B1 {text}", [customer]),
@@ -472,8 +472,8 @@ def test_the_assessment_branches_of_the_default_template() -> None:
     )
     # Without a value, tampering with the confirmation is undecided.
     shop.f_confirm.props.__dict__.pop("encrypted")
-    shop.assessment.threat(generic.flow_tampering, shop.f_confirm).duplicate_of(
-        generic.flow_tampering, shop.f_order, "The same signing key."
+    shop.assessment.threat(three_rules.flow_tampering, shop.f_confirm).duplicate_of(
+        three_rules.flow_tampering, shop.f_order, "The same signing key."
     )
     analysis = analyze(shop.model, shop.assessment)
     assert len(analysis.eliminated) == 1
@@ -503,7 +503,7 @@ def test_a_rule_without_a_category_on_an_element_of_another_type() -> None:
     model = Model(
         "devices",
         "Devices",
-        profile=simple.profile.extended("devices", unmanaged),
+        profile=three_rules.profile.extended("devices", unmanaged),
         flows=[Flow("f-use", "Use", user, gadget)],
     )
     text = text_of(analyze(model).report(creation_date=DATE))

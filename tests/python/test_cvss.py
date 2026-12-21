@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+import three_rules
 from test_report import text_of
 from threatweaver import (
     Assessment,
@@ -30,7 +31,6 @@ from threatweaver import (
     analyze,
 )
 from threatweaver._lower import lower
-from threatweaver.profiles import generic, simple
 from threatweaver.rating import Residual
 from webshop import (
     cloud,
@@ -132,7 +132,7 @@ def model_of(version: Version, **keywords: Any) -> Model[Any]:
     return Model(
         "shop",
         "Web shop",
-        profile=simple.profile.extended("shop", no_audit_logging),
+        profile=three_rules.profile.extended("shop", no_audit_logging),
         rating_scheme=version.scheme_module.scheme,
         flows=[f_order, f_confirm],
         boundaries=[internet, cloud],
@@ -157,7 +157,7 @@ def treated(version: Version) -> tuple[Model[Any], Assessment[Any]]:
         residual_fields[field] = getattr(getattr(module, scale), member).because(
             f"Changed {field}."
         )
-    assessment.threat(generic.flow_tampering, f_order).rate(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
         typed_rating(version)
     ).treat(
         Mitigate(
@@ -253,7 +253,7 @@ def test_a_score_of_zero_is_level_none(version: Version) -> None:
             fields[metric.field] = metric.values["N"]
     model = model_of(version)
     assessment = Assessment(model)
-    assessment.threat(generic.flow_tampering, f_order).rate(rating(**fields))
+    assessment.threat(three_rules.flow_tampering, f_order).rate(rating(**fields))
     threat = analyze(model, assessment).threat(TAMPERING)
     assert threat.rating is not None
     assert str(threat.rating.value) == "0.0"
@@ -429,7 +429,7 @@ def test_one_finding_lists_the_factors_without_a_rationale(version: Version) -> 
     }
     model = model_of(version)
     assessment = Assessment(model)
-    assessment.threat(generic.flow_tampering, f_order).rate(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
         rating.from_vector(version.vector, rationales=reasons)
     ).treat(
         Mitigate(
@@ -491,7 +491,7 @@ def test_untreated_cvss_threats_have_no_residual_and_the_lint_runs() -> None:
     _, rating, _ = classes(version)
     model = model_of(version)
     assessment = Assessment(model)
-    assessment.threat(generic.flow_tampering, f_order).rate(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
         rating.from_vector(version.vector, rationales=rationales(version))
     )
     analysis = analyze(model, assessment)

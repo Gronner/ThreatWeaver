@@ -12,6 +12,7 @@ from typing import Any, cast
 
 import pytest
 
+import three_rules
 from test_report import text_of, write_template
 from threatweaver import (
     Analysis,
@@ -27,7 +28,6 @@ from threatweaver import (
     analyze,
 )
 from threatweaver._lower import lower
-from threatweaver.profiles import generic, simple
 from threatweaver.rating import (
     Factor,
     Lookup,
@@ -97,7 +97,9 @@ acme_risk = matrix(
 
 def acme_model(*, rules: bool = True) -> Model[Any]:
     profile = (
-        simple.profile.extended("shop", no_audit_logging) if rules else simple.profile
+        three_rules.profile.extended("shop", no_audit_logging)
+        if rules
+        else three_rules.profile
     )
     return Model(
         "shop",
@@ -112,7 +114,7 @@ def acme_model(*, rules: bool = True) -> Model[Any]:
 def section_1() -> tuple[Model[Any], Assessment[Any]]:
     model = acme_model()
     assessment = Assessment(model)
-    assessment.threat(generic.flow_tampering, f_order).rate(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
         acme_risk.rating(
             likelihood=Likelihood.POSSIBLE.because("Orders cross the internet."),
             impact=Impact.MAJOR.because("A changed order ships to the wrong address."),
@@ -126,13 +128,13 @@ def section_1() -> tuple[Model[Any], Assessment[Any]]:
             ),
         )
     ).verify(Verification(evidence=["TEST-117"], date=date(2027, 1, 15), by="QA"))
-    assessment.threat(generic.unencrypted_confidential_flow, f_order).rate(
+    assessment.threat(three_rules.unencrypted_confidential_flow, f_order).rate(
         acme_risk.rating(
             likelihood=Likelihood.LIKELY.because("The flow is unencrypted."),
             impact=Impact.SEVERE.because("Card data is readable."),
         )
     )
-    assessment.threat(generic.spoofing, customer).not_applicable("No accounts.")
+    assessment.threat(three_rules.spoofing, customer).not_applicable("No accounts.")
     return model, assessment
 
 
@@ -242,7 +244,9 @@ def test_an_elimination_with_a_residual_is_computed() -> None:
 
 def test_the_simple_scheme_eliminates_to_none_without_factors() -> None:
     # Variation 4: the `level` factor is no longer listed as changed.
-    model = Model("m", "M", profile=simple.profile.extended("shop", no_audit_logging))
+    model = Model(
+        "m", "M", profile=three_rules.profile.extended("shop", no_audit_logging)
+    )
     assessment = Assessment(model)
     assessment.threat(REPUDIATION).treat(
         Eliminate("Audit logging is on.", change_reference="ADR-12")
@@ -397,7 +401,9 @@ acme_5x5 = composed_scheme(
 
 def custom_model(scheme: Any = acme_5x5, *, rules: bool = True) -> Model[Any]:
     profile = (
-        simple.profile.extended("shop", no_audit_logging) if rules else simple.profile
+        three_rules.profile.extended("shop", no_audit_logging)
+        if rules
+        else three_rules.profile
     )
     return Model(
         "shop",
@@ -412,7 +418,7 @@ def custom_model(scheme: Any = acme_5x5, *, rules: bool = True) -> Model[Any]:
 def test_a_custom_scheme_has_a_level_and_a_value() -> None:
     model = custom_model()
     assessment = Assessment(model)
-    assessment.threat(generic.flow_tampering, f_order).rate(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
         acme_5x5.rating(
             exposure=Exposure.LIKELY.because("The flow is on the internet."),
             safety=Harm.NOTICEABLE.because("A wrong delivery harms nobody."),
@@ -755,7 +761,7 @@ def test_the_report_shows_the_matrix_and_the_marked_changes() -> None:
 def test_the_report_of_a_custom_scheme_shows_values() -> None:
     model = custom_model()
     assessment = Assessment(model)
-    assessment.threat(generic.flow_tampering, f_order).rate(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
         acme_5x5.rating(
             exposure=Exposure.LIKELY.because("The flow is on the internet."),
             safety=Harm.NOTICEABLE.because("A wrong delivery harms nobody."),

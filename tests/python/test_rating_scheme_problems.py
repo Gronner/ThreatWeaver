@@ -9,6 +9,7 @@ from typing import Any, cast
 
 import pytest
 
+import three_rules
 from test_cvss import V31, V40
 from threatweaver import (
     Assessment,
@@ -20,7 +21,6 @@ from threatweaver import (
     analyze,
 )
 from threatweaver._lower import lower
-from threatweaver.profiles import generic, simple
 from threatweaver.rating import (
     Factor,
     Lookup,
@@ -83,7 +83,7 @@ def shop(**keywords: Any) -> Model[Any]:
     return Model(
         "shop",
         "Web shop",
-        profile=simple.profile,
+        profile=three_rules.profile,
         flows=[f_order, f_confirm],
         boundaries=[internet, cloud],
         **keywords,
@@ -102,7 +102,7 @@ def test_a_validated_sum_never_drops_the_rating() -> None:
     )
     model = shop(rating_scheme=scheme)
     assessment = Assessment(model)
-    assessment.threat(generic.flow_tampering, f_order).rate(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
         scheme.rating(big=Big.MAX, one=One.ONE, minus=Minus.MINUS)
     )
     threat = next(
@@ -191,7 +191,7 @@ def test_a_matrix_step_row_that_is_no_sequence_is_a_problem() -> None:
 def test_a_rationale_that_is_no_string_names_the_entry() -> None:
     model = shop()
     assessment = Assessment(model)
-    assessment.threat(generic.flow_tampering, f_order).rate(
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
         SimpleRating(level=Rated(RiskLevel.HIGH, cast("Any", 5)))
     )
     with pytest.raises(ModelError) as info:

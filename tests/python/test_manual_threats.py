@@ -9,6 +9,7 @@ from typing import Any, cast
 
 import pytest
 
+import three_rules
 from threatweaver import (
     Analysis,
     Assessment,
@@ -35,7 +36,6 @@ from threatweaver import (
 )
 from threatweaver._lower import IR, lower
 from threatweaver.assessment import Eliminate
-from threatweaver.profiles import generic, simple
 from threatweaver.rating import RiskLevel
 
 TAMPERING = "STRIDE.T.flow-tampering@f-order"
@@ -67,7 +67,7 @@ def shop(*threats: ManualThreat, profile: bool = True) -> Shop:
     model = Model(
         "shop",
         "Shop",
-        profile=simple.profile if profile else None,
+        profile=three_rules.profile if profile else None,
         flows=[f_order],
         components=[component],
         boundaries=[Boundary("internet", "Internet", [customer])],
@@ -505,7 +505,9 @@ def test_a_manual_threat_may_be_a_duplicate_and_the_target_of_one() -> None:
     threat = supply_chain(plain)
     other = ManualThreat("other", "Other", element=plain.api)
     assessment, _ = assessed(plain, threat, other)
-    assessment.threat(threat).duplicate_of(generic.flow_tampering, plain.f_order, "a")
+    assessment.threat(threat).duplicate_of(
+        three_rules.flow_tampering, plain.f_order, "a"
+    )
     assessment.threat("STRIDE.S.external-entity@customer").duplicate_of(other, "b")
     analysis = analyze(plain.model, assessment)
     assert analysis.threat("supply-chain@f-order").status is Status.TRIAGED
@@ -602,7 +604,7 @@ def test_a_manual_threat_has_the_controls_of_its_element_and_can_set_their_state
     api = Process("api", "API", controls=[signing])
     flow = Flow("f", "F", customer, api)
     threat = ManualThreat("x", "X", element=api)
-    plain = Model("m", "M", profile=simple.profile, flows=[flow], threats=[threat])
+    plain = Model("m", "M", profile=three_rules.profile, flows=[flow], threats=[threat])
 
     def state(assessment: Assessment | None) -> ControlState:
         (control,) = analyze(plain, assessment).threat("x@api").controls

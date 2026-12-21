@@ -12,6 +12,7 @@ from typing import Any, cast
 
 import pytest
 
+import three_rules
 import webshop
 from threatweaver import (
     Assessment,
@@ -39,7 +40,6 @@ from threatweaver import (
     prop,
 )
 from threatweaver._lower import IR_VERSION, lower, lower_with_scales, type_id
-from threatweaver.profiles import generic, simple
 from threatweaver.rating import Scale
 
 GOLDEN = Path(__file__).parent.parent / "data" / "webshop.ir.json"
@@ -728,9 +728,8 @@ def test_a_built_in_element_cannot_carry_an_extended_schema() -> None:
 
 def test_reusing_the_same_rule_object_is_fine() -> None:
     # Ch. 8.3 and 8.10: only two *different* objects with one ID are an error.
-    from threatweaver.profiles import generic, simple
 
-    profile = simple.profile.extended("x", generic.spoofing)
+    profile = three_rules.profile.extended("x", three_rules.spoofing)
     assert len(lower(Model("m", "M", profile=profile))["rules"]) == 3
 
 
@@ -1042,7 +1041,7 @@ def test_without_an_assessment_the_ir_has_the_new_keys_empty() -> None:
 
 
 def test_the_rating_scheme_of_the_profile_is_lowered() -> None:
-    ir = lower(Model("m", "M", profile=simple.profile))
+    ir = lower(Model("m", "M", profile=three_rules.profile))
     assert ir["rating_scheme"] == {
         "id": "threatweaver.rating.simple",
         "kind": "composed",
@@ -1062,7 +1061,7 @@ def test_the_rating_scheme_of_the_profile_is_lowered() -> None:
 
 
 def test_scales_are_found_again_by_enum_id() -> None:
-    _ir, scales = lower_with_scales(Model("m", "M", profile=simple.profile))
+    _ir, scales = lower_with_scales(Model("m", "M", profile=three_rules.profile))
     assert scales == {"threatweaver.rating.RiskLevel": RiskLevel}
 
 
@@ -1172,7 +1171,7 @@ def test_a_string_instead_of_a_list_is_one_wrong_item(case: str) -> None:
 
 def test_a_string_instead_of_a_list_of_controls_in_a_mitigation() -> None:
     process = Process("a", "A")
-    model = Model("m", "M", elements=[process], profile=simple.profile)
+    model = Model("m", "M", elements=[process], profile=three_rules.profile)
     assessment = Assessment(model)
     assessment.threat("r@a").rate(SimpleRating(level=RiskLevel.LOW)).treat(
         Mitigate("m", residual=SimpleRating.residual(), controls=cast("Any", "xy"))
@@ -1233,7 +1232,7 @@ def test_wrong_items_of_a_component_are_reported_together() -> None:
 
 
 def test_a_wrong_rule_in_a_profile_is_a_problem() -> None:
-    profile = Profile("p", rules=cast("Any", [generic.spoofing, 3, "xy"]))
+    profile = Profile("p", rules=cast("Any", [three_rules.spoofing, 3, "xy"]))
     model = Model("m", "M", elements=[Process("a", "A")], profile=profile)
     assert problems(model) == [
         "profile 'p': 3 is not a rule",
