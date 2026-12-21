@@ -36,5 +36,19 @@ Quality
 | E1 | A user needs a `KeyStore` element with HSM-related properties. | The user subclasses `DataStore` and a property schema in their own code. No change to the library is needed. Existing `DataStore` rules match the new type. |
 | E2 | An organization uses its own 4×4 risk matrix and a corporate report layout. | The matrix is defined as data in Python. The layout is a custom Typst template. No change to the library is needed. |
 | A1 | An auditor asks why a threat has residual risk *low*. | The report shows the original factors with their rationales, the factor changes made by the treatment with their rationales, and the recomputed result. |
-| P1 | A model with about 2,000 elements and 500 rules is analyzed on a typical developer laptop. | *Target to be determined by benchmarking.* The goal is interactive response times (a few seconds at most, excluding PDF rendering). |
+| P1 | A developer calls `analyze(model, assessment)` on 2,000 DFD elements (800 nodes and 1,200 flows) with 500 rules. | Interactive response (a few seconds at most). Work package 7 sets the numerical target after refactoring, using the [benchmark](../milestones/v1/benchmarks.md). |
 | O1 | A user installs ThreatWeaver on a machine without Rust, Graphviz or TeX and without network access to anything but the package index. | Installation and report generation succeed. |
+
+### Measuring P1
+
+Measure the median wall time from the public Python call to its return on an
+idle reference machine, with a release wheel and all available Rayon threads.
+The model and partial assessment already exist. Lowering, JSON encoding, core
+analysis and the default check for denied lint findings count. Building the
+model, reading the lazy threat views and generating a PDF do not.
+
+The goal is interactive use on a developer laptop. The reference machine is a
+desktop (Ryzen 9 3900X, 12 cores, 24 hardware threads, 31 GiB usable RAM,
+Ubuntu 26.04.1 LTS), not a measurement of laptop performance. Record the
+software versions and workload with each comparison. The one-thread run and
+phase measurements help explain the result; they have no targets of their own.

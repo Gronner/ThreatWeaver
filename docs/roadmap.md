@@ -34,7 +34,7 @@ the Should and Could requirements the
 - abi3 wheels for Python ≥ 3.12 built in CI: Linux x86_64/aarch64 (glibc and
   musl), macOS arm64 and Windows x86_64; Windows arm64 and macOS x86_64 if CI
   makes them cheap ([ADR-0025](adr/0025-wheel-platform-matrix.md))
-- Benchmarks that set the performance target
+- Benchmarks for analysis and report generation
 - A user guide, and API documentation generated for Python and Rust
 - A refactoring before 1.0 as a quality step
 - Faster CI pipelines
@@ -88,10 +88,11 @@ The rest of v1, in the order of the
    the default report are an open decision, to be made before the refactoring
    ([v1 milestone](milestones/v1/README.md), decision 7).
 10. The `generic` profile with STRIDE per element, and a v1 example model.
-11. Benchmarks, and the performance target of scenario P1.
+11. [Benchmarks](milestones/v1/benchmarks.md) for scenario P1 and the report.
 12. Acceptance tests for the gaps the milestone lists, and the missing design
     sections 5.3 and 8.11.
-13. Refactoring as a quality step, before the user documentation.
+13. Refactoring as a quality step, before the user documentation. Set and
+    check the performance target for P1 after the refactoring.
 14. User guide and generated API documentation.
 15. Release candidates and 1.0, with the stability policy.
 16. Faster CI pipelines (wheel builds and tests above all). It depends on

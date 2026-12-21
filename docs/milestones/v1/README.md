@@ -23,9 +23,8 @@ requirements that are already done or listed here:
   they are planned and not postponed.
 
 Three steps aren't requirements but are part of v1 all the same: a refactoring
-before 1.0 as a quality step (work package 7), benchmarks that fix the
-performance target of scenario P1 (work package 4), and faster CI pipelines
-(work package 10).
+before 1.0 as a quality step (work package 7), benchmarks for scenario P1 and
+report generation (work package 4), and faster CI pipelines (work package 10).
 
 ## State of the requirements
 
@@ -200,7 +199,7 @@ the work package that closes the gap.
 
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
-| SR-PERF-01 | partial | parallel evaluation with the GIL released (`src/engine.rs`, `src/bindings.rs`) | No benchmark; the target of scenario P1 is open. | 4 |
+| SR-PERF-01 | partial | parallel evaluation with the GIL released (`src/engine.rs`, `src/bindings.rs`) | Implement the benchmark (WP4), then set and check the P1 target after refactoring. | 7 |
 
 ### Distribution and licensing (DIST)
 
@@ -228,7 +227,7 @@ the work package that closes the gap.
 | E1 | partial | `WebApp(Process[WebAppProps])` in the web shop fixture | No `DataStore` subclass (the scenario's `KeyStore`). | 5 |
 | E2 | partial | `test_report.py::test_a_custom_template` | No matrix scheme for the 4×4 matrix. | 1 |
 | A1 | partial | rationales in the report | Needs a scheme with several factors; no test of the original rationale in the report. | 1 |
-| P1 | missing | | No benchmark, no target. | 4 |
+| P1 | missing | | Implement the [benchmark](benchmarks.md) in WP4. The numerical target and its check follow the refactoring. | 7 |
 | O1 | partial | wheel tests in bare containers without Rust, Graphviz or TeX; 0.1.0-rc.1 installed from PyPI into a fresh environment and run by hand | No network isolation in the test. | 5 |
 
 ## Work packages
@@ -337,12 +336,12 @@ profiles, and a second example with CVSS.
 
 ### 4. Benchmarks
 
-A benchmark of `analyze` for about 2,000 elements and 500 rules (scenario P1),
-and one of the report: 100 elements with the diagram and 2,000 without it (the
-diagram limit of 8.9 applies to the overview diagram only). The measurement
-sets the target in chapter 10, and a recipe runs the benchmark. Whether CI
-guards against regressions is decided in the package (shared runners are
-noisy).
+The [benchmark design](benchmarks.md) specifies the workloads, measurements,
+acceptance tests and order of implementation. Measure the public `analyze`
+call on 2,000 DFD elements including flows and 500 rules, and the default
+report on 100 nodes with the diagram and 2,000 nodes without it. Run the
+release benchmarks by hand, not in CI. Verify the measurements and record
+observations for work package 7 without choosing optimizations or a target.
 
 ### 5. Acceptance tests
 
@@ -378,6 +377,11 @@ hand-written IR), in Python and Rust. The result is a list of findings with
 cost and benefit, and the maintainer picks the ones to do. Rules for the
 edits: one finding per change, every change green, the golden files and the
 report bytes as the safety net unless a finding changes them on purpose.
+
+Capture a baseline before changing the code and include observations from
+[work package 4](benchmarks.md) in the assessment. Repeat the measurements
+after refactoring. Set the numerical P1 target in chapter 10, add a manual
+check against it and record the result for SR-PERF-01 and P1.
 
 ### 8. User documentation
 
