@@ -21,10 +21,9 @@ rules, a rating scheme, lint defaults and a report template. A `Profile`
 object holds the rules, the scheme, the lint configuration and the template (a
 directory that `Analysis.report` uses when it is given none of its own);
 element types, property schemas and asset types are classes that the profile's
-package exports. Two built-in
-profiles share the same STRIDE rules: `generic` rates with CVSS v4.0, `simple`
-with the simple rating scheme. Standard profiles are Python packages built on
-the same extension points users have.
+package exports. Two built-in profiles share the same STRIDE rules: `generic`
+rates with CVSS v4.0, `simple` with the simple rating scheme. Standard profiles
+are Python packages built on the same extension points users have.
 
 A model uses at most one profile. Without a profile, it has no rules and rates
 with the simple scheme, which keeps minimal models (e.g. in tests and examples)

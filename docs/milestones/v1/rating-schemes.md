@@ -17,6 +17,12 @@ threats `STRIDE.T.flow-tampering@f-order`,
 `STRIDE.I.unencrypted-confidential-flow@f-order`,
 `STRIDE.S.external-entity@customer` and `STRIDE.R.no-audit-logging@orders/api`.
 
+> **The rule IDs in this document are those of the web shop fixture.** The
+> fixture lists three rule objects of `generic` under the IDs of work package 1
+> (`STRIDE.T.flow-tampering`, ...). Work package 3 renames the rules of the
+> built-in profiles ([profiles.md](profiles.md)) and gives the fixture copies
+> with the old IDs, so the IDs below stay correct.
+
 ## Decisions
 
 Decided by the maintainer on 2026-12-20:
