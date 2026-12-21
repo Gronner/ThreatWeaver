@@ -11,8 +11,11 @@ The model and its assessment are written in `tests/python/webshop.py`.
 `test_assessment.py` and `tests/assessment.rs` run the variations at the end of
 this file. The fixture is a test fixture, not an example for users, and it
 doesn't use the rule set of a built-in profile: its profile `shop` lists the
-three rule objects of `generic` that it needs, and one rule of its own.
-Changes to the built-in profiles therefore don't change it.
+three rule objects of `generic` that it needs, and one rule of its own. The
+IDs below are those of these objects. The work package 3 design
+(`docs/milestones/v1/profiles.md`, order of the implementation) gives the
+fixture copies of the three rules, so that it doesn't follow the rule set of
+`generic` when that is renamed.
 
 
 ## Data flow diagram
