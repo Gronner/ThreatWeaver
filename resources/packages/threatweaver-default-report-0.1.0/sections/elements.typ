@@ -58,15 +58,15 @@
     // Without a pair the order is by ID, and there is no extra column.
     let paired = flows.any(flow => flow.flow.pair != none)
     let ordered = ()
-    let seen = ()
+    let seen = (:)
     for flow in flows {
       if flow.id not in seen {
         ordered.push(flow)
-        seen.push(flow.id)
+        seen.insert(flow.id, true)
         let other = flow.flow.pair
         if other != none and other in lookup and other not in seen {
           ordered.push(lookup.at(other))
-          seen.push(other)
+          seen.insert(other, true)
         }
       }
     }

@@ -1603,7 +1603,9 @@ analysis.report(
   `matrix` of `rating_scheme` and the `value` and `vector` of ratings, version
   6 the `kinds`, `evidence` and `component` of controls, the `component` of
   assets, the `controls` and `assets` a component owns, the named `assets` of
-  elements, and `relevant_controls` and `affected_assets` of threats.
+  elements, and `relevant_controls` and `affected_assets` of threats. The
+  default template doesn't show `component`, since the ID of a control or asset
+  starts with the path of its owner. Custom templates can use it.
 - The core generates the **DOT** text of the overview diagram (boundaries as
   nested clusters, element types as shapes: box for external entities, ellipse
   for processes, cylinder for data stores, hexagon for other types, flows as

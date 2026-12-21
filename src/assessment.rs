@@ -396,7 +396,7 @@ fn control_view(
         id: control.id.clone(),
         name: control.name.clone(),
         description: control.description.clone(),
-        kinds: control.kinds.iter().filter_map(Category::of).collect(),
+        kinds: Category::sorted(&control.kinds),
         evidence: control.evidence.clone(),
         state: states.get(id).copied().unwrap_or(ControlState::Implemented),
     })

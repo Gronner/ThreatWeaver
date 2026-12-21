@@ -25,6 +25,18 @@ impl Category {
     }
 }
 
+impl Category {
+    /// The categories of the enum values among `values`, sorted by enum and
+    /// variant, so a view doesn't depend on the order of the IR.
+    pub fn sorted(values: &[Value]) -> Vec<Self> {
+        let mut categories: Vec<Self> = values.iter().filter_map(Self::of).collect();
+        categories.sort_by(|left, right| {
+            (&left.enum_id, &left.variant).cmp(&(&right.enum_id, &right.variant))
+        });
+        categories
+    }
+}
+
 /// A threat a rule produced on an element.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Threat {
