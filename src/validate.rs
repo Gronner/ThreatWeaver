@@ -378,6 +378,31 @@ impl Checker<'_> {
         let model = self.model;
         for control in &model.ir.controls {
             self.owned_id("control", &control.id, control.component.as_deref());
+            let subject = format!("control '{}'", control.id);
+            self.kinds(&subject, &control.kinds);
+            if control.evidence.iter().any(|entry| entry.trim().is_empty()) {
+                self.problems
+                    .push(format!("{subject}: an evidence entry is empty"));
+            }
+        }
+    }
+
+    /// Control kinds, as of a control or of `addressed_by`, are enum values
+    /// that exist.
+    fn kinds(&mut self, subject: &str, kinds: &[Value]) {
+        for value in kinds {
+            match value {
+                Value::Enum { id, variant } => {
+                    if self.model.schemas.enum_number(id, variant).is_none() {
+                        self.problems
+                            .push(format!("{subject}: the kind {id}.{variant} doesn't exist"));
+                    }
+                }
+                other => self.problems.push(format!(
+                    "{subject}: the kind must be an enum value, got {}",
+                    kind(other)
+                )),
+            }
         }
     }
 
@@ -625,6 +650,7 @@ impl Checker<'_> {
                 self.problems.push(format!("{subject}: the title is empty"));
             }
             self.category(&subject, threat.category.as_ref());
+            self.kinds(&subject, &threat.addressed_by);
         }
     }
 
@@ -634,6 +660,7 @@ impl Checker<'_> {
                 .push(format!("{subject}: unknown schema '{}'", rule.schema));
         }
         self.category(subject, rule.category.as_ref());
+        self.kinds(subject, &rule.addressed_by);
         if let Some(when) = &rule.when {
             let scope = Scope {
                 schema: rule.schema.clone(),

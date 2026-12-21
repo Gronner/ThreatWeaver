@@ -36,8 +36,8 @@ use minijinja::value::Serde;
 use minijinja::{AutoEscape, Environment, UndefinedBehavior};
 use serde_json::{Map, Value as Json, json};
 
-use crate::ir::{AssetDefinition, ElementDefinition, RuleDefinition, Value};
-use crate::model::{Model, affected_assets};
+use crate::ir::{AssetDefinition, ControlDefinition, ElementDefinition, RuleDefinition, Value};
+use crate::model::{Model, affected_assets, is_relevant};
 
 /// Work a single render may do. Bounds nested loops. (`range` alone refuses
 /// more than 100000 items by itself.)
@@ -126,7 +126,8 @@ impl Templates {
             .environment
             .get_template(&template_name(rule_index, part))
             .map_err(|error| describe(&error))?;
-        let context = Serde(context(model, element));
+        let addressed_by = &model.ir.rules[rule_index].addressed_by;
+        let context = Serde(context(model, element, addressed_by));
         template.render(context).map_err(|error| describe(&error))
     }
 
@@ -150,7 +151,7 @@ impl Templates {
 }
 
 /// The variables of a template for an element.
-fn context(model: &Model, element: &ElementDefinition) -> Json {
+fn context(model: &Model, element: &ElementDefinition, addressed_by: &[Value]) -> Json {
     let mut target = Map::new();
     target.insert("id".into(), json!(element.id));
     target.insert("name".into(), json!(element.name));
@@ -161,20 +162,35 @@ fn context(model: &Model, element: &ElementDefinition) -> Json {
     );
     target.insert("boundary".into(), json!(element.boundary));
     target.insert("component".into(), json!(element.component));
-    let controls: Vec<Json> = sorted(&element.controls)
+    let element_controls: Vec<&ControlDefinition> = sorted(&element.controls)
         .iter()
         .filter_map(|id| model.control(id))
-        .map(|control| {
-            json!({
-                "id": control.id,
-                "name": control.name,
-                "description": control.description,
+        .collect();
+    let control_value = |control: &ControlDefinition| {
+        let kinds: Vec<&str> = control
+            .kinds
+            .iter()
+            .filter_map(|kind| match kind {
+                Value::Enum { variant, .. } => Some(variant.as_str()),
+                _ => None,
             })
+            .collect();
+        json!({
+            "id": control.id,
+            "name": control.name,
+            "description": control.description,
+            "kinds": kinds,
         })
+    };
+    let controls: Vec<Json> = element_controls.iter().map(|c| control_value(c)).collect();
+    let relevant: Vec<Json> = element_controls
+        .iter()
+        .filter(|control| is_relevant(control, addressed_by))
+        .map(|c| control_value(c))
         .collect();
     target.insert("controls".into(), Json::Array(controls));
 
-    let mut shortcuts = Vec::new();
+    let mut shortcuts = vec![("relevant_controls", Json::Array(relevant))];
     if let Some(flow) = &element.flow {
         for (name, id) in [("source", &flow.source), ("destination", &flow.destination)] {
             if let Some(endpoint) = model.element(id) {

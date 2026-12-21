@@ -992,6 +992,8 @@ def test_controls_are_lowered_by_id_and_attached_by_id() -> None:
             "description": (
                 "The client signs each order, and the API checks the signature."
             ),
+            "kinds": [],
+            "evidence": [],
             "component": None,
         }
     ]

@@ -60,6 +60,7 @@ from threatweaver.model import (
     Boundary,
     Component,
     Control,
+    ControlKind,
     DataStore,
     Element,
     Flow,
@@ -81,7 +82,7 @@ from threatweaver.rating import (
     Thresholds,
     simple,
 )
-from threatweaver.rules import ManualThreat, Rule
+from threatweaver.rules import ManualThreat, Rule, Stride
 
 if TYPE_CHECKING:
     from threatweaver.profiles import Profile
@@ -721,10 +722,13 @@ class _Lowering:
         }
 
     def _control(self, control: Control) -> IR:
+        subject = f"control '{self.control_ids[object_id(control)]}'"
         return {
             "id": self.control_ids[object_id(control)],
             "name": control.name,
             "description": control.description,
+            "kinds": self._kinds(control.kinds, subject),
+            "evidence": self._strings(control.evidence, subject, "evidence"),
             "component": self._component_ref(control.component),
         }
 
@@ -1066,6 +1070,7 @@ class _Lowering:
             else self._expr(rule.when.node, _Scope(target, schema), where),
             "title": rule.title,
             "description": rule.description,
+            "addressed_by": self._addressed_by(rule.addressed_by, category, where),
             "references": self._strings(rule.references, where, "references"),
         }
 
@@ -1332,10 +1337,36 @@ class _Lowering:
             "title": threat.title,
             "description": threat.description,
             "category": None if category is None else self._literal(category, subject),
+            "addressed_by": self._addressed_by(threat.addressed_by, category, subject),
             "references": self._strings(threat.references, subject, "references"),
         }
 
     # ----------------------------------------------------------- assessment
+
+    def _kinds(self, kinds: Any, where: str) -> list[IR]:
+        """Enum values, sorted and without repeats. Other items are problems."""
+        found: dict[tuple[str, str], IR] = {}
+        reported: set[str] = set()
+        items = try_items(kinds)
+        for item in [kinds] if items is None else items:
+            if isinstance(item, Enum):
+                literal = self._literal(item, where)
+                found[(literal["id"], literal["variant"])] = literal
+                continue
+            problem = f"{where}: {item!r} is not an enum member"
+            if problem not in reported:
+                reported.add(problem)
+                self.problems.append(problem)
+        return [found[key] for key in sorted(found)]
+
+    def _addressed_by(self, given: Any, category: Any, where: str) -> list[IR]:
+        """The control kinds that address a threat: the list of the user, also an
+        empty one, or the kind of the STRIDE category."""
+        if given is not None:
+            return self._kinds(given, where)
+        if isinstance(category, Stride):
+            return self._kinds([_STRIDE_KINDS[category]], where)
+        return []
 
     def _strings(self, value: Any, where: str, name: str) -> list[str]:
         """A list of strings. A plain `str` is a problem, though it is a `Sequence`."""
@@ -1687,6 +1718,17 @@ class _Lowering:
 
 def _is_asset_class(cls: object) -> bool:
     return isinstance(cls, type) and issubclass(cls, Asset)
+
+
+_STRIDE_KINDS: dict[Stride, ControlKind] = {
+    Stride.SPOOFING: ControlKind.AUTHENTICATION,
+    Stride.TAMPERING: ControlKind.INTEGRITY,
+    Stride.REPUDIATION: ControlKind.NON_REPUDIATION,
+    Stride.INFORMATION_DISCLOSURE: ControlKind.CONFIDENTIALITY,
+    Stride.DENIAL_OF_SERVICE: ControlKind.AVAILABILITY,
+    Stride.ELEVATION_OF_PRIVILEGE: ControlKind.AUTHORIZATION,
+}
+"""The kind of the property each STRIDE category violates."""
 
 
 def _element_assets(element: Element[Any]) -> list[Any]:
