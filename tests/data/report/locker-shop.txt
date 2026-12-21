@@ -1,0 +1,862 @@
+=== page 1 ===
+Pickup shop
+Threat model report
+1 Scope
+Model: pickup
+Report date: 2027-01-15
+Profile: pickup
+Rating scheme: acme.risk-4x4, levels LOW, MEDIUM, HIGH, CRITICAL
+Size: 7 elements, 9 flows, 3 trust boundaries, 7 data assets, 5 controls
+Threats: 37 threats: 36 identified by 17 rules, 1 added manually, 2 of them only because a value is missing
+Assumptions: 1 assumption: 1 unvalidated, 0 validated, 0 invalid
+1.1 Rating scheme
+Factor Values, lowest first
+Likelihood RARE, UNLIKELY, POSSIBLE, LIKELY
+Impact MINOR, MODERATE, MAJOR, SEVERE
+Likelihood
+Impact
+MINOR MODERATE MAJOR SEVERE
+RARE LOW LOW MEDIUM MEDIUM
+UNLIKELY LOW MEDIUM MEDIUM HIGH
+POSSIBLE MEDIUM MEDIUM HIGH CRITICAL
+LIKELY MEDIUM HIGH CRITICAL CRITICAL
+1.2 Assumptions
+ID Assumption Status Relates to Relied on by
+brand-trust Customers trust the shop unvalidated reputation –
+Pickup shop 1 / 19
+=== page 2 ===
+2 System overview
+Store order
+Locker sync (request)
+Locker sync (request)
+Confirm order
+Orders API Orders database
+Locker sync (response) Unlock doorLocker controller Door lock
+Locker sync (response)
+Unlock doorLocker controller Door lock
+Place order
+Customer
+Cloud
+Field
+Internet
+Boxes are external entities, ellipses processes, cylinders data stores, hexagons other element types. Dashed frames are trust boundaries. 
+Arrows are data flows, labeled with the name of the flow.
+Pickup shop 2 / 19
+=== page 3 ===
+3 Elements and assets
+3.1 Trust boundaries
+ID Name Inside Elements
+cloud Cloud – Orders API, Orders database
+field Field – Locker controller, Door lock, Locker controller, 
+Door lock
+internet Internet – Customer
+3.2 Elements
+ID Name Type Boundary Properties
+customer Customer ExternalEntity Internet –
+locker-berlin/controller Locker controller Process Field –
+locker-berlin/lock Door lock ExternalEntity Field –
+locker-paris/controller Locker controller Process Field –
+locker-paris/lock Door lock ExternalEntity Field –
+orders/api Orders API WebApp Cloud audit_logging: no
+orders/db Orders database DataStore Cloud –
+3.3 Data flows
+ID Name From To Data Paired 
+with
+Crosses boundary
+f-confirm Confirm 
+order
+Orders 
+API
+Customer Order data Place 
+order
+yes
+f-order Place 
+order
+Customer Orders 
+API
+Card data, 
+Order data
+Confirm 
+order
+yes
+locker-berlin/f-unlock Unlock 
+door
+Locker 
+controller
+Door lock Unlock 
+command
+– no
+locker-paris/f-unlock Unlock 
+door
+Locker 
+controller
+Door lock Unlock 
+command
+– no
+orders/f-store Store 
+order
+Orders 
+API
+Orders 
+database
+Order data – no
+sync-berlin-request Locker 
+sync 
+(request)
+Orders 
+API
+Locker 
+controller
+Order data Locker 
+sync 
+(response)
+yes
+sync-berlin-response Locker 
+sync 
+(response)
+Locker 
+controller
+Orders 
+API
+Order data Locker 
+sync 
+(request)
+yes
+sync-paris-request Locker 
+sync 
+(request)
+Orders 
+API
+Locker 
+controller
+Order data Locker 
+sync 
+(response)
+yes
+sync-paris-response Locker 
+sync 
+(response)
+Locker 
+controller
+Orders 
+API
+Order data Locker 
+sync 
+(request)
+yes
+3.4 Data assets
+ID Name Carried, held or named by Properties
+card-data Card data Place order confidentiality: HIGH, 
+integrity: HIGH
+Pickup shop 3 / 19
+=== page 4 ===
+ID Name Carried, held or named by Properties
+locker-berlin/command Unlock command Unlock door availability: HIGH, 
+confidentiality: MEDIUM, 
+integrity: HIGH
+locker-berlin/injury Injury to a person at 
+the locker
+Unlock door severity: SEVERE
+locker-paris/command Unlock command Unlock door availability: HIGH, 
+confidentiality: MEDIUM, 
+integrity: HIGH
+locker-paris/injury Injury to a person at 
+the locker
+Unlock door severity: SEVERE
+order-data Order data Confirm order, Place order, 
+Orders database, Store 
+order, Locker sync 
+(request), Locker sync 
+(response), Locker sync 
+(request), Locker sync 
+(response)
+availability: LOW, 
+confidentiality: MEDIUM, 
+integrity: HIGH
+reputation Trust in the shop's 
+brand
+– –
+Pickup shop 4 / 19
+=== page 5 ===
+4 Threats per element
+4.1 Customer customer
+Rule or threat Threat Status Risk
+STRIDE.R.external-entity Customer can deny its actions Identified –
+STRIDE.S.external-entity Customer can be spoofed Identified –
+4.2 Place order f-order
+Rule or threat Threat Status Risk
+SHOP.flow-weaker-
+than-counterpart
+Place order is unencrypted, but its counterpart 
+Confirm order is encrypted
+Identified –
+STRIDE.D.flow Place order can be disrupted Identified (undecided) –
+STRIDE.I.flow Confidential data sent unencrypted over Place order Identified –
+STRIDE.T.flow Data on Place order can be tampered with Identified –
+4.3 Locker controller locker-berlin/controller
+Rule or threat Threat Status Risk
+STRIDE.D.process Locker controller can be made unavailable Identified –
+STRIDE.E.process Locker controller can be made to do more than intended Identified –
+STRIDE.I.process Locker controller can disclose information Identified –
+STRIDE.R.process Actions of Locker controller can be denied Identified –
+STRIDE.S.process Locker controller can be spoofed Identified –
+STRIDE.T.process Locker controller can be tampered with Identified –
+4.4 Unlock door locker-berlin/f-unlock
+Rule or threat Threat Status Risk
+STRIDE.D.flow Unlock door can be disrupted Identified –
+4.5 Door lock locker-berlin/lock
+Rule or threat Threat Status Risk
+STRIDE.R.external-entity Door lock can deny its actions Identified –
+STRIDE.S.external-entity Door lock can be spoofed Identified –
+locker-berlin/door-
+forced
+manual threat
+Door forced open by hand Identified –
+4.6 Locker controller locker-paris/controller
+Rule or threat Threat Status Risk
+STRIDE.D.process Locker controller can be made unavailable Identified –
+STRIDE.E.process Locker controller can be made to do more than intended Identified –
+STRIDE.I.process Locker controller can disclose information Identified –
+STRIDE.R.process Actions of Locker controller can be denied Identified –
+STRIDE.S.process Locker controller can be spoofed Identified –
+STRIDE.T.process Locker controller can be tampered with Identified –
+Pickup shop 5 / 19
+=== page 6 ===
+4.7 Unlock door locker-paris/f-unlock
+Rule or threat Threat Status Risk
+SAFETY.unauthenticated-
+safety-flow
+Unlock door accepts commands from anyone Identified (undecided) –
+STRIDE.D.flow Unlock door can be disrupted Identified –
+4.8 Door lock locker-paris/lock
+Rule or threat Threat Status Risk
+STRIDE.R.external-entity Door lock can deny its actions Identified –
+STRIDE.S.external-entity Door lock can be spoofed Identified –
+4.9 Orders API orders/api
+Rule or threat Threat Status Risk
+SHOP.no-audit-logging No audit logging in Orders API Identified –
+STRIDE.D.process Orders API can be made unavailable Identified –
+STRIDE.E.process Orders API can be made to do more than intended Identified –
+STRIDE.I.process Orders API can disclose information Identified –
+STRIDE.R.process Actions of Orders API can be denied Identified –
+STRIDE.S.process Orders API can be spoofed Identified –
+STRIDE.T.process Orders API can be tampered with Identified –
+4.10 Orders database orders/db
+Rule or threat Threat Status Risk
+STRIDE.T.data-store Data in Orders database can be tampered with Identified –
+4.11 Store order orders/f-store
+Rule or threat Threat Status Risk
+STRIDE.T.flow Data on Store order can be tampered with Identified –
+4.12 Locker sync (response) sync-berlin-response
+Rule or threat Threat Status Risk
+SHOP.flow-weaker-than-
+counterpart
+Locker sync (response) is unencrypted, but its counterpart 
+Locker sync (request) is encrypted
+Identified –
+STRIDE.T.flow Data on Locker sync (response) can be tampered with Identified –
+Pickup shop 6 / 19
+=== page 7 ===
+5 Threat details
+5.1 Customer can deny its actions
+ID: STRIDE.R.external-entity@customer
+Element: Customer customer
+Category: Repudiation
+Status: Identified
+Description: Customer may deny having sent or done something, and nothing in the system proves otherwise.
+5.2 Customer can be spoofed
+ID: STRIDE.S.external-entity@customer
+Element: Customer customer
+Category: Spoofing
+Status: Identified
+Description: An attacker may pose as Customer.
+5.3 Place order is unencrypted, but its counterpart Confirm order is encrypted
+ID: SHOP.flow-weaker-than-counterpart@f-order
+Element: Place order f-order
+Category: Information disclosure
+Status: Identified
+Affected assets: Card data, Order data
+Controls on the element: Signed orders (implemented)
+5.4 Place order can be disrupted
+ID: STRIDE.D.flow@f-order
+Element: Place order f-order
+Category: Denial of service
+Status: Identified (undecided: a value is missing)
+Description: Place order may be blocked or slowed down, so that Card data, Order data doesn't arrive.
+Affected assets: Card data, Order data
+Controls on the element: Signed orders (implemented)
+5.5 Confidential data sent unencrypted over Place order
+ID: STRIDE.I.flow@f-order
+Element: Place order f-order
+Category: Information disclosure
+Status: Identified
+Description: Card data, Order data is sent unencrypted.
+Affected assets: Card data, Order data
+Controls on the element: Signed orders (implemented)
+5.6 Data on Place order can be tampered with
+ID: STRIDE.T.flow@f-order
+Element: Place order f-order
+Category: Tampering
+Status: Identified
+Affected assets: Card data, Order data
+Relevant controls: Signed orders (implemented)
+5.7 Locker controller can be made unavailable
+ID: STRIDE.D.process@locker-berlin/controller
+Element: Locker controller locker-berlin/controller
+Category: Denial of service
+Status: Identified
+Pickup shop 7 / 19
+=== page 8 ===
+Description: An attacker may keep Locker controller from serving requests, for example by exhausting its resources.
+5.8 Locker controller can be made to do more than intended
+ID: STRIDE.E.process@locker-berlin/controller
+Element: Locker controller locker-berlin/controller
+Category: Elevation of privilege
+Status: Identified
+Description: An attacker may make Locker controller do something that its caller isn't allowed to do.
+5.9 Locker controller can disclose information
+ID: STRIDE.I.process@locker-berlin/controller
+Element: Locker controller locker-berlin/controller
+Category: Information disclosure
+Status: Identified
+Description: Locker controller may reveal information to someone who shouldn't see it, for example through errors, 
+logs or side channels.
+5.10 Actions of Locker controller can be denied
+ID: STRIDE.R.process@locker-berlin/controller
+Element: Locker controller locker-berlin/controller
+Category: Repudiation
+Status: Identified
+Description: Locker controller may act without leaving a record that ties the action to whoever caused it.
+5.11 Locker controller can be spoofed
+ID: STRIDE.S.process@locker-berlin/controller
+Element: Locker controller locker-berlin/controller
+Category: Spoofing
+Status: Identified
+Description: An attacker may pose as Locker controller to the elements it talks to.
+5.12 Locker controller can be tampered with
+ID: STRIDE.T.process@locker-berlin/controller
+Element: Locker controller locker-berlin/controller
+Category: Tampering
+Status: Identified
+Description: An attacker may change the code, the configuration or the memory of Locker controller.
+5.13 Unlock door can be disrupted
+ID: STRIDE.D.flow@locker-berlin/f-unlock
+Element: Unlock door locker-berlin/f-unlock
+Category: Denial of service
+Status: Identified
+Description: Unlock door may be blocked or slowed down, so that Unlock command doesn't arrive.
+Affected assets: Unlock command, Injury to a person at the locker
+Controls on the element: Lock checks the controller's identity (implemented), Commands carry a MAC 
+(implemented)
+5.14 Door lock can deny its actions
+ID: STRIDE.R.external-entity@locker-berlin/lock
+Element: Door lock locker-berlin/lock
+Category: Repudiation
+Status: Identified
+Description: Door lock may deny having sent or done something, and nothing in the system proves otherwise.
+Pickup shop 8 / 19
+=== page 9 ===
+5.15 Door lock can be spoofed
+ID: STRIDE.S.external-entity@locker-berlin/lock
+Element: Door lock locker-berlin/lock
+Category: Spoofing
+Status: Identified
+Description: An attacker may pose as Door lock.
+5.16 Door forced open by hand
+ID: locker-berlin/door-forced@locker-berlin/lock
+Element: Door lock locker-berlin/lock
+Source: Added manually
+Category: Tampering
+Status: Identified
+5.17 Locker controller can be made unavailable
+ID: STRIDE.D.process@locker-paris/controller
+Element: Locker controller locker-paris/controller
+Category: Denial of service
+Status: Identified
+Description: An attacker may keep Locker controller from serving requests, for example by exhausting its resources.
+5.18 Locker controller can be made to do more than intended
+ID: STRIDE.E.process@locker-paris/controller
+Element: Locker controller locker-paris/controller
+Category: Elevation of privilege
+Status: Identified
+Description: An attacker may make Locker controller do something that its caller isn't allowed to do.
+5.19 Locker controller can disclose information
+ID: STRIDE.I.process@locker-paris/controller
+Element: Locker controller locker-paris/controller
+Category: Information disclosure
+Status: Identified
+Description: Locker controller may reveal information to someone who shouldn't see it, for example through errors, 
+logs or side channels.
+5.20 Actions of Locker controller can be denied
+ID: STRIDE.R.process@locker-paris/controller
+Element: Locker controller locker-paris/controller
+Category: Repudiation
+Status: Identified
+Description: Locker controller may act without leaving a record that ties the action to whoever caused it.
+5.21 Locker controller can be spoofed
+ID: STRIDE.S.process@locker-paris/controller
+Element: Locker controller locker-paris/controller
+Category: Spoofing
+Status: Identified
+Description: An attacker may pose as Locker controller to the elements it talks to.
+5.22 Locker controller can be tampered with
+ID: STRIDE.T.process@locker-paris/controller
+Element: Locker controller locker-paris/controller
+Category: Tampering
+Status: Identified
+Pickup shop 9 / 19
+=== page 10 ===
+Description: An attacker may change the code, the configuration or the memory of Locker controller.
+5.23 Unlock door accepts commands from anyone
+ID: SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock
+Element: Unlock door locker-paris/f-unlock
+Category: Elevation of privilege
+Status: Identified (undecided: a value is missing)
+Affected assets: Unlock command, Injury to a person at the locker
+Relevant controls: Lock checks the controller's identity (implemented)
+Other controls on the element: Commands carry a MAC (implemented)
+5.24 Unlock door can be disrupted
+ID: STRIDE.D.flow@locker-paris/f-unlock
+Element: Unlock door locker-paris/f-unlock
+Category: Denial of service
+Status: Identified
+Description: Unlock door may be blocked or slowed down, so that Unlock command doesn't arrive.
+Affected assets: Unlock command, Injury to a person at the locker
+Controls on the element: Lock checks the controller's identity (implemented), Commands carry a MAC 
+(implemented)
+5.25 Door lock can deny its actions
+ID: STRIDE.R.external-entity@locker-paris/lock
+Element: Door lock locker-paris/lock
+Category: Repudiation
+Status: Identified
+Description: Door lock may deny having sent or done something, and nothing in the system proves otherwise.
+5.26 Door lock can be spoofed
+ID: STRIDE.S.external-entity@locker-paris/lock
+Element: Door lock locker-paris/lock
+Category: Spoofing
+Status: Identified
+Description: An attacker may pose as Door lock.
+5.27 No audit logging in Orders API
+ID: SHOP.no-audit-logging@orders/api
+Element: Orders API orders/api
+Category: Repudiation
+Status: Identified
+5.28 Orders API can be made unavailable
+ID: STRIDE.D.process@orders/api
+Element: Orders API orders/api
+Category: Denial of service
+Status: Identified
+Description: An attacker may keep Orders API from serving requests, for example by exhausting its resources.
+5.29 Orders API can be made to do more than intended
+ID: STRIDE.E.process@orders/api
+Element: Orders API orders/api
+Category: Elevation of privilege
+Status: Identified
+Description: An attacker may make Orders API do something that its caller isn't allowed to do.
+Pickup shop 10 / 19
+=== page 11 ===
+5.30 Orders API can disclose information
+ID: STRIDE.I.process@orders/api
+Element: Orders API orders/api
+Category: Information disclosure
+Status: Identified
+Description: Orders API may reveal information to someone who shouldn't see it, for example through errors, logs 
+or side channels.
+5.31 Actions of Orders API can be denied
+ID: STRIDE.R.process@orders/api
+Element: Orders API orders/api
+Category: Repudiation
+Status: Identified
+Description: Orders API may act without leaving a record that ties the action to whoever caused it.
+5.32 Orders API can be spoofed
+ID: STRIDE.S.process@orders/api
+Element: Orders API orders/api
+Category: Spoofing
+Status: Identified
+Description: An attacker may pose as Orders API to the elements it talks to.
+5.33 Orders API can be tampered with
+ID: STRIDE.T.process@orders/api
+Element: Orders API orders/api
+Category: Tampering
+Status: Identified
+Description: An attacker may change the code, the configuration or the memory of Orders API.
+5.34 Data in Orders database can be tampered with
+ID: STRIDE.T.data-store@orders/db
+Element: Orders database orders/db
+Category: Tampering
+Status: Identified
+Description: An attacker may change Order data in Orders database.
+Affected assets: Order data
+5.35 Data on Store order can be tampered with
+ID: STRIDE.T.flow@orders/f-store
+Element: Store order orders/f-store
+Category: Tampering
+Status: Identified
+Affected assets: Order data
+5.36 Locker sync (response) is unencrypted, but its counterpart Locker sync (request) is 
+encrypted
+ID: SHOP.flow-weaker-than-counterpart@sync-berlin-response
+Element: Locker sync (response) sync-berlin-response
+Category: Information disclosure
+Status: Identified
+Affected assets: Order data
+5.37 Data on Locker sync (response) can be tampered with
+ID: STRIDE.T.flow@sync-berlin-response
+Element: Locker sync (response) sync-berlin-response
+Pickup shop 11 / 19
+=== page 12 ===
+Category: Tampering
+Status: Identified
+Affected assets: Order data
+Pickup shop 12 / 19
+=== page 13 ===
+6 Controls
+ID Name Kinds EvidenceState Attached 
+to
+Mitigates
+locker-berlin/lock-auth Lock 
+checks 
+the 
+controller's 
+identity
+Authentication, Authorization DOC-31Implemented Unlock 
+door
+–
+locker-berlin/lock-signing Commands 
+carry 
+a 
+MAC
+Integrity – Implemented Unlock 
+door
+–
+locker-paris/lock-auth Lock 
+checks 
+the 
+controller's 
+identity
+Authentication, Authorization DOC-31Implemented Unlock 
+door
+–
+locker-paris/lock-signing Commands 
+carry 
+a 
+MAC
+Integrity – Implemented Unlock 
+door
+–
+order-signing Signed 
+orders
+Integrity – Implemented Place 
+order
+–
+Pickup shop 13 / 19
+=== page 14 ===
+7 Mitigation status
+0 of 37 threats (0 %) are settled. 0 are complete: verified, or accepted (an acceptance can’t be verified). 0 are closed 
+by triage: not applicable or duplicate. 37 are open.
+7.1 Threats by status
+Status Threats
+Identified, no decision yet 37
+Triaged, not applicable or duplicate 0
+Rated 0
+Treated, not verified 0
+Verified 0
+7.2 Threats by treatment
+Treatment Threats
+Accept 0
+Mitigate 0
+Transfer 0
+Eliminate 0
+7.3 Risk before and after treatment
+Risk level Rated After treatment
+LOW 0 0
+MEDIUM 0 0
+HIGH 0 0
+CRITICAL 0 0
+A threat without a treatment keeps its rating. Threats that are not rated are not counted.
+Pickup shop 14 / 19
+=== page 15 ===
+8 Lint summary
+39 findings: 0 at level deny, 39 at level warn.
+8.1 Lints
+Lint Level Findings
+disconnected-element warn 0
+eliminated-threat-still-present warn 0
+factor-without-rationale warn 0
+flow-without-data warn 0
+lint-config-not-applicable warn 1
+missing-required-property deny 0
+mitigation-without-control warn 0
+orphaned-assessment warn 0
+paired-flows-not-opposite warn 0
+residual-above-rating warn 0
+treatment-relies-on-invalid-assumption deny 0
+unassessed-threat warn 37
+untreated-risk-above warn 0
+unvalidated-assumption warn 1
+unverified-treatment allow not evaluated
+8.2 Findings
+Level Lint Finding Concerns
+warn lint-config-not-
+applicable
+untreated-risk-above doesn't run: its 
+threshold 
+'threatweaver.rating.RiskLevel.HIGH' from 
+the profile 'pickup' isn't on the level scale 
+'locker_shop.AcmeLevel' of the scheme 
+'acme.risk-4x4'
+–
+warn unassessed-threat threat 'SAFETY.unauthenticated-safety-
+flow@locker-paris/f-unlock' is identified: 
+the assessment has no valid entry for it
+SAFETY.unauthenticated-
+safety-flow@locker-paris/
+f-unlock, locker-paris/f-
+unlock
+warn unassessed-threat threat 'SHOP.flow-weaker-than-
+counterpart@f-order' is identified: the 
+assessment has no valid entry for it
+SHOP.flow-weaker-than-
+counterpart@f-order, f-
+order
+warn unassessed-threat threat 'SHOP.flow-weaker-than-
+counterpart@sync-berlin-response' is 
+identified: the assessment has no valid 
+entry for it
+SHOP.flow-weaker-than-
+counterpart@sync-berlin-
+response, sync-berlin-
+response
+warn unassessed-threat threat 'SHOP.no-audit-logging@orders/
+api' is identified: the assessment has no 
+valid entry for it
+SHOP.no-audit-
+logging@orders/api, orders/
+api
+warn unassessed-threat threat 'STRIDE.D.flow@f-order' is 
+identified: the assessment has no valid 
+entry for it
+STRIDE.D.flow@f-order, f-
+order
+warn unassessed-threat threat 'STRIDE.D.flow@locker-berlin/f-
+unlock' is identified: the assessment has 
+no valid entry for it
+STRIDE.D.flow@locker-
+berlin/f-unlock, locker-
+berlin/f-unlock
+Pickup shop 15 / 19
+=== page 16 ===
+Level Lint Finding Concerns
+warn unassessed-threat threat 'STRIDE.D.flow@locker-paris/f-
+unlock' is identified: the assessment has 
+no valid entry for it
+STRIDE.D.flow@locker-
+paris/f-unlock, locker-
+paris/f-unlock
+warn unassessed-threat threat 'STRIDE.D.process@locker-berlin/
+controller' is identified: the assessment 
+has no valid entry for it
+STRIDE.D.process@locker-
+berlin/controller, locker-
+berlin/controller
+warn unassessed-threat threat 'STRIDE.D.process@locker-paris/
+controller' is identified: the assessment 
+has no valid entry for it
+STRIDE.D.process@locker-
+paris/controller, locker-
+paris/controller
+warn unassessed-threat threat 'STRIDE.D.process@orders/api' is 
+identified: the assessment has no valid 
+entry for it
+STRIDE.D.process@orders/
+api, orders/api
+warn unassessed-threat threat 'STRIDE.E.process@locker-berlin/
+controller' is identified: the assessment 
+has no valid entry for it
+STRIDE.E.process@locker-
+berlin/controller, locker-
+berlin/controller
+warn unassessed-threat threat 'STRIDE.E.process@locker-paris/
+controller' is identified: the assessment 
+has no valid entry for it
+STRIDE.E.process@locker-
+paris/controller, locker-
+paris/controller
+warn unassessed-threat threat 'STRIDE.E.process@orders/api' is 
+identified: the assessment has no valid 
+entry for it
+STRIDE.E.process@orders/
+api, orders/api
+warn unassessed-threat threat 'STRIDE.I.flow@f-order' is 
+identified: the assessment has no valid 
+entry for it
+STRIDE.I.flow@f-order, f-
+order
+warn unassessed-threat threat 'STRIDE.I.process@locker-berlin/
+controller' is identified: the assessment 
+has no valid entry for it
+STRIDE.I.process@locker-
+berlin/controller, locker-
+berlin/controller
+warn unassessed-threat threat 'STRIDE.I.process@locker-paris/
+controller' is identified: the assessment 
+has no valid entry for it
+STRIDE.I.process@locker-
+paris/controller, locker-
+paris/controller
+warn unassessed-threat threat 'STRIDE.I.process@orders/api' is 
+identified: the assessment has no valid 
+entry for it
+STRIDE.I.process@orders/
+api, orders/api
+warn unassessed-threat threat 'STRIDE.R.external-
+entity@customer' is identified: the 
+assessment has no valid entry for it
+STRIDE.R.external-
+entity@customer, customer
+warn unassessed-threat threat 'STRIDE.R.external-entity@locker-
+berlin/lock' is identified: the assessment 
+has no valid entry for it
+STRIDE.R.external-
+entity@locker-berlin/lock, 
+locker-berlin/lock
+warn unassessed-threat threat 'STRIDE.R.external-entity@locker-
+paris/lock' is identified: the assessment 
+has no valid entry for it
+STRIDE.R.external-
+entity@locker-paris/lock, 
+locker-paris/lock
+warn unassessed-threat threat 'STRIDE.R.process@locker-berlin/
+controller' is identified: the assessment 
+has no valid entry for it
+STRIDE.R.process@locker-
+berlin/controller, locker-
+berlin/controller
+warn unassessed-threat threat 'STRIDE.R.process@locker-paris/
+controller' is identified: the assessment 
+has no valid entry for it
+STRIDE.R.process@locker-
+paris/controller, locker-
+paris/controller
+warn unassessed-threat threat 'STRIDE.R.process@orders/api' is 
+identified: the assessment has no valid 
+entry for it
+STRIDE.R.process@orders/
+api, orders/api
+Pickup shop 16 / 19
+=== page 17 ===
+Level Lint Finding Concerns
+warn unassessed-threat threat 'STRIDE.S.external-
+entity@customer' is identified: the 
+assessment has no valid entry for it
+STRIDE.S.external-
+entity@customer, customer
+warn unassessed-threat threat 'STRIDE.S.external-entity@locker-
+berlin/lock' is identified: the assessment 
+has no valid entry for it
+STRIDE.S.external-
+entity@locker-berlin/lock, 
+locker-berlin/lock
+warn unassessed-threat threat 'STRIDE.S.external-entity@locker-
+paris/lock' is identified: the assessment 
+has no valid entry for it
+STRIDE.S.external-
+entity@locker-paris/lock, 
+locker-paris/lock
+warn unassessed-threat threat 'STRIDE.S.process@locker-berlin/
+controller' is identified: the assessment 
+has no valid entry for it
+STRIDE.S.process@locker-
+berlin/controller, locker-
+berlin/controller
+warn unassessed-threat threat 'STRIDE.S.process@locker-paris/
+controller' is identified: the assessment 
+has no valid entry for it
+STRIDE.S.process@locker-
+paris/controller, locker-
+paris/controller
+warn unassessed-threat threat 'STRIDE.S.process@orders/api' is 
+identified: the assessment has no valid 
+entry for it
+STRIDE.S.process@orders/
+api, orders/api
+warn unassessed-threat threat 'STRIDE.T.data-store@orders/db' is 
+identified: the assessment has no valid 
+entry for it
+STRIDE.T.data-
+store@orders/db, orders/db
+warn unassessed-threat threat 'STRIDE.T.flow@f-order' is 
+identified: the assessment has no valid 
+entry for it
+STRIDE.T.flow@f-order, f-
+order
+warn unassessed-threat threat 'STRIDE.T.flow@orders/f-store' is 
+identified: the assessment has no valid 
+entry for it
+STRIDE.T.flow@orders/f-
+store, orders/f-store
+warn unassessed-threat threat 'STRIDE.T.flow@sync-berlin-
+response' is identified: the assessment 
+has no valid entry for it
+STRIDE.T.flow@sync-berlin-
+response, sync-berlin-
+response
+warn unassessed-threat threat 'STRIDE.T.process@locker-berlin/
+controller' is identified: the assessment 
+has no valid entry for it
+STRIDE.T.process@locker-
+berlin/controller, locker-
+berlin/controller
+warn unassessed-threat threat 'STRIDE.T.process@locker-paris/
+controller' is identified: the assessment 
+has no valid entry for it
+STRIDE.T.process@locker-
+paris/controller, locker-
+paris/controller
+warn unassessed-threat threat 'STRIDE.T.process@orders/api' is 
+identified: the assessment has no valid 
+entry for it
+STRIDE.T.process@orders/
+api, orders/api
+warn unassessed-threat threat 'locker-berlin/door-forced@locker-
+berlin/lock' is identified: the assessment 
+has no valid entry for it
+locker-berlin/door-
+forced@locker-berlin/lock, 
+locker-berlin/lock
+warn unvalidated-
+assumption
+assumption 'brand-trust' is unvalidated brand-trust
+Pickup shop 17 / 19
+=== page 18 ===
+9 Eliminated threats
+9.1 Eliminated
+No threat was eliminated.
+9.2 Assessment entries without a threat
+Every assessment entry names a threat.
+Pickup shop 18 / 19
+=== page 19 ===
+10 Rules used
+Rule Category Target Threats References
+SAFETY.unauthenticated-safety-
+flow
+Elevation of privilege Flow 1 –
+SHOP.flow-weaker-than-
+counterpart
+Information disclosure Flow 2 –
+SHOP.no-audit-logging Repudiation WebApp 1 –
+STRIDE.D.data-store Denial of service DataStore 0 –
+STRIDE.D.flow Denial of service Flow 3 –
+STRIDE.D.process Denial of service Process 3 –
+STRIDE.E.process Elevation of privilege Process 3 –
+STRIDE.I.data-store Information disclosure DataStore 0 –
+STRIDE.I.flow Information disclosure Flow 1 –
+STRIDE.I.process Information disclosure Process 3 –
+STRIDE.R.external-entity Repudiation ExternalEntity 3 –
+STRIDE.R.process Repudiation Process 3 –
+STRIDE.S.external-entity Spoofing ExternalEntity 3 –
+STRIDE.S.process Spoofing Process 3 –
+STRIDE.T.data-store Tampering DataStore 1 –
+STRIDE.T.flow Tampering Flow 3 –
+STRIDE.T.process Tampering Process 3 –
+Pickup shop 19 / 19

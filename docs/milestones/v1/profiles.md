@@ -204,9 +204,11 @@ class Profile[R]:
 ## 3. Example A: the pickup shop
 
 The web shop fixture (`tests/data/webshop.md`) plus pickup lockers. It is
-the acceptance test of v1: `tests/python/v1_example.py`, with the golden IR
-`tests/data/v1_example.ir.json` and the report goldens
-`tests/data/report/v1-example.txt` and `v1-example-assessed.txt`. The details
+the acceptance test of v1 and the running example of the user guide:
+`examples/locker_shop.py` (its `build(...)` makes the model and assessment, and
+`python examples/locker_shop.py` writes a PDF), with the golden IR
+`tests/data/locker_shop.ir.json` and the report goldens
+`tests/data/report/locker-shop.txt` and `locker-shop-assessed.txt`. The details
 of `f-order`, `f-confirm` and `orders` are those of the fixture, with the
 levels below.
 
@@ -325,7 +327,7 @@ Non-matches:
 |--------|-------------------|---------------------|
 | `STRIDE.T.flow@f-order` | `card-data`, `order-data` | `order-signing` (`INTEGRITY`) |
 | `SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock` | `locker-paris/command`, `locker-paris/injury` | `locker-paris/lock-auth` (`AUTHORIZATION`). `lock-signing` is `INTEGRITY`, which the category doesn't address |
-| `STRIDE.D.flow@locker-berlin/f-unlock` | `locker-berlin/command` | none (`AVAILABILITY`: no control has it) |
+| `STRIDE.D.flow@locker-berlin/f-unlock` | `locker-berlin/command`, `locker-berlin/injury` | none (`AVAILABILITY`: no control has it) |
 
 ### The assessment
 
@@ -357,7 +359,7 @@ STRIDE.R.process@orders/api: treated, accept, risk MEDIUM
 - `unvalidated-assumption`: `brand-trust`.
 - `lint-config-not-applicable`: one. `untreated-risk-above doesn't run: its
   threshold 'threatweaver.rating.RiskLevel.HIGH' from the profile 'pickup'
-  isn't on the level scale 'v1_example.AcmeLevel' of the scheme
+  isn't on the level scale 'locker_shop.AcmeLevel' of the scheme
   'acme.risk-4x4'`.
 - Nothing else: every element has a flow and every flow carries an asset,
   every rating has rationales, and no required property is missing.
@@ -368,7 +370,7 @@ Without an assessment, the 37 threats are *identified* and the findings are 37
 ### Report
 
 The golden report text of the model with and without the assessment
-(`tests/data/report/v1-example*.txt`, written like the web shop's) shows: the
+(`tests/data/report/locker-shop*.txt`, written like the web shop's) shows: the
 37 threats, the matrix in the scope section, the pair columns, relevant
 controls first, the kinds and evidence of `lock-auth`, `reputation` under the
 assets that no element names, the assumption, the manual threat marked as
@@ -384,8 +386,8 @@ the flows `f-order`, `f-confirm` (paired with it) and `f-store`, and the
 boundaries `internet` and `cloud`. The assets are
 `card-data` (`HIGH` confidentiality and integrity, no availability) and
 `order-data` (`MEDIUM`, `HIGH`, `LOW`). The code is
-`tests/python/v1_cvss_example.py` with the golden IR and the report golden
-`tests/data/report/v1-cvss-assessed.txt`.
+`examples/web_shop_cvss.py` with the golden IR `tests/data/web_shop_cvss.ir.json`
+and the report golden `tests/data/report/web-shop-cvss-assessed.txt`.
 
 13 threats, one per rule except the ones that don't match: `S` and `R` for
 `customer`; `S`, `T`, `R`, `I`, `D`, `E` for `api`; `STRIDE.T.data-store@db`
@@ -581,8 +583,13 @@ Each step is green on its own (`just lint`, `just test`).
    the lowering result, `test_report.py`, `_core.pyi` unchanged.
 6. **`profile-example`**: examples A and B, their goldens and report texts,
    variations 29 to 35, the trace in the v1 README (SR-GEN-05, SR-PRF-02,
-   SR-PRF-03 and the work package text). Files: `tests/python/v1_example.py`,
-   `v1_cvss_example.py`, `test_v1_example.py`, `tests/data/*`, the README.
+   SR-PRF-03 and the work package text). The examples live in `examples/`
+   (decided with the maintainer: not shipped in the wheel or the sdist, found by
+   users in the repository, imported by the tests through `pythonpath` in
+   `pyproject.toml`). Files: `examples/locker_shop.py`,
+   `examples/web_shop_cvss.py`, `examples/README.md`, `test_v1_examples.py`,
+   `tests/data/*`, `pyproject.toml` (pytest and pyright paths), `.gitignore`
+   (the PDFs), `wheels.yaml` (path filter), the README.
 
 No Rust change is planned. If one turns up, it gets the mutation check of the
 test-driven-development skill; the Python code (`derive`, the merge, the

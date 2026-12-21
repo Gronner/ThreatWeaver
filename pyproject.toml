@@ -57,11 +57,13 @@ editable-profile = "dev"
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
+# The examples are modules of their own, imported by the tests (not shipped).
+pythonpath = ["examples"]
 
 [tool.pyright]
-include = ["python", "tests/python"]
+include = ["python", "tests/python", "examples"]
 pythonVersion = "3.12"
-extraPaths = ["python"]
+extraPaths = ["python", "examples"]
 typeCheckingMode = "strict"
 reportUnnecessaryTypeIgnoreComment = "error"
 
