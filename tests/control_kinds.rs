@@ -242,3 +242,23 @@ fn the_evidence_is_kept_in_the_view() {
         ["DOC-31", "AUDIT-2"]
     );
 }
+
+#[test]
+fn the_kinds_of_a_view_are_sorted_whatever_the_order_of_the_ir() {
+    let ir = with_kinds(
+        &[value(KIND, "INTEGRITY"), value(KIND, "AUTHENTICATION")],
+        &[],
+    );
+    let analysis = run(&ir).unwrap();
+    let threat = analysis
+        .threats
+        .iter()
+        .find(|threat| threat.element_id == "f-order")
+        .unwrap();
+    let kinds: Vec<&str> = threat.assessment.controls[0]
+        .kinds
+        .iter()
+        .map(|kind| kind.variant.as_str())
+        .collect();
+    assert_eq!(kinds, ["AUTHENTICATION", "INTEGRITY"]);
+}

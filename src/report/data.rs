@@ -187,7 +187,7 @@ pub struct ControlData {
     pub id: String,
     pub name: String,
     pub description: String,
-    /// The security properties it provides, as the IR has them.
+    /// The security properties it provides, sorted by enum and variant.
     pub kinds: Vec<Category>,
     /// In the order of the user.
     pub evidence: Vec<String>,
@@ -522,16 +522,6 @@ fn components(model: &Model, elements: &[&ElementDefinition]) -> Vec<ComponentDa
         .collect()
 }
 
-/// The kinds of a control, sorted by enum and variant, so the data doesn't
-/// depend on the order of the IR.
-fn sorted_kinds(control: &ControlDefinition) -> Vec<Category> {
-    let mut kinds: Vec<Category> = control.kinds.iter().filter_map(Category::of).collect();
-    kinds.sort_by(|left, right| {
-        (&left.enum_id, &left.variant).cmp(&(&right.enum_id, &right.variant))
-    });
-    kinds
-}
-
 /// The IDs of the objects a component owns, sorted.
 fn owned_by<'a>(
     objects: impl Iterator<Item = (&'a String, &'a Option<String>)>,
@@ -630,7 +620,7 @@ fn controls(analysis: &Analysis, elements: &[&ElementDefinition]) -> Vec<Control
             id: control.id.clone(),
             name: control.name.clone(),
             description: control.description.clone(),
-            kinds: sorted_kinds(control),
+            kinds: Category::sorted(&control.kinds),
             evidence: control.evidence.clone(),
             component: control.component.clone(),
             state: analysis.control_state(&control.id),
@@ -811,6 +801,7 @@ mod tests {
             .collect()
     }
 
+    // Variation 29.
     #[test]
     fn the_model_and_its_scheme() {
         let data = data_of(&golden());
@@ -890,6 +881,7 @@ mod tests {
             .unwrap_or_else(|| panic!("no item {id}"))
     }
 
+    // Variation 29.
     #[test]
     fn a_control_has_kinds_evidence_and_its_component() {
         let data = data_of(&with_ownership_and_kinds());
@@ -920,6 +912,7 @@ mod tests {
         assert_eq!(control["evidence"], json!([]));
     }
 
+    // Variation 29.
     #[test]
     fn a_component_lists_the_controls_and_assets_it_owns() {
         let data = data_of(&with_ownership_and_kinds());
@@ -969,6 +962,7 @@ mod tests {
         assert_eq!(shipping["assets"], json!(["shipping/parcel"]));
     }
 
+    // Variation 29.
     #[test]
     fn an_asset_has_its_owner_and_the_elements_that_carry_or_name_it() {
         let data = data_of(&with_ownership_and_kinds());

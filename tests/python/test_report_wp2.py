@@ -97,6 +97,10 @@ def report(model: Model[Any]) -> tuple[Analysis, str]:
     return analysis, text_of(analysis.report(creation_date=DATE))
 
 
+# Variation 28: the report of the example. Variation 29 (the format version 6,
+# the `component` of controls and assets) is in the report data tests of
+# `src/report/data.rs`, since the data isn't part of the Python API.
+
 # ---------------------------------------------------------------------- pairs
 
 
@@ -136,7 +140,8 @@ def test_a_named_asset_is_an_affected_asset_of_the_threat() -> None:
     _, text = report(shop())
     details = between(text, "5 Threat details", "6 Controls")
     spoofing = details[details.index("Spoofing of Customer") :]
-    assert "Affected assets: Injury to a person" in spoofing[:400]
+    spoofing = spoofing[: spoofing.index("Tampering with Confirm order")]
+    assert "Affected assets: Injury to a person" in spoofing
 
 
 def test_the_asset_table_says_when_an_element_names_an_asset() -> None:
