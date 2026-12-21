@@ -43,8 +43,8 @@
 | Rating class | A typed class provided by a rating scheme, with one field per factor, used to record ratings. Its residual class has the same fields, all optional, and records residual ratings. |
 | Rating | The factor values a user assigns to a threat (and, for residual risk, the changed factor values), with a rationale for each. The rating scheme computes the risk level from them. |
 | Rating scheme | A method that turns the factors of a rating into a risk level. Every scheme produces a risk level. Most schemes use likelihood and impact as factors, and some also produce a numerical risk value. Schemes are data built from combination steps, except CVSS, which is built into the core. |
-| Request/response pair | Two flows in opposite directions that are linked as counterparts of one interaction. Each keeps its own ID and threats. |
 | Reminder | A rule without a condition. It produces one threat per element of its type, since nothing in the model can rule it out. The user triages it or removes the rule. Most rules of the `generic` profile for processes are reminders. |
+| Request/response pair | Two flows in opposite directions that are linked as counterparts of one interaction. Each keeps its own ID and threats. |
 | Residual risk | The risk remaining after a treatment, computed from the original factors modified by the treatment. For `Accept`, which changes nothing, it's the original rating. For an `Eliminate` without a residual, it's the lowest risk level, without factors. |
 | Risk level | The ordered result every rating scheme produces, e.g. none, low, medium, high, critical. The lowest level stands for no risk, whatever its name. Reports, status overviews and lints rely on it. |
 | Risk value | An optional numerical result of a rating scheme, e.g. a CVSS score or a risk value from 1 to 5 in ISO/SAE 21434. |

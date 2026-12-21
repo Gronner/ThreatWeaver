@@ -1492,7 +1492,7 @@ profile = generic.profile.derive(
     remove=[generic.repudiation_data_store],   # rules, or rule IDs
     rating_scheme=acme_risk,                   # KEEP (the default), None or a scheme
     lints=LintConfig({Lint.UNTREATED_RISK_ABOVE: LintLevel.DENY}),
-    template=Path("templates/shop"),           # KEEP, None or a directory
+    template=Path(__file__).parent / "shop",   # KEEP, None or a directory
 )
 ```
 
@@ -1509,9 +1509,10 @@ profile = generic.profile.derive(
 - `rating_scheme` and `template` take `KEEP` (the default, unchanged) or a
   value; `None` is the simple scheme and no template, as for `Profile(...)`.
   The parent's `untreated_risk_above` stays if it is a member of the new
-  scheme's level scale and is dropped otherwise. `untreated-risk-above` needs
-  a threshold as soon as it isn't `allow` (8.8), so the user gives one in
-  `lints`.
+  scheme's level scale. Otherwise it is dropped, and the lint goes back to
+  `allow` with it, unless `lints` sets a level. The user turns it on with a
+  threshold in `lints` (or on the model). `untreated-risk-above` at `warn`
+  or `deny` needs a threshold (8.8).
 - `lints` is merged over the parent's configuration: a level that is given wins
   for its lint, the others stay, and `untreated_risk_above` replaces the
   parent's if given.
@@ -1525,7 +1526,8 @@ A profile with a `template` has a report template that `Analysis.report` uses
 when it is given no `template=` of its own. An explicit `template=` wins, so
 customization stays possible, and `derive(template=None)` gives a profile that
 uses the default template. A profile package ships the directory as package
-data in its wheel and passes `Path(__file__).parent / "template"`. The
+data in its wheel and passes `Path(__file__).parent / "template"`. A relative
+path is relative to the working directory when the report is made. The
 directory is checked when the report is made, with the errors of 8.9. The
 built-in profiles have none and use the bundled default template.
 
@@ -1592,8 +1594,10 @@ names the threat and its element as usual. No lint is specific to them.
   so (`untreated-risk-above doesn't run: its threshold 'model.AcmeLevel.HIGH'
   from the profile 'acme' isn't on the level scale
   'threatweaver.rating.RiskLevel' of the scheme 'threatweaver.rating.simple'`).
-  If `untreated-risk-above` is `allow` (its default), nothing would run anyway,
-  and there is no finding. The model or the call can set a threshold that fits.
+  If `untreated-risk-above` is `allow`, nothing would run anyway, and there is
+  no finding. The built-in profiles set it to `warn`, so a custom scale on a
+  built-in profile gets the finding until the model sets a threshold. The
+  model or the call can set a threshold that fits.
   A threshold of the wrong scale set by the model or the call is a problem, as
   before, since it was written for this model. So is a profile whose threshold
   doesn't fit its own scheme: lowering reports it, since it knows both (`profile

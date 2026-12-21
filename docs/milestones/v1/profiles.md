@@ -165,8 +165,12 @@ class Profile[R]:
   scheme, as for `Profile(...)`. The result is typed with the new rating class
   (overloads, as the constructor has). The parent's `untreated_risk_above`
   stays if it is a member of the new scheme's level scale. Otherwise it's
-  dropped, and `untreated-risk-above` needs a threshold from `lints=` if it
-  isn't `allow` (8.8).
+  dropped, and so is the level the parent gave `untreated-risk-above`: the
+  lint goes back to `allow`, since its threshold was written for the old
+  scale. The user turns it on again with a threshold in `lints=`, or on the
+  model. (Leaving it at `warn` would make `generic.profile.derive(...,
+  rating_scheme=acme)` fail at `analyze`, while `Model(rating_scheme=acme)`
+  only warns.)
 - **`lints`** merges over the parent's configuration: a level that is given
   wins for its lint, the others stay, and `untreated_risk_above` replaces the
   parent's if given. A level can't be removed again, only set.
@@ -175,7 +179,9 @@ class Profile[R]:
 - **A profile package** ships its template as package data inside the wheel,
   and gives `Profile(template=Path(__file__).parent / "template")`. The
   directory isn't checked when the profile is made: `Analysis.report` reports
-  a missing directory as it does for `template=`.
+  a missing directory as it does for `template=`. A relative path is relative
+  to the working directory at the time of the report, so a profile package
+  uses `Path(__file__).parent`.
 - **Entries and replaced rules.** An entry that names a rule by object needs
   the object that is in the model's profile (8.5). After `replace`, the old
   rule object is no longer in it. Using it is the existing problem `rule
@@ -183,6 +189,12 @@ class Profile[R]:
 - **`Analysis.report(template=None)`**: `analyze` hands the template of the
   model's profile to the `Analysis`, which uses it when `template` is `None`.
   There is no change in the core, which gets a directory or none as before.
+- **A custom scale and the lint defaults.** A model that sets
+  `rating_scheme=` to a scheme with its own level scale gets
+  `lint-config-not-applicable` from a built-in profile, since the profile's
+  threshold is `RiskLevel.HIGH`. This is intended and example A shows it; the
+  user guide shows the fix next to it:
+  `Model(lints=LintConfig(untreated_risk_above=AcmeLevel.HIGH))`.
 - **Lint defaults of the built-in profiles.** `generic.profile` and
   `simple.profile` set `LintConfig({Lint.UNTREATED_RISK_ABOVE: LintLevel.WARN},
   untreated_risk_above=RiskLevel.HIGH)`. A model with a scheme of another scale
@@ -254,7 +266,10 @@ the processes at three. `FlowProps(encrypted=True, authenticated=None)` of
 the sketch in `model-features.md` is a lowering problem (`expected bool, got
 None`): a property that isn't set is left out, as above.
 
-The own rules are those of `model-features.md`: `no_audit_logging`
+This example supersedes the one of `model-features.md`: it builds on it, but
+the IDs and the profile differ (`SHOP.` and `SAFETY.` instead of `EX.`, the
+generic rule set instead of the three rules). Its own rules are
+`no_audit_logging`
 (`SHOP.no-audit-logging`, `WebApp`, `~WebAppProps.audit_logging`),
 `unauthenticated_safety_flow` (`SAFETY.unauthenticated-safety-flow`, category
 `ELEVATION_OF_PRIVILEGE`, condition as there), `flow_weaker_than_counterpart`
@@ -324,14 +339,16 @@ Five entries, with the matrix of the rating-schemes example:
 | `STRIDE.R.process@orders/api`: `UNLIKELY` × `MODERATE` = `MEDIUM`, `Accept` | treated |
 | the manual threat `door-forced`: `POSSIBLE` × `SEVERE` = `CRITICAL`, `Transfer` | treated |
 
-The other 32 threats are *identified*. The first lines of the text output:
+The other 32 threats are *identified*. `text()` lists every threat, sorted
+by element and then by rule. These are its lines for the five assessed
+threats, in output order (the others are in between):
 
 ```text
-STRIDE.D.flow@f-order: identified (undecided: a value is missing)
+STRIDE.S.external-entity@customer: triaged, not applicable
 STRIDE.I.flow@f-order: rated, risk HIGH
 STRIDE.T.flow@f-order: verified, mitigate, risk CRITICAL -> MEDIUM
-STRIDE.R.process@orders/api: treated, accept, risk MEDIUM
 locker-berlin/door-forced@locker-berlin/lock: treated, transfer, risk CRITICAL
+STRIDE.R.process@orders/api: treated, accept, risk MEDIUM
 ```
 
 ### Expected lint findings
@@ -383,8 +400,10 @@ the residual `AT:P`, `PR:H` (5.9, `MEDIUM`), verified; `STRIDE.I.flow@f-order`
 rated `CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N` (8.7,
 `HIGH`), no treatment; `STRIDE.S.external-entity@customer` `not_applicable`.
 
+The lines of the three assessed threats, in output order:
+
 ```text
-STRIDE.D.flow@f-order: identified (undecided: a value is missing)
+STRIDE.S.external-entity@customer: triaged, not applicable
 STRIDE.I.flow@f-order: rated, risk HIGH (8.7)
 STRIDE.T.flow@f-order: verified, mitigate, risk HIGH (8.7) -> MEDIUM (5.9)
 ```
@@ -432,9 +451,10 @@ exactly and problems word for word.
     `STRIDE.I.unencrypted-confidential-flow@f-order`.
 12. Relevant controls follow the category: a control of kind `INTEGRITY` on
     `f-order` is relevant for `STRIDE.T.flow`, not for `STRIDE.I.flow`.
-13. Rules are valid for the model: no rule of `generic` has two threats on one
-    element (ADR-0008) and every title and description renders for every
-    element it targets, with no `pair` in them.
+13. Every title and description of `generic` renders for every element its
+    rule targets, also for an element without assets, properties or a
+    counterpart: the model of variation 3 plus an empty data store, an
+    unpaired flow and a flow without data analyzes without a problem.
 
 ### Deriving profiles
 
@@ -456,11 +476,14 @@ exactly and problems word for word.
     class gives `Profile[NewRating]` (pyright, `test_typing.py`); `None` gives
     the simple scheme.
 20. With `rating_scheme=acme_risk` and no `lints=`, the threshold
-    `RiskLevel.HIGH` of `generic` is dropped, and `untreated-risk-above` (warn)
-    has no threshold: the problem of 8.8. With `lints=LintConfig(
-    untreated_risk_above=AcmeLevel.HIGH)` it is clean and has no
-    `lint-config-not-applicable`. With `rating_scheme=cvss40.scheme` the
-    threshold stays.
+    `RiskLevel.HIGH` of `generic` is dropped and `untreated-risk-above` is
+    `allow` (the level of the parent is dropped with it): the model analyzes
+    without a finding of that lint and without a problem. With
+    `lints=LintConfig({Lint.UNTREATED_RISK_ABOVE: LintLevel.WARN},
+    untreated_risk_above=AcmeLevel.HIGH)` the lint runs on the new scale and
+    there is no `lint-config-not-applicable`. A `lints=` that sets the level
+    `WARN` but no threshold is the problem of 8.8. With
+    `rating_scheme=cvss40.scheme` the threshold and the level stay.
 21. `lints=` merges: the level of one lint is set and the others of the
     parent stay. Giving a level for a lint the parent has replaces it.
 22. `template=KEEP` keeps, `None` clears, a path sets it.
@@ -522,8 +545,9 @@ Each step is green on its own (`just lint`, `just test`).
    `unencrypted_confidential_flow`, with their old IDs) and profiles with them
    (`profile` with the simple scheme, and one with CVSS). `webshop.py` and the
    tests that rely on exactly these rules or on no lint defaults use them
-   instead of `generic.profile`, `simple.profile` and `generic.<rule>` (about
-   60 references in 11 test files). `webshop.md` says that the fixture has its
+   instead of `generic.profile`, `simple.profile` and `generic.<rule>` (96
+   references in 14 test files; `test_lints.py` has 23, `test_typing.py` 16
+   and `test_assessment.py` 15). `webshop.md` says that the fixture has its
    own rules. No behavior changes and no golden changes.
 3. **`profile-derive`**: `Profile.derive`, `extended` on top of it, `Keep`,
    `template` on `Profile`, the merge of lints, `test_profiles.py` (variations
@@ -531,11 +555,19 @@ Each step is green on its own (`just lint`, `just test`).
    Files: `profiles/__init__.py`, `lints.py` (a merge helper), `__init__.py`
    (exports), `test_profiles.py`, `test_typing.py`.
 4. **`profile-rules`**: the 15 rules in `profiles/generic.py` with the new
-   names and IDs, `simple.py`, the lint defaults, the rename in the tests of
-   `generic` and in the docs (`STRIDE.T.flow-tampering` and the other old
-   IDs in chapter 8 and the earlier v1 documents), the rule tests
-   of variations 1 to 13, 27 and 28. Files: `profiles/generic.py`,
-   `profiles/simple.py`, `test_generic_profile.py`, every file with an old ID.
+   names and IDs, `simple.py`, the lint defaults, the rule tests of variations 1
+   to 13, 27 and 28. Files: `profiles/generic.py`, `profiles/simple.py`,
+   `test_generic_profile.py`. The old IDs (`STRIDE.T.flow-tampering`,
+   `STRIDE.I.unencrypted-confidential-flow`, `generic.flow_tampering`,
+   `generic.unencrypted_confidential_flow`) are renamed in
+   `docs/design/08_crosscutting_concepts.md` (15 places, where the examples
+   mean the built-in rules), `docs/adr/0007-...` and
+   `docs/design/12_glossary.md` (examples of the ID format). They stay in
+   `tests/data/webshop.md`,
+   `tests/python/three_rules.py` and its users, and in `rating-schemes.md`
+   and `model-features.md`, whose examples describe the web shop fixture:
+   each of the two gets a sentence at its top that says so. ADR-0029 names
+   the old IDs on purpose.
 5. **`profile-template`**: `analyze` passes the template, `Analysis.report`
    uses it; variations 23 to 26 with a template directory in `tests/data`.
    Files: `analysis.py`, `_lower.py` only if the template needs to travel with
