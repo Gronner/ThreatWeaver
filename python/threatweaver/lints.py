@@ -88,6 +88,24 @@ class LintConfig:
         # dict, and stays picklable (a mapping proxy isn't).
         object.__setattr__(self, "levels", dict(self.levels))
 
+    def on_scale(self, levels: type[Scale]) -> LintConfig:
+        """This configuration for a rating scheme with the level scale `levels`.
+
+        A threshold that isn't a member of `levels` was written for another
+        scale. It is dropped, and so is the level of `untreated-risk-above`,
+        which needs a threshold. Everything else stays.
+        """
+        threshold = self.untreated_risk_above
+        if threshold is None or isinstance(threshold, levels):
+            return self
+        return LintConfig(
+            {
+                str(lint): level
+                for lint, level in self.levels.items()
+                if str(lint) != Lint.UNTREATED_RISK_ABOVE
+            }
+        )
+
     def over(self, base: LintConfig) -> LintConfig:
         """This configuration layered over `base`: this one wins."""
         return LintConfig(

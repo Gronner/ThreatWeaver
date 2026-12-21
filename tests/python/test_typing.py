@@ -62,7 +62,7 @@ from threatweaver import (
     request_response,
 )
 from threatweaver._expr import PairExpr
-from threatweaver.profiles import generic, simple
+from threatweaver.profiles import KEEP, generic, simple
 from threatweaver.rating import (
     Factor,
     MatrixRating,
@@ -81,6 +81,7 @@ from threatweaver.rating.cvss31 import AttackVector as Cvss31AttackVector
 from threatweaver.rating.cvss31 import Cvss31Rating
 from threatweaver.rating.cvss40 import AttackVector as Cvss40AttackVector
 from threatweaver.rating.cvss40 import Cvss40Rating
+from threatweaver.rating.cvss40 import scheme as cvss40_scheme
 
 
 class WebAppProps(ProcessProps):
@@ -449,6 +450,16 @@ def check_the_scheme_picks_the_rating_class() -> None:
     )
     assert_type(Profile("p"), Profile[SimpleRating])
     assert_type(Profile("p", rating_scheme=other_scheme), Profile[OtherRating])
+    base = Profile("p", rating_scheme=other_scheme)
+    assert_type(base.derive("q"), Profile[OtherRating])
+    assert_type(base.extended("q"), Profile[OtherRating])
+    assert_type(base.derive("q", rating_scheme=KEEP), Profile[OtherRating])
+    assert_type(base.derive("q", rating_scheme=None), Profile[SimpleRating])
+    assert_type(base.derive("q", rating_scheme=cvss40_scheme), Profile[Cvss40Rating])
+    assert_type(generic.profile.derive("q", template=None), Profile[Cvss40Rating])
+    base.derive("q", add=["STRIDE.S.process"])  # pyright: ignore[reportArgumentType]
+    base.derive("q", replace=["STRIDE.S.process"])  # pyright: ignore[reportArgumentType]
+    base.derive("q", remove=[3])  # pyright: ignore[reportArgumentType]
     assert_type(
         Model("m", "M", profile=Profile("p", rating_scheme=other_scheme)),
         Model[OtherRating],

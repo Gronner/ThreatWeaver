@@ -465,11 +465,16 @@ exactly and problems word for word.
     rule 'STRIDE.T.flow' is not in the profile 'pickup'`, its string ID works.
 16. `remove=[rule]` and `remove=["STRIDE.R.data-store"]` give the same
     profile. The removed rule has no threats.
-17. Problems, all in one `ModelError` (the wording is proposed):
+17. Problems, all in one `ModelError`, in the order remove, replace, add, then
+    the IDs named twice (each once, in the order they repeat):
     `profile 'x': remove: the profile 'generic' has no rule 'NOPE'`, the same
-    for `replace`, `add: the profile 'generic' already has a rule
-    'STRIDE.S.process', use replace`, `'STRIDE.S.process' is given twice` and
-    `'1' is not a rule`.
+    for `replace`, `profile 'x': add: the profile 'generic' already has a rule
+    'STRIDE.S.process', use replace`, `profile 'x': the rule ID
+    'STRIDE.S.process' is given twice`, `profile 'x': add: 1 is not a rule`,
+    `profile 'x': remove: 2.5 is not a rule or a rule ID`, `profile 'x':
+    remove: the rule 'A' is not the rule of that ID in the profile 'generic'`
+    (a rule object that isn't the parent's) and `profile 'x': the template 3
+    is not a path`.
 18. `derive` of a derived profile keeps the rules, the scheme, the lint
     configuration and the template of the first.
 19. `rating_scheme=KEEP` keeps the scheme and its type; a scheme of another

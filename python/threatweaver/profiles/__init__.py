@@ -2,21 +2,69 @@
 
 from __future__ import annotations
 
+import os
+from collections import Counter
 from collections.abc import Sequence
-from typing import Any, Generic, overload
+from enum import Enum
+from pathlib import Path
+from typing import Any, Final, Generic, cast, overload
 
 from threatweaver._fields import as_items
+from threatweaver.errors import ModelError
 from threatweaver.lints import LintConfig
 from threatweaver.rating import RatingScheme, RatingT, SchemeRatingT, SimpleRating
 from threatweaver.rating import simple as simple_scheme
 from threatweaver.rules import Rule
 
+type TemplatePath = str | os.PathLike[str]
+
+
+class Keep(Enum):
+    """The type of `KEEP`."""
+
+    KEEP = "keep"
+
+
+KEEP: Final = Keep.KEEP
+"""The default of `Profile.derive` for the scheme and the template: unchanged."""
+
+
+def _as_rule(item: object) -> Rule[Any] | None:
+    """The item if it is a rule. Items come from the user, so they may be anything."""
+    return cast("Rule[Any]", item) if isinstance(item, Rule) else None
+
+
+def _fspath(template: object) -> str | None:
+    """The file system path of a `str` or path-like object, else `None`."""
+    if not isinstance(template, (str, os.PathLike)):
+        return None
+    path = cast("object", os.fspath(cast("os.PathLike[str]", template)))
+    return path if isinstance(path, str) else None
+
+
+def _template_path(
+    profile_id: str, template: object, problems: list[str]
+) -> Path | None:
+    """The template as a `Path`, or `None` (a problem is added if it isn't one)."""
+    if template is None:
+        return None
+    path = _fspath(template)
+    if path is not None:
+        return Path(path)
+    problems.append(f"profile '{profile_id}': the template {template!r} is not a path")
+    return None
+
 
 class Profile(Generic[RatingT]):
-    """A named set of rules, the rating scheme they come with and lint defaults.
+    """A named set of rules, the rating scheme they come with, lint defaults and
+    a report template.
 
     The type parameter is the rating class of the scheme. Without
-    `rating_scheme`, the profile rates with the simple scheme.
+    `rating_scheme`, the profile rates with the simple scheme. `template` is a
+    directory with a report template that `Analysis.report` uses when it is
+    given none of its own. A relative path is relative to the working directory
+    when the report is made, so a profile package passes
+    `Path(__file__).parent / "template"`. `derive` makes a profile from this one.
     """
 
     @overload
@@ -27,6 +75,7 @@ class Profile(Generic[RatingT]):
         rules: Sequence[Rule[Any]] = (),
         rating_scheme: None = None,
         lints: LintConfig | None = None,
+        template: TemplatePath | None = None,
     ) -> None: ...
     @overload
     def __init__(
@@ -36,6 +85,7 @@ class Profile(Generic[RatingT]):
         rules: Sequence[Rule[Any]] = (),
         rating_scheme: RatingScheme[SchemeRatingT, Any],
         lints: LintConfig | None = None,
+        template: TemplatePath | None = None,
     ) -> None: ...
     def __init__(
         self,
@@ -44,6 +94,7 @@ class Profile(Generic[RatingT]):
         rules: Sequence[Rule[Any]] = (),
         rating_scheme: RatingScheme[Any, Any] | None = None,
         lints: LintConfig | None = None,
+        template: TemplatePath | None = None,
     ) -> None:
         self.id = id
         self.rules = as_items(rules)
@@ -52,15 +103,167 @@ class Profile(Generic[RatingT]):
         )
         self.rating_scheme: RatingScheme[RatingT, Any] = scheme
         self.lints = LintConfig() if lints is None else lints
+        problems: list[str] = []
+        self.template: Path | None = _template_path(id, template, problems)
+        if problems:
+            raise ModelError(problems)
+
+    @overload
+    def derive(
+        self,
+        id: str,
+        *,
+        add: Sequence[Rule[Any]] = (),
+        replace: Sequence[Rule[Any]] = (),
+        remove: Sequence[Rule[Any] | str] = (),
+        rating_scheme: Keep = KEEP,
+        lints: LintConfig | None = None,
+        template: TemplatePath | Keep | None = KEEP,
+    ) -> Profile[RatingT]: ...
+    @overload
+    def derive(
+        self,
+        id: str,
+        *,
+        add: Sequence[Rule[Any]] = (),
+        replace: Sequence[Rule[Any]] = (),
+        remove: Sequence[Rule[Any] | str] = (),
+        rating_scheme: None,
+        lints: LintConfig | None = None,
+        template: TemplatePath | Keep | None = KEEP,
+    ) -> Profile[SimpleRating]: ...
+    @overload
+    def derive(
+        self,
+        id: str,
+        *,
+        add: Sequence[Rule[Any]] = (),
+        replace: Sequence[Rule[Any]] = (),
+        remove: Sequence[Rule[Any] | str] = (),
+        rating_scheme: RatingScheme[SchemeRatingT, Any],
+        lints: LintConfig | None = None,
+        template: TemplatePath | Keep | None = KEEP,
+    ) -> Profile[SchemeRatingT]: ...
+    def derive(
+        self,
+        id: str,
+        *,
+        add: Sequence[Rule[Any]] = (),
+        replace: Sequence[Rule[Any]] = (),
+        remove: Sequence[Rule[Any] | str] = (),
+        rating_scheme: RatingScheme[Any, Any] | Keep | None = KEEP,
+        lints: LintConfig | None = None,
+        template: TemplatePath | Keep | None = KEEP,
+    ) -> Profile[Any]:
+        """A new profile made from this one. This profile stays as it is.
+
+        `remove` takes rules of this profile or their IDs, `replace` rules whose
+        ID is one of this profile (the new rule takes the place of the old one,
+        and entries keep referring to the ID), `add` rules with an ID this profile
+        doesn't have. An ID may be named once. The steps are in this order.
+        `rating_scheme` and `template` keep the value of this profile by default;
+        `None` is the simple scheme and no template. If the new scheme has
+        another level scale, the `untreated_risk_above` of this profile and the
+        level it gave the lint `untreated-risk-above` are dropped, since they
+        were written for the old scale. `lints` is merged over the configuration
+        of this profile.
+
+        Raises `ModelError` listing every problem.
+        """
+        problems: list[str] = []
+        own: dict[str, Rule[Any]] = {}
+        own_rules: list[Any] = self.rules  # a wrong item is for lowering to report
+        for item in own_rules:
+            if (rule := _as_rule(item)) is not None:
+                own.setdefault(rule.id, rule)
+        named: list[str] = []
+        removed: set[str] = set()
+        replacements: dict[str, Rule[Any]] = {}
+        added: list[Rule[Any]] = []
+        where = f"profile '{id}'"
+        missing = f"the profile '{self.id}' has no rule"
+
+        for item in cast("list[Any]", as_items(remove)):
+            rule = _as_rule(item)
+            if isinstance(item, str):
+                rule_id = item
+            elif rule is not None:
+                rule_id = rule.id
+            else:
+                problems.append(f"{where}: remove: {item!r} is not a rule or a rule ID")
+                continue
+            named.append(rule_id)
+            if rule_id not in own:
+                problems.append(f"{where}: remove: {missing} '{rule_id}'")
+            elif rule is not None and own[rule_id] is not rule:
+                problems.append(
+                    f"{where}: remove: the rule '{rule_id}' is not the rule of that"
+                    f" ID in the profile '{self.id}'"
+                )
+            else:
+                removed.add(rule_id)
+        for item in cast("list[Any]", as_items(replace)):
+            if (rule := _as_rule(item)) is None:
+                problems.append(f"{where}: replace: {item!r} is not a rule")
+                continue
+            named.append(rule.id)
+            if rule.id not in own:
+                problems.append(f"{where}: replace: {missing} '{rule.id}'")
+            else:
+                replacements[rule.id] = rule
+        for item in cast("list[Any]", as_items(add)):
+            if (rule := _as_rule(item)) is None:
+                problems.append(f"{where}: add: {item!r} is not a rule")
+                continue
+            named.append(rule.id)
+            if rule.id in own:
+                problems.append(
+                    f"{where}: add: the profile '{self.id}' already has a rule"
+                    f" '{rule.id}', use replace"
+                )
+            else:
+                added.append(rule)
+        problems.extend(
+            f"{where}: the rule ID '{rule_id}' is given twice"
+            for rule_id, count in Counter(named).items()
+            if count > 1
+        )
+        new_template = (
+            self.template
+            if isinstance(template, Keep)
+            else _template_path(id, template, problems)
+        )
+        if problems:
+            raise ModelError(problems)
+
+        rules: list[Any] = []
+        for item in own_rules:
+            own_rule = _as_rule(item)
+            if own_rule is None:
+                rules.append(item)  # lowering reports it
+            elif own_rule.id not in removed:
+                rules.append(replacements.get(own_rule.id, own_rule))
+        rules.extend(added)
+
+        base = self.lints
+        scheme: RatingScheme[Any, Any]
+        if isinstance(rating_scheme, Keep):
+            scheme = self.rating_scheme
+        else:
+            scheme = simple_scheme if rating_scheme is None else rating_scheme
+            base = base.on_scale(scheme.levels)
+        return Profile(
+            id,
+            rules=rules,
+            rating_scheme=scheme,
+            lints=base if lints is None else lints.over(base),
+            template=new_template,
+        )
 
     def extended(self, id: str, *rules: Rule[Any]) -> Profile[RatingT]:
         """A new profile with the rules of this one plus `rules`.
 
-        It keeps the rating scheme and the lint defaults.
+        It keeps the rating scheme, the lint defaults and the template. It is
+        `derive(id, add=rules)`.
         """
-        return Profile(
-            id,
-            rules=[*self.rules, *rules],
-            rating_scheme=self.rating_scheme,
-            lints=self.lints,
-        )
+        return self.derive(id, add=rules)
