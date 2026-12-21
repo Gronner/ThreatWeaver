@@ -271,7 +271,9 @@ are checked exactly, and the lowering problems word for word.
     control 'tls' is not attached to any element of the model`, as today.
 12. `Control("a/b", ...)` in a component: `control 'a/b': IDs consist of
     lowercase letters, digits and '-'`, with the user's text, not the prefixed
-    ID. The same for assets.
+    ID. The same for assets. Another invalid character, as in `Control("Sig")`
+    in component `web`, is found by the core and reported with the full ID
+    (`control 'web/Sig': ...`).
 13. Hand-written IR for the core: an owned control whose ID doesn't start with
     the path of its `component`, a `component` the model doesn't define, and an
     unowned control with a `/`: each a problem.

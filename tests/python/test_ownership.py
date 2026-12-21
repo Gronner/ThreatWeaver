@@ -356,6 +356,18 @@ def test_a_slash_in_an_asset_id_of_a_component_is_a_problem() -> None:
     ]
 
 
+def test_another_invalid_character_is_reported_by_the_core_with_the_full_id() -> None:
+    bad = Control("Sig", "Bad")
+    component = Component(
+        "web", "Web", elements=[Process("api", "API", controls=[bad])], controls=[bad]
+    )
+    with pytest.raises(ModelError) as info:
+        analyze(Model("m", "M", components=[component]))
+    assert info.value.problems == [
+        "control 'web/Sig': IDs consist of lowercase letters, digits and '-'"
+    ]
+
+
 def test_a_slash_in_the_id_of_an_unowned_control_is_a_problem() -> None:
     bad = Control("a/b", "Bad")
     model = Model("m", "M", elements=[ExternalEntity("customer", "C", controls=[bad])])
