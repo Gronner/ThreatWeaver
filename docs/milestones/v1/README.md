@@ -44,16 +44,16 @@ the work package that closes the gap.
 | SR-MOD-03 | done | plain constructors, no registry; `test_lowering.py::test_the_same_component_twice_gets_distinct_prefixes`, `::test_the_ir_does_not_depend_on_the_order_of_the_model_inputs` | | |
 | SR-MOD-04 | done | `Flow(source, destination)`; `m0.rs::nested_boundaries_count_as_crossings` | | |
 | SR-MOD-04.1 | done | `Flow` has one source and one destination | | |
-| SR-MOD-04.2 | done | `Flow(pair=...)`, `pair_with`, core checks in `src/validate.rs`; `test_model.py::test_flow_pairing_is_symmetric`, `m0.rs::a_flow_must_be_paired_back_and_not_with_itself` | The requirement is met. The spec around it isn't: see the pair items in WP2. | 2 |
+| SR-MOD-04.2 | done | `Flow(pair=...)`, `pair_with`, `request_response(...)`, core checks in `src/validate.rs`; `test_model.py::test_flow_pairing_is_symmetric`, `m0.rs::a_flow_must_be_paired_back_and_not_with_itself`, `test_pairs.py::test_request_response_creates_two_paired_flows_in_opposite_directions` | | |
 | SR-MOD-05 | done | `Boundary`; `test_lowering.py::test_m0_boundaries_and_pairs` | | |
 | SR-MOD-05.1 | done | nested boundaries, cycle checks; `test_lowering.py::test_nested_boundaries_give_the_innermost`, `m0.rs::boundary_cycles_are_reported_once` | | |
 | SR-MOD-05.2 | done | `Flow.crosses_boundary`, `src/model.rs`; `rules.rs::a_flow_between_elements_outside_any_boundary_does_not_cross` | | |
-| SR-MOD-06 | partial | `Asset` exists and is exported | Only `DataAsset`s reached through `data=` become part of a model. `Model` has no `assets=`, elements can't reference affected assets (8.1, ADR-0017), and a plain `Asset` in `relates_to` or a property is "not part of the model". | 2 |
-| SR-MOD-07 | done | `DataAsset`, `Flow.data`, `DataStore.data`; `test_lowering.py::test_data_stores_list_the_assets_they_store` | | |
+| SR-MOD-06 | done | one `Asset` class with optional levels and typed subclasses, `assets=` on every element and `Model(assets=)`, `Element.assets` and `Element.affected_assets`; `test_assets.py::test_model_assets_are_part_of_the_model_and_an_assumption_can_name_them`, `::test_a_subclass_takes_typed_properties_after_the_id_and_the_name`, `assets.rs::element_affected_assets_holds_carried_stored_and_named_assets` | | |
+| SR-MOD-07 | done | `Asset`, `Flow.data`, `DataStore.data`; `test_lowering.py::test_data_stores_list_the_assets_they_store` | | |
 | SR-MOD-08 | done | `Component` with ports; `test_lowering.py::test_nested_components_get_nested_prefixes`, `m0.rs::components_are_validated` | | |
 | SR-MOD-09 | done | `Element[PropsT]`, type chains in the IR; `rules.rs::a_rule_matches_subtypes_of_its_target_but_not_parents` | | |
-| SR-MOD-10 | done | `Assumption`, `AssumptionStatus`; `test_assumptions.py`, `assumptions.rs` | `relates_to` can't name non-data assets (SR-MOD-06). | 2 |
-| SR-MOD-11 | done | `Control`, `controls=[...]`; `test_lowering.py::test_controls_are_lowered_by_id_and_attached_by_id` | Minimal control: no kinds, no component namespace (SR-GEN-07, SR-ID-02). | 2 |
+| SR-MOD-10 | done | `Assumption`, `AssumptionStatus`; `test_assumptions.py`, `assumptions.rs`; `test_assets.py::test_model_assets_are_part_of_the_model_and_an_assumption_can_name_them` | | |
+| SR-MOD-11 | done | `Control` with `kinds` and `evidence`, `controls=[...]`, `Component(controls=[...])`; `test_lowering.py::test_controls_are_lowered_by_id_and_attached_by_id`, `test_control_kinds.py::test_kinds_are_enum_values_sorted_and_without_repeats`, `test_ownership.py::test_an_owning_component_prefixes_its_controls_and_assets` | | |
 
 ### Properties (PROP)
 
@@ -71,7 +71,7 @@ the work package that closes the gap.
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
 | SR-ID-01 | done | duplicate checks in `_lower.py`, `src/ids.rs`; `m0.rs::duplicate_ids_are_reported_per_kind`, `::id_syntax_is_checked` | | |
-| SR-ID-02 | partial | component prefixes for elements; `test_lowering.py::test_the_same_component_twice_gets_distinct_prefixes` | Controls and data assets that a component function creates collide when it is instantiated twice (8.1, 8.3 say so for controls). | 2 |
+| SR-ID-02 | done | component prefixes for elements, and for the controls and assets a component owns; `test_lowering.py::test_the_same_component_twice_gets_distinct_prefixes`, `test_ownership.py::test_without_ownership_the_second_instance_has_duplicate_ids`, `::test_an_owning_component_prefixes_its_controls_and_assets`, `ownership.rs::an_owned_control_has_the_path_of_its_component_in_front` | | |
 | SR-ID-03 | done | `src/ids.rs` `threat_id`; `test_assessment.py::test_threat_takes_a_rule_and_an_element_or_an_id` | | |
 | SR-ID-03.1 | done | `<rule-id>@<element-id>`; `test_analysis.py::test_a_threat_has_its_rule_data` | | |
 | SR-ID-03.2 | done | `test_analysis.py::test_the_analysis_is_deterministic`, `m0.rs::the_same_input_gives_the_same_json_every_time` | | |
@@ -84,12 +84,12 @@ the work package that closes the gap.
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
 | SR-GEN-01 | done | `Rule(target, when)`, `src/engine.rs`; `rules.rs` (one test per operator) | | |
-| SR-GEN-02 | done | `Expr` operators; `test_analysis.py::test_every_operator_of_the_rule_language_reaches_the_core` | Conditions can't navigate to the counterpart of a paired flow (8.4, ADR-0019). | 2 |
+| SR-GEN-02 | done | `Expr` operators; `test_analysis.py::test_every_operator_of_the_rule_language_reaches_the_core`; `Flow.pair.where(...)`, `Flow.pair.is_set()` and `of_type(...)`: `pairs.rs::where_evaluates_the_predicate_on_the_counterpart`, `assets.rs::of_type_keeps_the_assets_of_the_class_and_skips_the_others` | | |
 | SR-GEN-03 | done | `Rule.id`, `src/ids.rs`; `m0.rs::id_syntax_is_checked` | | |
-| SR-GEN-04 | done | `Threat.affected_assets`; `m0.rs::threats_carry_their_rule_data_and_affected_assets` | Affected assets come from carried and stored data only; referenced assets need SR-MOD-06. | 2 |
+| SR-GEN-04 | done | `Threat.affected_assets` (carried, stored and named assets); `m0.rs::threats_carry_their_rule_data_and_affected_assets`, `assets.rs::the_threat_lists_carried_stored_and_named_assets_once_and_sorted` | | |
 | SR-GEN-05 | partial | `profiles/generic.py` | Three rules (spoofing of external entities, tampering and disclosure on flows). STRIDE per element needs rules for every element type and category. | 3 |
 | SR-GEN-06 | done | `Rule`, `ManualThreat`, `Profile.extended`; `test_manual_threats.py::test_manual_threats_work_without_a_profile` | | |
-| SR-GEN-07 | partial | controls never hide threats | No control kinds and no `addressed_by` on rules (8.4), so a threat shows every control of its element, not the relevant ones. | 2 |
+| SR-GEN-07 | done | controls never hide threats; `Threat.controls` and `Threat.relevant_controls`; `test_control_kinds.py::test_the_relevant_controls_of_a_rule_with_a_category`, `control_kinds.rs::a_control_is_relevant_if_one_of_its_kinds_is_addressed` | | |
 | SR-GEN-07.1 | done | the engine never reads controls; `assessment.rs::a_control_may_come_from_another_element` | | |
 | SR-GEN-07.2 | done | control states planned/implemented; `assessment.rs::an_unverified_mitigation_makes_the_control_planned` | | |
 
@@ -160,7 +160,7 @@ the work package that closes the gap.
 | SR-CHK-02 | done | `LintConfig` layers; `test_lints.py::test_the_layers_are_the_profile_then_the_model_then_the_call` | | |
 | SR-CHK-02.1 | done | `test_lints.py::test_allow_runs_nothing` | | |
 | SR-CHK-02.2 | done | `LintLevel`; `lints.rs::every_level_can_be_set` | | |
-| SR-CHK-03 | done | 14 lints, the same as the table in 8.8; `lints.rs::the_registry_has_stable_ids_and_the_documented_default_levels` | | |
+| SR-CHK-03 | done | 15 lints, the same as the table in 8.8; `lints.rs::the_registry_has_stable_ids_and_the_documented_default_levels`. Beyond the six below, `paired-flows-not-opposite` is the 15th (pairs): `lints.rs::a_pair_that_runs_in_opposite_directions_and_unpaired_flows_have_no_finding`, `test_pairs.py::test_a_pair_that_runs_in_one_direction_is_a_finding` | | |
 | SR-CHK-03.1 | done | `unassessed-threat` | | |
 | SR-CHK-03.2 | done | `missing-required-property` | | |
 | SR-CHK-03.3 | done | `orphaned-assessment` | | |
@@ -178,7 +178,7 @@ the work package that closes the gap.
 | SR-RPT-03 | done | sections `threats`, `details`, `eliminated` | | |
 | SR-RPT-03.1 | done | `test_report.py::test_the_m0_report_is_a_pdf` | | |
 | SR-RPT-03.2 | done | `test_report.py::test_hostile_text_in_descriptions_and_the_assessment` | Ratings with several factors are covered by `test_rating_schemes.py` and `test_cvss.py` (report tests). | |
-| SR-RPT-03.3 | done | `test_report.py::test_the_assessment_branches_of_the_default_template`, `::test_the_report_lists_the_assumptions_and_what_relies_on_them` | | |
+| SR-RPT-03.3 | done | `test_report.py::test_the_assessment_branches_of_the_default_template`, `::test_the_report_lists_the_assumptions_and_what_relies_on_them`; relevant controls, affected assets and pairs: `test_report_wp2.py`, the golden texts in `tests/data/report/` | | |
 | SR-RPT-04 | done | `sections/status.typ`; `test_report.py::test_the_status_section_counts_complete_closed_and_open_threats` | No test asserts the "Verified" and "Treated, not verified" rows. | 5 |
 | SR-RPT-05 | done | `template=`, `fonts=`, `language=` | | |
 | SR-RPT-05.1 | done | custom template directory in `src/report/world.rs`; `test_report.py::test_a_custom_template` | | |
@@ -293,6 +293,10 @@ example, its variations and the order of the implementation in
   `Flow.pair.where(...)` and `Flow.pair.is_set()` in rule conditions (8.4), the
   lint `paired-flows-not-opposite`, and pairs shown together in the report
   (8.1, 8.9).
+
+**Done** (merged into `main`, December 2026): the changes were pairs, assets,
+component ownership, control kinds and the report, each on its own bookmark.
+The trace above says which tests show each requirement.
 
 IR version 7, report data format version 6. The design is in chapters 8.1, 8.3
 and 8.4, with changes to 8.5 and 8.8 to 8.10, and in
@@ -527,3 +531,20 @@ Decided by the maintainer on 2026-12-19:
    and records this with decision 1 in an ADR. Read the Docs (versions and
    previews without work, but ads and builds outside our CI) stays the
    alternative.
+7. **Open: colors and charts in the default report, and lilaq.** To be decided
+   before the refactoring (work package 7), by the maintainer. The default
+   template uses only grays and draws no charts. Colors and hand-drawn charts
+   (risk before and after treatment, status, the matrix as a heat map) need no
+   code change: the report data has what they need, the new template files are
+   added to the list in `src/report/world.rs`, and PDF/UA requires a text
+   alternative and no meaning by color alone. Whether to also vendor the
+   plotting package lilaq 0.7.0, so that custom templates can plot (it is
+   pre-1.0), was tried on 2026-12-21: with elembic 1.1.1, tiptoe 0.4.0 and
+   zero 0.7.1 (all MIT or MIT OR Apache-2.0, about 116 files) a chart built
+   with Typst 0.15.1 in 0.3 s, passed the PDF/UA check inside a `figure` with
+   alt text, and gave identical bytes twice. Vendoring needs the four packages
+   registered in `world.rs` (a generated list instead of one line per file),
+   lilaq's own `typst.toml`, a `SOURCE.md` and an SBOM and notices entry each,
+   and a pinned version, since lilaq changes between 0.x releases. Proposal:
+   our own chart helpers in the default package first, lilaq only if template
+   authors need more.

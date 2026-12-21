@@ -83,7 +83,10 @@ The rest of v1, in the order of the
    control kinds and `addressed_by`, component namespaces for controls and
    assets, and the request/response pair helper, navigation and lint.
    Designed in chapters 8.1 to 8.4, 8.8 to 8.10 and the
-   [worked example](milestones/v1/model-features.md).
+   [worked example](milestones/v1/model-features.md). Done: the report shows
+   the pairs, relevant controls and affected assets, too. Colors and charts in
+   the default report are an open decision, to be made before the refactoring
+   ([v1 milestone](milestones/v1/README.md), decision 7).
 10. The `generic` profile with STRIDE per element, and a v1 example model.
 11. Benchmarks, and the performance target of scenario P1.
 12. Acceptance tests for the gaps the milestone lists, and the missing design
@@ -137,18 +140,16 @@ Parts of v1 that M0 left out. The
 [v1 milestone](milestones/v1/README.md) tracks them, with the gaps found
 since:
 
-- a helper that creates both flows of a request/response pair, and rule
-  navigation to the counterpart of a flow
-  ([ADR-0019](adr/0019-one-way-flows-with-request-response-pairing.md));
-- a lint for pairs whose flows don't run in opposite directions;
-- controls beyond the minimal `Control` (e.g. control kinds for
-  `addressed_by`, component namespaces for control IDs);
+- (Done in v1 work package 2: the pair helper and rule navigation to the
+  counterpart of a flow
+  ([ADR-0019](adr/0019-one-way-flows-with-request-response-pairing.md)), the
+  lint for pairs whose flows don't run in opposite directions, controls beyond
+  the minimal `Control` (control kinds, component namespaces for control IDs)
+  and `addressed_by` on rules.)
 - `Profile`, `Model` and `Assessment` generic over the rating class, so that
   pyright rejects a rating class of another scheme
   ([ADR-0024](adr/0024-rating-scales-as-python-enums-with-rationale.md)). M0
   checks this during lowering;
-- `addressed_by` on rules. (References on rules exist, and rule titles and
-  descriptions are rendered from templates, as specified in chapter 8.4.)
 
 The Typst and diagraph spike ran separately and didn't block M0. Its result
 is in [ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md).
