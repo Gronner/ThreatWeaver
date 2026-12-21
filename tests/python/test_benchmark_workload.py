@@ -80,6 +80,7 @@ def test_flow_matches() -> None:
 
 
 def check_results(analysis: Analysis, expected: set[str], rated: list[str]) -> None:
+    """Use rated IDs in entry construction order to check alternate acceptance."""
     assert not analysis.orphans
     assert not any(threat.undecided for threat in analysis.threats)
     assert sorted(threat.id for threat in analysis.threats) == sorted(expected)
@@ -136,6 +137,24 @@ def test_analysis() -> None:
             "logging.1@service-1/gateway",
         ],
     )
+
+
+def test_domain_wraparound() -> None:
+    # Check both sides of the wrap without evaluating 500 rules on 101 services.
+    ir = lower(*workload.build(101))
+    elements = {element["id"]: element for element in ir["elements"]}
+    assert elements["client-99"]["props"]["domain"]["value"] == 99
+    assert elements["client-100"]["props"]["domain"]["value"] == 0
+    assert elements["submit-100-request"]["props"]["protocol"]["value"] == "orders-0"
+    entries = {entry["threat"] for entry in ir["assessment"]}
+    assert len(entries) == 228
+    assert {
+        "client.99@client-99",
+        "logging.99@service-99/gateway",
+        "client.0@client-100",
+        "logging.0@service-100/gateway",
+        "store.0@service-100/store",
+    } <= entries
 
 
 def test_report() -> None:
