@@ -27,6 +27,15 @@ def write_template(directory: Path, marker: str) -> Path:
     return directory
 
 
+def write_dumping_template(directory: Path) -> Path:
+    """A template that prints the whole report data (`repr` of `data.json`)."""
+    directory.mkdir()
+    (directory / "main.typ").write_text(
+        '#set document(title: "T")\n#let data = json("data.json")\n#repr(data)\n'
+    )
+    return directory
+
+
 def text_of(pdf: bytes) -> str:
     reader = PdfReader(io.BytesIO(pdf))
     return " ".join(" ".join(page.extract_text().split()) for page in reader.pages)
@@ -78,7 +87,7 @@ def test_a_profile_template_changes_neither_the_ir_nor_a_report_of_a_call(
     tmp_path: Path,
 ) -> None:
     template = write_template(tmp_path / "mine", "Marker of the profile.")
-    other = write_template(tmp_path / "other", "Marker of the call.")
+    other = write_dumping_template(tmp_path / "other")
     with_template = generic.profile.derive("same", template=template)
     without = generic.profile.derive("same")
     ir_with, _ = lower_with_scales(model_with(with_template))
@@ -88,4 +97,24 @@ def test_a_profile_template_changes_neither_the_ir_nor_a_report_of_a_call(
         analyze(model_with(profile)).report(template=other, creation_date=DATE)
         for profile in (with_template, without)
     ]
+    # The template prints all of the report data (its `format` included), so
+    # equal PDFs mean equal report data.
     assert reports[0] == reports[1]
+    assert "format" in text_of(reports[0])
+
+
+def test_a_relative_template_is_resolved_when_the_report_is_made(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    write_template(tmp_path / "t", "Marker of the relative template.")
+    monkeypatch.chdir(tmp_path)
+    analysis = analyze(model_with(generic.profile.derive("rel", template="t")))
+    monkeypatch.chdir(elsewhere)  # analyze ran in another directory
+    with pytest.raises(ReportError):
+        analysis.report(creation_date=DATE)
+    monkeypatch.chdir(tmp_path)
+    assert "Marker of the relative template." in text_of(
+        analysis.report(creation_date=DATE)
+    )
