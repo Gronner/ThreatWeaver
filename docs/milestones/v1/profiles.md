@@ -75,10 +75,13 @@ Decided by the maintainer on 2026-12-21:
    scheme (`Model(rating_scheme=)`). It also shows `lint-config-not-applicable`
    as an expected finding. The second is the plain `generic` profile with CVSS
    v4.0.
-10. **Tests that need exactly three rules get their own profile.** The web
-    shop fixture does since the `retire-m0` change (`webshop.md`). The other
-    tests use a small test profile with the three rule objects of the first
-    set. It changes no API.
+10. **Tests that need exactly three rules get their own rules and profile.**
+    The web shop fixture has its own profile since the `retire-m0` change
+    (`webshop.md`), but still lists three rule objects of `generic`. A test
+    module gets copies of those three rules with their old IDs, and the
+    fixture and the other tests use them. So the rename of the rule IDs
+    touches the tests of `generic` only, and the fixture's golden IR and
+    reports stay as they are. It changes no API.
 11. **One new ADR**, ADR-0029, for `derive`, the rule naming scheme and the
     stability of the rule set. ADR-0013 is amended in place.
 
@@ -514,19 +517,23 @@ Each step is green on its own (`just lint`, `just test`).
 
 1. **`profile-design`** (this document, 8.7, 8.4, 8.8, 8.9, ADR-0013,
    ADR-0029, glossary, trace). Reviewed before any code.
-2. **`profile-test-profile`**: tests that rely on exactly three rules or on no
-   lint defaults use a test profile with the three current rule objects
-   (`tests/python/three_rules.py`, `profile` and `profile_with_scheme(...)`).
-   No behavior changes. Files: the `tests/python/test_*.py` that use
-   `generic.profile` or `simple.profile` (about 20), `webshop.py` stays.
+2. **`profile-test-profile`**: `tests/python/three_rules.py` holds copies of
+   the three current rules (`spoofing`, `flow_tampering`,
+   `unencrypted_confidential_flow`, with their old IDs) and profiles with them
+   (`profile` with the simple scheme, and one with CVSS). `webshop.py` and the
+   tests that rely on exactly these rules or on no lint defaults use them
+   instead of `generic.profile`, `simple.profile` and `generic.<rule>` (about
+   60 references in 11 test files). `webshop.md` says that the fixture has its
+   own rules. No behavior changes and no golden changes.
 3. **`profile-derive`**: `Profile.derive`, `extended` on top of it, `Keep`,
    `template` on `Profile`, the merge of lints, `test_profiles.py` (variations
    14 to 22) and the typing checks (`test_typing.py`).
    Files: `profiles/__init__.py`, `lints.py` (a merge helper), `__init__.py`
    (exports), `test_profiles.py`, `test_typing.py`.
 4. **`profile-rules`**: the 15 rules in `profiles/generic.py` with the new
-   names and IDs, `simple.py`, the lint defaults, the rename in tests, goldens
-   and docs (`STRIDE.T.flow-tampering` and the other old IDs), the rule tests
+   names and IDs, `simple.py`, the lint defaults, the rename in the tests of
+   `generic` and in the docs (`STRIDE.T.flow-tampering` and the other old
+   IDs in chapter 8 and the earlier v1 documents), the rule tests
    of variations 1 to 13, 27 and 28. Files: `profiles/generic.py`,
    `profiles/simple.py`, `test_generic_profile.py`, every file with an old ID.
 5. **`profile-template`**: `analyze` passes the template, `Analysis.report`
