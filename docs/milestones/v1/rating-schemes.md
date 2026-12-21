@@ -21,7 +21,11 @@ threats `STRIDE.T.flow-tampering@f-order`,
 > fixture uses copies of three rules of `generic` under the IDs of work
 > package 1 (`STRIDE.T.flow-tampering`, ...). Work package 3 renames the rules
 > of the built-in profiles ([profiles.md](profiles.md)), and the copies keep
-> the old IDs, so the IDs below stay correct.
+> the old IDs, so the IDs below stay correct. The Python identifiers in the
+> sketches (`generic.flow_tampering`, `simple.profile`) are those of the time
+> and are sketches: the code uses `three_rules.flow_tampering` and
+> `three_rules.profile`, and the built-in rules get the names of
+> [profiles.md](profiles.md).
 
 ## Decisions
 

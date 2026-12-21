@@ -77,11 +77,11 @@ Decided by the maintainer on 2026-12-21:
    v4.0.
 10. **Tests that need exactly three rules get their own rules and profile.**
     The web shop fixture has its own profile since the `retire-m0` change
-    (`webshop.md`), but still lists three rule objects of `generic`. A test
-    module gets copies of those three rules with their old IDs, and the
-    fixture and the other tests use them. So the rename of the rule IDs
-    touches the tests of `generic` only, and the fixture's golden IR and
-    reports stay as they are. It changes no API.
+    (`webshop.md`). `tests/python/three_rules.py` holds copies of the three
+    first rules of `generic` with their old IDs, and the fixture and the
+    other tests use them. So the rename of the rule IDs touches the tests of
+    `generic` only, and the fixture's golden IR and reports stay as they are.
+    It changes no API.
 11. **One new ADR**, ADR-0029, for `derive`, the rule naming scheme and the
     stability of the rule set. ADR-0013 is amended in place.
 
@@ -548,7 +548,8 @@ Each step is green on its own (`just lint`, `just test`).
    instead of `generic.profile`, `simple.profile` and `generic.<rule>` (96
    references in 14 test files; `test_lints.py` has 23, `test_typing.py` 16
    and `test_assessment.py` 15). `webshop.md` says that the fixture has its
-   own rules. No behavior changes and no golden changes.
+   own rules. No behavior changes. The only golden change is the profile line
+   of `tests/data/report/plain.txt`, since the report prints the profile ID.
 3. **`profile-derive`**: `Profile.derive`, `extended` on top of it, `Keep`,
    `template` on `Profile`, the merge of lints, `test_profiles.py` (variations
    14 to 22) and the typing checks (`test_typing.py`).
@@ -566,8 +567,8 @@ Each step is green on its own (`just lint`, `just test`).
    `tests/data/webshop.md`,
    `tests/python/three_rules.py` and its users, and in `rating-schemes.md`
    and `model-features.md`, whose examples describe the web shop fixture:
-   each of the two gets a sentence at its top that says so. ADR-0029 names
-   the old IDs on purpose.
+   each of the two has a note at its top that says so, and that its Python
+   identifiers are sketches. ADR-0029 names the old IDs on purpose.
 5. **`profile-template`**: `analyze` passes the template, `Analysis.report`
    uses it; variations 23 to 26 with a template directory in `tests/data`.
    Files: `analysis.py`, `_lower.py` only if the template needs to travel with
