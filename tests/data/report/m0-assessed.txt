@@ -1,0 +1,209 @@
+=== page 1 ===
+Web shop
+Threat model report
+1 Scope
+Model: shop
+Report date: 2027-01-15
+Profile: shop
+Rating scheme: threatweaver.rating.simple, levels NONE, LOW, MEDIUM, HIGH, CRITICAL
+Size: 3 elements, 3 flows, 2 trust boundaries, 2 data assets, 1 control
+Threats: 4 threats identified by 4 rules
+Assumptions: none
+Web shop 1 / 10
+=== page 2 ===
+2 System overview
+Store order
+Confirm order
+Orders API Orders database
+Place order
+Customer
+Cloud
+Internet
+Boxes are external entities, ellipses processes, cylinders data stores, hexagons other element types. Dashed frames are trust boundaries. 
+Arrows are data flows, labeled with the name of the flow.
+Web shop 2 / 10
+=== page 3 ===
+3 Elements and assets
+3.1 Trust boundaries
+ID Name Inside Elements
+cloud Cloud – Orders API, Orders database
+internet Internet – Customer
+3.2 Elements
+ID Name Type Boundary Properties
+customer Customer ExternalEntity Internet –
+orders/api Orders API WebApp Cloud audit_logging: no
+orders/db Orders database DataStore Cloud –
+3.3 Data flows
+ID Name From To Data Paired 
+with
+Crosses boundary
+f-confirm Confirm 
+order
+Orders API Customer Order data Place order yes
+f-order Place order Customer Orders API Card data, 
+Order data
+Confirm 
+order
+yes
+orders/f-store Store order Orders API Orders 
+database
+Order data – no
+3.4 Data assets
+ID Name Carried or held by Properties
+card-data Card data Place order confidentiality: HIGH
+order-data Order data Confirm order, Place order, 
+Orders database, Store order
+confidentiality: MEDIUM
+Web shop 3 / 10
+=== page 4 ===
+4 Threats per element
+4.1 Customer customer
+Rule or threat Threat Status Risk
+STRIDE.S.external-entity Customer can be spoofed Triaged –
+4.2 Place order f-order
+Rule or threat Threat Status Risk
+STRIDE.I.unencrypted-
+confidential-flow
+Confidential data sent unencrypted over Place order Rated HIGH
+STRIDE.T.flow-
+tampering
+Data on Place order can be tampered with Verified HIGH → LOW
+4.3 Orders API orders/api
+Rule or threat Threat Status Risk
+STRIDE.R.no-audit-
+logging
+No audit logging in Orders API Identified –
+Web shop 4 / 10
+=== page 5 ===
+5 Threat details
+5.1 Customer can be spoofed
+ID: STRIDE.S.external-entity@customer
+Element: Customer customer
+Category: Spoofing
+Status: Triaged
+Description: An attacker may pose as Customer.
+Triage: Not applicable. The shop has no customer accounts. Posing as a customer gains nothing.
+5.2 Confidential data sent unencrypted over Place order
+ID: STRIDE.I.unencrypted-confidential-flow@f-order
+Element: Place order f-order
+Category: Information disclosure
+Status: Rated
+Description: Card data, Order data is sent unencrypted.
+Affected assets: Card data, Order data
+Rating: HIGH: Card data is readable on the way.
+Controls on the element: Signed orders (implemented)
+5.3 Data on Place order can be tampered with
+ID: STRIDE.T.flow-tampering@f-order
+Element: Place order f-order
+Category: Tampering
+Status: Verified
+Description: Place order crosses a trust boundary without encryption.
+Affected assets: Card data, Order data
+Rating: HIGH: Orders cross the internet unencrypted.
+Treatment: Mitigate: The client signs every order. The API rejects orders with a bad signature.
+Controls: Signed orders (implemented)
+Residual risk: LOW: Changing an order needs the signing key.
+Verification: Evidence: TEST-117
+Date: 2027-01-15
+By: QA
+Controls on the element: Signed orders (implemented)
+5.4 No audit logging in Orders API
+ID: STRIDE.R.no-audit-logging@orders/api
+Element: Orders API orders/api
+Category: Repudiation
+Status: Identified
+Web shop 5 / 10
+=== page 6 ===
+6 Controls
+ID Name State Attached to Mitigates
+order-signing Signed orders
+The client signs each 
+order, and the API 
+checks the signature.
+Implemented Place order STRIDE.T.flow-
+tampering@f-order
+Web shop 6 / 10
+=== page 7 ===
+7 Mitigation status
+2 of 4 threats (50 %) are settled. 1 is complete: verified, or accepted (an acceptance can’t be verified). 1 is closed by 
+triage: not applicable or duplicate. 2 are open.
+7.1 Threats by status
+Status Threats
+Identified, no decision yet 1
+Triaged, not applicable or duplicate 1
+Rated 1
+Treated, not verified 0
+Verified 1
+7.2 Threats by treatment
+Treatment Threats
+Accept 0
+Mitigate 1
+Transfer 0
+Eliminate 0
+7.3 Risk before and after treatment
+Risk level Rated After treatment
+NONE 0 0
+LOW 0 1
+MEDIUM 0 0
+HIGH 2 1
+CRITICAL 0 0
+A threat without a treatment keeps its rating. Threats that are not rated are not counted. Eliminated threats (0) and 
+assessment entries that name no threat (1) are listed in the next section.
+Web shop 7 / 10
+=== page 8 ===
+8 Lint summary
+2 findings: 0 at level deny, 2 at level warn.
+8.1 Lints
+Lint Level Findings
+disconnected-element warn 0
+eliminated-threat-still-present warn 0
+factor-without-rationale warn 0
+flow-without-data warn 0
+lint-config-not-applicable warn 0
+missing-required-property deny 0
+mitigation-without-control warn 0
+orphaned-assessment warn 1
+paired-flows-not-opposite warn 0
+residual-above-rating warn 0
+treatment-relies-on-invalid-assumption deny 0
+unassessed-threat warn 1
+untreated-risk-above allow not evaluated
+unvalidated-assumption warn 0
+unverified-treatment allow not evaluated
+8.2 Findings
+Level Lint Finding Concerns
+warn orphaned-assessment assessment entry 'STRIDE.T.flow-
+tampering@orders/f-store' is orphaned: 
+the condition of rule 'STRIDE.T.flow-
+tampering' is false for 'orders/f-store'
+STRIDE.T.flow-
+tampering@orders/f-store
+warn unassessed-threat threat 'STRIDE.R.no-audit-
+logging@orders/api' is identified: the 
+assessment has no valid entry for it
+STRIDE.R.no-audit-
+logging@orders/api, orders/
+api
+Web shop 8 / 10
+=== page 9 ===
+9 Eliminated threats
+9.1 Eliminated
+No threat was eliminated.
+9.2 Assessment entries without a threat
+Entry Reason Did you mean
+STRIDE.T.flow-
+tampering@orders/f-store
+the condition of rule 'STRIDE.T.flow-
+tampering' is false for 'orders/f-store'
+–
+Web shop 9 / 10
+=== page 10 ===
+10 Rules used
+Rule Category Target Threats References
+STRIDE.I.unencrypted-
+confidential-flow
+Information disclosure Flow 1 –
+STRIDE.R.no-audit-logging Repudiation WebApp 1 –
+STRIDE.S.external-entity Spoofing ExternalEntity 1 –
+STRIDE.T.flow-tampering Tampering Flow 1 –
+Web shop 10 / 10

@@ -3,12 +3,26 @@
 use serde::Serialize;
 
 use crate::assessment::Assessed;
+use crate::ir::Value;
 
 /// The enum value a rule put its threats in, e.g. a STRIDE category.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Category {
     pub enum_id: String,
     pub variant: String,
+}
+
+impl Category {
+    /// The category of an enum value, `None` for any other value.
+    pub fn of(value: &Value) -> Option<Self> {
+        match value {
+            Value::Enum { id, variant } => Some(Self {
+                enum_id: id.clone(),
+                variant: variant.clone(),
+            }),
+            _ => None,
+        }
+    }
 }
 
 /// A threat a rule produced on an element.

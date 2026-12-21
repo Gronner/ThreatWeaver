@@ -396,17 +396,7 @@ fn control_view(
         id: control.id.clone(),
         name: control.name.clone(),
         description: control.description.clone(),
-        kinds: control
-            .kinds
-            .iter()
-            .filter_map(|kind| match kind {
-                Value::Enum { id, variant } => Some(Category {
-                    enum_id: id.clone(),
-                    variant: variant.clone(),
-                }),
-                _ => None,
-            })
-            .collect(),
+        kinds: control.kinds.iter().filter_map(Category::of).collect(),
         evidence: control.evidence.clone(),
         state: states.get(id).copied().unwrap_or(ControlState::Implemented),
     })
