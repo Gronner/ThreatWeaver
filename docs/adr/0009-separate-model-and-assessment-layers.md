@@ -20,6 +20,31 @@ and keyed by threat ID, which is passed to the analysis together with the model.
 Model elements never contain assessment data. The library doesn't prescribe
 where users put the assessment code.
 
+## Alternatives considered
+
+Three shapes of the assessment API were compared when the first milestone
+tried them:
+
+| | A: chained entries | B: entry values | C: mapping by threat ID |
+|-|--------------------|-----------------|-------------------------|
+| Example | `a.threat(rule, element).rate(...).treat(...)` | `Assessment(model, [Entry(rule, element, rating=..., treatment=...)])` | `Assessment(model, {"rule@element": Rated(...)})` |
+| Reads like | The decisions, in the order they are made | One record per threat | A lookup table |
+| Typed threat reference | Overloads of `threat` | Overloads of `Entry` | Keys are strings. Tuple keys `(rule, element)` can't type-check the pair |
+| Two entries for one threat | Reported as a problem | Reported as a problem | A dict literal keeps the last value silently. ruff (F601) only catches literal duplicate keys |
+
+We chose A. It keeps the typed threat reference in one place, each method
+checks its argument, and it reads naturally. Its weakness is that invalid
+sequences, such as verifying an `Accept`, are problems at analysis time and
+not type errors. Overloads that make `treat(Accept(...))` return an entry
+without `verify` could catch that one, but add API surface for little gain. B
+is the fallback if chaining turns out awkward under pyright or ruff format.
+
+A threat is referenced by rule and element objects where possible: a typo
+becomes an unknown name, and pyright checks the element against the rule's
+target type. Strings stay necessary for ports, elements inside components
+and removed elements. A typo in a string isn't silent: the entry is reported
+as an orphan with suggestions.
+
 ## Consequences
 
 - Models can be reused or analyzed without an assessment, e.g. to see the
