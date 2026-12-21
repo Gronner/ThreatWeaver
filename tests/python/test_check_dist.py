@@ -261,7 +261,7 @@ def test_a_module_must_be_the_one_of_the_repository(tmp_path: Path) -> None:
     "member",
     [
         "AGENTS.md",
-        "tests/data/m0_web_shop.ir.json",
+        "tests/data/webshop.ir.json",
         "threatweaver/__pycache__/model.cpython-312.pyc",
         "threatweaver/tests/test_x.py",
         "target/release/lib_core.so",
@@ -401,7 +401,7 @@ def test_a_good_sdist_has_no_problem(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "member",
-    ["AGENTS.md", "docs/roadmap.md", "tests/m0.rs", ".github/workflows/ci.yaml",
+    ["AGENTS.md", "docs/roadmap.md", "tests/webshop.rs", ".github/workflows/ci.yaml",
      "target/release/x", "scripts/notices.py", "sbom.json"],
 )  # fmt: skip
 def test_a_stray_file_in_the_sdist_is_reported(member: str, tmp_path: Path) -> None:

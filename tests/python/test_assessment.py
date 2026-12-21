@@ -10,9 +10,7 @@ from typing import Any, cast
 
 import pytest
 
-import m0_web_shop
-from m0_web_shop import customer, f_order
-from m0_web_shop import model as web_shop
+import webshop
 from threatweaver import (
     Accept,
     Analysis,
@@ -49,6 +47,8 @@ from threatweaver.rating import (
     SimpleResidual,
     simple,
 )
+from webshop import customer, f_order
+from webshop import model as web_shop
 
 # -- recording ---------------------------------------------------------------
 
@@ -162,10 +162,10 @@ class Shop:
 
 
 def fresh_shop() -> Shop:
-    # Schema annotations are resolved through `sys.modules["m0_web_shop"]`, so
+    # Schema annotations are resolved through `sys.modules["webshop"]`, so
     # the module imported at the top of this file must stay imported.
-    path = Path(m0_web_shop.__file__)
-    spec = importlib.util.spec_from_file_location("m0_web_shop", path)
+    path = Path(webshop.__file__)
+    spec = importlib.util.spec_from_file_location("webshop", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -189,12 +189,12 @@ def statuses(analysis: Analysis) -> dict[str, Status]:
 
 
 def test_the_example_has_the_expected_text() -> None:
-    analysis = analyze(web_shop, m0_web_shop.assessment)
+    analysis = analyze(web_shop, webshop.assessment)
     assert analysis.text() == EXAMPLE_TEXT
 
 
 def test_the_example_has_the_expected_statuses_and_no_elimination() -> None:
-    analysis = analyze(web_shop, m0_web_shop.assessment)
+    analysis = analyze(web_shop, webshop.assessment)
     assert statuses(analysis) == {
         f"{SPOOFING}@customer": Status.TRIAGED,
         f"{DISCLOSURE}@f-order": Status.RATED,
@@ -207,7 +207,7 @@ def test_the_example_has_the_expected_statuses_and_no_elimination() -> None:
 
 
 def test_the_example_has_the_expected_orphan() -> None:
-    (orphan,) = analyze(web_shop, m0_web_shop.assessment).orphans
+    (orphan,) = analyze(web_shop, webshop.assessment).orphans
     assert orphan.threat_id == f"{TAMPERING}@orders/f-store"
     assert orphan.reason is OrphanReason.NO_MATCH
     assert orphan.message == (
@@ -217,7 +217,7 @@ def test_the_example_has_the_expected_orphan() -> None:
 
 
 def test_the_views_of_the_mitigated_threat() -> None:
-    analysis = analyze(web_shop, m0_web_shop.assessment)
+    analysis = analyze(web_shop, webshop.assessment)
     threat = analysis.threat(f"{TAMPERING}@f-order")
     assert threat.status is Status.VERIFIED
     assert threat.triage is None
@@ -250,7 +250,7 @@ def test_the_views_of_the_mitigated_threat() -> None:
 
 
 def test_both_threats_on_the_flow_list_the_control_as_implemented() -> None:
-    analysis = analyze(web_shop, m0_web_shop.assessment)
+    analysis = analyze(web_shop, webshop.assessment)
     for rule in (TAMPERING, DISCLOSURE):
         (control,) = analysis.threat(f"{rule}@f-order").controls
         assert (control.id, control.name, control.state.value) == (
@@ -345,7 +345,7 @@ def test_treatment_views_keep_their_rationale_and_references() -> None:
 
 
 def test_the_triage_and_the_unassessed_threat() -> None:
-    analysis = analyze(web_shop, m0_web_shop.assessment)
+    analysis = analyze(web_shop, webshop.assessment)
     spoofing = analysis.threat(f"{SPOOFING}@customer")
     assert spoofing.triage is not None
     assert spoofing.triage.kind == "not_applicable"

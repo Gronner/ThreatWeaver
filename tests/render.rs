@@ -1,4 +1,4 @@
-//! Titles and descriptions of rules, against the golden IR of the M0 web shop.
+//! Titles and descriptions of rules, against the golden IR of the web shop.
 
 use _core::analysis::analyze;
 use serde_json::{Value, json};
@@ -8,7 +8,7 @@ const TAMPERING: &str = "STRIDE.T.flow-tampering";
 const REPUDIATION: &str = "STRIDE.R.no-audit-logging";
 
 fn golden() -> Value {
-    serde_json::from_str(include_str!("data/m0_web_shop.ir.json")).expect("the golden file is JSON")
+    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
 }
 
 fn rule<'a>(ir: &'a mut Value, id: &str) -> &'a mut Value {

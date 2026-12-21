@@ -1,4 +1,4 @@
-//! Assumptions against the golden IR of the M0 web shop: validation, the
+//! Assumptions against the golden IR of the web shop: validation, the
 //! treatments that rely on them and the results.
 
 use _core::analysis::{Analysis, analyze};
@@ -10,7 +10,7 @@ const STORE: &str = "STRIDE.T.flow-tampering@orders/f-store";
 const GONE: &str = "STRIDE.I.unencrypted-flow@f-debug-port";
 
 fn golden() -> Value {
-    serde_json::from_str(include_str!("data/m0_web_shop.ir.json")).expect("the golden file is JSON")
+    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
 }
 
 fn run(ir: &Value) -> Analysis {
@@ -221,7 +221,7 @@ fn assumptions(analysis: &Analysis) -> Vec<Value> {
         .clone()
 }
 
-/// The M0 example with the assumption `pki` of the given status, which the
+/// The web shop with the assumption `pki` of the given status, which the
 /// verified mitigation relies on.
 fn relying(status: &str) -> Value {
     let mut ir = golden();

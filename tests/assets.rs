@@ -1,5 +1,5 @@
 //! `Element.assets`, `Element.affected_assets` and `of_type` against the golden
-//! IR of the M0 web shop (v1 work package 2). The golden file has the assets
+//! IR of the web shop (v1 work package 2). The golden file has the assets
 //! `card-data` (high confidentiality) and `order-data` (medium). `f-order`
 //! carries both, `f-confirm` and `orders/f-store` carry `order-data`, and the
 //! data store `orders/db` holds `order-data`.
@@ -15,7 +15,7 @@ const PROPS: &str = "threatweaver.props.Props";
 const SAFETY: &str = "test.SafetyAsset";
 
 fn golden() -> Value {
-    let text = include_str!("data/m0_web_shop.ir.json");
+    let text = include_str!("data/webshop.ir.json");
     serde_json::from_str(text).expect("the golden file is JSON")
 }
 

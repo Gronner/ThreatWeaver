@@ -13,9 +13,7 @@ from types import ModuleType
 import pytest
 from pypdf import PdfReader
 
-import m0_web_shop
-from m0_web_shop import assessment as web_shop_assessment
-from m0_web_shop import model as web_shop
+import webshop
 from threatweaver import (
     Accept,
     Analysis,
@@ -49,6 +47,8 @@ from threatweaver import (
     prop,
 )
 from threatweaver.profiles import generic, simple
+from webshop import assessment as web_shop_assessment
+from webshop import model as web_shop
 
 DATE = datetime.date(2027, 1, 15)
 
@@ -70,16 +70,16 @@ def text_of(pdf: bytes) -> str:
 
 def fresh_web_shop() -> ModuleType:
     """A fresh copy of the example module, so a test may change it."""
-    # Schema annotations are resolved through `sys.modules["m0_web_shop"]`, so
+    # Schema annotations are resolved through `sys.modules["webshop"]`, so
     # the module imported at the top of this file must stay imported.
-    spec = importlib.util.spec_from_file_location("m0_web_shop", m0_web_shop.__file__)
+    spec = importlib.util.spec_from_file_location("webshop", webshop.__file__)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def test_the_m0_report_is_a_pdf(analysis: Analysis) -> None:
+def test_the_web_shop_report_is_a_pdf(analysis: Analysis) -> None:
     pdf = analysis.report(creation_date=DATE)
     assert pdf.startswith(b"%PDF-")
     reader = read(pdf)
@@ -102,7 +102,7 @@ def test_the_m0_report_is_a_pdf(analysis: Analysis) -> None:
 def test_the_status_section_counts_complete_closed_and_open_threats(
     analysis: Analysis,
 ) -> None:
-    # M0: one verified and one triaged (not applicable) threat, two without a
+    # Web shop: one verified and one triaged (not applicable) threat, two without a
     # decision. The triaged one is settled, but not complete.
     text = text_of(analysis.report(creation_date=DATE))
     assert "2 of 4 threats (50 %) are settled. 1 is complete:" in text
@@ -449,7 +449,7 @@ def test_no_file_is_written_when_the_report_fails(
 
 # -- the branches of the default template -------------------------------------
 #
-# Typst only finds an error in a branch that runs. The M0 example leaves most
+# Typst only finds an error in a branch that runs. The web shop leaves most
 # of them out: no transfer, acceptance, duplicate or elimination, no planned
 # control, no undecided threat, every rule has a category, and the model has a
 # profile and a rating scheme.

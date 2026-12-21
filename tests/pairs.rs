@@ -1,5 +1,5 @@
 //! `Flow.pair.where(...)` and `Flow.pair.is_set()` against the golden IR of the
-//! M0 web shop (v1 work package 2). The golden file has the pair
+//! web shop (v1 work package 2). The golden file has the pair
 //! `f-order` (unencrypted) and `f-confirm` (encrypted), and the unpaired,
 //! unencrypted flow `orders/f-store`.
 
@@ -10,7 +10,7 @@ const FLOW: &str = "threatweaver.model.Flow";
 const FLOW_PROPS: &str = "threatweaver.props.FlowProps";
 
 fn golden() -> Value {
-    let text = include_str!("data/m0_web_shop.ir.json");
+    let text = include_str!("data/webshop.ir.json");
     serde_json::from_str(text).expect("the golden file is JSON")
 }
 
@@ -209,11 +209,11 @@ fn a_pair_is_only_available_on_the_target() {
 #[test]
 fn the_predicate_may_only_use_the_flow_properties() {
     let audit_logging = json!({
-        "op": "prop", "schema": "m0_web_shop.WebAppProps", "name": "audit_logging"});
+        "op": "prop", "schema": "webshop.WebAppProps", "name": "audit_logging"});
     assert_eq!(
         problems(&on_flows(where_pair(audit_logging))),
         [format!(
-            "rule 'r': the property 'audit_logging' of 'm0_web_shop.WebAppProps' is not \
+            "rule 'r': the property 'audit_logging' of 'webshop.WebAppProps' is not \
              available on '{FLOW_PROPS}'"
         )]
     );

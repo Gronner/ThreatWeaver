@@ -5,8 +5,6 @@ from typing import Any
 
 import pytest
 
-from m0_web_shop import WebApp, WebAppProps
-from m0_web_shop import model as web_shop
 from threatweaver import (
     Analysis,
     Asset,
@@ -29,6 +27,8 @@ from threatweaver import (
     analyze,
     prop,
 )
+from webshop import WebApp, WebAppProps
+from webshop import model as web_shop
 
 STRIDE_S = "STRIDE.S.external-entity"
 STRIDE_T = "STRIDE.T.flow-tampering"
@@ -36,7 +36,7 @@ STRIDE_I = "STRIDE.I.unencrypted-confidential-flow"
 STRIDE_R = "STRIDE.R.no-audit-logging"
 
 
-def test_the_m0_example_yields_exactly_the_four_expected_threats() -> None:
+def test_the_web_shop_yields_exactly_the_four_expected_threats() -> None:
     analysis = analyze(web_shop)
     assert [t.id for t in analysis.threats] == [
         f"{STRIDE_S}@customer",

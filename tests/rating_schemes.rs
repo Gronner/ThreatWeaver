@@ -1,5 +1,5 @@
 //! Rating schemes written in the combination vocabulary, against the golden
-//! IR of the M0 web shop: the worked example of
+//! IR of the web shop: the worked example of
 //! `docs/milestones/v1/rating-schemes.md` (sections 1 and 3, variations 1 to 6
 //! and 18 to 21) and the weights of the scales.
 
@@ -18,7 +18,7 @@ const HARM: &str = "model.Harm";
 const RISK_LEVEL: &str = "threatweaver.rating.RiskLevel";
 
 fn golden() -> Value {
-    serde_json::from_str(include_str!("data/m0_web_shop.ir.json")).expect("the golden file is JSON")
+    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
 }
 
 fn run(ir: &Value) -> Analysis {

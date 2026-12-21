@@ -11,15 +11,6 @@ from typing import Any
 
 import pytest
 
-from m0_web_shop import assessment as web_shop_assessment
-from m0_web_shop import (
-    customer,
-    f_confirm,
-    f_order,
-    order_data,
-    order_signing,
-)
-from m0_web_shop import model as web_shop
 from test_rating_schemes import (
     AcmeLevel,
     Exposure,
@@ -59,6 +50,15 @@ from threatweaver import (
 from threatweaver._lower import lower
 from threatweaver.profiles import generic, simple
 from threatweaver.rating import simple as simple_scheme
+from webshop import assessment as web_shop_assessment
+from webshop import (
+    customer,
+    f_confirm,
+    f_order,
+    order_data,
+    order_signing,
+)
+from webshop import model as web_shop
 
 REPUDIATION = "STRIDE.R.no-audit-logging@orders/api"
 DISCLOSURE = "STRIDE.I.unencrypted-confidential-flow@f-order"

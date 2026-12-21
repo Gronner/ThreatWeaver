@@ -12,7 +12,7 @@ from typing import Any, cast
 
 import pytest
 
-import m0_web_shop
+import webshop
 from threatweaver import (
     Assessment,
     Asset,
@@ -42,7 +42,7 @@ from threatweaver._lower import IR_VERSION, lower, lower_with_scales, type_id
 from threatweaver.profiles import generic, simple
 from threatweaver.rating import Scale
 
-GOLDEN = Path(__file__).parent.parent / "data" / "m0_web_shop.ir.json"
+GOLDEN = Path(__file__).parent.parent / "data" / "webshop.ir.json"
 
 
 def by_id(items: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -55,11 +55,11 @@ def problems(model: Model) -> list[str]:
     return info.value.problems
 
 
-# -- the M0 example --------------------------------------------------------
+# -- the web shop --------------------------------------------------------
 
 
-def test_m0_example_matches_the_golden_ir() -> None:
-    ir = lower(m0_web_shop.model, m0_web_shop.assessment)
+def test_web_shop_matches_the_golden_ir() -> None:
+    ir = lower(webshop.model, webshop.assessment)
     text = json.dumps(ir, indent=2) + "\n"
     if os.environ.get("UPDATE_GOLDEN"):
         GOLDEN.write_text(text)
@@ -67,13 +67,13 @@ def test_m0_example_matches_the_golden_ir() -> None:
 
 
 def test_the_ir_is_versioned_and_json_compatible() -> None:
-    ir = lower(m0_web_shop.model)
+    ir = lower(webshop.model)
     assert ir["ir_version"] == IR_VERSION
     assert json.loads(json.dumps(ir)) == ir
 
 
-def test_m0_everything_reachable_from_the_flows_is_collected() -> None:
-    ir = lower(m0_web_shop.model)
+def test_web_shop_everything_reachable_from_the_flows_is_collected() -> None:
+    ir = lower(webshop.model)
     assert [e["id"] for e in ir["elements"]] == [
         "customer",
         "f-confirm",
@@ -86,16 +86,16 @@ def test_m0_everything_reachable_from_the_flows_is_collected() -> None:
     assert [c["id"] for c in ir["components"]] == ["orders"]
 
 
-def test_m0_component_elements_are_namespaced() -> None:
-    elements = by_id(lower(m0_web_shop.model)["elements"])
+def test_web_shop_component_elements_are_namespaced() -> None:
+    elements = by_id(lower(webshop.model)["elements"])
     assert elements["orders/api"]["component"] == "orders"
     assert elements["orders/f-store"]["flow"]["source"] == "orders/api"
     assert elements["orders/f-store"]["flow"]["destination"] == "orders/db"
     assert elements["f-order"]["flow"]["destination"] == "orders/api"
 
 
-def test_m0_boundaries_and_pairs() -> None:
-    elements = by_id(lower(m0_web_shop.model)["elements"])
+def test_web_shop_boundaries_and_pairs() -> None:
+    elements = by_id(lower(webshop.model)["elements"])
     assert elements["customer"]["boundary"] == "internet"
     assert elements["orders/api"]["boundary"] == "cloud"
     assert elements["orders/db"]["boundary"] == "cloud"
@@ -104,46 +104,46 @@ def test_m0_boundaries_and_pairs() -> None:
     assert elements["f-confirm"]["flow"]["pair"] == "f-order"
 
 
-def test_m0_type_chains_and_schemas() -> None:
-    elements = by_id(lower(m0_web_shop.model)["elements"])
+def test_web_shop_type_chains_and_schemas() -> None:
+    elements = by_id(lower(webshop.model)["elements"])
     assert elements["orders/api"]["types"] == [
         "threatweaver.model.Element",
         "threatweaver.model.Process",
-        "m0_web_shop.WebApp",
+        "webshop.WebApp",
     ]
-    assert elements["orders/api"]["schema"] == "m0_web_shop.WebAppProps"
+    assert elements["orders/api"]["schema"] == "webshop.WebAppProps"
     assert elements["f-order"]["schema"] == "threatweaver.props.FlowProps"
 
 
-def test_m0_unset_properties_are_left_out() -> None:
-    elements = by_id(lower(m0_web_shop.model)["elements"])
+def test_web_shop_unset_properties_are_left_out() -> None:
+    elements = by_id(lower(webshop.model)["elements"])
     assert "authenticated" not in elements["f-order"]["props"]
     assert elements["customer"]["props"] == {}
 
 
-def test_m0_rules() -> None:
-    rules = by_id(lower(m0_web_shop.model)["rules"])
+def test_web_shop_rules() -> None:
+    rules = by_id(lower(webshop.model)["rules"])
     assert sorted(rules) == [
         "STRIDE.I.unencrypted-confidential-flow",
         "STRIDE.R.no-audit-logging",
         "STRIDE.S.external-entity",
         "STRIDE.T.flow-tampering",
     ]
-    assert rules["STRIDE.R.no-audit-logging"]["target"] == "m0_web_shop.WebApp"
+    assert rules["STRIDE.R.no-audit-logging"]["target"] == "webshop.WebApp"
     assert rules["STRIDE.S.external-entity"]["when"] is None
     assert rules["STRIDE.T.flow-tampering"]["category"] == {
         "type": "enum",
         "id": "threatweaver.rules.Stride",
         "variant": "TAMPERING",
     }
-    assert "threatweaver.rules.Stride" in by_id(lower(m0_web_shop.model)["enums"])
+    assert "threatweaver.rules.Stride" in by_id(lower(webshop.model)["enums"])
 
 
 # -- IDs --------------------------------------------------------------------
 
 
 def test_the_same_component_twice_gets_distinct_prefixes() -> None:
-    eu, us = m0_web_shop.orders("orders-eu"), m0_web_shop.orders("orders-us")
+    eu, us = webshop.orders("orders-eu"), webshop.orders("orders-us")
     model = Model("m", "M", components=[eu, us])
     ids = {e["id"] for e in lower(model)["elements"]}
     assert {"orders-eu/api", "orders-us/api", "orders-eu/f-store"} <= ids
@@ -285,7 +285,7 @@ def test_an_element_in_two_unrelated_boundaries_is_an_error() -> None:
 
 
 def test_a_boundary_with_a_component_holds_its_elements() -> None:
-    component = m0_web_shop.orders("orders")
+    component = webshop.orders("orders")
     ir = lower(Model("m", "M", boundaries=[Boundary("cloud", "Cloud", [component])]))
     elements = by_id(ir["elements"])
     assert elements["orders/api"]["boundary"] == "cloud"
@@ -516,7 +516,7 @@ def test_a_rule_cannot_use_properties_of_another_element_type() -> None:
         id="r",
         target=ExternalEntity,
         title="t",
-        when=~m0_web_shop.WebAppProps.audit_logging,
+        when=~webshop.WebAppProps.audit_logging,
     )
     found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert found == [
@@ -527,7 +527,7 @@ def test_a_rule_cannot_use_properties_of_another_element_type() -> None:
 
 def test_a_rule_on_a_parent_type_cannot_use_properties_of_a_subtype() -> None:
     rule = Rule(
-        id="r", target=Process, title="t", when=~m0_web_shop.WebAppProps.audit_logging
+        id="r", target=Process, title="t", when=~webshop.WebAppProps.audit_logging
     )
     found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert len(found) == 1
@@ -639,7 +639,7 @@ def test_a_model_without_a_profile_has_no_rules() -> None:
 
 
 def test_the_counterpart_of_a_flow_is_collected() -> None:
-    model = Model("m", "M", flows=[m0_web_shop.f_order])
+    model = Model("m", "M", flows=[webshop.f_order])
     ids = {e["id"] for e in lower(model)["elements"]}
     assert "f-confirm" in ids
 
@@ -668,7 +668,7 @@ def test_enum_variants_are_numbered_by_position_if_their_values_are_not_ints() -
     ir = lower(Model("m", "M", elements=[TaggedProcess("t", "T")]))
     variants = by_id(ir["enums"])["test_lowering.Color"]["variants"]
     assert variants == [{"name": "RED", "value": 0}, {"name": "BLUE", "value": 1}]
-    level = by_id(lower(m0_web_shop.model)["enums"])["threatweaver.props.Level"]
+    level = by_id(lower(webshop.model)["enums"])["threatweaver.props.Level"]
     assert [v["value"] for v in level["variants"]] == [1, 2, 3]
 
 
@@ -721,7 +721,7 @@ def test_the_error_message_lists_every_problem() -> None:
 def test_a_built_in_element_cannot_carry_an_extended_schema() -> None:
     # Ch. 8.2: no rule could target the additional properties. pyright can't
     # reject it (the schema type variable is inferred), so lowering must.
-    node = Process("p", "P", m0_web_shop.WebAppProps(audit_logging=False))
+    node = Process("p", "P", webshop.WebAppProps(audit_logging=False))
     found = problems(Model("m", "M", elements=[node]))
     assert any("WebAppProps" in p for p in found)
 
@@ -811,7 +811,7 @@ def test_data_stores_list_the_assets_they_store() -> None:
     ir = lower(Model("m", "M", elements=[store]))
     assert by_id(ir["elements"])["db"]["store"] == {"data": ["secrets"]}
     assert [a["id"] for a in ir["assets"]] == ["secrets"]
-    assert "store" not in by_id(lower(m0_web_shop.model)["elements"])["customer"]
+    assert "store" not in by_id(lower(webshop.model)["elements"])["customer"]
 
 
 def test_a_flow_cannot_be_the_endpoint_of_a_flow() -> None:
@@ -831,10 +831,10 @@ def test_an_id_that_is_not_a_string_is_a_problem_not_a_crash() -> None:
 
 
 def test_a_subclass_of_the_bound_schema_is_not_accepted() -> None:
-    class Narrower(m0_web_shop.WebAppProps):
+    class Narrower(webshop.WebAppProps):
         pass
 
-    node = m0_web_shop.WebApp("w", "W", Narrower(audit_logging=True))
+    node = webshop.WebApp("w", "W", Narrower(audit_logging=True))
     found = problems(Model("m", "M", elements=[node]))
     assert found == ["'w': properties are a Narrower, but WebApp takes WebAppProps"]
 
@@ -984,7 +984,7 @@ def test_a_reference_says_whether_it_points_to_an_element_or_an_asset() -> None:
 
 
 def test_controls_are_lowered_by_id_and_attached_by_id() -> None:
-    ir = lower(m0_web_shop.model)
+    ir = lower(webshop.model)
     assert ir["controls"] == [
         {
             "id": "order-signing",

@@ -1,4 +1,8 @@
-"""The M0 example: a web shop (see docs/milestones/m0/example-model.md)."""
+"""The web shop: the reference model of the tests.
+
+The elements, the expected threats, statuses and orphans, and the variations
+are described in `tests/data/webshop.md`.
+"""
 
 from __future__ import annotations
 
@@ -27,7 +31,8 @@ from threatweaver import (
     Verification,
     prop,
 )
-from threatweaver.profiles import generic, simple
+from threatweaver.profiles import Profile, generic
+from threatweaver.rating import simple as simple_scheme
 
 
 class WebAppProps(ProcessProps):
@@ -95,10 +100,21 @@ f_confirm = Flow(
 internet = Boundary("internet", "Internet", [customer])
 cloud = Boundary("cloud", "Cloud", [shop])
 
+profile = Profile(
+    "shop",
+    rules=[
+        generic.spoofing,
+        generic.flow_tampering,
+        generic.unencrypted_confidential_flow,
+        no_audit_logging,
+    ],
+    rating_scheme=simple_scheme,
+)
+
 model = Model(
     "shop",
     "Web shop",
-    profile=simple.profile.extended("shop", no_audit_logging),
+    profile=profile,
     flows=[f_order, f_confirm],
     boundaries=[internet, cloud],
 )

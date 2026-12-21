@@ -1,4 +1,4 @@
-//! The lints against the golden IR of the M0 web shop. Each test edits the IR
+//! The lints against the golden IR of the web shop. Each test edits the IR
 //! to trigger one lint, and checks the level and the IDs the findings name.
 
 use _core::analysis::{Analysis, analyze};
@@ -14,7 +14,7 @@ const REMOVED: &str = "STRIDE.T.flow-tampering@f-removed";
 const LEVEL: &str = "threatweaver.rating.RiskLevel";
 
 fn golden() -> Value {
-    serde_json::from_str(include_str!("data/m0_web_shop.ir.json")).expect("the golden file is JSON")
+    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
 }
 
 /// The golden IR has an assessment entry for a threat the rules don't
@@ -206,7 +206,7 @@ fn cases() -> Vec<Case> {
             lint: "missing-required-property",
             default: Level::Deny,
             trigger: |ir| {
-                require(ir, "m0_web_shop.WebAppProps", "audit_logging");
+                require(ir, "webshop.WebAppProps", "audit_logging");
                 remove_prop(ir, "elements", "orders/api", "audit_logging");
             },
             expected: vec![expect(&[], &["orders/api"], &[])],
@@ -506,13 +506,13 @@ fn entry_for_repudiation(ir: &mut Value) {
 #[test]
 fn a_required_property_with_a_default_or_a_value_is_not_missing() {
     let mut ir = golden();
-    let field = require(&mut ir, "m0_web_shop.WebAppProps", "audit_logging");
+    let field = require(&mut ir, "webshop.WebAppProps", "audit_logging");
     field["default"] = json!({"type": "bool", "value": false});
     remove_prop(&mut ir, "elements", "orders/api", "audit_logging");
     assert!(found(&run(&ir), "missing-required-property").is_empty());
 
     let mut ir = golden();
-    require(&mut ir, "m0_web_shop.WebAppProps", "audit_logging");
+    require(&mut ir, "webshop.WebAppProps", "audit_logging");
     assert!(found(&run(&ir), "missing-required-property").is_empty());
 }
 

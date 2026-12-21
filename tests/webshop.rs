@@ -1,11 +1,11 @@
-//! The core against the golden IR of the M0 web shop
-//! (`tests/data/m0_web_shop.ir.json`, written by the Python front end).
+//! The core against the golden IR of the web shop
+//! (`tests/data/webshop.ir.json`, written by the Python front end).
 
 use _core::analysis::{Analysis, analyze};
 use serde_json::{Value, json};
 
 fn golden() -> Value {
-    let text = include_str!("data/m0_web_shop.ir.json");
+    let text = include_str!("data/webshop.ir.json");
     serde_json::from_str(text).expect("the golden file is JSON")
 }
 
@@ -151,7 +151,7 @@ fn a_default_is_used_when_nothing_is_set() {
     let schemas = ir["schemas"].as_array_mut().unwrap();
     let web_app = schemas
         .iter_mut()
-        .find(|schema| schema["id"] == "m0_web_shop.WebAppProps")
+        .find(|schema| schema["id"] == "webshop.WebAppProps")
         .unwrap();
     web_app["fields"][0]["default"] = json!({"type": "bool", "value": true});
     element(&mut ir, "orders/api")["props"]
@@ -171,7 +171,7 @@ fn a_default_is_used_when_nothing_is_set() {
 fn is_set_is_decided_even_when_the_value_is_missing() {
     let mut ir = golden();
     let is_set = json!({"op": "is_set", "args": [
-        {"op": "prop", "schema": "m0_web_shop.WebAppProps", "name": "audit_logging"}
+        {"op": "prop", "schema": "webshop.WebAppProps", "name": "audit_logging"}
     ]});
     let rule = ir["rules"]
         .as_array_mut()
@@ -506,7 +506,7 @@ fn duplicate_schemas_enums_components_and_boundaries_are_reported() {
     assert_eq!(
         problems(&ir),
         [
-            "duplicate schema ID 'm0_web_shop.WebAppProps'",
+            "duplicate schema ID 'threatweaver.model.Asset'",
             "duplicate enum ID 'threatweaver.model.ControlKind'",
             "duplicate component ID 'orders'",
             "duplicate boundary ID 'cloud'",
@@ -572,7 +572,7 @@ fn reference_values_must_point_to_the_declared_type() {
     let schemas = ir["schemas"].as_array_mut().unwrap();
     let web_app = schemas
         .iter_mut()
-        .find(|schema| schema["id"] == "m0_web_shop.WebAppProps")
+        .find(|schema| schema["id"] == "webshop.WebAppProps")
         .unwrap();
     web_app["fields"].as_array_mut().unwrap().push(json!(
         {"name": "db", "type": {"type": "ref", "target": "threatweaver.model.DataStore"},
@@ -647,7 +647,7 @@ fn misplaced_relations_derived_values_and_is_set_are_rejected() {
 #[test]
 fn not_and_is_set_take_one_argument() {
     let mut ir = golden();
-    let prop = json!({"op": "prop", "schema": "m0_web_shop.WebAppProps",
+    let prop = json!({"op": "prop", "schema": "webshop.WebAppProps",
                       "name": "audit_logging"});
     ir["rules"][1]["when"] = json!({"op": "and", "args": [
         {"op": "not", "args": [prop.clone(), prop.clone()]},
@@ -664,7 +664,7 @@ fn not_and_is_set_take_one_argument() {
 
 #[test]
 fn renaming_an_element_changes_its_threat_ids() {
-    // A variation of docs/milestones/m0/example-model.md.
+    // A variation of tests/data/webshop.md.
     let text = golden().to_string().replace("orders/api", "orders/web");
     let ir: Value = serde_json::from_str(&text).unwrap();
     let analysis = run(&ir).unwrap();
@@ -685,7 +685,7 @@ fn an_element_and_an_asset_may_share_an_id_and_a_reference_says_which() {
         .as_array_mut()
         .unwrap()
         .iter_mut()
-        .find(|schema| schema["id"] == "m0_web_shop.WebAppProps")
+        .find(|schema| schema["id"] == "webshop.WebAppProps")
         .unwrap();
     web_app["fields"].as_array_mut().unwrap().push(json!(
         {"name": "data", "type": {"type": "ref", "target": "threatweaver.model.Asset"},
@@ -718,7 +718,7 @@ fn the_mro_of_a_schema_starts_with_the_schema() {
 fn a_rule_may_only_use_properties_of_its_own_schema() {
     let mut ir = golden();
     // The flow rule on a WebApp property, and a flow property on an asset.
-    ir["rules"][3]["when"] = json!({"op": "prop", "schema": "m0_web_shop.WebAppProps",
+    ir["rules"][3]["when"] = json!({"op": "prop", "schema": "webshop.WebAppProps",
                                     "name": "audit_logging"});
     ir["rules"][0]["when"] = json!({"op": "any",
         "relation": {"op": "rel", "owner": "threatweaver.model.Flow", "name": "data"},
@@ -730,7 +730,7 @@ fn a_rule_may_only_use_properties_of_its_own_schema() {
             "rule 'STRIDE.I.unencrypted-confidential-flow': the property 'encrypted' of \
              'threatweaver.props.FlowProps' is not available on 'threatweaver.model.Asset'",
             "rule 'STRIDE.T.flow-tampering': the property 'audit_logging' of \
-             'm0_web_shop.WebAppProps' is not available on 'threatweaver.props.FlowProps'",
+             'webshop.WebAppProps' is not available on 'threatweaver.props.FlowProps'",
         ]
     );
 }

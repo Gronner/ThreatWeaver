@@ -10,7 +10,7 @@ const KIND: &str = "threatweaver.model.ControlKind";
 const OTHER: &str = "test.Other";
 
 fn golden() -> Value {
-    let text = include_str!("data/m0_web_shop.ir.json");
+    let text = include_str!("data/webshop.ir.json");
     let mut ir: Value = serde_json::from_str(text).expect("the golden file is JSON");
     for (id, variants) in [
         (KIND, ["AUTHENTICATION", "INTEGRITY", "CONFIDENTIALITY"]),

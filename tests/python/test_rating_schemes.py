@@ -12,15 +12,6 @@ from typing import Any, cast
 
 import pytest
 
-from m0_web_shop import (
-    cloud,
-    customer,
-    f_confirm,
-    f_order,
-    internet,
-    no_audit_logging,
-    order_signing,
-)
 from test_report import text_of, write_template
 from threatweaver import (
     Analysis,
@@ -50,6 +41,15 @@ from threatweaver.rating import (
     Thresholds,
     composed_scheme,
     matrix,
+)
+from webshop import (
+    cloud,
+    customer,
+    f_confirm,
+    f_order,
+    internet,
+    no_audit_logging,
+    order_signing,
 )
 
 TAMPERING = "STRIDE.T.flow-tampering@f-order"

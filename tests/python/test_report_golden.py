@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from pypdf import PdfReader
 
-import m0_web_shop
+import webshop
 from threatweaver import (
     Analysis,
     ExternalEntity,
@@ -70,8 +70,8 @@ def test_a_model_without_the_new_features_reads_as_before() -> None:
 @pytest.mark.parametrize("assessed", [False, True])
 def test_the_example_report(assessed: bool) -> None:
     analysis = (
-        analyze(m0_web_shop.model, m0_web_shop.assessment)
+        analyze(webshop.model, webshop.assessment)
         if assessed
-        else analyze(m0_web_shop.model)
+        else analyze(webshop.model)
     )
-    check_golden("m0-assessed" if assessed else "m0", analysis)
+    check_golden("webshop-assessed" if assessed else "webshop", analysis)

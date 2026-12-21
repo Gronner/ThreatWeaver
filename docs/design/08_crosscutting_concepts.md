@@ -1981,7 +1981,7 @@ Required properties are not checked here. That is the lint
   and eliminated threats, sorted like threats). Assumptions are sorted by
   ID.
 - A golden file of the M0 example, including its assessment, is checked in as
-  `tests/data/m0_web_shop.ir.json` and tested against the front end. The core
+  `tests/data/webshop.ir.json` and tested against the front end. The core
   can use it as input.
 
 ## 8.11 Error Handling and Diagnostics
@@ -2012,11 +2012,11 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
 - The recipes live in the `justfile`. CI calls the same recipes (see 7.2).
 - Rules and the assessment are tested on three levels:
   - The core has unit tests per module and integration tests with
-    hand-written IR: `tests/rules.rs` per operator, `tests/m0.rs` for the
+    hand-written IR: `tests/rules.rs` per operator, `tests/webshop.rs` for the
     golden IR and validation, and `tests/assessment.rs` for the merge. The
     merge tests start from the golden IR and edit it, one variation each.
   - The front end has lowering tests, including the problems only it can find
-    (object identity, plain strings for lists). `tests/data/m0_web_shop.ir.json`
+    (object identity, plain strings for lists). `tests/data/webshop.ir.json`
     is the golden IR, rewritten with `UPDATE_GOLDEN=1 pytest`.
   - `tests/python/test_assessment.py` runs every variation of the M0 example
     end to end and compares the statuses, the views and the exact `text()`.

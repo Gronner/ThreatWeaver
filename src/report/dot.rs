@@ -274,7 +274,7 @@ mod tests {
     }
 
     #[test]
-    fn the_m0_web_shop() {
+    fn the_webshop() {
         let diagram = diagram_of(&golden());
         assert_eq!(diagram.status, DiagramStatus::Drawn);
         assert_eq!((diagram.elements, diagram.flows), (3, 3));
@@ -383,7 +383,7 @@ mod tests {
             .unwrap()
             .iter_mut()
             .find(|element| element["id"] == "customer")
-            .unwrap()["types"] = json!(["threatweaver.model.Element", "m0_web_shop.Odd"]);
+            .unwrap()["types"] = json!(["threatweaver.model.Element", "webshop.Odd"]);
         let dot = diagram_of(&ir).dot.unwrap();
         assert!(dot.contains("\"customer\" [shape=hexagon];"), "{dot}");
         assert!(dot.contains("\"orders/api\" [shape=ellipse];"));

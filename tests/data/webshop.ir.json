@@ -112,23 +112,6 @@
   ],
   "schemas": [
     {
-      "id": "m0_web_shop.WebAppProps",
-      "mro": [
-        "m0_web_shop.WebAppProps",
-        "threatweaver.props.ProcessProps",
-        "threatweaver.props.Props"
-      ],
-      "fields": [
-        {
-          "name": "audit_logging",
-          "type": {
-            "type": "bool"
-          },
-          "required": false
-        }
-      ]
-    },
-    {
       "id": "threatweaver.model.Asset",
       "mro": [
         "threatweaver.model.Asset"
@@ -220,6 +203,23 @@
         "threatweaver.props.Props"
       ],
       "fields": []
+    },
+    {
+      "id": "webshop.WebAppProps",
+      "mro": [
+        "webshop.WebAppProps",
+        "threatweaver.props.ProcessProps",
+        "threatweaver.props.Props"
+      ],
+      "fields": [
+        {
+          "name": "audit_logging",
+          "type": {
+            "type": "bool"
+          },
+          "required": false
+        }
+      ]
     }
   ],
   "components": [
@@ -384,9 +384,9 @@
       "types": [
         "threatweaver.model.Element",
         "threatweaver.model.Process",
-        "m0_web_shop.WebApp"
+        "webshop.WebApp"
       ],
-      "schema": "m0_web_shop.WebAppProps",
+      "schema": "webshop.WebAppProps",
       "props": {
         "audit_logging": {
           "type": "bool",
@@ -516,14 +516,14 @@
         "id": "threatweaver.rules.Stride",
         "variant": "REPUDIATION"
       },
-      "target": "m0_web_shop.WebApp",
-      "schema": "m0_web_shop.WebAppProps",
+      "target": "webshop.WebApp",
+      "schema": "webshop.WebAppProps",
       "when": {
         "op": "not",
         "args": [
           {
             "op": "prop",
-            "schema": "m0_web_shop.WebAppProps",
+            "schema": "webshop.WebAppProps",
             "name": "audit_logging"
           }
         ]

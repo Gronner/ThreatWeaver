@@ -10,7 +10,7 @@ const SCORE: &str = "model.Score";
 const RISK_LEVEL: &str = "threatweaver.rating.RiskLevel";
 
 fn golden() -> Value {
-    serde_json::from_str(include_str!("data/m0_web_shop.ir.json")).expect("the golden file is JSON")
+    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
 }
 
 fn run(ir: &Value) -> Analysis {

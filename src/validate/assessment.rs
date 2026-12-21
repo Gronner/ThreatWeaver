@@ -301,7 +301,7 @@ mod tests {
     const S_CUSTOMER: &str = "STRIDE.S.external-entity@customer";
 
     fn golden() -> Value {
-        serde_json::from_str(include_str!("../../tests/data/m0_web_shop.ir.json")).unwrap()
+        serde_json::from_str(include_str!("../../tests/data/webshop.ir.json")).unwrap()
     }
 
     fn entry<'a>(ir: &'a mut Value, threat: &str) -> &'a mut Value {

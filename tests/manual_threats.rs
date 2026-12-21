@@ -1,11 +1,11 @@
-//! Manual threats against the golden IR of the M0 web shop: validation and the
+//! Manual threats against the golden IR of the web shop: validation and the
 //! threats they produce.
 
 use _core::analysis::{Analysis, analyze};
 use serde_json::{Value, json};
 
 fn golden() -> Value {
-    serde_json::from_str(include_str!("data/m0_web_shop.ir.json")).expect("the golden file is JSON")
+    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
 }
 
 fn run(ir: &Value) -> Analysis {
