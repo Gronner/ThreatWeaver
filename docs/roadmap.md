@@ -136,20 +136,18 @@ Out of scope: PDF report and Typst, CVSS and matrix rating schemes, lints,
 profiles beyond a minimal `generic` stub, controls beyond what the example
 needs, CI wheel builds.
 
-Parts of v1 that M0 left out. The
-[v1 milestone](milestones/v1/README.md) tracks them, with the gaps found
-since:
+Parts of v1 that M0 left out, all done since (the
+[v1 milestone](milestones/v1/README.md) traces them):
 
-- (Done in v1 work package 2: the pair helper and rule navigation to the
-  counterpart of a flow
-  ([ADR-0019](adr/0019-one-way-flows-with-request-response-pairing.md)), the
-  lint for pairs whose flows don't run in opposite directions, controls beyond
-  the minimal `Control` (control kinds, component namespaces for control IDs)
-  and `addressed_by` on rules.)
-- `Profile`, `Model` and `Assessment` generic over the rating class, so that
-  pyright rejects a rating class of another scheme
+- in work package 2: the pair helper and rule navigation to the counterpart of
+  a flow ([ADR-0019](adr/0019-one-way-flows-with-request-response-pairing.md)),
+  the lint for pairs whose flows don't run in opposite directions, controls
+  beyond the minimal `Control` (control kinds, component namespaces for control
+  IDs) and `addressed_by` on rules;
+- in work package 1: `Profile`, `Model` and `Assessment` generic over the
+  rating class, so that pyright rejects a rating class of another scheme
   ([ADR-0024](adr/0024-rating-scales-as-python-enums-with-rationale.md)). M0
-  checks this during lowering;
+  checked this during lowering.
 
 The Typst and diagraph spike ran separately and didn't block M0. Its result
 is in [ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md).

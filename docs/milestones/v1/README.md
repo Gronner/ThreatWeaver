@@ -535,16 +535,18 @@ Decided by the maintainer on 2026-12-19:
    before the refactoring (work package 7), by the maintainer. The default
    template uses only grays and draws no charts. Colors and hand-drawn charts
    (risk before and after treatment, status, the matrix as a heat map) need no
-   code change: the report data has what they need, the new template files are
+   code change: the report data has what they need, new template files are
    added to the list in `src/report/world.rs`, and PDF/UA requires a text
-   alternative and no meaning by color alone. Whether to also vendor the
-   plotting package lilaq 0.7.0, so that custom templates can plot (it is
-   pre-1.0), was tried on 2026-12-21: with elembic 1.1.1, tiptoe 0.4.0 and
-   zero 0.7.1 (all MIT or MIT OR Apache-2.0, about 116 files) a chart built
-   with Typst 0.15.1 in 0.3 s, passed the PDF/UA check inside a `figure` with
-   alt text, and gave identical bytes twice. Vendoring needs the four packages
-   registered in `world.rs` (a generated list instead of one line per file),
-   lilaq's own `typst.toml`, a `SOURCE.md` and an SBOM and notices entry each,
-   and a pinned version, since lilaq changes between 0.x releases. Proposal:
-   our own chart helpers in the default package first, lilaq only if template
-   authors need more.
+   alternative and no meaning by color alone. The question is whether to also
+   vendor the plotting package lilaq, so that custom templates can plot.
+   Proposal: our own chart helpers in the default package first, lilaq only if
+   template authors need more. What a probe found on 2026-12-21 (versions and
+   numbers as of then):
+   - lilaq 0.7.0 is pre-1.0 and changes between 0.x releases, so a vendored copy
+     would be pinned. It needs elembic 1.1.1, tiptoe 0.4.0 and zero 0.7.1, all
+     MIT or MIT OR Apache-2.0, in total about 116 files;
+   - a chart built with Typst 0.15.1 (0.3 s), passed the PDF/UA check inside a
+     `figure` with alt text, and gave identical bytes twice;
+   - vendoring needs the four packages registered in `world.rs` (a generated
+     list instead of one line per file), lilaq's own `typst.toml`, a
+     `SOURCE.md` and an SBOM and notices entry for each.
