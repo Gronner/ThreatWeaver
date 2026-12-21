@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from threatweaver import _core
+from threatweaver._fields import StrPath
 from threatweaver._lower import lower_with_scales
 from threatweaver.errors import LintError, ModelError, ReportError
 from threatweaver.lints import Lint, LintLevel
@@ -32,8 +33,6 @@ if TYPE_CHECKING:
 
 Record = dict[str, Any]
 """One JSON object of the core's result."""
-
-type StrPath = str | os.PathLike[str]
 
 Scales = dict[str, type[Scale]]
 """The scales of a lowered model by enum ID."""

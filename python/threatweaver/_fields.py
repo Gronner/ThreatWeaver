@@ -9,12 +9,16 @@ from __future__ import annotations
 
 import builtins
 import copy
+import os
 from collections.abc import Iterable, Sequence
 from typing import Any, cast, overload
 
 from threatweaver._expr import Expr, ListExpr, Node, PairExpr
 
 _MISSING: Any = object()
+
+type StrPath = str | os.PathLike[str]
+"""A file system path as an argument."""
 
 # Constructors take a parameter named `id`, which shadows the builtin.
 object_id = builtins.id

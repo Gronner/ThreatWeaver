@@ -429,7 +429,6 @@ def test_a_path_like_object_that_gives_bytes_is_no_path() -> None:
 # -- review findings -----------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="derive crashes on a wrong scheme")
 def test_a_wrong_scheme_is_reported_by_lowering_not_a_crash() -> None:
     derived = parent().derive("x", rating_scheme=cast("Any", "cvss"))
     with pytest.raises(ModelError) as raised:
@@ -437,7 +436,6 @@ def test_a_wrong_scheme_is_reported_by_lowering_not_a_crash() -> None:
     assert raised.value.problems == ["profile 'x': 'cvss' is not a rating scheme"]
 
 
-@pytest.mark.xfail(strict=True, reason="repeated wrong items are reported twice")
 def test_a_repeated_unknown_id_is_reported_once() -> None:
     assert problems_of(lambda: parent().derive("x", remove=["NOPE", "NOPE"])) == [
         "profile 'x': remove: the profile 'parent' has no rule 'NOPE'",
@@ -445,7 +443,6 @@ def test_a_repeated_unknown_id_is_reported_once() -> None:
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="repeated wrong items are reported twice")
 def test_a_repeated_item_that_is_no_rule_is_reported_once() -> None:
     problems = problems_of(
         lambda: parent().derive(
@@ -462,7 +459,6 @@ def test_a_repeated_item_that_is_no_rule_is_reported_once() -> None:
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="an empty template is the working directory")
 def test_an_empty_template_is_no_path() -> None:
     assert problems_of(lambda: Profile("p", template="")) == [
         "profile 'p': the template '' is not a path"
