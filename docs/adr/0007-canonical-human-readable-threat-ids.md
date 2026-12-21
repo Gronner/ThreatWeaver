@@ -19,7 +19,7 @@ would invalidate all references to its threats.
 ## Decision
 
 We will derive threat IDs deterministically as
-`<rule-id>@<full-element-id>` (e.g. `STRIDE.T.flow-tampering@ota-eu/f-sign`).
+`<rule-id>@<full-element-id>` (e.g. `STRIDE.T.flow@ota-eu/f-sign`).
 Manual threats use their user-provided ID in the same format
 (`<threat-id>@<full-element-id>`). The ID depends only on the rule (or manual
 threat) ID and the element ID, not on the rule's content. A manual threat has

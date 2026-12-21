@@ -1,17 +1,31 @@
-"""The `generic` profile: STRIDE rules and the CVSS v4.0 rating scheme.
+"""The `generic` profile: STRIDE per element and the CVSS v4.0 rating scheme.
 
-Only a subset so far.
+The rules follow the STRIDE-per-element chart of Hernan, Lambert, Ostwald and
+Shostack ("Uncover Security Design Flaws Using the STRIDE Approach", MSDN
+Magazine, 2006; Shostack, "Threat Modeling: Designing for Security", 2014,
+Appendix B): an external entity is open to S and R, a process to S, T, R, I, D
+and E, a data store to T, R, I and D, a data flow to T, I and D.
+
+A rule without a condition is a reminder: it produces a threat for every element
+of its type, which the user triages or removes in a derived profile. The rules for
+data stores and flows have conditions over the assets and the properties of flows
+(chapter 8.7). The IDs are `STRIDE.<letter>.<element type>`, the Python names
+`<category>_<element type>`.
 """
 
 from __future__ import annotations
 
-from threatweaver.model import Asset, ExternalEntity, Flow
+from threatweaver.lints import Lint, LintConfig, LintLevel
+from threatweaver.model import Asset, DataStore, ExternalEntity, Flow, Process
 from threatweaver.profiles import Profile
 from threatweaver.props import FlowProps, Level
+from threatweaver.rating import RiskLevel
 from threatweaver.rating.cvss40 import scheme
 from threatweaver.rules import Rule, Stride
 
-spoofing = Rule(
+_DATA = "{{ data | map(attribute='name') | join(', ') }}"
+
+spoofing_external_entity = Rule(
     id="STRIDE.S.external-entity",
     category=Stride.SPOOFING,
     target=ExternalEntity,
@@ -19,8 +33,122 @@ spoofing = Rule(
     description="An attacker may pose as {{ target.name }}.",
 )
 
-flow_tampering = Rule(
-    id="STRIDE.T.flow-tampering",
+repudiation_external_entity = Rule(
+    id="STRIDE.R.external-entity",
+    category=Stride.REPUDIATION,
+    target=ExternalEntity,
+    title="{{ target.name }} can deny its actions",
+    description=(
+        "{{ target.name }} may deny having sent or done something, and nothing in"
+        " the system proves otherwise."
+    ),
+)
+
+spoofing_process = Rule(
+    id="STRIDE.S.process",
+    category=Stride.SPOOFING,
+    target=Process,
+    title="{{ target.name }} can be spoofed",
+    description=(
+        "An attacker may pose as {{ target.name }} to the elements it talks to."
+    ),
+)
+
+tampering_process = Rule(
+    id="STRIDE.T.process",
+    category=Stride.TAMPERING,
+    target=Process,
+    title="{{ target.name }} can be tampered with",
+    description=(
+        "An attacker may change the code, the configuration or the memory of"
+        " {{ target.name }}."
+    ),
+)
+
+repudiation_process = Rule(
+    id="STRIDE.R.process",
+    category=Stride.REPUDIATION,
+    target=Process,
+    title="Actions of {{ target.name }} can be denied",
+    description=(
+        "{{ target.name }} may act without leaving a record that ties the action"
+        " to whoever caused it."
+    ),
+)
+
+disclosure_process = Rule(
+    id="STRIDE.I.process",
+    category=Stride.INFORMATION_DISCLOSURE,
+    target=Process,
+    title="{{ target.name }} can disclose information",
+    description=(
+        "{{ target.name }} may reveal information to someone who shouldn't see it,"
+        " for example through errors, logs or side channels."
+    ),
+)
+
+denial_of_service_process = Rule(
+    id="STRIDE.D.process",
+    category=Stride.DENIAL_OF_SERVICE,
+    target=Process,
+    title="{{ target.name }} can be made unavailable",
+    description=(
+        "An attacker may keep {{ target.name }} from serving requests, for example"
+        " by exhausting its resources."
+    ),
+)
+
+elevation_of_privilege_process = Rule(
+    id="STRIDE.E.process",
+    category=Stride.ELEVATION_OF_PRIVILEGE,
+    target=Process,
+    title="{{ target.name }} can be made to do more than intended",
+    description=(
+        "An attacker may make {{ target.name }} do something that its caller isn't"
+        " allowed to do."
+    ),
+)
+
+tampering_data_store = Rule(
+    id="STRIDE.T.data-store",
+    category=Stride.TAMPERING,
+    target=DataStore,
+    when=DataStore.data.any(Asset.integrity >= Level.MEDIUM),
+    title="Data in {{ target.name }} can be tampered with",
+    description=f"An attacker may change {_DATA} in {{{{ target.name }}}}.",
+)
+
+repudiation_data_store = Rule(
+    id="STRIDE.R.data-store",
+    category=Stride.REPUDIATION,
+    target=DataStore,
+    title="Actions on {{ target.name }} can be denied",
+    description=(
+        "This threat applies only if the store holds logs. Entries of the log may"
+        " be changed or deleted in {{ target.name }} without a trace."
+    ),
+)
+
+disclosure_data_store = Rule(
+    id="STRIDE.I.data-store",
+    category=Stride.INFORMATION_DISCLOSURE,
+    target=DataStore,
+    when=DataStore.data.any(Asset.confidentiality >= Level.HIGH),
+    title="Data in {{ target.name }} can be disclosed",
+    description=f"Someone who shouldn't may read {_DATA} in {{{{ target.name }}}}.",
+)
+
+denial_of_service_data_store = Rule(
+    id="STRIDE.D.data-store",
+    category=Stride.DENIAL_OF_SERVICE,
+    target=DataStore,
+    when=DataStore.data.any(Asset.availability >= Level.MEDIUM),
+    title="{{ target.name }} can be made unavailable",
+    description=f"{{{{ target.name }}}} may become unavailable, and with it {_DATA}.",
+)
+
+tampering_flow = Rule(
+    id="STRIDE.T.flow",
     category=Stride.TAMPERING,
     target=Flow,
     when=~FlowProps.encrypted & Flow.crosses_boundary,
@@ -28,17 +156,49 @@ flow_tampering = Rule(
     description="{{ target.name }} crosses a trust boundary without encryption.",
 )
 
-unencrypted_confidential_flow = Rule(
-    id="STRIDE.I.unencrypted-confidential-flow",
+disclosure_flow = Rule(
+    id="STRIDE.I.flow",
     category=Stride.INFORMATION_DISCLOSURE,
     target=Flow,
     when=~FlowProps.encrypted & Flow.data.any(Asset.confidentiality >= Level.HIGH),
     title="Confidential data sent unencrypted over {{ target.name }}",
-    description="{{ data | map(attribute='name') | join(', ') }} is sent unencrypted.",
+    description=f"{_DATA} is sent unencrypted.",
+)
+
+denial_of_service_flow = Rule(
+    id="STRIDE.D.flow",
+    category=Stride.DENIAL_OF_SERVICE,
+    target=Flow,
+    when=Flow.data.any(Asset.availability >= Level.MEDIUM),
+    title="{{ target.name }} can be disrupted",
+    description=(
+        f"{{{{ target.name }}}} may be blocked or slowed down, so that {_DATA}"
+        " doesn't arrive."
+    ),
 )
 
 profile = Profile(
     "generic",
-    rules=[spoofing, flow_tampering, unencrypted_confidential_flow],
+    rules=[
+        spoofing_external_entity,
+        repudiation_external_entity,
+        spoofing_process,
+        tampering_process,
+        repudiation_process,
+        disclosure_process,
+        denial_of_service_process,
+        elevation_of_privilege_process,
+        tampering_data_store,
+        repudiation_data_store,
+        disclosure_data_store,
+        denial_of_service_data_store,
+        tampering_flow,
+        disclosure_flow,
+        denial_of_service_flow,
+    ],
     rating_scheme=scheme,
+    lints=LintConfig(
+        {Lint.UNTREATED_RISK_ABOVE: LintLevel.WARN},
+        untreated_risk_above=RiskLevel.HIGH,
+    ),
 )

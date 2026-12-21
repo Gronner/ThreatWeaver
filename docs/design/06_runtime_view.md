@@ -53,7 +53,7 @@ Notes:
 
 ## 6.2 A threat is eliminated by a model change
 
-1. The modeler decides to eliminate `STRIDE.I.unencrypted-flow@f-debug-port` by
+1. The modeler decides to eliminate `STRIDE.I.flow@f-debug-port` by
    removing the debug interface, and records
    `Eliminate(rationale, change_reference="ADR-12")`.
 2. As long as the flow still exists, the threat is generated, and the lint

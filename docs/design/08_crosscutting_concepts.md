@@ -312,10 +312,10 @@ class KeyStore(DataStore[KeyStoreProps]):
 | Asset ID (local) | Like a local element ID. Elements and assets have separate ID namespaces | User-provided |
 | Asset ID (full) | As for controls: `ota-eu/image` for an asset of the component `ota-eu`, else the local ID | Derived |
 | Assumption ID | Like a local element ID. Not namespaced by component, unique in the whole model | User-provided |
-| Rule ID | `[A-Za-z0-9][A-Za-z0-9._-]*`, e.g. `STRIDE.T.flow-tampering` | Rule author |
+| Rule ID | `[A-Za-z0-9][A-Za-z0-9._-]*`, e.g. `STRIDE.T.flow` | Rule author |
 | Manual threat ID (local) | Same character set as rule IDs. Not the ID of a rule of the profile, because rules and manual threats share the namespace of threat IDs | User-provided |
 | Manual threat ID (full) | The local ID, with the component path of its element in front, like an element: `ota-eu/supply-chain` for a threat on `ota-eu/api`, `supply-chain` for a top-level element. Unique in the whole model | Derived |
-| Threat ID | `<rule-or-threat-id>@<full-element-id>`, e.g. `STRIDE.T.flow-tampering@ota-eu/f-sign` | Derived |
+| Threat ID | `<rule-or-threat-id>@<full-element-id>`, e.g. `STRIDE.T.flow@ota-eu/f-sign` | Derived |
 
 - IDs are unique within their kind. Duplicates are a validation error. Reusing
   the *same* Python object in several places is allowed. Two *different* objects
@@ -361,7 +361,7 @@ A rule consists of:
 
 ```python
 Rule(
-    id="STRIDE.I.unencrypted-confidential-flow",
+    id="STRIDE.I.flow",
     category=Stride.INFORMATION_DISCLOSURE,
     target=Flow,
     when=~FlowProps.encrypted
@@ -580,7 +580,7 @@ it with the threats in the same call (see 8.10).
 ```python
 a = Assessment(model)
 
-a.threat(generic.flow_tampering, f_store_order).rate(
+a.threat(generic.tampering_flow, f_store_order).rate(
     SimpleRating(level=RiskLevel.HIGH.because("Anyone on the service VLAN can alter orders."))
 ).treat(
     Mitigate(
@@ -606,15 +606,15 @@ analysis = analyze(model, a)
 An entry names its threat in one of three ways. All give the same threat ID, so
 the IR doesn't depend on the form.
 
-- **By rule and element**: `a.threat(generic.flow_tampering, f_order)`. The ID
+- **By rule and element**: `a.threat(generic.tampering_flow, f_order)`. The ID
   is built from the rule ID and the element's full ID, including its component
   path. pyright checks that the element has the rule's target type
-  (`a.threat(generic.flow_tampering, customer)` is a type error), and a
+  (`a.threat(generic.tampering_flow, customer)` is a type error), and a
   misspelled name fails as an unknown name. This is the recommended form.
 - **By manual threat**: `a.threat(supply_chain)`. The ID is built from the
   ID of the manual threat and its element. The manual threat must be part of
   the model.
-- **By ID string**: `a.threat("STRIDE.T.flow-tampering@orders/f-store")`. It's
+- **By ID string**: `a.threat("STRIDE.T.flow@orders/f-store")`. It's
   needed where no suitable Python object is at hand: elements inside a
   component that aren't exposed as ports, ports (`Component.port()` returns
   `Element[Any]`, which doesn't match a rule's target type), and threats of
@@ -767,13 +767,13 @@ Each orphan has one reason, checked in this order:
 | Reason | Condition | Message, e.g. |
 |--------|-----------|---------------|
 | `unknown_element` | No element has the element ID, typically after a rename or because of a typo | `there is no element 'orders/web'` |
-| `unknown_rule` | The profile has no rule and the model no manual threat with the ID | `there is no rule or manual threat 'STRIDE.T.flow-tamper'` |
-| `no_match` | Rule or manual threat and element exist, but no threat results: the rule produces none on the element (the element doesn't have the target type, or the condition is false), or the manual threat targets another element | `the condition of rule 'STRIDE.T.flow-tampering' is false for 'orders/f-store'`, `rule 'STRIDE.T.flow-tampering' targets Flow, but 'orders/db' is a DataStore`, `manual threat 'supply-chain' targets 'orders/api', not 'orders/db'` |
+| `unknown_rule` | The profile has no rule and the model no manual threat with the ID | `there is no rule or manual threat 'STRIDE.T.flwo'` |
+| `no_match` | Rule or manual threat and element exist, but no threat results: the rule produces none on the element (the element doesn't have the target type, or the condition is false), or the manual threat targets another element | `the condition of rule 'STRIDE.T.flow' is false for 'orders/f-store'`, `rule 'STRIDE.T.flow' targets Flow, but 'orders/db' is a DataStore`, `manual threat 'supply-chain' targets 'orders/api', not 'orders/db'` |
 | `unknown_duplicate_target` | The entry's threat is generated, but its `duplicate_of` target isn't. The rest of the message is one of the three reasons above, applied to the target | `duplicate of 'STRIDE.R.no-audit-logging@orders/api', which is not a threat of the model: there is no element 'orders/api'` |
 
 If both IDs are unknown, the reason is `unknown_element` and the message names
 both (`there is no element 'orders/web' and no rule or manual threat
-'STRIDE.T.flow-tamper'`).
+'STRIDE.T.flwo'`).
 The message explains the reason. The text output puts the threat
 ID in front of it.
 
@@ -855,11 +855,11 @@ results over as JSON (`threats_json`, `eliminated_json`, `orphans_json`,
 
   ```text
   STRIDE.S.external-entity@customer: triaged, not applicable
-  STRIDE.I.unencrypted-confidential-flow@f-order: rated, risk HIGH
-  STRIDE.T.flow-tampering@f-order: verified, mitigate, risk HIGH -> LOW
+  STRIDE.I.flow@f-order: rated, risk HIGH
+  STRIDE.T.flow@f-order: verified, mitigate, risk HIGH -> LOW
   STRIDE.R.no-audit-logging@orders/api: identified
-  eliminated STRIDE.I.unencrypted-flow@f-debug-port: ADR-12
-  orphaned STRIDE.T.flow-tampering@orders/f-store: the condition of rule 'STRIDE.T.flow-tampering' is false for 'orders/f-store'
+  eliminated STRIDE.I.flow@f-debug-port: ADR-12
+  orphaned STRIDE.T.flow@orders/f-store: the condition of rule 'STRIDE.T.flow' is false for 'orders/f-store'
   ```
 
   A duplicate shows `triaged, duplicate of <threat ID>`. A treated or verified
@@ -885,7 +885,7 @@ always a mistake, while the same threat written as a string is an orphan:
 | Problem | Message |
 |---------|---------|
 | The assessment was created for another model | `the assessment was created for model 'other', not for 'shop'` |
-| An element object that isn't part of the model | `assessment entry 'STRIDE.T.flow-tampering@f-old': element 'f-old' is not part of the model` |
+| An element object that isn't part of the model | `assessment entry 'STRIDE.T.flow@f-old': element 'f-old' is not part of the model` |
 | A rule object that isn't in the model's profile | `assessment entry 'STRIDE.T.old-rule@f-order': rule 'STRIDE.T.old-rule' is not in the profile 'generic'` |
 | A method called twice on one entry | `assessment entry 'X': rated twice` (likewise `treated`, `verified`, `triaged`) |
 | A rating or residual class that doesn't belong to the model's scheme (for a matrix: a factor scale that differs from the scheme's) | `assessment entry 'X': MatrixRating is not a rating of the scheme 'threatweaver.rating.simple'`, `assessment entry 'X': Cvss31Residual is not a residual of the scheme 'threatweaver.rating.cvss40'` |
@@ -1010,7 +1010,7 @@ factor value can carry a rationale via `because(...)`:
 
 ```python
 # risk is the matrix scheme configured below
-a.threat("STRIDE.T.flow-tampering@f-store-order").rate(risk.rating(
+a.threat("STRIDE.T.flow@f-store-order").rate(risk.rating(
     likelihood=Likelihood.POSSIBLE.because("Requires access to the service VLAN."),
     impact=Impact.MAJOR.because("Affects the order data of all customers."),
 ))
@@ -1082,7 +1082,7 @@ without a profile. Its single factor is the risk level itself:
 ```python
 profile = Profile("simple", rules=[...], rating_scheme=simple)
 
-a.threat(generic.flow_tampering, f_order).rate(
+a.threat(generic.tampering_flow, f_order).rate(
     SimpleRating(level=RiskLevel.HIGH.because("Orders cross the internet unencrypted."))
 ).treat(
     Mitigate(
@@ -1274,7 +1274,7 @@ values:
 ```python
 from threatweaver.rating.cvss40 import AttackRequirements, AttackVector, Cvss40Rating, Impact, PrivilegesRequired
 
-a.threat(generic.flow_tampering, f_order).rate(Cvss40Rating(
+a.threat(generic.tampering_flow, f_order).rate(Cvss40Rating(
     attack_vector=AttackVector.NETWORK.because("Orders cross the internet."),
     ...,
     vulnerable_integrity=Impact.HIGH.because("An attacker can change any order."),
