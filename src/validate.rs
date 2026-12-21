@@ -331,8 +331,36 @@ impl Checker<'_> {
         }
     }
 
+    /// The ID of a control or an asset: the path of its owner, if it has one,
+    /// then a local ID.
+    fn owned_id(&mut self, kind: &str, id: &str, component: Option<&str>) {
+        let subject = format!("{kind} '{id}'");
+        let prefix = match component {
+            Some(component) => {
+                if self.model.component(component).is_none() {
+                    self.problems
+                        .push(format!("{subject}: unknown component '{component}'"));
+                }
+                format!("{component}/")
+            }
+            None => String::new(),
+        };
+        match id.strip_prefix(&prefix) {
+            None => self.problems.push(format!(
+                "{subject}: the ID doesn't match its component {}",
+                quoted(component)
+            )),
+            Some(local) if !is_local_id(local) => self.problems.push(format!(
+                "{subject}: IDs consist of lowercase letters, digits and '-'"
+            )),
+            Some(_) => {}
+        }
+    }
+
     fn assets(&mut self) {
-        for asset in &self.model.ir.assets {
+        let model = self.model;
+        for asset in &model.ir.assets {
+            self.owned_id("asset", &asset.id, asset.component.as_deref());
             let subject = format!("asset '{}'", asset.id);
             if asset.types.is_empty() {
                 self.problems.push(format!("{subject}: no types"));
@@ -347,13 +375,9 @@ impl Checker<'_> {
     }
 
     fn controls(&mut self) {
-        for control in &self.model.ir.controls {
-            if !is_local_id(&control.id) {
-                self.problems.push(format!(
-                    "control '{}': IDs consist of lowercase letters, digits and '-'",
-                    control.id
-                ));
-            }
+        let model = self.model;
+        for control in &model.ir.controls {
+            self.owned_id("control", &control.id, control.component.as_deref());
         }
     }
 

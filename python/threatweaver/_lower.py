@@ -344,6 +344,10 @@ class _Lowering:
 
     def _add_component_tree(self, root: Component, pending: list[Any]) -> None:
         self.collected.components[object_id(root)] = root
+        # An owned asset belongs to the model with its component, also if no
+        # element names it.
+        for asset in root.assets:
+            self.collected.assets[object_id(asset)] = asset
         pending.extend(root.elements)
         pending.extend(root.flows)
         for nested in root.components:
@@ -405,10 +409,21 @@ class _Lowering:
                     )
                     if problem not in self.problems:
                         self.problems.append(problem)
-        for control in self.collected.controls.values():
-            register("control", self._local_id(control), control, self.control_ids)
-        for asset in self.collected.assets.values():
-            register("asset", self._local_id(asset), asset, self.asset_ids)
+        for kind, owned, target in (
+            ("control", self.collected.controls, self.control_ids),
+            ("asset", self.collected.assets, self.asset_ids),
+        ):
+            for obj in owned.values():
+                register(kind, self._owned_full_id(obj), obj, target)
+                self._check_owner(kind, obj)
+        for component in self.collected.components.values():
+            for control in component.controls:
+                if object_id(control) not in self.collected.controls:
+                    self.problems.append(
+                        f"control '{self._local_id(control)}' of component"
+                        f" '{self.component_ids[object_id(component)]}' is not"
+                        " attached to any element of the model"
+                    )
         for boundary in self.collected.boundaries.values():
             register("boundary", self._local_id(boundary), boundary, self.boundary_ids)
         for assumption in self.collected.assumptions.values():
@@ -431,6 +446,33 @@ class _Lowering:
                 self._manual_full_id(threat, local_id),
                 threat,
                 self.manual_threat_ids,
+            )
+
+    def _owned_full_id(self, obj: Control | Asset) -> str:
+        """The ID of a control or an asset: the path of its owner, then the ID."""
+        path = [self._local_id(part) for part in self._component_path(obj.component)]
+        return "/".join([*path, self._local_id(obj)])
+
+    def _owner_id(self, component: Component) -> str:
+        """The full ID of a component, also one that isn't part of the model."""
+        return "/".join(
+            self._local_id(part) for part in self._component_path(component)
+        )
+
+    def _check_owner(self, kind: str, obj: Control | Asset) -> None:
+        owner = obj.component
+        if owner is None:
+            return
+        local = self._local_id(obj)
+        if "/" in local:
+            # The component path is added here, the user doesn't write it.
+            self.problems.append(
+                f"{kind} '{local}': IDs consist of lowercase letters, digits and '-'"
+            )
+        if object_id(owner) not in self.collected.components:
+            self.problems.append(
+                f"{kind} '{local}' belongs to component '{self._owner_id(owner)}',"
+                " which isn't part of the model"
             )
 
     # ---------------------------------------------------------------- ports
@@ -673,6 +715,7 @@ class _Lowering:
                 for klass in reversed(type(asset).__mro__)
                 if issubclass(klass, Asset)
             ],
+            "component": self._component_ref(asset.component),
             "schema": self._type_id_of(type(asset)),
             "props": self._values(asset, f"asset '{asset_id}'"),
         }
@@ -682,7 +725,11 @@ class _Lowering:
             "id": self.control_ids[object_id(control)],
             "name": control.name,
             "description": control.description,
+            "component": self._component_ref(control.component),
         }
+
+    def _component_ref(self, component: Component | None) -> str | None:
+        return None if component is None else self._owner_id(component)
 
     def _assumption(self, assumption: Assumption) -> IR:
         subject = f"assumption '{self.assumption_ids[object_id(assumption)]}'"
