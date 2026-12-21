@@ -5,7 +5,7 @@ from typing import Any, cast
 
 import pytest
 
-from threatweaver import ModelError, Profile
+from threatweaver import ExternalEntity, ModelError, Profile, Rule
 from threatweaver._lower import lower
 from threatweaver.model import Model
 from threatweaver.profiles import generic
@@ -77,7 +77,8 @@ def test_the_generic_profile_prescribes_cvss_40() -> None:
 
 
 def test_extended_profiles_keep_the_scheme() -> None:
-    extended = generic.profile.extended("mine", generic.spoofing)
+    mine = Rule(id="MINE.rule", target=ExternalEntity, title="Mine")
+    extended = generic.profile.extended("mine", mine)
     assert extended.rating_scheme is cvss40.scheme
     assert Profile("other", rating_scheme=simple).extended("x").rating_scheme is simple
 

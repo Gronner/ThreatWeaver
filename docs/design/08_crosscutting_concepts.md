@@ -1516,7 +1516,10 @@ profile = generic.profile.derive(
 - `lints` is merged over the parent's configuration: a level that is given wins
   for its lint, the others stay, and `untreated_risk_above` replaces the
   parent's if given.
-- `extended(id, *rules)` is `derive(id, add=rules)`.
+- `extended(id, *rules)` is `derive(id, add=rules)`, so it refuses a rule whose
+  ID the profile already has.
+- `KEEP` is in `threatweaver.profiles`. A `template` that is no path (also
+  in `Profile(...)`) is a `ModelError`.
 - The result is an ordinary `Profile` and lowers like one: derivation adds
   nothing to the IR (8.10).
 

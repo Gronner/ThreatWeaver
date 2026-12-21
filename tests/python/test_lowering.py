@@ -728,8 +728,8 @@ def test_a_built_in_element_cannot_carry_an_extended_schema() -> None:
 
 def test_reusing_the_same_rule_object_is_fine() -> None:
     # Ch. 8.3 and 8.10: only two *different* objects with one ID are an error.
-
-    profile = three_rules.profile.extended("x", three_rules.spoofing)
+    # (`derive` refuses to add a rule that the profile has, so build the list.)
+    profile = Profile("x", rules=[*three_rules.RULES, three_rules.spoofing])
     assert len(lower(Model("m", "M", profile=profile))["rules"]) == 3
 
 
