@@ -389,7 +389,11 @@ Templates:
   guard: `{% if pair %}{{ pair.name }}{% endif %}`. `{{ pair.name }}` is an
   undefined-value problem for an unpaired flow, like any attribute of `None`.
   `relevant_controls` are the controls of the element that address the rule
-  (see "Control kinds"). `props` holds every
+  (see "Control kinds"). A control in a template has `id`, `name`,
+  `description` and `kinds`, and `kinds` holds the names of the variants
+  (`INTEGRITY`) without their enum, so `ControlKind.INTEGRITY` and a profile's
+  own `INTEGRITY` look the same there, although the core tells them apart.
+  `props` holds every
   property of the element's schema: the value that is set, else the default,
   else `None`. An enum renders as the name of its variant, a reference as its
   ID. Booleans and `None` render as in Python (`True`, `None`).
@@ -1943,8 +1947,9 @@ Required properties are not checked here. That is the lint
   The title and the description are rendered for the element.
 - A threat also carries its `status`, the `controls` of its element (`id`,
   `name`, `description`, `kinds`, `evidence`, `state`), `relevant_controls`
-  (the IDs of those whose kinds meet the `addressed_by` of its rule, sorted;
-  empty when its `addressed_by` is empty), and `triage`, `rating`,
+  (the same views of those whose kinds meet the `addressed_by` of its rule or
+  manual threat, sorted by ID like `controls`; empty when its `addressed_by` is
+  empty), and `triage`, `rating`,
   `treatment`, `residual` and `verification` (8.5), and
   `relies_on_invalid_assumption`. The `treatment` has `kind`, `rationale`,
   `references`, `controls` (the ones it references, with their state),
