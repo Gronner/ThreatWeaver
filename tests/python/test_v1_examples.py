@@ -45,11 +45,11 @@ def ids(analysis: Analysis) -> list[str]:
 
 
 def assessed_lines(analysis: Analysis) -> list[str]:
-    """The lines of `text()` of threats that are further than identified."""
+    """The lines of `text()` of the threats that are further than identified."""
     return [
-        line
-        for line in analysis.text().splitlines()
-        if line.split(": ")[1].split(",")[0].split(" ")[0] != "identified"
+        str(threat)
+        for threat in analysis.threats
+        if threat.status is not Status.IDENTIFIED
     ]
 
 
@@ -146,6 +146,7 @@ def test_example_a_with_the_assessment() -> None:
     for threat in analysis.threats:
         assert threat.status is STATUSES.get(threat.id, Status.IDENTIFIED), threat.id
     assert assessed_lines(analysis) == ASSESSED_LINES
+    assert all(line in analysis.text().splitlines() for line in ASSESSED_LINES)
     assert Counter(finding.lint for finding in analysis.lints) == {
         "unassessed-threat": 32,
         "unvalidated-assumption": 1,
@@ -157,50 +158,38 @@ def test_example_a_with_the_assessment() -> None:
 
 
 # 31
-NON_MATCHES = {
-    "orders/db": ["STRIDE.I.data-store", "STRIDE.D.data-store", "STRIDE.R.data-store"],
-    "f-confirm": [
-        "STRIDE.T.flow",
-        "STRIDE.I.flow",
-        "SHOP.flow-weaker-than-counterpart",
-    ],
-    "sync-berlin-request": [
-        "STRIDE.T.flow",
-        "STRIDE.I.flow",
-        "SHOP.flow-weaker-than-counterpart",
-    ],
-    "sync-paris-request": [
-        "STRIDE.T.flow",
-        "STRIDE.I.flow",
-        "SHOP.flow-weaker-than-counterpart",
-    ],
-    "sync-paris-response": [
-        "STRIDE.T.flow",
-        "STRIDE.I.flow",
-        "SHOP.flow-weaker-than-counterpart",
-    ],
-    "orders/f-store": [
-        "STRIDE.I.flow",
-        "SHOP.flow-weaker-than-counterpart",
-        "STRIDE.D.flow",
-    ],
-    "locker-berlin/f-unlock": ["SAFETY.unauthenticated-safety-flow"],
-}
-for _flow in (
+ENCRYPTED_FLOWS = [
     "f-confirm",
     "sync-berlin-request",
-    "sync-berlin-response",
     "sync-paris-request",
     "sync-paris-response",
-):
-    NON_MATCHES.setdefault(_flow, []).append("STRIDE.D.flow")
+]
+LOW_AVAILABILITY_FLOWS = [*ENCRYPTED_FLOWS, "sync-berlin-response", "orders/f-store"]
+
+# (element, rule) pairs that must not give a threat: the table of profiles.md.
+NON_MATCHES = [
+    *(("orders/db", rule) for rule in ("STRIDE.I.data-store", "STRIDE.D.data-store")),
+    ("orders/db", "STRIDE.R.data-store"),  # the rule is removed
+    *(
+        (flow, rule)
+        for flow in ENCRYPTED_FLOWS
+        for rule in (
+            "STRIDE.T.flow",
+            "STRIDE.I.flow",
+            "SHOP.flow-weaker-than-counterpart",
+        )
+    ),
+    ("orders/f-store", "STRIDE.I.flow"),
+    ("orders/f-store", "SHOP.flow-weaker-than-counterpart"),
+    *((flow, "STRIDE.D.flow") for flow in LOW_AVAILABILITY_FLOWS),
+    ("locker-berlin/f-unlock", "SAFETY.unauthenticated-safety-flow"),
+]
 
 
 def test_example_a_has_none_of_the_non_matches() -> None:
     present = set(ids(analyze(locker_shop.model)))
-    for element, rule_ids in NON_MATCHES.items():
-        for rule_id in rule_ids:
-            assert f"{rule_id}@{element}" not in present, f"{rule_id}@{element}"
+    for element, rule_id in NON_MATCHES:
+        assert f"{rule_id}@{element}" not in present, f"{rule_id}@{element}"
 
 
 def test_example_a_affected_assets_and_relevant_controls() -> None:
@@ -264,6 +253,18 @@ def test_example_a_reports(assessed: bool) -> None:
     for threat in analysis.threats:
         assert threat.title in text, threat.id
     assert "acme.risk-4x4" in text
+    # The report data (`statistics`) isn't reachable from Python: these are its
+    # numbers as the template prints them.
+    assert (
+        "Size: 7 elements, 9 flows, 3 trust boundaries, 7 data assets, 5 controls"
+        in text
+    )
+    assert (
+        "37 threats: 36 identified by 17 rules, 1 added manually, "
+        "2 of them only because a value is missing"
+    ) in text
+    assert "1 assumption: 1 unvalidated, 0 validated, 0 invalid" in text
+    assert ("34 findings" if assessed else "39 findings") in text
     assert "Trust in the shop's brand" in text
 
 
@@ -345,6 +346,20 @@ def test_the_default_flow_tampering_rule_needs_a_boundary() -> None:
     tampering = sorted(t.id for t in analysis.threats if t.rule_id == "STRIDE.T.flow")
     assert tampering == ["STRIDE.T.flow@f-order", "STRIDE.T.flow@sync-berlin-response"]
     assert len(analysis.threats) == 36
+
+
+@pytest.mark.xfail(strict=True, reason="the examples verify in the future")
+def test_the_examples_verify_in_the_past() -> None:
+    today = datetime.date.today()
+    for module in (locker_shop, web_shop_cvss):
+        analysis = analyze(module.model, module.assessment)
+        dates = [
+            threat.verification.date
+            for threat in analysis.threats
+            if threat.verification is not None
+        ]
+        assert dates, module.__name__
+        assert all(date is not None and date <= today for date in dates)
 
 
 def test_the_examples_are_models_and_assessments() -> None:
