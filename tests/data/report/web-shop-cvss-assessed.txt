@@ -233,7 +233,7 @@ Residual risk: MEDIUM (5.9)
 • Subsequent availability: NONE – No other system is blocked.
 Vector: CVSS:4.0/AV:N/AC:L/AT:P/PR:H/UI:N/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N
 Verification: Evidence: TEST-117
-Date: 2027-01-15
+Date: 2026-12-15
 By: QA
 Relevant controls: Signed orders (implemented)
 Web shop 7 / 13
