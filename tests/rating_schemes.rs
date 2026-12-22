@@ -599,6 +599,7 @@ fn the_report_data_of_the_simple_scheme_has_one_factor_and_no_matrix() {
     let scheme = &data["rating_scheme"];
     assert_eq!(scheme["kind"], "composed");
     assert_eq!(scheme["has_value"], false);
+    assert_eq!(scheme["level_is_factor"], true);
     assert_eq!(scheme["matrix"], Value::Null);
     assert_eq!(scheme["factors"].as_array().unwrap().len(), 1);
     assert_eq!(scheme["factors"][0]["name"], "level");
@@ -618,6 +619,7 @@ fn the_report_data_of_a_matrix_has_the_table_lowest_first() {
     let scheme = &data["rating_scheme"];
     assert_eq!(scheme["scale"], ACME_LEVEL);
     assert_eq!(scheme["has_value"], false);
+    assert_eq!(scheme["level_is_factor"], false);
     let level_names: Vec<&str> = scheme["levels"]
         .as_array()
         .unwrap()

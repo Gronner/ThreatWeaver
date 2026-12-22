@@ -155,7 +155,8 @@ Expected with the assessment of the example:
 - the filter selects two threats: `STRIDE.I.flow@f-order` (`HIGH`, rated) and
   `locker-berlin/door-forced@locker-berlin/lock` (`CRITICAL`, transferred but
   not verified);
-- the report has two pages.
+- the report has two pages. That depends on fonts and spacing and isn't a
+  requirement, so no test checks it.
 
 Without the assessment, no threat is rated. The heat maps are replaced by "No
 threat is rated yet." and the details by "No threat matches the filter.".

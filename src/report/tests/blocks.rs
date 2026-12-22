@@ -295,23 +295,48 @@ fn the_rating_scheme_block_says_what_a_simple_scheme_has() {
     assert!(!scope.contains("is the risk level itself"), "{scope}");
 }
 
-#[test]
-fn a_single_factor_that_isnt_the_level_is_listed() {
-    // The level is looked up from a factor with a scale of its own.
+/// The golden IR, without its assessment, with a scheme that looks up the level
+/// from the only factor. `table` pairs the variants of its scale with levels.
+fn with_a_lookup(scale: &str, table: &[(&str, &str)]) -> Value {
     let mut ir = golden();
     ir["assessment"] = json!([]);
-    let risk = |variant: &str| json!({"type": "enum", "id": "threatweaver.rating.RiskLevel", "variant": variant});
-    ir["rating_scheme"]["factors"] =
-        json!([{"name": "exposure", "scale": "threatweaver.props.Level"}]);
+    ir["rating_scheme"]["factors"] = json!([{"name": "exposure", "scale": scale}]);
+    let entries: Vec<Value> = table
+        .iter()
+        .map(|(variant, level)| {
+            json!({"variant": variant, "result": {
+                "type": "enum", "id": "threatweaver.rating.RiskLevel", "variant": level}})
+        })
+        .collect();
     ir["rating_scheme"]["level"] = json!({"op": "lookup",
-        "arg": {"op": "factor", "name": "exposure"},
-        "table": [{"variant": "LOW", "result": risk("LOW")},
-                  {"variant": "MEDIUM", "result": risk("HIGH")},
-                  {"variant": "HIGH", "result": risk("CRITICAL")}]});
-    let text = text_alone("lookup", &ir, "#rating-scheme(data)");
+        "arg": {"op": "factor", "name": "exposure"}, "table": entries});
+    ir
+}
+
+#[test]
+fn a_single_factor_that_isnt_the_level_is_listed() {
+    let own_scale = with_a_lookup(
+        "threatweaver.props.Level",
+        &[("LOW", "LOW"), ("MEDIUM", "HIGH"), ("HIGH", "CRITICAL")],
+    );
     assert_eq!(
-        text,
+        text_alone("lookup", &own_scale, "#rating-scheme(data)"),
         "Factor Values, lowest first Exposure LOW, MEDIUM, HIGH"
+    );
+    // On the scale of the levels, the factor still isn't the level.
+    let same_scale = with_a_lookup(
+        "threatweaver.rating.RiskLevel",
+        &[
+            ("NONE", "NONE"),
+            ("LOW", "HIGH"),
+            ("MEDIUM", "HIGH"),
+            ("HIGH", "CRITICAL"),
+            ("CRITICAL", "CRITICAL"),
+        ],
+    );
+    assert_eq!(
+        text_alone("lookup-same-scale", &same_scale, "#rating-scheme(data)"),
+        "Factor Values, lowest first Exposure NONE, LOW, MEDIUM, HIGH, CRITICAL"
     );
 }
 
@@ -348,16 +373,6 @@ fn the_overview_block_takes_risk_colors_and_the_option() {
     }
 }
 
-/// Fails if a color isn't gray. Sampling the ramp may round one channel
-/// differently.
-fn assert_gray(fills: &[String]) {
-    for fill in fills {
-        let parts = [1, 3, 5].map(|at| i32::from_str_radix(&fill[at..at + 2], 16).unwrap());
-        let spread = parts.iter().max().unwrap() - parts.iter().min().unwrap();
-        assert!(spread <= 1, "{fill} isn't gray");
-    }
-}
-
 #[test]
 fn the_blocks_with_colors_take_a_palette() {
     for block in BLOCKS.iter().filter(|block| block.colored) {
@@ -374,7 +389,9 @@ fn the_blocks_with_colors_take_a_palette() {
             assert!(!fills.is_empty(), "{}", block.name);
             if gray {
                 assert_gray(&fills);
-                assert!(!diagram_svg(&document).contains(RAMP[3]));
+                let colors = svg_colors(&diagram_svg(&document));
+                assert_eq!(colors.is_empty(), block.name != "overview-diagram");
+                assert_gray(&colors);
             } else {
                 let hue = RAMP.iter().chain([&ACCENT, &PALE_ACCENT]);
                 assert!(
@@ -475,19 +492,22 @@ fn all_blocks_together_conform_to_pdf_ua_and_are_the_same_twice() {
     assert_eq!(first, pdf_of(&locker_shop(), &with_template(&directory)));
 }
 
-/// The text runs of a document of one page with their place from the left,
-/// without the heading `Alone` and the footer.
-fn columns_of(name: &str, ir: &Value, calls: &str) -> Vec<(String, String)> {
-    let calls = format!("#set page(height: auto, footer: none)\n{calls}");
-    marks_of(&section_of(name, ir, &calls))
-        .1
-        .into_iter()
-        .map(|run| (run.content, format!("{:.2}", run.x)))
-        .collect()
-}
-
 #[test]
-fn the_table_of_one_element_is_the_one_among_all_elements() {
+fn the_table_of_one_element_is_the_one_below_its_heading() {
+    // The headings of `threats-by-element`, each with the table of its element.
+    let one_by_one: String = elements_with_threats()
+        .iter()
+        .map(|id| {
+            format!(
+                "#{{\n\
+                 let element = data.elements.find(element => element.id == \"{id}\")\n\
+                 heading(level: 2)[#element.name #h(0.4em) \
+                 #text(font: \"DejaVu Sans Mono\", size: 0.88em, element.id)]\n\
+                 threat-table(data, element.id)\n\
+                 }}\n"
+            )
+        })
+        .collect();
     let long = with_rule_and_level(
         "ACME.DataExposure",
         "HIGH",
@@ -495,16 +515,17 @@ fn the_table_of_one_element_is_the_one_among_all_elements() {
     );
     // The long level is on f-order, whose table has another layout.
     for (name, ir) in [("one-of-all", locker_shop()), ("one-of-all-long", long)] {
-        let all = columns_of(&format!("{name}-all"), &ir, "#threats-by-element(data)");
-        for id in elements_with_threats() {
-            let calls = format!("#threat-table(data, \"{id}\")");
-            let one = columns_of(name, &ir, &calls);
-            assert!(one.len() > 4, "{one:?}");
-            assert!(
-                all.windows(one.len()).any(|window| window == one),
-                "{id}: {one:?} isn't in {all:?}"
-            );
-        }
+        // The text with its place on the page.
+        let places = |name: String, calls: &str| -> Vec<(String, String)> {
+            let calls = format!("#set page(height: auto)\n{calls}");
+            marks_of(&section_of(&name, &ir, &calls))
+                .1
+                .into_iter()
+                .map(|run| (run.content, format!("{:.2} {:.2}", run.x, run.y)))
+                .collect()
+        };
+        let all = places(format!("{name}-all"), "#threats-by-element(data)");
+        assert_eq!(places(name.to_owned(), &one_by_one), all, "{name}");
     }
 }
 

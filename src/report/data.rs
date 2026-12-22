@@ -78,6 +78,9 @@ pub struct SchemeData {
     pub factors: Vec<SchemeFactorData>,
     /// Whether ratings have a risk value.
     pub has_value: bool,
+    /// Whether the level is a factor as it was rated, not computed from the
+    /// factors.
+    pub level_is_factor: bool,
     /// The level as a table, if it is a `matrix` step over two factors.
     pub matrix: Option<MatrixData>,
 }
@@ -453,6 +456,7 @@ fn scheme(model: &Model) -> Option<SchemeData> {
             })
             .collect(),
         has_value: scheme.has_value(),
+        level_is_factor: matches!(definition.level, Some(Step::Factor { .. })),
         matrix: matrix(model, scheme),
     })
 }
