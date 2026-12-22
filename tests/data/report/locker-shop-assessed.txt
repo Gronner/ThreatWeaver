@@ -192,10 +192,12 @@ Place order is unencrypted, but its
 counterpart Confirm order is encrypted
 Identified –
 STRIDE.D.flow Place order can be disrupted Identified (undecided) –
-STRIDE.I.flow Confidential data sent unencrypted over 
-Place order
+STRIDE.I.flow Confidential data sent unencrypted 
+over Place order
 Rated HIGH
-STRIDE.T.flow Data on Place order can be tampered with Verified CRITICAL → MEDIUM
+STRIDE.T.flow Data on Place order can be tampered 
+with
+Verified CRITICAL  → MEDIUM
 4.3 Locker controller locker-berlin/controller
 Rule or threat Threat Status Risk
 STRIDE.D.process Locker controller can be made unavailable Identified –
@@ -226,9 +228,10 @@ STRIDE.E.process Locker controller can be made to do more than intended Identifi
 STRIDE.I.process Locker controller can disclose information Identified –
 STRIDE.R.process Actions of Locker controller can be denied Identified –
 STRIDE.S.process Locker controller can be spoofed Identified –
-STRIDE.T.process Locker controller can be tampered with Identified –
 Pickup shop 5 / 19
 === page 6 ===
+Rule or threat Threat Status Risk
+STRIDE.T.process Locker controller can be tampered with Identified –
 4.7 Unlock door locker-paris/f-unlock
 Rule or threat Threat Status Risk
 SAFETY.unauthenticated-

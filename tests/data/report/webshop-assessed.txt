@@ -67,7 +67,7 @@ confidential-flow
 Confidential data sent unencrypted over Place order Rated HIGH
 STRIDE.T.flow-
 tampering
-Data on Place order can be tampered with Verified HIGH → LOW
+Data on Place order can be tampered with Verified HIGH  → LOW
 4.3 Orders API orders/api
 Rule or threat Threat Status Risk
 STRIDE.R.no-audit-
@@ -90,7 +90,7 @@ Category: Information disclosure
 Status: Rated
 Description: Card data, Order data is sent unencrypted.
 Affected assets: Card data, Order data
-Rating: HIGH: Card data is readable on the way.
+Rating: HIGH : Card data is readable on the way.
 Controls on the element: Signed orders (implemented)
 5.3 Data on Place order can be tampered with
 ID: STRIDE.T.flow-tampering@f-order
@@ -99,10 +99,10 @@ Category: Tampering
 Status: Verified
 Description: Place order crosses a trust boundary without encryption.
 Affected assets: Card data, Order data
-Rating: HIGH: Orders cross the internet unencrypted.
+Rating: HIGH : Orders cross the internet unencrypted.
 Treatment: Mitigate: The client signs every order. The API rejects orders with a bad signature.
 Controls: Signed orders (implemented)
-Residual risk: LOW: Changing an order needs the signing key.
+Residual risk: LOW : Changing an order needs the signing key.
 Verification: Evidence: TEST-117
 Date: 2027-01-15
 By: QA

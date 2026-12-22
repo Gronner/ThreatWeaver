@@ -12,7 +12,7 @@
 ///
 /// A lint at level `allow` isn't evaluated, so the table says that instead of
 /// showing no findings. Findings at level `deny` come first.
-#let lints-section(data) = {
+#let lints-section(data, palette: color-palette) = {
   chapter[Lint summary]
   let lints = data.lints
   let total = lints.counts.total
@@ -45,7 +45,7 @@
       columns: (auto, 1.2fr, 2fr, 1.6fr),
       table.header[Level][Lint][Finding][Concerns],
       ..ordered.map(finding => (
-        if finding.level == "deny" { strong(finding.level) } else { finding.level },
+        if finding.level == "deny" { chip(palette.deny, strong(finding.level)) } else { chip(palette.warn, finding.level) },
         id-text(finding.lint),
         finding.message,
         concerns(finding),

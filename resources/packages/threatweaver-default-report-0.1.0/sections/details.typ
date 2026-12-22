@@ -3,8 +3,8 @@
 /// A rating or residual: the risk level and value with the rationale of its
 /// factors. A factor a treatment changed is marked. A residual without
 /// factors (an elimination) is the level alone.
-#let rating-text(rating) = {
-  let head = [*#rating.level.variant*#if rating.value != none [ (#rating.value)]]
+#let rating-text(rating, color) = {
+  let head = strong(level-text(rating, color))
   let factors = rating.factors
   if factors.len() == 0 {
     head
@@ -26,12 +26,13 @@
 
 /// Every threat with its rating, treatment (with the assumptions it relies
 /// on), controls, residual risk and verification.
-#let details-section(data) = {
+#let details-section(data, palette: color-palette) = {
   chapter[Threat details]
   if data.threats.len() == 0 {
     [No threats were identified.]
   } else {
     let asset-name = namer(data.assets)
+    let color = level-colors(data, palette)
     for threat in data.threats {
       heading(level: 2)[#if threat.title == "" [#threat.id] else [#threat.title]]
       let items = (
@@ -61,7 +62,7 @@
         ])
       }
       if threat.rating != none {
-        items.push(terms.item[Rating][#rating-text(threat.rating)])
+        items.push(terms.item[Rating][#rating-text(threat.rating, color)])
       }
       if threat.treatment != none {
         let treatment = threat.treatment
@@ -74,7 +75,7 @@
         ])
       }
       if threat.residual != none {
-        items.push(terms.item[Residual risk][#rating-text(threat.residual)])
+        items.push(terms.item[Residual risk][#rating-text(threat.residual, color)])
       }
       if threat.verification != none {
         let verification = threat.verification

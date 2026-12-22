@@ -13,7 +13,7 @@
 /// The factors of the rating scheme, its risk value and its matrix, if it has
 /// one. A scheme with a single factor and no value is the level alone, which
 /// the scope names already.
-#let scheme-details(scheme) = {
+#let scheme-details(scheme, color) = {
   if scheme.factors.len() > 1 or scheme.has_value {
     heading(level: 2)[Rating scheme]
     table(
@@ -35,7 +35,7 @@
         table.header([#nice(matrix.row) \ #nice(matrix.column)], ..columns.map(column => [#column.variant])),
         ..rows.zip(matrix.cells).map(((row, cells)) => (
           [#row.variant],
-          ..cells.map(cell => [#cell]),
+          ..cells.map(level => table.cell(fill: color(level), text(fill: ink(color(level)), level))),
         )).flatten(),
       )
     }
@@ -44,7 +44,7 @@
 
 /// The title, what the model is and how large it is, and the assumptions it
 /// relies on.
-#let scope-section(data) = {
+#let scope-section(data, palette: color-palette) = {
   title(data.model.name)
   v(-0.5em)
   text(size: 13pt)[Threat model report]
@@ -68,7 +68,7 @@
     terms.item[Assumptions][#if data.assumptions.len() == 0 [none] else [#count(data.assumptions.len(), "assumption", "assumptions"): #counts.assumptions.unvalidated unvalidated, #counts.assumptions.validated validated, #counts.assumptions.invalid invalid]],
   )
 
-  if scheme != none { scheme-details(scheme) }
+  if scheme != none { scheme-details(scheme, level-colors(data, palette)) }
 
   if data.assumptions.len() > 0 {
     heading(level: 2)[Assumptions]
