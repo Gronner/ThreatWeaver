@@ -19,6 +19,16 @@ def test_plain_cargo(args: list[str]) -> None:
     assert "run with just bench" in result.stderr
 
 
+def test_profile_input(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import measure
+    import profile_input
+
+    output = tmp_path / "ir.json"
+    monkeypatch.setattr(sys, "argv", ["profile_input.py", "report-small", str(output)])
+    profile_input.main()
+    assert output.read_text(encoding="utf-8") == measure.Case(25, report=True).encode()
+
+
 def test_retry_after_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import run
 
