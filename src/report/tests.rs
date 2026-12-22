@@ -1698,3 +1698,48 @@ fn long_names_of_levels_and_factors_dont_run_into_other_text() {
         }
     }
 }
+
+/// The locker shop, in which STRIDE.I.flow is called `rule` and `level` has
+/// another name. The threat of the rule on f-order is HIGH.
+fn with_rule_and_level(rule: &str, level: &str, name: &str) -> Value {
+    let text = renamed(level, name)
+        .to_string()
+        .replace("STRIDE.I.flow", rule);
+    serde_json::from_str(&text).unwrap()
+}
+
+fn threats_runs(name: &str, ir: &Value) -> Vec<Mark> {
+    let calls = "#set page(height: auto)\n#threats-section(data)";
+    marks_of(&section_of(name, ir, calls)).1
+}
+
+#[test]
+fn a_long_level_that_isnt_shown_doesnt_change_the_threats() {
+    // Nothing is LOW.
+    let rule = "ACME.DataExposure";
+    let long = with_rule_and_level(rule, "LOW", "BELOW_ACCEPTABLE_LIMIT");
+    let runs = threats_runs("unused-level", &long);
+    assert_no_text_overlaps(&runs);
+    let short = with_rule_and_level(rule, "LOW", "LOW");
+    let places = |runs: &[Mark]| -> Vec<(String, String)> {
+        runs.iter()
+            .map(|run| (run.content.clone(), format!("{:.2}", run.x)))
+            .collect()
+    };
+    assert_eq!(places(&runs), places(&threats_runs("short-level", &short)));
+}
+
+#[test]
+fn a_long_rule_id_next_to_a_long_level_wraps() {
+    for rule in [
+        "ACME.DataExposure",
+        "ACME.DataExposureOverEveryChannelOfTheCompany",
+        "ACME.exposure-over-unauthenticatedchannels-of-the-company",
+    ] {
+        // HIGH is the rating of a threat on f-order, MEDIUM only a residual.
+        for level in ["HIGH", "MEDIUM"] {
+            let ir = with_rule_and_level(rule, level, "BARELY_ACCEPTABLE_WITH_APPROVAL");
+            assert_no_text_overlaps(&threats_runs("long-rule", &ir));
+        }
+    }
+}

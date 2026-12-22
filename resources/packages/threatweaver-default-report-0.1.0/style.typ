@@ -85,19 +85,16 @@
   id => if id in lookup { lookup.at(id).name } else { id }
 }
 
-/// `name`, in which every word that is wider than `width` has invisible places
-/// where it can wrap: after underscores, and if that isn't enough, anywhere.
+/// `name`, with invisible places where a word that is wider than `width` can
+/// wrap: after `_`, `-`, `/` and `.`, and if a part is still too wide, anywhere
+/// in that part. Needs a `context`.
 #let wrappable(name, width) = {
   let fits(part) = measure(strong(part)).width <= width
-  name.split(" ").map(word => {
-    if fits(word) {
-      word
-    } else if word.split("_").all(part => fits(part + "_")) {
-      word.replace("_", "_\u{200b}")
-    } else {
-      word.clusters().join("\u{200b}")
-    }
-  }).join(" ")
+  let break-up(word) = {
+    let parts = word.matches(regex("[^_/.-]+[_/.-]*|[_/.-]+")).map(match => match.text)
+    parts.map(part => if fits(part) { part } else { part.clusters().join("\u{200b}") }).join("\u{200b}")
+  }
+  name.split(" ").map(word => if fits(word) { word } else { break-up(word) }).join(" ")
 }
 
 /// A property value as text.

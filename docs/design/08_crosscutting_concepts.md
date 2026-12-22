@@ -1834,9 +1834,11 @@ analysis.report(
   says how many threats that concerns, so that the numbers add up with the risk
   table. The maps are next to each other if every name fits its cell, otherwise
   one below the other. Without a rated threat, a sentence replaces the maps.
-- The names of levels, factors and their values can have any length. In the
-  tables with colors, a name that is too long for its column wraps after an
-  underscore or, if that isn't enough, anywhere.
+- Long names of levels, factors and their values wrap in the risk matrix, the
+  heat maps, the risk table and the threats section: after an underscore or, if
+  that isn't enough, anywhere. The list of levels in the scope and the threat
+  details don't do that, so a single word that is longer than a line runs off
+  the page there.
 - The bars and heat maps are tables that contain the numbers. The progress bar
   is a figure with a text alternative.
 - Sections that use colors take a `palette` argument. The package exports
