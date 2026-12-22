@@ -147,6 +147,28 @@ def test_processes() -> None:
     assert run.processes("analyze", 1) == [(200, 1, "full")]
 
 
+@pytest.mark.xfail(strict=True, reason="construct loses report rules")
+def test_report_reconstruction() -> None:
+    import measure
+
+    from threatweaver._lower import lower
+
+    case = measure.Case(1, report=True)
+    assert lower(*case.construct()) == case.ir
+
+
+@pytest.mark.xfail(strict=True, reason="diagram status depends on service count")
+def test_report_above_node_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import measure
+
+    monkeypatch.setitem(measure.REPORT_ROWS, 26, (104, 156, 260, 3, 234, 104, 26, 78))
+    packages = Path(str(sys.modules["threatweaver"].__file__)).resolve().parents[1]
+    _, _, status = measure.prepare_report(26, str(tmp_path), str(packages))
+    assert status == "too_large"
+
+
 def test_report_case() -> None:
     import measure
 
@@ -161,12 +183,28 @@ def test_report_case() -> None:
         measure.inspect_pdf(pdf, 2, "drawn")
 
 
+def test_drawn_diagram_content() -> None:
+    import measure
+
+    labels = ("Client0", "Worker", "Readorder")
+    legend = "Boxesareexternalentities"
+    text = "Systemoverview" + "".join(labels) + legend + "logging@service-0/gateway"
+    measure.check_content(text, 1, "drawn")
+    for missing in (*labels, legend):
+        with pytest.raises(ValueError, match="diagram"):
+            measure.check_content(text.replace(missing, ""), 1, "drawn")
+    with pytest.raises(ValueError, match="diagram"):
+        measure.check_content(text + "Thediagramisleftout.", 1, "drawn")
+
+
 def test_large_report_content() -> None:
     import measure
 
     overview = "SystemoverviewThediagramisleftout.Themodelhas2000elementsand3000flows"
     text = overview + "logging@service-499/gateway"
     measure.check_content(text, 500, "too_large")
+    with pytest.raises(ValueError, match="omission"):
+        measure.check_content(text + "Boxesareexternalentities", 500, "too_large")
     for wrong in (text.replace("3000", "2999"), text.replace("2000", "1999")):
         with pytest.raises(ValueError, match="omission"):
             measure.check_content(wrong, 500, "too_large")
