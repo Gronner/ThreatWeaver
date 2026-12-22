@@ -337,9 +337,9 @@ def test_a_model_at_the_limit_has_the_diagram(tmp_path: Path) -> None:
 
 def write_template(directory: Path, main: str, **files: str) -> Path:
     directory.mkdir()
-    (directory / "main.typ").write_text(main)
+    (directory / "main.typ").write_text(main, encoding="utf-8")
     for name, text in files.items():
-        (directory / name).write_text(text)
+        (directory / name).write_text(text, encoding="utf-8")
     return directory
 
 
@@ -399,7 +399,7 @@ def test_a_symlink_does_not_lead_out_of_the_template_directory(
     # rejected, and so is a symlink that leads out of the directory.
     outside = tmp_path / "outside"
     outside.mkdir()
-    (outside / "secret.txt").write_text("outside")
+    (outside / "secret.txt").write_text("outside", encoding="utf-8")
     template = write_template(
         tmp_path / "template", '#set document(title: "x")\n#read("link.txt")\n'
     )
@@ -423,7 +423,7 @@ def test_fonts_are_checked(analysis: Analysis, tmp_path: Path) -> None:
     one = analysis.report(fonts=bundled / "SourceSans3-Bold.otf", creation_date=DATE)
     two = analysis.report(fonts=[str(bundled)], creation_date=DATE)
     assert one.startswith(b"%PDF-") and two.startswith(b"%PDF-")
-    (tmp_path / "not-a-font.ttf").write_text("no")
+    (tmp_path / "not-a-font.ttf").write_text("no", encoding="utf-8")
     with pytest.raises(ReportError, match="contains no font"):
         analysis.report(fonts=[tmp_path / "not-a-font.ttf"], creation_date=DATE)
 

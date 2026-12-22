@@ -146,7 +146,7 @@ def build(root: Path) -> tuple[Path, dict[str, str], str]:
 
 
 def metadata() -> dict[str, str]:
-    packages = tomllib.loads(Path("Cargo.lock").read_text())["package"]
+    packages = tomllib.loads(Path("Cargo.lock").read_text(encoding="utf-8"))["package"]
     revision = output("git", "rev-parse", "HEAD")
     if output("git", "status", "--porcelain", "--untracked-files=no"):
         revision += "-dirty"
@@ -155,7 +155,9 @@ def metadata() -> dict[str, str]:
         cpu = next(
             (
                 line.split(":", 1)[1].strip()
-                for line in Path("/proc/cpuinfo").read_text().splitlines()
+                for line in Path("/proc/cpuinfo")
+                .read_text(encoding="utf-8")
+                .splitlines()
                 if line.startswith("model name")
             ),
             cpu,
@@ -174,9 +176,9 @@ def metadata() -> dict[str, str]:
 def check_workloads(path: Path, saved: Path) -> None:
     for counts in path.glob("counts-*.json"):
         other = saved / counts.name
-        if other.exists() and json.loads(counts.read_text()) != json.loads(
-            other.read_text()
-        ):
+        if other.exists() and json.loads(
+            counts.read_text(encoding="utf-8")
+        ) != json.loads(other.read_text(encoding="utf-8")):
             raise ValueError(f"different baseline workload: {counts.name}")
 
 
@@ -184,9 +186,11 @@ def summarize(path: Path, previous: dict[str, float]) -> None:
     medians: dict[str, float] = {}
     for file in sorted(path.glob("*/*/new/sample.json")):
         case = file.parents[1].relative_to(path).as_posix()
-        sample = json.loads(file.read_text())
+        sample = json.loads(file.read_text(encoding="utf-8"))
         middle, minimum, count = statistics(sample["times"], sample["iters"])
-        estimates = json.loads(file.with_name("estimates.json").read_text())
+        estimates = json.loads(
+            file.with_name("estimates.json").read_text(encoding="utf-8")
+        )
         if count < 10 or not math.isclose(
             middle, estimates["median"]["point_estimate"]
         ):
@@ -200,7 +204,7 @@ def summarize(path: Path, previous: dict[str, float]) -> None:
         )
     if not medians:
         raise ValueError("missing Criterion samples")
-    (path / "medians.json").write_text(json.dumps(medians, indent=2))
+    (path / "medians.json").write_text(json.dumps(medians, indent=2), encoding="utf-8")
 
 
 def main() -> None:
@@ -216,7 +220,7 @@ def main() -> None:
     previous: dict[str, float] = {}
     if args.baseline is not None:
         previous = json.loads(
-            (baseline(root, args.baseline) / "medians.json").read_text()
+            (baseline(root, args.baseline) / "medians.json").read_text(encoding="utf-8")
         )
     path = directory(root, args.save_baseline)
     try:
@@ -234,7 +238,7 @@ def main() -> None:
 def measure(root: Path, path: Path, group: str) -> None:
     info = metadata()
     print(path, info, flush=True)
-    (path / "metadata.json").write_text(json.dumps(info, indent=2))
+    (path / "metadata.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
     threads = (
         len(os.sched_getaffinity(0))
         if hasattr(os, "sched_getaffinity")

@@ -62,8 +62,8 @@ def test_web_shop_matches_the_golden_ir() -> None:
     ir = lower(webshop.model, webshop.assessment)
     text = json.dumps(ir, indent=2) + "\n"
     if os.environ.get("UPDATE_GOLDEN"):
-        GOLDEN.write_text(text)
-    assert text == GOLDEN.read_text()
+        GOLDEN.write_text(text, encoding="utf-8")
+    assert text == GOLDEN.read_text(encoding="utf-8")
 
 
 def test_the_ir_is_versioned_and_json_compatible() -> None:

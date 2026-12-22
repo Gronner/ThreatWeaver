@@ -39,7 +39,7 @@ test_wheel = load("test_wheel")
 
 
 def components() -> list[dict[str, Any]]:
-    return json.loads(merge_sbom.COMPONENTS.read_text())["components"]
+    return json.loads(merge_sbom.COMPONENTS.read_text(encoding="utf-8"))["components"]
 
 
 def inside_diagraph(listed: list[dict[str, Any]], name: str) -> dict[str, Any]:
@@ -142,7 +142,7 @@ def crate(
 ) -> dict[str, Any]:
     crate_directory = directory / f"{name}-{version}"
     crate_directory.mkdir()
-    (crate_directory / "Cargo.toml").write_text("")
+    (crate_directory / "Cargo.toml").write_text("", encoding="utf-8")
     return {
         "package": {
             "name": name,
@@ -159,7 +159,7 @@ def crates(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     a license file."""
     with_file = crate(tmp_path, "with-file", "1.0.0", "MIT")
     (Path(with_file["package"]["manifest_path"]).parent / "LICENSE-MIT").write_text(
-        "MIT"
+        "MIT", encoding="utf-8"
     )
     listed = [
         crate(tmp_path, "typst", "99.0.0", "Apache-2.0"),  # reviewed, any version
@@ -299,7 +299,7 @@ def wheel_and_requirements(tmp_path: Path) -> list[str]:
     wheel = tmp_path / "threatweaverlib-0.1.0-cp312-abi3-win_amd64.whl"
     wheel.write_bytes(b"")
     requirements = tmp_path / "requirements.txt"
-    requirements.write_text("")
+    requirements.write_text("", encoding="utf-8")
     return [str(wheel), "--requirements", str(requirements)]
 
 

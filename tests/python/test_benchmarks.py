@@ -45,13 +45,13 @@ def test_summary(tmp_path: Path, count: int, estimate: int) -> None:
     directory = tmp_path / "200-8/public/new"
     directory.mkdir(parents=True)
     sample = {"times": [6] * count, "iters": [2] * count}
-    (directory / "sample.json").write_text(json.dumps(sample))
+    (directory / "sample.json").write_text(json.dumps(sample), encoding="utf-8")
     estimates = {"median": {"point_estimate": estimate}}
-    (directory / "estimates.json").write_text(json.dumps(estimates))
+    (directory / "estimates.json").write_text(json.dumps(estimates), encoding="utf-8")
     medians = tmp_path / "medians.json"
     if (count, estimate) == (10, 3):
         run.summarize(tmp_path, {})
-        assert json.loads(medians.read_text()) == {"200-8/public": 3}
+        assert json.loads(medians.read_text(encoding="utf-8")) == {"200-8/public": 3}
     else:
         with pytest.raises(ValueError, match="invalid samples for 200-8/public"):
             run.summarize(tmp_path, {})
@@ -163,7 +163,7 @@ def test_changed_workload(tmp_path: Path) -> None:
 
     before = run.directory(tmp_path, "before")
     current = run.directory(tmp_path, None)
-    (before / "counts-200.json").write_text('{"rules": 499}')
-    (current / "counts-200.json").write_text('{"rules": 500}')
+    (before / "counts-200.json").write_text('{"rules": 499}', encoding="utf-8")
+    (current / "counts-200.json").write_text('{"rules": 500}', encoding="utf-8")
     with pytest.raises(ValueError, match="workload"):
         run.check_workloads(current, before)

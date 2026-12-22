@@ -23,7 +23,9 @@ DATE = datetime.date(2027, 1, 15)
 
 def write_template(directory: Path, marker: str) -> Path:
     directory.mkdir()
-    (directory / "main.typ").write_text(f'#set document(title: "T")\n{marker}\n')
+    (directory / "main.typ").write_text(
+        f'#set document(title: "T")\n{marker}\n', encoding="utf-8"
+    )
     return directory
 
 
@@ -31,7 +33,8 @@ def write_dumping_template(directory: Path) -> Path:
     """A template that prints the whole report data (`repr` of `data.json`)."""
     directory.mkdir()
     (directory / "main.typ").write_text(
-        '#set document(title: "T")\n#let data = json("data.json")\n#repr(data)\n'
+        '#set document(title: "T")\n#let data = json("data.json")\n#repr(data)\n',
+        encoding="utf-8",
     )
     return directory
 

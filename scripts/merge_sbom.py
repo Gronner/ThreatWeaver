@@ -128,13 +128,15 @@ def problems_of(components: list[Component]) -> list[str]:
     if diagraph is None:
         problems.append("diagraph isn't listed")
     else:
-        manifest = tomllib.loads((DIAGRAPH_DIRECTORY / "typst.toml").read_text())
+        manifest = tomllib.loads(
+            (DIAGRAPH_DIRECTORY / "typst.toml").read_text(encoding="utf-8")
+        )
         if manifest["package"]["version"] != diagraph.get("version"):
             problems.append(
                 f"diagraph is {diagraph.get('version')} in the list, "
                 f"{manifest['package']['version']} in its typst.toml"
             )
-        source = (DIAGRAPH_DIRECTORY / "SOURCE.md").read_text()
+        source = (DIAGRAPH_DIRECTORY / "SOURCE.md").read_text(encoding="utf-8")
         for entry in diagraph.get("hashes", []):
             if entry["content"] not in source:
                 problems.append("the checksum of diagraph isn't in its SOURCE.md")
@@ -142,7 +144,7 @@ def problems_of(components: list[Component]) -> list[str]:
             version = nested.get("version")
             if version and not mentions(source, nested["name"], version):
                 problems.append(f"{nested['name']} {version} isn't in SOURCE.md")
-    fonts_text = (FONT_DIRECTORY / "FONTS.md").read_text()
+    fonts_text = (FONT_DIRECTORY / "FONTS.md").read_text(encoding="utf-8")
     for name in ("Libertinus Serif", "Source Sans 3", "DejaVu Sans Mono"):
         font = by_name.get(name)
         if font is None:
@@ -201,13 +203,15 @@ def main() -> None:
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     path = Path(sys.argv[1])
-    components: list[Component] = json.loads(COMPONENTS.read_text())["components"]
+    components: list[Component] = json.loads(COMPONENTS.read_text(encoding="utf-8"))[
+        "components"
+    ]
     problems = problems_of(components)
     if problems:
         sys.exit("\n".join(f"{COMPONENTS.name}: {problem}" for problem in problems))
-    sbom = json.loads(path.read_text())
+    sbom = json.loads(path.read_text(encoding="utf-8"))
     merge(sbom, components)
-    path.write_text(json.dumps(sbom, indent=2) + "\n")
+    path.write_text(json.dumps(sbom, indent=2) + "\n", encoding="utf-8")
     count = sum(1 for _ in walk(components))
     print(f"added {count} components to {path}")
 
