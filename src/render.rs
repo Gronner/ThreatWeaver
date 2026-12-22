@@ -32,8 +32,8 @@
 
 use std::collections::BTreeMap;
 
-use minijinja::value::Serde;
-use minijinja::{AutoEscape, Environment, UndefinedBehavior};
+use minijinja::value::{Serde, Value as TemplateValue};
+use minijinja::{AutoEscape, Environment, UndefinedBehavior, context};
 use serde_json::{Map, Value as Json, json};
 
 use crate::ir::{AssetDefinition, ControlDefinition, ElementDefinition, RuleDefinition, Value};
@@ -54,6 +54,45 @@ pub struct Templates {
 pub struct Rendered {
     pub title: String,
     pub description: String,
+}
+
+/// The variables of the templates for an element. Building them costs far more
+/// than rendering, so they are built once and shared by all rules.
+#[derive(Debug)]
+pub struct ElementContext<'model> {
+    /// Everything that doesn't depend on the rule.
+    shared: TemplateValue,
+    /// The controls of the element, sorted by ID.
+    controls: Vec<(&'model ControlDefinition, TemplateValue)>,
+}
+
+impl<'model> ElementContext<'model> {
+    pub fn new(model: &'model Model, element: &ElementDefinition) -> Self {
+        let controls: Vec<(&ControlDefinition, Json)> = sorted(&element.controls)
+            .iter()
+            .filter_map(|id| model.control(id))
+            .map(|control| (control, control_value(control)))
+            .collect();
+        let values = controls.iter().map(|(_, value)| value.clone()).collect();
+        Self {
+            shared: Serde(shared_variables(model, element, values)).into(),
+            controls: controls
+                .into_iter()
+                .map(|(control, value)| (control, Serde(value).into()))
+                .collect(),
+        }
+    }
+
+    /// The variables for a rule: the shared ones and `relevant_controls`.
+    fn for_rule(&self, rule: &RuleDefinition) -> TemplateValue {
+        let relevant: Vec<TemplateValue> = self
+            .controls
+            .iter()
+            .filter(|(control, _)| is_relevant(control, &rule.addressed_by))
+            .map(|(_, value)| value.clone())
+            .collect();
+        context! { relevant_controls => relevant, ..self.shared.clone() }
+    }
 }
 
 /// Which text of a rule a problem is about.
@@ -120,15 +159,15 @@ impl Templates {
         model: &Model,
         rule_index: usize,
         part: Part,
-        element: &ElementDefinition,
+        context: &ElementContext,
     ) -> Result<String, String> {
         let template = self
             .environment
             .get_template(&template_name(rule_index, part))
             .map_err(|error| describe(&error))?;
-        let addressed_by = &model.ir.rules[rule_index].addressed_by;
-        let context = Serde(context(model, element, addressed_by));
-        template.render(context).map_err(|error| describe(&error))
+        template
+            .render(context.for_rule(&model.ir.rules[rule_index]))
+            .map_err(|error| describe(&error))
     }
 
     /// Render the title and the description for an element. Problems name the
@@ -139,10 +178,11 @@ impl Templates {
         rule_index: usize,
         element: &ElementDefinition,
     ) -> Result<Rendered, String> {
+        let context = ElementContext::new(model, element);
         let mut texts = [String::new(), String::new()];
         for (text, part) in texts.iter_mut().zip([Part::Title, Part::Description]) {
             *text = self
-                .render_part(model, rule_index, part, element)
+                .render_part(model, rule_index, part, &context)
                 .map_err(|error| format!("{}: {error}", part.name()))?;
         }
         let [title, description] = texts;
@@ -150,8 +190,8 @@ impl Templates {
     }
 }
 
-/// The variables of a template for an element.
-fn context(model: &Model, element: &ElementDefinition, addressed_by: &[Value]) -> Json {
+/// The variables of the templates for an element that don't depend on the rule.
+fn shared_variables(model: &Model, element: &ElementDefinition, controls: Vec<Json>) -> Json {
     let mut target = Map::new();
     target.insert("id".into(), json!(element.id));
     target.insert("name".into(), json!(element.name));
@@ -162,40 +202,9 @@ fn context(model: &Model, element: &ElementDefinition, addressed_by: &[Value]) -
     );
     target.insert("boundary".into(), json!(element.boundary));
     target.insert("component".into(), json!(element.component));
-    let element_controls: Vec<&ControlDefinition> = sorted(&element.controls)
-        .iter()
-        .filter_map(|id| model.control(id))
-        .collect();
-    let control_value = |control: &ControlDefinition| {
-        let kinds: Vec<&str> = control
-            .kinds
-            .iter()
-            .filter_map(|kind| match kind {
-                Value::Enum { variant, .. } => Some(variant.as_str()),
-                _ => None,
-            })
-            .collect();
-        json!({
-            "id": control.id,
-            "name": control.name,
-            "description": control.description,
-            "kinds": kinds,
-        })
-    };
-    let controls: Vec<Json> = element_controls
-        .iter()
-        .copied()
-        .map(control_value)
-        .collect();
-    let relevant: Vec<Json> = element_controls
-        .iter()
-        .copied()
-        .filter(|control| is_relevant(control, addressed_by))
-        .map(control_value)
-        .collect();
     target.insert("controls".into(), Json::Array(controls));
 
-    let mut shortcuts = vec![("relevant_controls", Json::Array(relevant))];
+    let mut shortcuts = Vec::new();
     if let Some(flow) = &element.flow {
         for (name, id) in [("source", &flow.source), ("destination", &flow.destination)] {
             if let Some(endpoint) = model.element(id) {
@@ -250,6 +259,23 @@ fn context(model: &Model, element: &ElementDefinition, addressed_by: &[Value]) -
     }
     root.insert("target".into(), Json::Object(target));
     Json::Object(root)
+}
+
+fn control_value(control: &ControlDefinition) -> Json {
+    let kinds: Vec<&str> = control
+        .kinds
+        .iter()
+        .filter_map(|kind| match kind {
+            Value::Enum { variant, .. } => Some(variant.as_str()),
+            _ => None,
+        })
+        .collect();
+    json!({
+        "id": control.id,
+        "name": control.name,
+        "description": control.description,
+        "kinds": kinds,
+    })
 }
 
 /// The counterpart of a paired flow, with its endpoints.
