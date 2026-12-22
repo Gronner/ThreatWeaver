@@ -367,8 +367,14 @@ package closes them:
 
 ### 6. Missing design sections
 
-Chapter 5.3 and 8.11 (error handling) are marked "Not yet documented". They
-describe the code as it is, so the refactoring can rely on them.
+**Done** (December 2026): chapter
+[5.3](../../design/05_building_block_view.md#53-level-3) describes the inside of
+the lowering, the analysis pipeline, the rating and the report, and chapter
+[8.11](../../design/08_crosscutting_concepts.md#811-error-handling-and-diagnostics)
+the exceptions, the stages that raise them, the mistakes that raise at once and
+panics. They describe the code as it is, so the refactoring can rely on them.
+Decided by the maintainer on 2026-12-22: messages name IDs and not the place in
+the Python source.
 
 ### 7. Refactoring (quality step)
 

@@ -37,7 +37,8 @@ model, assessment
       └─ analysis.report("report.pdf") ─────────────────────────────▶ build report data, generate DOT,
                                                                        compile Typst template
                                                                        (diagraph lays out graphs),
-                                                                       write PDF
+                                                                       return the PDF as bytes
+      │◀────────── bytes, written to report.pdf by the front end
 ```
 
 Notes:
