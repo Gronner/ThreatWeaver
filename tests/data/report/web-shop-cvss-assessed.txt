@@ -247,6 +247,7 @@ Web shop 8 / 13
 7 Mitigation status
 2 of 13 threats (15 %) are settled. 1 is complete: verified, or accepted (an acceptance can’t be verified). 1 is closed by 
 triage: not applicable or duplicate. 11 are open.
+Complete: 1 Closed by triage: 1 Open: 11
 7.1 Threats by status
 Status Threats
 Identified, no decision yet 10
@@ -267,7 +268,8 @@ LOW 0 0
 MEDIUM 0 1
 HIGH 2 1
 CRITICAL 0 0
-A threat without a treatment keeps its rating. Threats that are not rated are not counted.
+A threat without a treatment keeps its rating. Threats that are not rated are not counted. In every table of this 
+section, a full bar stands for the number of all threats (13).
 Web shop 9 / 13
 === page 10 ===
 8 Lint summary

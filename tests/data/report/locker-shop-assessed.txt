@@ -594,6 +594,7 @@ Pickup shop 13 / 19
 7 Mitigation status
 3 of 37 threats (8 %) are settled. 2 are complete: verified, or accepted (an acceptance can’t be verified). 1 is closed by 
 triage: not applicable or duplicate. 34 are open.
+Complete: 2 Closed by triage: 1 Open: 34
 7.1 Threats by status
 Status Threats
 Identified, no decision yet 32
@@ -613,7 +614,78 @@ LOW 0 0
 MEDIUM 1 2
 HIGH 1 1
 CRITICAL 2 1
-A threat without a treatment keeps its rating. Threats that are not rated are not counted.
+A threat without a treatment keeps its rating. Threats that are not rated are not counted. In every table of this 
+section, a full bar stands for the number of all threats (37).
+7.4 Threats in the risk matrix
+The number of threats per cell. Rows: Likelihood, columns: Impact.
+Before treatment
+MINOR MODERATE MAJOR SEVERE
+RARE –
+LOW
+–
+LOW
+–
+MEDIUM
+–
+MEDIUM
+UNLIKELY –
+LOW
+1
+MEDIUM
+–
+MEDIUM
+–
+HIGH
+POSSIBLE –
+MEDIUM
+–
+MEDIUM
+1
+HIGH
+1
+CRITICAL
+LIKELY –
+MEDIUM
+–
+HIGH
+1
+CRITICAL
+–
+CRITICAL
+After treatment
+MINOR MODERATE MAJOR SEVERE
+RARE –
+LOW
+–
+LOW
+–
+MEDIUM
+–
+MEDIUM
+UNLIKELY –
+LOW
+1
+MEDIUM
+1
+MEDIUM
+–
+HIGH
+POSSIBLE –
+MEDIUM
+–
+MEDIUM
+1
+HIGH
+1
+CRITICAL
+LIKELY –
+MEDIUM
+–
+HIGH
+–
+CRITICAL
+–
+CRITICAL
 Pickup shop 14 / 19
 === page 15 ===
 8 Lint summary

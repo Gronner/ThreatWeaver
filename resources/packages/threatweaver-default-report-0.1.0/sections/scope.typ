@@ -1,4 +1,5 @@
 #import "../style.typ": *
+#import "../charts.typ": level-matrix
 
 /// An assumption's status. An invalid one stands out.
 #let assumption-status(status) = if status == "invalid" { strong(status) } else { status }
@@ -26,19 +27,7 @@
     )
     if scheme.has_value [Ratings of this scheme have a risk value.]
     if scheme.kind.starts-with("cvss") [CVSS is owned by FIRST.Org, Inc. (FIRST) and used by permission.]
-    if scheme.matrix != none {
-      let matrix = scheme.matrix
-      let columns = scheme.factors.find(factor => factor.name == matrix.column).variants
-      let rows = scheme.factors.find(factor => factor.name == matrix.row).variants
-      table(
-        columns: (auto, ..columns.map(_ => 1fr)),
-        table.header([#nice(matrix.row) \ #nice(matrix.column)], ..columns.map(column => [#column.variant])),
-        ..rows.zip(matrix.cells).map(((row, cells)) => (
-          [#row.variant],
-          ..cells.map(level => table.cell(fill: color(level), text(fill: ink(color(level)), level))),
-        )).flatten(),
-      )
-    }
+    if scheme.matrix != none { level-matrix(scheme, color) }
   }
 }
 

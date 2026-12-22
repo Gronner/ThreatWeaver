@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use typst::World;
-use typst::layout::{Frame, FrameItem};
-use typst::visualize::Paint;
+use typst::layout::{Frame, FrameItem, Point};
+use typst::visualize::{Geometry, Paint};
 
 use super::testing::{
     analysis_of, generated, golden, locker_shop, with_assumptions, with_manual_threats,
@@ -1037,7 +1037,7 @@ const SECTIONS: [&str; 10] = [
     "rules",
 ];
 /// The sections with a `palette` argument.
-const COLORED: [&str; 4] = ["scope", "threats", "details", "lints"];
+const COLORED: [&str; 5] = ["scope", "threats", "details", "status", "lints"];
 
 /// Every section, the ones with colors with this palette.
 fn all_sections(palette: &str) -> String {
@@ -1081,4 +1081,350 @@ fn a_template_can_change_a_single_color() {
         "{fills:?}"
     );
     assert!(!has(&fills, ACCENT), "{fills:?}");
+}
+
+// ------------------------------------------------------------ status section
+
+/// A filled rectangle or a run of text on a page, in points.
+#[derive(Debug, Clone)]
+struct Mark {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    /// The fill of a rectangle, the text of a run.
+    content: String,
+}
+
+fn collect_marks(frame: &Frame, origin: Point, boxes: &mut Vec<Mark>, runs: &mut Vec<Mark>) {
+    for (position, item) in frame.items() {
+        let at = origin + *position;
+        let mark = |width: f64, height: f64, content: String| Mark {
+            x: at.x.to_pt(),
+            y: at.y.to_pt(),
+            width,
+            height,
+            content,
+        };
+        match item {
+            FrameItem::Shape(shape, _) => {
+                if let (Some(Paint::Solid(color)), Geometry::Rect(size)) =
+                    (&shape.fill, &shape.geometry)
+                {
+                    boxes.push(mark(
+                        size.x.to_pt(),
+                        size.y.to_pt(),
+                        color.to_hex().to_string(),
+                    ));
+                }
+            }
+            FrameItem::Text(text) => {
+                runs.push(mark(text.width().to_pt(), 0.0, text.text.to_string()));
+            }
+            FrameItem::Group(group) => collect_marks(&group.frame, at, boxes, runs),
+            _ => {}
+        }
+    }
+}
+
+/// The filled rectangles and the text runs of a document of one page.
+fn marks_of(document: &PagedDocument) -> (Vec<Mark>, Vec<Mark>) {
+    assert_eq!(document.pages().len(), 1);
+    let (mut boxes, mut runs) = (Vec::new(), Vec::new());
+    collect_marks(
+        &document.pages()[0].frame,
+        Point::zero(),
+        &mut boxes,
+        &mut runs,
+    );
+    (boxes, runs)
+}
+
+/// The status section on one long page.
+fn status_of(name: &str, ir: &Value) -> PagedDocument {
+    section_of(name, ir, "#set page(height: auto)\n#status-section(data)")
+}
+
+fn status_text(name: &str, ir: &Value) -> String {
+    pages_text(&status_of(name, ir)).join(" ")
+}
+
+/// The locker shop, with one more entry: tampering with the paired response is
+/// rated and eliminated, but the threat is still there.
+fn with_an_elimination() -> Value {
+    let mut ir = locker_shop();
+    let mut entry = ir["assessment"][0].clone();
+    entry["threat"] = json!("STRIDE.T.flow@sync-berlin-response");
+    entry["treatment"] = json!({"kind": "eliminate", "rationale": "Encrypted.",
+        "change_reference": "ADR-14", "residual": null, "references": [], "assumptions": []});
+    ir["assessment"].as_array_mut().unwrap().push(entry);
+    ir
+}
+
+/// The locker shop with a square matrix over scales of `size` values. The
+/// names of the factor values end in `suffix`. Every rating is the highest cell.
+fn with_a_matrix(size: usize, suffix: &str) -> Value {
+    let mut ir = locker_shop();
+    let names = |prefix: &str| -> Vec<String> {
+        (1..=size)
+            .map(|rank| format!("{prefix}{rank}{suffix}"))
+            .collect()
+    };
+    let (rows, columns) = (names("LIKELY"), names("SEVERE"));
+    for (scale, names) in [("Likelihood", &rows), ("Impact", &columns)] {
+        let id = format!("locker_shop.{scale}");
+        let scale = ir["enums"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|candidate| candidate["id"] == *id)
+            .unwrap();
+        scale["variants"] = names
+            .iter()
+            .enumerate()
+            .map(|(rank, name)| json!({"name": name, "value": rank + 1}))
+            .collect();
+    }
+    let levels = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
+    ir["rating_scheme"]["level"]["cells"] = rows
+        .iter()
+        .enumerate()
+        .map(|(row, name)| {
+            let results: Vec<Value> = (0..size)
+                .map(|column| {
+                    let level = levels[(row + column) * 3 / (2 * size - 2)];
+                    json!({"type": "enum", "id": "locker_shop.AcmeLevel", "variant": level})
+                })
+                .collect();
+            json!({"variant": name, "results": results})
+        })
+        .collect();
+    let mut entry = ir["assessment"][0].clone();
+    entry["rating"]["factors"]["likelihood"]["value"]["variant"] = json!(rows.last());
+    entry["rating"]["factors"]["impact"]["value"]["variant"] = json!(columns.last());
+    ir["assessment"] = json!([entry]);
+    ir
+}
+
+#[test]
+fn the_progress_bar_has_a_legend_with_the_numbers() {
+    let text = status_text("progress", &locker_shop());
+    assert!(
+        text.contains("Complete: 2 Closed by triage: 1 Open: 34"),
+        "{text}"
+    );
+}
+
+#[test]
+fn bars_are_as_long_as_their_part_of_all_threats() {
+    let (boxes, _) = marks_of(&status_of("bars", &locker_shop()));
+    // 37 threats, by status: 32 identified, 1 triaged, 1 rated, 2 treated and 1
+    // verified. By treatment: 1 accept, 1 mitigate, 1 transfer, 0 eliminate,
+    // which has no bar. The progress bar and its legend come first.
+    let bars: Vec<f64> = boxes
+        .iter()
+        .filter(|mark| mark.content == ACCENT)
+        .skip(2)
+        .map(|mark| mark.width)
+        .collect();
+    let full = bars[0] / 32.0;
+    let numbers: Vec<f64> = bars.iter().map(|width| (width / full).round()).collect();
+    assert_eq!(numbers, [32.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0]);
+    for (bar, number) in bars.iter().zip(&numbers) {
+        assert!((bar / full - number).abs() < 0.01, "{bars:?}");
+    }
+    // The row with all threats would fill its column: 37 parts are less than
+    // the 1.2 of 2.2 parts of the table, and more than half of it.
+    let page = 595.28 - 2.0 * 56.69;
+    assert!(full * 37.0 < page * 1.2 / 2.2 && full * 37.0 > page * 0.4);
+}
+
+#[test]
+fn the_risk_table_has_a_bar_per_level_in_its_color() {
+    let ir = locker_shop();
+    let (boxes, _) = marks_of(&status_of("risk-bars", &ir));
+    // Before: MEDIUM 1, HIGH 1, CRITICAL 2. After: MEDIUM 2, HIGH 1, CRITICAL 1.
+    // Bars are flat, the cells of the heat maps are high, chips aren't
+    // rectangles.
+    let widths = |color: &str| -> Vec<f64> {
+        boxes
+            .iter()
+            .filter(|mark| mark.content == color && mark.height < 10.0)
+            .map(|mark| mark.width)
+            .collect()
+    };
+    assert!(widths(RAMP[0]).is_empty());
+    let one = widths(RAMP[2])[0];
+    for (color, expected) in [
+        (RAMP[1], [1.0, 2.0]),
+        (RAMP[2], [1.0, 1.0]),
+        (RAMP[3], [2.0, 1.0]),
+    ] {
+        let numbers: Vec<f64> = widths(color)
+            .iter()
+            .map(|width| (width / one * 100.0).round() / 100.0)
+            .collect();
+        assert_eq!(numbers, expected, "{color}");
+    }
+}
+
+#[test]
+fn the_heat_maps_count_the_threats_per_cell_before_and_after_treatment() {
+    let text = status_text("heat-maps", &locker_shop());
+    let before = "MINOR MODERATE MAJOR SEVERE \
+        RARE – LOW – LOW – MEDIUM – MEDIUM \
+        UNLIKELY – LOW 1 MEDIUM – MEDIUM – HIGH \
+        POSSIBLE – MEDIUM – MEDIUM 1 HIGH 1 CRITICAL \
+        LIKELY – MEDIUM – HIGH 1 CRITICAL – CRITICAL";
+    // The mitigated threat moves from LIKELY to UNLIKELY.
+    let after = "MINOR MODERATE MAJOR SEVERE \
+        RARE – LOW – LOW – MEDIUM – MEDIUM \
+        UNLIKELY – LOW 1 MEDIUM 1 MEDIUM – HIGH \
+        POSSIBLE – MEDIUM – MEDIUM 1 HIGH 1 CRITICAL \
+        LIKELY – MEDIUM – HIGH – CRITICAL – CRITICAL";
+    let first = text.find(before).unwrap_or_else(|| panic!("{text}"));
+    let second = text.find(after).unwrap_or_else(|| panic!("{text}"));
+    assert!(first < second, "{text}");
+    assert!(
+        text.contains("Rows: Likelihood, columns: Impact."),
+        "{text}"
+    );
+    assert!(!text.contains("no cell"), "{text}");
+}
+
+#[test]
+fn an_elimination_has_no_cell_and_the_report_says_so() {
+    let text = status_text("elimination", &with_an_elimination());
+    assert!(
+        text.contains(
+            "1 threat has no cell after treatment, since an elimination has no factors. \
+             The risk table counts it."
+        ),
+        "{text}"
+    );
+    // POSSIBLE and MAJOR: two before, one after.
+    assert!(
+        text.contains("POSSIBLE – MEDIUM – MEDIUM 2 HIGH 1 CRITICAL"),
+        "{text}"
+    );
+    assert!(
+        text.contains("POSSIBLE – MEDIUM – MEDIUM 1 HIGH 1 CRITICAL"),
+        "{text}"
+    );
+}
+
+#[test]
+fn without_ratings_a_sentence_replaces_the_heat_maps() {
+    let mut ir = locker_shop();
+    ir["assessment"] = json!([]);
+    let text = status_text("unrated", &ir);
+    assert!(
+        text.contains("Threats in the risk matrix No threat is rated yet."),
+        "{text}"
+    );
+    assert!(!text.contains("Before treatment"), "{text}");
+    pdf_of(&ir, &options());
+}
+
+#[test]
+fn a_scheme_without_a_matrix_has_no_heat_maps() {
+    let text = status_text("no-matrix", &golden());
+    assert!(text.contains("Risk before and after treatment"), "{text}");
+    assert!(!text.contains("risk matrix"), "{text}");
+}
+
+/// Fails if text starts in a colored cell or a cell of a header and leaves it,
+/// or leaves the page.
+fn assert_text_stays_in_its_cells(boxes: &[Mark], runs: &[Mark]) {
+    let cells: Vec<&Mark> = boxes
+        .iter()
+        .filter(|mark| {
+            (RAMP.contains(&mark.content.as_str()) || mark.content == "#e6e6e6")
+                && mark.height > 12.0
+        })
+        .collect();
+    assert!(!cells.is_empty());
+    for run in runs {
+        for cell in &cells {
+            if (cell.x..cell.x + cell.width).contains(&(run.x + 0.01))
+                && (cell.y..cell.y + cell.height).contains(&run.y)
+            {
+                assert!(
+                    run.x + run.width <= cell.x + cell.width + 0.01,
+                    "{run:?} leaves {cell:?}"
+                );
+            }
+        }
+        assert!(
+            run.x + run.width <= 595.28 - 56.0,
+            "{run:?} leaves the page"
+        );
+    }
+}
+
+/// Whether the two heat maps are next to each other, after checking that no
+/// text leaves its cell.
+fn side_by_side(name: &str, ir: &Value) -> bool {
+    let (boxes, runs) = marks_of(&status_of(name, ir));
+    let cells: Vec<&Mark> = boxes
+        .iter()
+        .filter(|mark| RAMP.contains(&mark.content.as_str()) && mark.height > 15.0)
+        .collect();
+    assert!(!cells.is_empty());
+    assert_text_stays_in_its_cells(&boxes, &runs);
+    let mut inside = 0;
+    for run in &runs {
+        for cell in &cells {
+            if (cell.x..cell.x + cell.width).contains(&(run.x + 0.01))
+                && (cell.y..cell.y + cell.height).contains(&run.y)
+            {
+                inside += 1;
+            }
+        }
+    }
+    assert!(inside >= 2 * cells.len(), "a number and a level per cell");
+    let top = |title: &str| {
+        // The last one, since the risk table has a column "After treatment".
+        let run = runs.iter().rev().find(|run| run.content == title);
+        run.unwrap_or_else(|| panic!("no {title}: {runs:?}")).y
+    };
+    (top("Before treatment") - top("After treatment")).abs() < 0.01
+}
+
+#[test]
+fn heat_maps_are_next_to_each_other_if_the_names_fit() {
+    assert!(side_by_side("matrix-4", &locker_shop()));
+    assert!(!side_by_side("matrix-6", &with_a_matrix(6, "")));
+    assert!(!side_by_side("matrix-10", &with_a_matrix(10, "")));
+}
+
+#[test]
+fn long_names_in_a_heat_map_wrap_inside_their_cells() {
+    let ir = with_a_matrix(6, "_AND_EXTRAORDINARILYLONGWITHOUTABREAK");
+    assert!(!side_by_side("long-names", &ir));
+    pdf_of(&ir, &options());
+    // The names of the levels can be long, too.
+    let text = with_a_matrix(6, "").to_string().replace(
+        "\"CRITICAL\"",
+        "\"CRITICAL_ANDEXTRAORDINARILYLONGWITHOUTABREAK\"",
+    );
+    let ir: Value = serde_json::from_str(&text).unwrap();
+    assert!(!side_by_side("long-levels", &ir));
+    pdf_of(&ir, &options());
+}
+
+#[test]
+fn the_names_in_the_matrix_of_the_scope_stay_in_their_cells() {
+    for (name, ir) in [
+        ("scope-4", locker_shop()),
+        ("scope-10", with_a_matrix(10, "")),
+        (
+            "scope-long",
+            with_a_matrix(6, "_AND_EXTRAORDINARILYLONGWITHOUTABREAK"),
+        ),
+    ] {
+        let calls = "#set page(height: auto)\n#scope-section(data)";
+        let (boxes, runs) = marks_of(&section_of(name, &ir, calls));
+        assert_text_stays_in_its_cells(&boxes, &runs);
+    }
 }
