@@ -265,31 +265,63 @@ The operations for 200 services. They overlap, so they don't add up to P1:
 | 100 | `drawn` | 50 | 1,320,200 | 170,228 |
 | 2,000 | `too_large` | 820 | 24,878,657 | 1,590,092 |
 
+### After the first two fixes
+
+Flamegraphs of these workloads showed one dominant cause for each slow path.
+Both were fixed right away instead of in WP7, without changing any output:
+
+- **Analysis.** 93% of the samples were in rendering the rule templates during
+  validation, nearly all of it building and converting the same variables for
+  every rule, title and description. `ElementContext` in `src/render.rs` now
+  builds them once per element and adds only `relevant_controls` per rule.
+  Validation still renders every compatible pair, so rendering a threat still
+  can't fail afterwards (chapter 8.4).
+- **Report.** 91% of the samples were hashing. Typst memoizes calls of template
+  functions and hashes their arguments, so each name lookup hashed the table of
+  all elements. `namer` in the default template captures the table instead,
+  which hashes it once.
+
+`just bench --baseline wp4` at revision `72306d3c`, on the same day and machine
+with the same versions, took 14 minutes:
+
+| Operation | Rayon threads | Before, median | After, median | After, minimum | Change |
+|---|---:|---:|---:|---:|---:|
+| Public call, 25 services | 24 | 1.086 s | 0.085 s | 0.084 s | −92.1% |
+| Public call, 50 services | 24 | 2.167 s | 0.159 s | 0.155 s | −92.7% |
+| Public call, 100 services | 24 | 4.377 s | 0.303 s | 0.294 s | −93.1% |
+| Public call, 200 services (P1) | 24 | 9.260 s | 0.612 s | 0.598 s | −93.4% |
+| Public call, 200 services | 1 | 9.598 s | 0.879 s | 0.860 s | −90.8% |
+| Public call, 400 services | 24 | 19.044 s | 1.236 s | 1.187 s | −93.5% |
+| Core: validate, 200 services | 24 | 9.156 s | 0.437 s | 0.422 s | −95.2% |
+| `Analysis.report()`, 100 nodes | 24 | 0.946 s | 0.841 s | 0.823 s | −11.1% |
+| `Analysis.report()`, 2,000 nodes | 24 | 82.758 s | 8.585 s | 8.425 s | −89.6% |
+| Typst layout, 2,000 nodes | 24 | 73.181 s | 6.932 s | 6.801 s | −90.5% |
+
+Threats and findings are byte-identical to the baseline at all five sizes, and
+so are both PDFs before and after the template change. Peak RSS of the large
+report is about the same (1,563,744 KiB). The short operations that the fixes
+don't touch were up to 12% slower in this run, so don't read differences of
+that size as an effect of the code.
+
 ### Observations for WP7
 
 These are starting points for the assessment, not decisions.
 
-- P1 takes 9.3 s, more than the few seconds of the goal in chapter 10.
-- Validation takes about 98% of the core analysis. `Checker::templates` in
-  `src/validate.rs` renders title and description for each of the 320,000
-  compatible pairs, one after the other, and builds the template context anew
-  for every render. Only 1,800 pairs become threats. That this loop is the
-  dominant part of validation follows from reading the code; it needs a
-  profile first. Rendering every pair is also what guarantees that a threat
-  can't fail to render (chapter 8.4), so a change has to keep that guarantee
-  or amend it.
-- Evaluating the rules is 5.6 times as fast with 24 threads as with one, but
-  is under 1% of P1 with 24. More threads therefore hardly change P1 (3.5%).
+- P1 takes 0.6 s, within the few seconds of the goal in chapter 10. WP7 sets the
+  numerical target.
+- Validation is still the largest part of P1, about 70%, and runs on one thread.
+  Evaluating the rules takes about 0.07 s with 24 threads and 0.36 s with one.
+- Lowering and encoding take about 13% of P1 together.
 - The public call grows about linearly with the elements while the rules stay
   fixed. The effect of the number of rules wasn't measured.
-- Lowering and encoding take less than 1% of P1 together.
-- Layout is 88% of the large report, export 1%. Twenty times the nodes take 83
-  times the layout time for 16 times the pages, so layout grows faster than
-  the document, although only the small report contains the diagram. The cause
-  isn't known.
-- The three report phases leave 8.6 s of the large public call unexplained.
-  They exclude releasing the document and clearing Typst's cache, which the
-  public call includes. Neither was timed separately.
-- The two runs of the same revision differ by up to 6%. Earlier trial runs of
+- Layout is 81% of the large report. Twenty times the nodes take 9 times the
+  layout time for 16 times the pages, but only the small report contains the
+  diagram, which takes about half of its samples.
+- The three report phases leave 0.7 s of the large public call unexplained
+  (8.6 s before the fix). Clearing Typst's cache and releasing the document
+  don't explain it: before the fix, everything outside layout and export was
+  0.6% of the samples. The phases run in the benchmark executable, the public
+  call in the wheel. Whether that matters wasn't checked.
+- The two baseline runs differ by up to 6%. Earlier trial runs of
   the analysis on the same day had P1 medians between 9.5 and 12.6 s, so
   close other programs and repeat a surprising result.

@@ -199,7 +199,7 @@ the work package that closes the gap.
 
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
-| SR-PERF-01 | partial | parallel evaluation with the GIL released (`src/engine.rs`, `src/bindings.rs`); `just bench` with the [results](benchmarks.md#results); `test_benchmark_workload.py`, `test_benchmarks.py` | 2,000 elements with 500 rules take 9.3 s. Set and check the P1 target after refactoring. | 7 |
+| SR-PERF-01 | partial | parallel evaluation with the GIL released (`src/engine.rs`, `src/bindings.rs`); `just bench` with the [results](benchmarks.md#results); `test_benchmark_workload.py`, `test_benchmarks.py` | 2,000 elements with 500 rules take 0.6 s. Set and check the P1 target after refactoring. | 7 |
 
 ### Distribution and licensing (DIST)
 
@@ -227,7 +227,7 @@ the work package that closes the gap.
 | E1 | partial | `WebApp(Process[WebAppProps])` in the web shop fixture | No `DataStore` subclass (the scenario's `KeyStore`). | 5 |
 | E2 | partial | `test_report.py::test_a_custom_template` | No matrix scheme for the 4×4 matrix. | 1 |
 | A1 | partial | rationales in the report | Needs a scheme with several factors; no test of the original rationale in the report. | 1 |
-| P1 | partial | `just bench analyze` with the [results](benchmarks.md#results); `test_benchmark_workload.py::test_analysis`, `test_benchmarks.py::test_counts` | The median is 9.3 s, above the goal of a few seconds. The numerical target and its check follow the refactoring. | 7 |
+| P1 | partial | `just bench analyze` with the [results](benchmarks.md#results); `test_benchmark_workload.py::test_analysis`, `test_benchmarks.py::test_counts` | The median is 0.6 s, within the goal of a few seconds. The numerical target and its check follow the refactoring. | 7 |
 | O1 | partial | wheel tests in bare containers without Rust, Graphviz or TeX; 0.1.0-rc.1 installed from PyPI into a fresh environment and run by hand | No network isolation in the test. | 5 |
 
 ## Work packages
@@ -344,8 +344,9 @@ release benchmarks by hand, not in CI. Verify the measurements and record
 observations for work package 7 without choosing optimizations or a target.
 
 **Done** (December 2026): the workloads, the `just bench` recipe, the report
-measurements and the [results](benchmarks.md#results). SR-PERF-01 and P1 stay
-partial until work package 7 sets and checks the target.
+measurements and the [results](benchmarks.md#results), flamegraphs and fixes for
+the two dominant costs they showed. SR-PERF-01 and P1 stay partial until work
+package 7 sets and checks the target.
 
 ### 5. Acceptance tests
 
