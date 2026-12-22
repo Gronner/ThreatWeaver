@@ -29,11 +29,12 @@ ROWS = {
 class Case:
     def __init__(self, size: int, *, report: bool = False):
         self.size = size
-        self.inputs = workload.build(size, report=report)
+        self.report = report
+        self.inputs = self.construct()
         self.ir, _ = lower_with_scales(*self.inputs)
 
     def construct(self) -> Inputs:
-        return workload.build(self.size)
+        return workload.build(self.size, report=self.report)
 
     def lower(self) -> tuple[IR, dict[str, type[Scale]]]:
         return lower_with_scales(*self.inputs)
@@ -95,6 +96,11 @@ REPORT_ROWS = {
 }
 
 
+def diagram_status(nodes: int, flows: int) -> str:
+    # Check the documented limits independently of the Rust diagram builder.
+    return "too_large" if nodes > 100 or flows > 200 else "drawn"
+
+
 def prepare_report(size: int, output: str, packages: str) -> tuple[Analysis, str, str]:
     check_paths(Path(packages))
     case = Case(size, report=True)
@@ -102,7 +108,8 @@ def prepare_report(size: int, output: str, packages: str) -> tuple[Analysis, str
     row = REPORT_ROWS[size]
     case.verify(result, row)
     record_counts(Path(output), f"report-{size}", row)
-    return result, case.encode(), "too_large" if size == 500 else "drawn"
+    nodes, flows = row[:2]
+    return result, case.encode(), diagram_status(nodes, flows)
 
 
 def inspect_report(result: Analysis, size: int, output: str, status: str) -> bytes:

@@ -15,7 +15,7 @@ lint: lint-rust lint-python lint-workflows
 
 lint-rust:
     cargo fmt --check
-    cargo clippy --locked --all-targets -- -D warnings
+    cargo clippy --locked --all-targets --features bench-report -- -D warnings
 
 lint-python:
     uv run ruff check

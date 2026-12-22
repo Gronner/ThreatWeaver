@@ -147,7 +147,6 @@ def test_processes() -> None:
     assert run.processes("analyze", 1) == [(200, 1, "full")]
 
 
-@pytest.mark.xfail(strict=True, reason="construct loses report rules")
 def test_report_reconstruction() -> None:
     import measure
 
@@ -157,7 +156,6 @@ def test_report_reconstruction() -> None:
     assert lower(*case.construct()) == case.ir
 
 
-@pytest.mark.xfail(strict=True, reason="diagram status depends on service count")
 def test_report_above_node_limit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -167,6 +165,14 @@ def test_report_above_node_limit(
     packages = Path(str(sys.modules["threatweaver"].__file__)).resolve().parents[1]
     _, _, status = measure.prepare_report(26, str(tmp_path), str(packages))
     assert status == "too_large"
+
+
+def test_diagram_limits() -> None:
+    import measure
+
+    assert measure.diagram_status(100, 200) == "drawn"
+    assert measure.diagram_status(101, 200) == "too_large"
+    assert measure.diagram_status(100, 201) == "too_large"
 
 
 def test_report_case() -> None:
