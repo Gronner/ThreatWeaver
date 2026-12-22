@@ -5,6 +5,7 @@
 #import "blocks/scope.typ": *
 #import "blocks/diagram.typ": *
 #import "blocks/elements.typ": *
+#import "blocks/status.typ": *
 #import "blocks/controls.typ": *
 #import "blocks/lints.typ": *
 #import "blocks/eliminated.typ": *
@@ -53,6 +54,32 @@
   flow-table(data)
   heading(level: 2)[Data assets]
   asset-table(data)
+}
+
+/// How far the threats have come: how many are complete, closed by triage or
+/// open, counts by status and treatment, and the risk before and after
+/// treatment, also as heat maps if the rating scheme has a matrix.
+#let status-section(data, palette: color-palette) = {
+  chapter[Mitigation status]
+  progress(data, palette: palette)
+  let counts = data.statistics
+  if counts.threats > 0 {
+    heading(level: 2)[Threats by status]
+    status-chart(data, palette: palette, legend: false)
+    heading(level: 2)[Threats by treatment]
+    treatment-chart(data, palette: palette, legend: false)
+    heading(level: 2)[Risk before and after treatment]
+    risk-chart(data, palette: palette, legend: false)
+    [ In every table of this section, a full bar stands for the number of all threats (#counts.threats).]
+    if data.rating_scheme.matrix != none {
+      heading(level: 2)[Threats in the risk matrix]
+      // The block `risk-heat-maps`, which also refers to the table above.
+      draw-heat-maps(data, palette, true)
+    }
+  }
+  if counts.eliminated > 0 or counts.orphans > 0 [
+    Eliminated threats (#counts.eliminated) and assessment entries that name no threat (#counts.orphans) are listed in the section “Eliminated threats”.
+  ]
 }
 
 /// The controls of the model.

@@ -1,5 +1,7 @@
 //! The building blocks for custom templates (chapter 8.9, "Building blocks").
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use super::*;
 
 /// A block and how its text starts on the data of the locker shop.
@@ -51,6 +53,27 @@ const BLOCKS: &[Block] = &[
         false,
         "ID Name Carried, held or named by Properties card-data Card data",
     ),
+    block(
+        "progress",
+        true,
+        "3 of 37 threats (8 %) are settled. 2 are complete:",
+    ),
+    block(
+        "status-chart",
+        true,
+        "Status Threats Identified, no decision yet 32",
+    ),
+    block("treatment-chart", true, "Treatment Threats Accept 1"),
+    block(
+        "risk-chart",
+        true,
+        "Risk level Rated After treatment LOW 0 0",
+    ),
+    block(
+        "risk-heat-maps",
+        true,
+        "The number of threats per cell. Rows: Likelihood, columns: Impact.",
+    ),
     block("control-table", false, "ID Name Kinds"),
     block(
         "lint-summary",
@@ -72,11 +95,17 @@ const BLOCKS: &[Block] = &[
     ),
 ];
 
+/// Numbers the directories, since tests run in parallel.
+static DIRECTORIES: AtomicUsize = AtomicUsize::new(0);
+
 /// The laid out `calls` below a heading of level 1, on one long page. The
 /// template fails if there are more than `headings` other headings.
 fn alone(name: &str, calls: &str, headings: usize) -> Scratch {
     template_of(
-        &format!("alone-{name}"),
+        &format!(
+            "alone-{}-{name}",
+            DIRECTORIES.fetch_add(1, Ordering::Relaxed)
+        ),
         &format!(
             "#set page(height: auto)\n= Alone\n{calls}\n\
              #context assert.eq(query(heading).len(), {})",
@@ -165,6 +194,10 @@ fn without_data_a_block_has_a_sentence() {
         ("element-table", "The model has no elements."),
         ("flow-table", "The model has no data flows."),
         ("asset-table", "The model has no data assets."),
+        ("progress", "No threats were identified."),
+        ("status-chart", "No threats were identified."),
+        ("treatment-chart", "No threats were identified."),
+        ("risk-chart", "No threats were identified."),
         ("control-table", "The model has no controls."),
         ("lint-summary", "No lint finding."),
         (
@@ -307,4 +340,80 @@ fn the_blocks_with_colors_take_a_palette() {
             }
         }
     }
+}
+
+const FULL_BAR: &str = "A full bar stands for the number of all threats (37).";
+
+#[test]
+fn a_chart_says_what_a_full_bar_stands_for_unless_told_not_to() {
+    for chart in ["status-chart", "treatment-chart", "risk-chart"] {
+        let with = text_alone(chart, &locker_shop(), &format!("#{chart}(data)"));
+        assert!(with.ends_with(FULL_BAR), "{with}");
+        let without = text_alone(
+            chart,
+            &locker_shop(),
+            &format!("#{chart}(data, legend: false)"),
+        );
+        assert_eq!(with.strip_suffix(FULL_BAR).unwrap().trim(), without);
+    }
+    // The section says it once, for all of its tables.
+    let text = status_text("bar-legend", &locker_shop());
+    assert!(!text.contains(FULL_BAR), "{text}");
+    let sentence =
+        "In every table of this section, a full bar stands for the number of all threats (37).";
+    assert_eq!(text.matches(sentence).count(), 1, "{text}");
+}
+
+#[test]
+fn the_risk_chart_explains_what_it_counts_with_and_without_the_legend() {
+    for arguments in ["", ", legend: false"] {
+        let text = text_alone(
+            "risk-notes",
+            &locker_shop(),
+            &format!("#risk-chart(data{arguments})"),
+        );
+        assert!(
+            text.contains(
+                "A threat without a treatment keeps its rating. \
+                 Threats that are not rated are not counted."
+            ),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn the_heat_maps_say_why_there_are_none() {
+    let calls = "#risk-heat-maps(data)";
+    let mut unassessed = locker_shop();
+    unassessed["assessment"] = json!([]);
+    for (name, ir, sentence) in [
+        ("unrated", unassessed, "No threat is rated yet."),
+        (
+            "matrixless",
+            golden(),
+            "The rating scheme has no risk matrix.",
+        ),
+        // Neither ratings nor a matrix.
+        (
+            "matrixless-unrated",
+            nothing(),
+            "The rating scheme has no risk matrix.",
+        ),
+    ] {
+        assert_eq!(text_alone(name, &ir, calls), sentence);
+    }
+}
+
+#[test]
+fn the_heat_maps_count_an_elimination_without_naming_another_table() {
+    let ir = with_an_elimination();
+    let text = text_alone("elimination-block", &ir, "#risk-heat-maps(data)");
+    let sentence = "1 threat has no cell after treatment, since an elimination has no factors.";
+    assert!(text.ends_with(sentence), "{text}");
+    let section = status_text("elimination-section", &ir);
+    assert!(
+        section.contains(&format!("{sentence} The risk table counts it.")),
+        "{section}"
+    );
 }
