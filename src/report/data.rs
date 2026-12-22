@@ -32,7 +32,7 @@ use crate::render::props;
 use crate::threat::{Category, Threat};
 
 /// The version of the shape of the data.
-pub const FORMAT_VERSION: u32 = 7;
+pub const FORMAT_VERSION: u32 = 8;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ReportData {
@@ -204,11 +204,13 @@ pub struct ControlData {
     pub mitigates: Vec<String>,
 }
 
-/// A threat and the name and kind of its element.
+/// A threat, whether it is open, and the name and kind of its element.
 #[derive(Debug, Clone, Serialize)]
 pub struct ThreatData {
     #[serde(flatten)]
     pub threat: Threat,
+    /// Neither complete nor closed by triage, as [`Statistics::open`] counts.
+    pub open: bool,
     pub element_name: String,
     pub element_kind: ElementKind,
 }
@@ -666,6 +668,32 @@ fn controls(analysis: &Analysis, elements: &[&ElementDefinition]) -> Vec<Control
         .collect()
 }
 
+/// How far a threat has come. The three parts of the progress bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Progress {
+    /// Verified, or accepted, since an acceptance can't be verified.
+    Complete,
+    /// Not applicable or duplicate.
+    ClosedByTriage,
+    Open,
+}
+
+impl Progress {
+    fn of(threat: &Threat) -> Self {
+        let assessed = &threat.assessment;
+        let accepted = assessed
+            .treatment
+            .as_ref()
+            .is_some_and(|treatment| treatment.kind == "accept");
+        match assessed.status {
+            Status::Verified => Self::Complete,
+            Status::Treated if accepted => Self::Complete,
+            Status::Triaged => Self::ClosedByTriage,
+            _ => Self::Open,
+        }
+    }
+}
+
 fn threats(analysis: &Analysis) -> Vec<ThreatData> {
     analysis
         .threats
@@ -674,6 +702,7 @@ fn threats(analysis: &Analysis) -> Vec<ThreatData> {
             let element = analysis.model.element(&threat.element_id);
             ThreatData {
                 threat: threat.clone(),
+                open: Progress::of(threat) == Progress::Open,
                 element_name: element
                     .map(|element| element.name.clone())
                     .unwrap_or_default(),
@@ -715,14 +744,12 @@ fn statistics(analysis: &Analysis) -> Statistics {
     let mut by_treatment = TreatmentCounts::default();
     let mut complete = 0;
     let mut closed_by_triage = 0;
+    let mut open = 0;
     for threat in &analysis.threats {
         let assessed = &threat.assessment;
         match assessed.status {
             Status::Identified => by_status.identified += 1,
-            Status::Triaged => {
-                by_status.triaged += 1;
-                closed_by_triage += 1;
-            }
+            Status::Triaged => by_status.triaged += 1,
             Status::Rated => by_status.rated += 1,
             Status::Treated => by_status.treated += 1,
             Status::Verified => by_status.verified += 1,
@@ -737,10 +764,10 @@ fn statistics(analysis: &Analysis) -> Statistics {
             Some("eliminate") => by_treatment.eliminate += 1,
             _ => {}
         }
-        if assessed.status == Status::Verified
-            || (assessed.status == Status::Treated && kind == Some("accept"))
-        {
-            complete += 1;
+        match Progress::of(threat) {
+            Progress::Complete => complete += 1,
+            Progress::ClosedByTriage => closed_by_triage += 1,
+            Progress::Open => open += 1,
         }
     }
     Statistics {
@@ -754,7 +781,7 @@ fn statistics(analysis: &Analysis) -> Statistics {
         by_treatment,
         complete,
         closed_by_triage,
-        open: analysis.threats.len() - complete - closed_by_triage,
+        open,
         undecided: analysis
             .threats
             .iter()
@@ -835,7 +862,7 @@ mod tests {
     #[test]
     fn the_model_and_its_scheme() {
         let data = data_of(&golden());
-        assert_eq!(data["format_version"], 7);
+        assert_eq!(data["format_version"], 8);
         assert_eq!(data["model"]["name"], "Web shop");
         assert_eq!(data["profile"], "shop");
         assert_eq!(data["rating_scheme"]["id"], "threatweaver.rating.simple");
@@ -1293,6 +1320,61 @@ mod tests {
         assert_eq!(statistics["closed_by_triage"], 2);
         // Only the duplicated threat (rated) is left open.
         assert_eq!(statistics["open"], 1);
+    }
+
+    /// The IDs of the threats that are open, after checking that there are as
+    /// many as the statistics say.
+    fn open_threats(data: &Value) -> Vec<&str> {
+        let open: Vec<&str> = data["threats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|threat| threat["open"].as_bool().unwrap())
+            .map(|threat| threat["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(data["statistics"]["open"], open.len());
+        open
+    }
+
+    #[test]
+    fn a_threat_says_whether_it_is_open() {
+        const RATED: &str = "STRIDE.I.unencrypted-confidential-flow@f-order";
+        const IDENTIFIED: &str = "STRIDE.R.no-audit-logging@orders/api";
+        // The other two are verified and not applicable.
+        assert_eq!(open_threats(&data_of(&golden())), [RATED, IDENTIFIED]);
+
+        let mut ir = golden();
+        ir["assessment"].as_array_mut().unwrap().push(json!({
+            "threat": IDENTIFIED,
+            "triage": {"kind": "duplicate", "of": RATED, "justification": "Same."},
+            "rating": null, "treatment": null, "verification": null,
+        }));
+        assert_eq!(open_threats(&data_of(&ir)), [RATED]);
+
+        let treated = |treatment: Value| {
+            let mut ir = golden();
+            for entry in ir["assessment"].as_array_mut().unwrap() {
+                if entry["threat"] == RATED {
+                    entry["treatment"] = treatment.clone();
+                }
+            }
+            ir
+        };
+        let accepted = treated(json!({
+            "kind": "accept", "assumptions": [], "rationale": "Accepted.", "references": [],
+        }));
+        assert_eq!(open_threats(&data_of(&accepted)), [IDENTIFIED]);
+        // Every other treatment has to be verified first.
+        let transferred = treated(json!({
+            "kind": "transfer", "assumptions": [], "rationale": "Insured.", "residual": null,
+            "references": [],
+        }));
+        let data = data_of(&transferred);
+        assert_eq!(data["statistics"]["by_status"]["treated"], 1);
+        assert_eq!(open_threats(&data), [RATED, IDENTIFIED]);
+
+        // The locker shop: 37 threats, 2 complete and 1 closed.
+        assert_eq!(open_threats(&data_of(&locker_shop())).len(), 34);
     }
 
     #[test]
