@@ -23,16 +23,23 @@ Decided by the maintainer on 2026-12-22:
 1. One block for each thing the report shows, not only for the charts.
 2. The work package runs before the benchmark baseline and the refactoring (work
    package 7).
-3. There is no block for the threats of all elements. `threats-section` lists
-   them, and `threat-table` shows one element.
+3. `threats-by-element` shows the threats of all elements, a heading and a
+   table for each, as chapter 5 of the default report does. `threat-table` shows
+   the table of a single element.
 4. `threat-details` takes a filter, the other blocks don't. The numbers of the
    charts come from the statistics of the core and always cover all threats.
-5. Blocks draw no heading and no page break. `threat-details` is the exception,
-   since it needs a heading for each threat, whose level is an argument.
+5. Blocks draw no heading and no page break. `threats-by-element` and
+   `threat-details` are the exceptions, since they need a heading for each
+   element or threat, whose level is an argument.
 6. An unknown element in `threat-table` is an error, so that a typo doesn't
    read like "no threats".
 7. The package stays at version 0.1.0, since names are only added. The sections
    keep their names and arguments.
+8. Each threat in the report data says whether it is `open`. "Only the open
+   threats" is the most likely filter. Without the field, a template has to
+   repeat a rule of the core, and one that forgets that accepted threats are
+   settled shows them as open. The value comes from the code that counts
+   `statistics.open`. It makes version 8 of the report data format.
 
 ## The template package
 
@@ -81,16 +88,15 @@ gets the data of the whole report. A probe with a small table for one element
 | 2,000 | 2,000 | 0.68 s | 0.97 s | 2.33 s |
 
 That is about 16 ms for each call in the large model and less than 1 ms in the
-small one. A few calls don't matter, but a loop over all elements of a large
-model does. So:
+small one. A report calls most blocks once, so this only matters inside a block
+that goes through all elements. `threats-by-element` therefore sorts the threats
+by element once, in a plain loop, and passes each element only its own to an
+internal function. `threat-table` calls the same function, so the table exists
+once. This also removes the function per element that hashes all threats today.
+The time for 2,000 nodes is compared before and after.
 
-- The documentation of `threat-table` says that `threats-section` is the fast
-  way to list all elements.
-- `threats-section` sorts the threats by element once, in a plain loop, and
-  passes each element only its own to an internal function. `threat-table`
-  calls the same function, so the table exists once. This also removes the
-  function per element that hashes all threats today, which was noted as a step
-  for the refactoring. The time for 2,000 nodes is compared before and after.
+A template that calls `threat-table` in a loop of its own pays the cost for each
+element, so the comment of `threat-table` points to `threats-by-element`.
 
 ## Worked example
 
@@ -106,10 +112,8 @@ becomes `examples/templates/status-report/main.typ`.
 
 /// Whether a threat is open and has a high risk after treatment.
 #let urgent(threat) = {
-  let accepted = threat.treatment != none and threat.treatment.kind == "accept"
-  let open = threat.status not in ("triaged", "verified") and not accepted
   let rating = if threat.residual == none { threat.rating } else { threat.residual }
-  open and rating != none and rating.level.variant in ("HIGH", "CRITICAL")
+  threat.open and rating != none and rating.level.variant in ("HIGH", "CRITICAL")
 }
 
 = Status of #data.model.name
@@ -125,7 +129,7 @@ becomes `examples/templates/status-report/main.typ`.
 ```
 
 Expected with the assessment of the example, checked with a prototype of this
-template:
+template (which worked out `open` itself, since the field doesn't exist yet):
 
 - "3 of 37 threats (8 %) are settled", 2 complete, 1 closed by triage, 34 open;
 - after treatment 2 threats are `MEDIUM`, 1 is `HIGH` and 1 `CRITICAL`;
@@ -145,16 +149,17 @@ threat is rated yet." and the details by "No threat matches the filter.".
 | 2 | Each block alone in a template, after a heading of level 1 | Its content, no other heading and no page break. PDF/UA-1 passes |
 | 3 | Each block with a model that has nothing to show | Its sentence from the table in 8.9 |
 | 4 | All blocks together on the data of the locker shop | PDF/UA-1 passes, identical bytes twice |
-| 5 | `threat-table` for an element with, without and with an unknown ID | The rows of that element as in `threats-section`, the sentence, and a `ReportError` that names the ID |
+| 5 | `threat-table` for an element with threats, for one without, and for an unknown ID | The rows of that element as in `threats-by-element`, the sentence, and a `ReportError` that names the ID |
 | 6 | `threat-details` without a filter, with one that selects some and with one that selects none | All threats, only those, and the sentence |
-| 7 | `threat-details(level: 3)` below a heading of level 2 | Headings of level 3. PDF/UA-1 passes |
+| 7 | `threats-by-element(level: 3)` and `threat-details(level: 3)` below a heading of level 2 | Headings of level 3. PDF/UA-1 passes |
 | 8 | A chart with and without `legend` | The sentence about the full bar, or none |
 | 9 | The blocks with colors with `gray-palette` | No hue |
 | 10 | `overview-diagram` with `risk-colors` and with the option of the call | As `diagram-section` today: the argument wins |
 | 11 | `risk-heat-maps` for a scheme without a matrix, `rating-scheme` for the simple scheme | Their sentences |
 | 12 | The worked example, with and without the assessment | The results above |
 | 13 | An existing custom template that calls sections | Works without a change |
-| 14 | The list of blocks in 8.9 and the names `lib.typ` exports | They are the same |
+| 14 | `open` for threats of each status, accepted ones and duplicates | True for the ones that `statistics.open` counts, and their number is the same |
+| 15 | The list of blocks in 8.9 and the names `lib.typ` exports | They are the same |
 
 ## Order of implementation
 
@@ -166,21 +171,8 @@ each of them.
    `rating-scheme` and `overview-diagram`. Their sections move to
    `sections.typ`.
 2. The status: `progress`, the three charts and the heat maps.
-3. The threats: `threat-table`, `threat-details` and the grouping by element,
-   with the time for 2,000 nodes before and after.
-4. The worked example in `examples/`, the comments in `lib.typ` and `main.typ`
+3. `open` in the report data (version 8).
+4. The threats: `threats-by-element`, `threat-table` and `threat-details`, with
+   the time for 2,000 nodes before and after.
+5. The worked example in `examples/`, the comments in `lib.typ` and `main.typ`
    and the docs.
-
-## Open decision
-
-**Should a threat in the report data say whether it is open?** "Only the open
-threats" is the most likely filter, and the example has to repeat a rule of the
-core for it: verified and triaged threats are settled, and so are accepted ones.
-A template that forgets the last part shows accepted threats as open.
-
-- *Add `open` to `threats[]`* (recommended): a boolean from the same code that
-  counts `statistics.open`. The filter becomes
-  `threat => threat.open`. It costs a small change in `src/report/data.rs` and
-  version 8 of the report data format.
-- *Leave it out*: no change in the core, and the user guide shows the longer
-  filter.
