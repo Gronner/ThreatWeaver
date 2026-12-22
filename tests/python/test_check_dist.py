@@ -155,8 +155,8 @@ def test_build_output_in_the_working_tree_is_not_expected(tmp_path: Path) -> Non
     must not count as files a wheel or sdist needs."""
     package = tmp_path / "python" / "threatweaver"
     (package / "__pycache__").mkdir(parents=True)
-    (package / "__init__.py").write_text("")
-    (package / "py.typed").write_text("")
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (package / "py.typed").write_text("", encoding="utf-8")
     (package / "__pycache__" / "__init__.cpython-312.pyc").write_bytes(b"")
     (package / "_core.abi3.so").write_bytes(b"")
     (package / "_core.pyd").write_bytes(b"")
@@ -694,7 +694,7 @@ def test_a_file_that_is_no_tar_archive(tmp_path: Path) -> None:
 
 def test_a_file_that_is_neither_wheel_nor_sdist(tmp_path: Path) -> None:
     other = tmp_path / "notes.txt"
-    other.write_text("x")
+    other.write_text("x", encoding="utf-8")
     assert check_dist.check([other], REPOSITORY) == [
         "notes.txt: neither a wheel nor a source distribution"
     ]

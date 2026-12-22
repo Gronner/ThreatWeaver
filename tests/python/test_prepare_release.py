@@ -64,7 +64,9 @@ class Commands:
         self.recorded.append(list(command))
         if list(command[:2]) == ["just", "changelog"]:
             version = self.changelog_version or command[2]
-            (cwd / "CHANGELOG.md").write_text(CHANGELOG.format(version=version))
+            (cwd / "CHANGELOG.md").write_text(
+                CHANGELOG.format(version=version), encoding="utf-8"
+            )
 
 
 def on_main(root: Path, revision: str) -> str:
@@ -72,8 +74,10 @@ def on_main(root: Path, revision: str) -> str:
 
 
 def repository(tmp_path: Path) -> Path:
-    (tmp_path / "Cargo.toml").write_text(CARGO_TOML)
-    (tmp_path / "CHANGELOG.md").write_text(CHANGELOG.format(version="0.1.0-rc.1"))
+    (tmp_path / "Cargo.toml").write_text(CARGO_TOML, encoding="utf-8")
+    (tmp_path / "CHANGELOG.md").write_text(
+        CHANGELOG.format(version="0.1.0-rc.1"), encoding="utf-8"
+    )
     return tmp_path
 
 
@@ -120,7 +124,7 @@ def test_only_the_version_of_the_package_changes() -> None:
 
 
 def test_the_version_of_the_real_cargo_toml_is_set() -> None:
-    text = (ROOT / "Cargo.toml").read_text()
+    text = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
     changed = prepare_release.with_version(text, "99.0.0")
     old_lines, new_lines = text.splitlines(), changed.splitlines()
     differences = [
@@ -147,7 +151,7 @@ def test_a_release_is_prepared(
         ["just", "changelog", "0.1.0"],
         ["cargo", "update", "-p", "threatweaver-core", "--offline"],
     ]
-    assert 'version = "0.1.0"\n' in (root / "Cargo.toml").read_text()
+    assert 'version = "0.1.0"\n' in (root / "Cargo.toml").read_text(encoding="utf-8")
     output = capsys.readouterr().out
     assert "Commit as 'chore(release): 0.1.0'" in output
     assert "jj tag set 0.1.0 -r main && jj git push --tag 0.1.0" in output
@@ -160,7 +164,7 @@ def test_a_refused_version_writes_and_runs_nothing(
     commands = Commands()
     assert prepare_release.main(["0.1.0-rc.1"], root, commands, on_main) == 1
     assert commands.recorded == []
-    assert (root / "Cargo.toml").read_text() == CARGO_TOML
+    assert (root / "Cargo.toml").read_text(encoding="utf-8") == CARGO_TOML
     assert "is not newer" in capsys.readouterr().err
 
 
@@ -172,8 +176,10 @@ def test_without_a_changelog_section_the_version_is_left_alone(
     commands = Commands(changelog_version="0.1.0-rc.1")
     assert prepare_release.main(["0.1.0"], root, commands, on_main) == 1
     assert commands.recorded == [["just", "changelog", "0.1.0"]]
-    assert (root / "Cargo.toml").read_text() == CARGO_TOML
-    assert (root / "CHANGELOG.md").read_text() == CHANGELOG.format(version="0.1.0-rc.1")
+    assert (root / "Cargo.toml").read_text(encoding="utf-8") == CARGO_TOML
+    assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == CHANGELOG.format(
+        version="0.1.0-rc.1"
+    )
     assert "CHANGELOG.md has no section for 0.1.0" in capsys.readouterr().err
 
 
@@ -186,7 +192,7 @@ def test_a_failing_command_is_the_exit_code(
         raise subprocess.CalledProcessError(3, list(command))
 
     assert prepare_release.main(["0.1.0"], root, fail, on_main) == 3
-    assert (root / "Cargo.toml").read_text() == CARGO_TOML
+    assert (root / "Cargo.toml").read_text(encoding="utf-8") == CARGO_TOML
     assert "error: just changelog 0.1.0 failed" in capsys.readouterr().err
 
 
@@ -215,5 +221,5 @@ def test_the_release_is_prepared_only_on_top_of_main(
 
     assert prepare_release.main(["0.1.0"], root, commands, commits) == 1
     assert commands.recorded == []
-    assert (root / "Cargo.toml").read_text() == CARGO_TOML
+    assert (root / "Cargo.toml").read_text(encoding="utf-8") == CARGO_TOML
     assert "`jj new main`" in capsys.readouterr().err

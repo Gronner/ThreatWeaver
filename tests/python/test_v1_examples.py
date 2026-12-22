@@ -217,8 +217,8 @@ def check_text(name: str, text: str) -> None:
     path = DATA / name
     if os.environ.get("UPDATE_GOLDEN"):
         path.parent.mkdir(exist_ok=True)
-        path.write_text(text)
-    assert text == path.read_text()
+        path.write_text(text, encoding="utf-8")
+    assert text == path.read_text(encoding="utf-8")
 
 
 def pages_of(pdf: bytes) -> str:

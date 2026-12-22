@@ -103,11 +103,11 @@ def compare(directory: Path, size: int, threats: str, findings: str) -> None:
     path = directory / f"{size}.json"
     snapshot = json.dumps([threats, findings])
     if path.exists():
-        if path.read_text() != snapshot:
+        if path.read_text(encoding="utf-8") != snapshot:
             raise ValueError("different threats or findings across threads")
         print("Matched threats and findings across threads", flush=True)
     else:
-        path.write_text(snapshot)
+        path.write_text(snapshot, encoding="utf-8")
 
 
 def prepare(size: int, output: str, packages: str) -> tuple[Case, str, str, str]:
@@ -137,5 +137,7 @@ def prepare(size: int, output: str, packages: str) -> tuple[Case, str, str, str]
         )
     )
     print(size, counts, flush=True)
-    (Path(output) / f"counts-{size}.json").write_text(json.dumps(counts))
+    (Path(output) / f"counts-{size}.json").write_text(
+        json.dumps(counts), encoding="utf-8"
+    )
     return case, case.encode(), threats, findings
