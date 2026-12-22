@@ -1791,6 +1791,60 @@ analysis.report(
   everything, and no external validator (veraPDF) is run, which is enough for
   the goals of v1.
 
+### Colors and charts
+
+**Not implemented yet:** the default template uses only grays and draws no
+charts. This section specifies what
+[work package 11](../milestones/v1/README.md#11-colors-and-charts-in-the-default-report)
+adds.
+
+- No meaning is carried by color alone (SR-RPT-08): every colored thing also has
+  its name or number as text.
+- The color of a risk level comes from its **rank** in the scale, since a scheme
+  can have any levels: a ramp from pale yellow over orange and red to burgundy.
+  It gets darker with every level, so the order survives a grayscale print and
+  color blindness. The same name can have different colors in two schemes, e.g.
+  the lowest of four levels and the second of five.
+- Text on a colored background is black or white, whichever has the higher
+  contrast, which is always at least 4.5 to 1. Typst's validator doesn't check
+  contrast.
+- Risk levels are colored in the threats and details sections, in the matrix of
+  the scope and in the status section. The ramp is for risk only: bars that
+  don't show a risk level and the lint levels use a blue accent color.
+- The status section gets a progress bar (complete, closed by triage, open),
+  bars in the tables by status, by treatment and of the risk before and after
+  treatment, and, if the scheme has a matrix, the matrix as two heat maps with
+  the number of threats per cell, before and after treatment. The rows and
+  columns have the same order as in the scope. A rating without factors (an
+  elimination) has no cell.
+- The bars and heat maps are tables that contain the numbers. The progress bar
+  is a figure with a text alternative.
+- Sections that use colors take a `palette` argument. The package exports
+  `color-palette`, the default, and `gray-palette`. A custom template passes
+  another one, or changes single colors:
+
+  ```typst
+  #status-section(data, palette: gray-palette)
+  #status-section(data, palette: (..color-palette, bar: rgb("#00594f")))
+  ```
+
+- `Analysis.report(diagram_risk_colors=True)` colors the overview diagram; the
+  default is `False`. Elements and flows with a rated threat get the color of
+  their highest level after treatment, and a legend appears. The others stay
+  white, and the legend says that this means "not rated", not "safe". The option
+  reaches the template as `language` does, and `diagram-section` reads it, also
+  in a custom template. Its argument `risk-colors` (`true` or `false`) wins over
+  the option.
+
+### Other Typst packages
+
+A template can import the bundled packages only, since a report never downloads
+anything. To use another package, e.g. lilaq for plots, copy it and every
+package it imports into the template directory, and change their `@preview/...`
+imports to paths in that directory (`/vendor/zero/src/zero.typ`). WebAssembly
+modules inside a package work the same way. No plotting package is bundled
+(decision 7 of the [v1 milestone](../milestones/v1/README.md#decisions)).
+
 ## 8.10 Python/Rust Boundary
 
 - The Python front end holds no analysis logic. It builds the IR and calls the
