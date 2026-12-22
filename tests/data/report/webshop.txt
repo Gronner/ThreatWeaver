@@ -56,80 +56,24 @@ Orders database, Store order
 confidentiality: MEDIUM
 Web shop 3 / 10
 === page 4 ===
-4 Threats per element
-4.1 Customer customer
-Rule or threat Threat Status Risk
-STRIDE.S.external-entity Customer can be spoofed Identified –
-4.2 Place order f-order
-Rule or threat Threat Status Risk
-STRIDE.I.unencrypted-
-confidential-flow
-Confidential data sent unencrypted over Place order Identified –
-STRIDE.T.flow-tampering Data on Place order can be tampered with Identified –
-4.3 Orders API orders/api
-Rule or threat Threat Status Risk
-STRIDE.R.no-audit-
-logging
-No audit logging in Orders API Identified –
-Web shop 4 / 10
-=== page 5 ===
-5 Threat details
-5.1 Customer can be spoofed
-ID: STRIDE.S.external-entity@customer
-Element: Customer customer
-Category: Spoofing
-Status: Identified
-Description: An attacker may pose as Customer.
-5.2 Confidential data sent unencrypted over Place order
-ID: STRIDE.I.unencrypted-confidential-flow@f-order
-Element: Place order f-order
-Category: Information disclosure
-Status: Identified
-Description: Card data, Order data is sent unencrypted.
-Affected assets: Card data, Order data
-Controls on the element: Signed orders (implemented)
-5.3 Data on Place order can be tampered with
-ID: STRIDE.T.flow-tampering@f-order
-Element: Place order f-order
-Category: Tampering
-Status: Identified
-Description: Place order crosses a trust boundary without encryption.
-Affected assets: Card data, Order data
-Controls on the element: Signed orders (implemented)
-5.4 No audit logging in Orders API
-ID: STRIDE.R.no-audit-logging@orders/api
-Element: Orders API orders/api
-Category: Repudiation
-Status: Identified
-Web shop 5 / 10
-=== page 6 ===
-6 Controls
-ID Name State Attached to Mitigates
-order-signing Signed orders
-The client signs each 
-order, and the API 
-checks the signature.
-Implemented Place order –
-Web shop 6 / 10
-=== page 7 ===
-7 Mitigation status
+4 Mitigation status
 0 of 4 threats (0 %) are settled. 0 are complete: verified, or accepted (an acceptance can’t be verified). 0 are closed by 
 triage: not applicable or duplicate. 4 are open.
 Complete: 0 Closed by triage: 0 Open: 4
-7.1 Threats by status
+4.1 Threats by status
 Status Threats
 Identified, no decision yet 4
 Triaged, not applicable or duplicate 0
 Rated 0
 Treated, not verified 0
 Verified 0
-7.2 Threats by treatment
+4.2 Threats by treatment
 Treatment Threats
 Accept 0
 Mitigate 0
 Transfer 0
 Eliminate 0
-7.3 Risk before and after treatment
+4.3 Risk before and after treatment
 Risk level Rated After treatment
 NONE 0 0
 LOW 0 0
@@ -138,6 +82,62 @@ HIGH 0 0
 CRITICAL 0 0
 A threat without a treatment keeps its rating. Threats that are not rated are not counted. In every table of this 
 section, a full bar stands for the number of all threats (4).
+Web shop 4 / 10
+=== page 5 ===
+5 Threats per element
+5.1 Customer customer
+Rule or threat Threat Status Risk
+STRIDE.S.external-entity Customer can be spoofed Identified –
+5.2 Place order f-order
+Rule or threat Threat Status Risk
+STRIDE.I.unencrypted-
+confidential-flow
+Confidential data sent unencrypted over Place order Identified –
+STRIDE.T.flow-tampering Data on Place order can be tampered with Identified –
+5.3 Orders API orders/api
+Rule or threat Threat Status Risk
+STRIDE.R.no-audit-
+logging
+No audit logging in Orders API Identified –
+Web shop 5 / 10
+=== page 6 ===
+6 Threat details
+6.1 Customer can be spoofed
+ID: STRIDE.S.external-entity@customer
+Element: Customer customer
+Category: Spoofing
+Status: Identified
+Description: An attacker may pose as Customer.
+6.2 Confidential data sent unencrypted over Place order
+ID: STRIDE.I.unencrypted-confidential-flow@f-order
+Element: Place order f-order
+Category: Information disclosure
+Status: Identified
+Description: Card data, Order data is sent unencrypted.
+Affected assets: Card data, Order data
+Controls on the element: Signed orders (implemented)
+6.3 Data on Place order can be tampered with
+ID: STRIDE.T.flow-tampering@f-order
+Element: Place order f-order
+Category: Tampering
+Status: Identified
+Description: Place order crosses a trust boundary without encryption.
+Affected assets: Card data, Order data
+Controls on the element: Signed orders (implemented)
+6.4 No audit logging in Orders API
+ID: STRIDE.R.no-audit-logging@orders/api
+Element: Orders API orders/api
+Category: Repudiation
+Status: Identified
+Web shop 6 / 10
+=== page 7 ===
+7 Controls
+ID Name State Attached to Mitigates
+order-signing Signed orders
+The client signs each 
+order, and the API 
+checks the signature.
+Implemented Place order –
 Web shop 7 / 10
 === page 8 ===
 8 Lint summary

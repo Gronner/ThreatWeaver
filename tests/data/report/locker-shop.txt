@@ -178,12 +178,41 @@ brand
 – –
 Pickup shop 4 / 19
 === page 5 ===
-4 Threats per element
-4.1 Customer customer
+4 Mitigation status
+0 of 37 threats (0 %) are settled. 0 are complete: verified, or accepted (an acceptance can’t be verified). 0 are closed 
+by triage: not applicable or duplicate. 37 are open.
+Complete: 0 Closed by triage: 0 Open: 37
+4.1 Threats by status
+Status Threats
+Identified, no decision yet 37
+Triaged, not applicable or duplicate 0
+Rated 0
+Treated, not verified 0
+Verified 0
+4.2 Threats by treatment
+Treatment Threats
+Accept 0
+Mitigate 0
+Transfer 0
+Eliminate 0
+4.3 Risk before and after treatment
+Risk level Rated After treatment
+LOW 0 0
+MEDIUM 0 0
+HIGH 0 0
+CRITICAL 0 0
+A threat without a treatment keeps its rating. Threats that are not rated are not counted. In every table of this 
+section, a full bar stands for the number of all threats (37).
+4.4 Threats in the risk matrix
+No threat is rated yet.
+Pickup shop 5 / 19
+=== page 6 ===
+5 Threats per element
+5.1 Customer customer
 Rule or threat Threat Status Risk
 STRIDE.R.external-entity Customer can deny its actions Identified –
 STRIDE.S.external-entity Customer can be spoofed Identified –
-4.2 Place order f-order
+5.2 Place order f-order
 Rule or threat Threat Status Risk
 SHOP.flow-weaker-
 than-counterpart
@@ -193,7 +222,7 @@ Identified –
 STRIDE.D.flow Place order can be disrupted Identified (undecided) –
 STRIDE.I.flow Confidential data sent unencrypted over Place order Identified –
 STRIDE.T.flow Data on Place order can be tampered with Identified –
-4.3 Locker controller locker-berlin/controller
+5.3 Locker controller locker-berlin/controller
 Rule or threat Threat Status Risk
 STRIDE.D.process Locker controller can be made unavailable Identified –
 STRIDE.E.process Locker controller can be made to do more than intended Identified –
@@ -201,10 +230,10 @@ STRIDE.I.process Locker controller can disclose information Identified –
 STRIDE.R.process Actions of Locker controller can be denied Identified –
 STRIDE.S.process Locker controller can be spoofed Identified –
 STRIDE.T.process Locker controller can be tampered with Identified –
-4.4 Unlock door locker-berlin/f-unlock
+5.4 Unlock door locker-berlin/f-unlock
 Rule or threat Threat Status Risk
 STRIDE.D.flow Unlock door can be disrupted Identified –
-4.5 Door lock locker-berlin/lock
+5.5 Door lock locker-berlin/lock
 Rule or threat Threat Status Risk
 STRIDE.R.external-entity Door lock can deny its actions Identified –
 STRIDE.S.external-entity Door lock can be spoofed Identified –
@@ -212,7 +241,7 @@ locker-berlin/door-
 forced
 manual threat
 Door forced open by hand Identified –
-4.6 Locker controller locker-paris/controller
+5.6 Locker controller locker-paris/controller
 Rule or threat Threat Status Risk
 STRIDE.D.process Locker controller can be made unavailable Identified –
 STRIDE.E.process Locker controller can be made to do more than intended Identified –
@@ -220,19 +249,19 @@ STRIDE.I.process Locker controller can disclose information Identified –
 STRIDE.R.process Actions of Locker controller can be denied Identified –
 STRIDE.S.process Locker controller can be spoofed Identified –
 STRIDE.T.process Locker controller can be tampered with Identified –
-Pickup shop 5 / 19
-=== page 6 ===
-4.7 Unlock door locker-paris/f-unlock
+Pickup shop 6 / 19
+=== page 7 ===
+5.7 Unlock door locker-paris/f-unlock
 Rule or threat Threat Status Risk
 SAFETY.unauthenticated-
 safety-flow
 Unlock door accepts commands from anyone Identified (undecided) –
 STRIDE.D.flow Unlock door can be disrupted Identified –
-4.8 Door lock locker-paris/lock
+5.8 Door lock locker-paris/lock
 Rule or threat Threat Status Risk
 STRIDE.R.external-entity Door lock can deny its actions Identified –
 STRIDE.S.external-entity Door lock can be spoofed Identified –
-4.9 Orders API orders/api
+5.9 Orders API orders/api
 Rule or threat Threat Status Risk
 SHOP.no-audit-logging No audit logging in Orders API Identified –
 STRIDE.D.process Orders API can be made unavailable Identified –
@@ -241,13 +270,13 @@ STRIDE.I.process Orders API can disclose information Identified –
 STRIDE.R.process Actions of Orders API can be denied Identified –
 STRIDE.S.process Orders API can be spoofed Identified –
 STRIDE.T.process Orders API can be tampered with Identified –
-4.10 Orders database orders/db
+5.10 Orders database orders/db
 Rule or threat Threat Status Risk
 STRIDE.T.data-store Data in Orders database can be tampered with Identified –
-4.11 Store order orders/f-store
+5.11 Store order orders/f-store
 Rule or threat Threat Status Risk
 STRIDE.T.flow Data on Store order can be tampered with Identified –
-4.12 Locker sync (response) sync-berlin-response
+5.12 Locker sync (response) sync-berlin-response
 Rule or threat Threat Status Risk
 SHOP.flow-weaker-than-
 counterpart
@@ -255,29 +284,29 @@ Locker sync (response) is unencrypted, but its counterpart
 Locker sync (request) is encrypted
 Identified –
 STRIDE.T.flow Data on Locker sync (response) can be tampered with Identified –
-Pickup shop 6 / 19
-=== page 7 ===
-5 Threat details
-5.1 Customer can deny its actions
+Pickup shop 7 / 19
+=== page 8 ===
+6 Threat details
+6.1 Customer can deny its actions
 ID: STRIDE.R.external-entity@customer
 Element: Customer customer
 Category: Repudiation
 Status: Identified
 Description: Customer may deny having sent or done something, and nothing in the system proves otherwise.
-5.2 Customer can be spoofed
+6.2 Customer can be spoofed
 ID: STRIDE.S.external-entity@customer
 Element: Customer customer
 Category: Spoofing
 Status: Identified
 Description: An attacker may pose as Customer.
-5.3 Place order is unencrypted, but its counterpart Confirm order is encrypted
+6.3 Place order is unencrypted, but its counterpart Confirm order is encrypted
 ID: SHOP.flow-weaker-than-counterpart@f-order
 Element: Place order f-order
 Category: Information disclosure
 Status: Identified
 Affected assets: Card data, Order data
 Controls on the element: Signed orders (implemented)
-5.4 Place order can be disrupted
+6.4 Place order can be disrupted
 ID: STRIDE.D.flow@f-order
 Element: Place order f-order
 Category: Denial of service
@@ -285,7 +314,7 @@ Status: Identified (undecided: a value is missing)
 Description: Place order may be blocked or slowed down, so that Card data, Order data doesn't arrive.
 Affected assets: Card data, Order data
 Controls on the element: Signed orders (implemented)
-5.5 Confidential data sent unencrypted over Place order
+6.5 Confidential data sent unencrypted over Place order
 ID: STRIDE.I.flow@f-order
 Element: Place order f-order
 Category: Information disclosure
@@ -293,53 +322,53 @@ Status: Identified
 Description: Card data, Order data is sent unencrypted.
 Affected assets: Card data, Order data
 Controls on the element: Signed orders (implemented)
-5.6 Data on Place order can be tampered with
+6.6 Data on Place order can be tampered with
 ID: STRIDE.T.flow@f-order
 Element: Place order f-order
 Category: Tampering
 Status: Identified
 Affected assets: Card data, Order data
 Relevant controls: Signed orders (implemented)
-5.7 Locker controller can be made unavailable
+6.7 Locker controller can be made unavailable
 ID: STRIDE.D.process@locker-berlin/controller
 Element: Locker controller locker-berlin/controller
 Category: Denial of service
 Status: Identified
-Pickup shop 7 / 19
-=== page 8 ===
+Pickup shop 8 / 19
+=== page 9 ===
 Description: An attacker may keep Locker controller from serving requests, for example by exhausting its resources.
-5.8 Locker controller can be made to do more than intended
+6.8 Locker controller can be made to do more than intended
 ID: STRIDE.E.process@locker-berlin/controller
 Element: Locker controller locker-berlin/controller
 Category: Elevation of privilege
 Status: Identified
 Description: An attacker may make Locker controller do something that its caller isn't allowed to do.
-5.9 Locker controller can disclose information
+6.9 Locker controller can disclose information
 ID: STRIDE.I.process@locker-berlin/controller
 Element: Locker controller locker-berlin/controller
 Category: Information disclosure
 Status: Identified
 Description: Locker controller may reveal information to someone who shouldn't see it, for example through errors, 
 logs or side channels.
-5.10 Actions of Locker controller can be denied
+6.10 Actions of Locker controller can be denied
 ID: STRIDE.R.process@locker-berlin/controller
 Element: Locker controller locker-berlin/controller
 Category: Repudiation
 Status: Identified
 Description: Locker controller may act without leaving a record that ties the action to whoever caused it.
-5.11 Locker controller can be spoofed
+6.11 Locker controller can be spoofed
 ID: STRIDE.S.process@locker-berlin/controller
 Element: Locker controller locker-berlin/controller
 Category: Spoofing
 Status: Identified
 Description: An attacker may pose as Locker controller to the elements it talks to.
-5.12 Locker controller can be tampered with
+6.12 Locker controller can be tampered with
 ID: STRIDE.T.process@locker-berlin/controller
 Element: Locker controller locker-berlin/controller
 Category: Tampering
 Status: Identified
 Description: An attacker may change the code, the configuration or the memory of Locker controller.
-5.13 Unlock door can be disrupted
+6.13 Unlock door can be disrupted
 ID: STRIDE.D.flow@locker-berlin/f-unlock
 Element: Unlock door locker-berlin/f-unlock
 Category: Denial of service
@@ -348,66 +377,66 @@ Description: Unlock door may be blocked or slowed down, so that Unlock command d
 Affected assets: Unlock command, Injury to a person at the locker
 Controls on the element: Lock checks the controller's identity (implemented), Commands carry a MAC 
 (implemented)
-5.14 Door lock can deny its actions
+6.14 Door lock can deny its actions
 ID: STRIDE.R.external-entity@locker-berlin/lock
 Element: Door lock locker-berlin/lock
 Category: Repudiation
 Status: Identified
 Description: Door lock may deny having sent or done something, and nothing in the system proves otherwise.
-Pickup shop 8 / 19
-=== page 9 ===
-5.15 Door lock can be spoofed
+Pickup shop 9 / 19
+=== page 10 ===
+6.15 Door lock can be spoofed
 ID: STRIDE.S.external-entity@locker-berlin/lock
 Element: Door lock locker-berlin/lock
 Category: Spoofing
 Status: Identified
 Description: An attacker may pose as Door lock.
-5.16 Door forced open by hand
+6.16 Door forced open by hand
 ID: locker-berlin/door-forced@locker-berlin/lock
 Element: Door lock locker-berlin/lock
 Source: Added manually
 Category: Tampering
 Status: Identified
-5.17 Locker controller can be made unavailable
+6.17 Locker controller can be made unavailable
 ID: STRIDE.D.process@locker-paris/controller
 Element: Locker controller locker-paris/controller
 Category: Denial of service
 Status: Identified
 Description: An attacker may keep Locker controller from serving requests, for example by exhausting its resources.
-5.18 Locker controller can be made to do more than intended
+6.18 Locker controller can be made to do more than intended
 ID: STRIDE.E.process@locker-paris/controller
 Element: Locker controller locker-paris/controller
 Category: Elevation of privilege
 Status: Identified
 Description: An attacker may make Locker controller do something that its caller isn't allowed to do.
-5.19 Locker controller can disclose information
+6.19 Locker controller can disclose information
 ID: STRIDE.I.process@locker-paris/controller
 Element: Locker controller locker-paris/controller
 Category: Information disclosure
 Status: Identified
 Description: Locker controller may reveal information to someone who shouldn't see it, for example through errors, 
 logs or side channels.
-5.20 Actions of Locker controller can be denied
+6.20 Actions of Locker controller can be denied
 ID: STRIDE.R.process@locker-paris/controller
 Element: Locker controller locker-paris/controller
 Category: Repudiation
 Status: Identified
 Description: Locker controller may act without leaving a record that ties the action to whoever caused it.
-5.21 Locker controller can be spoofed
+6.21 Locker controller can be spoofed
 ID: STRIDE.S.process@locker-paris/controller
 Element: Locker controller locker-paris/controller
 Category: Spoofing
 Status: Identified
 Description: An attacker may pose as Locker controller to the elements it talks to.
-5.22 Locker controller can be tampered with
+6.22 Locker controller can be tampered with
 ID: STRIDE.T.process@locker-paris/controller
 Element: Locker controller locker-paris/controller
 Category: Tampering
 Status: Identified
-Pickup shop 9 / 19
-=== page 10 ===
+Pickup shop 10 / 19
+=== page 11 ===
 Description: An attacker may change the code, the configuration or the memory of Locker controller.
-5.23 Unlock door accepts commands from anyone
+6.23 Unlock door accepts commands from anyone
 ID: SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock
 Element: Unlock door locker-paris/f-unlock
 Category: Elevation of privilege
@@ -415,7 +444,7 @@ Status: Identified (undecided: a value is missing)
 Affected assets: Unlock command, Injury to a person at the locker
 Relevant controls: Lock checks the controller's identity (implemented)
 Other controls on the element: Commands carry a MAC (implemented)
-5.24 Unlock door can be disrupted
+6.24 Unlock door can be disrupted
 ID: STRIDE.D.flow@locker-paris/f-unlock
 Element: Unlock door locker-paris/f-unlock
 Category: Denial of service
@@ -424,93 +453,93 @@ Description: Unlock door may be blocked or slowed down, so that Unlock command d
 Affected assets: Unlock command, Injury to a person at the locker
 Controls on the element: Lock checks the controller's identity (implemented), Commands carry a MAC 
 (implemented)
-5.25 Door lock can deny its actions
+6.25 Door lock can deny its actions
 ID: STRIDE.R.external-entity@locker-paris/lock
 Element: Door lock locker-paris/lock
 Category: Repudiation
 Status: Identified
 Description: Door lock may deny having sent or done something, and nothing in the system proves otherwise.
-5.26 Door lock can be spoofed
+6.26 Door lock can be spoofed
 ID: STRIDE.S.external-entity@locker-paris/lock
 Element: Door lock locker-paris/lock
 Category: Spoofing
 Status: Identified
 Description: An attacker may pose as Door lock.
-5.27 No audit logging in Orders API
+6.27 No audit logging in Orders API
 ID: SHOP.no-audit-logging@orders/api
 Element: Orders API orders/api
 Category: Repudiation
 Status: Identified
-5.28 Orders API can be made unavailable
+6.28 Orders API can be made unavailable
 ID: STRIDE.D.process@orders/api
 Element: Orders API orders/api
 Category: Denial of service
 Status: Identified
 Description: An attacker may keep Orders API from serving requests, for example by exhausting its resources.
-5.29 Orders API can be made to do more than intended
+6.29 Orders API can be made to do more than intended
 ID: STRIDE.E.process@orders/api
 Element: Orders API orders/api
 Category: Elevation of privilege
 Status: Identified
 Description: An attacker may make Orders API do something that its caller isn't allowed to do.
-Pickup shop 10 / 19
-=== page 11 ===
-5.30 Orders API can disclose information
+Pickup shop 11 / 19
+=== page 12 ===
+6.30 Orders API can disclose information
 ID: STRIDE.I.process@orders/api
 Element: Orders API orders/api
 Category: Information disclosure
 Status: Identified
 Description: Orders API may reveal information to someone who shouldn't see it, for example through errors, logs 
 or side channels.
-5.31 Actions of Orders API can be denied
+6.31 Actions of Orders API can be denied
 ID: STRIDE.R.process@orders/api
 Element: Orders API orders/api
 Category: Repudiation
 Status: Identified
 Description: Orders API may act without leaving a record that ties the action to whoever caused it.
-5.32 Orders API can be spoofed
+6.32 Orders API can be spoofed
 ID: STRIDE.S.process@orders/api
 Element: Orders API orders/api
 Category: Spoofing
 Status: Identified
 Description: An attacker may pose as Orders API to the elements it talks to.
-5.33 Orders API can be tampered with
+6.33 Orders API can be tampered with
 ID: STRIDE.T.process@orders/api
 Element: Orders API orders/api
 Category: Tampering
 Status: Identified
 Description: An attacker may change the code, the configuration or the memory of Orders API.
-5.34 Data in Orders database can be tampered with
+6.34 Data in Orders database can be tampered with
 ID: STRIDE.T.data-store@orders/db
 Element: Orders database orders/db
 Category: Tampering
 Status: Identified
 Description: An attacker may change Order data in Orders database.
 Affected assets: Order data
-5.35 Data on Store order can be tampered with
+6.35 Data on Store order can be tampered with
 ID: STRIDE.T.flow@orders/f-store
 Element: Store order orders/f-store
 Category: Tampering
 Status: Identified
 Affected assets: Order data
-5.36 Locker sync (response) is unencrypted, but its counterpart Locker sync (request) is 
+6.36 Locker sync (response) is unencrypted, but its counterpart Locker sync (request) is 
 encrypted
 ID: SHOP.flow-weaker-than-counterpart@sync-berlin-response
 Element: Locker sync (response) sync-berlin-response
 Category: Information disclosure
 Status: Identified
 Affected assets: Order data
-5.37 Data on Locker sync (response) can be tampered with
+6.37 Data on Locker sync (response) can be tampered with
 ID: STRIDE.T.flow@sync-berlin-response
 Element: Locker sync (response) sync-berlin-response
-Pickup shop 11 / 19
-=== page 12 ===
+Pickup shop 12 / 19
+=== page 13 ===
 Category: Tampering
 Status: Identified
 Affected assets: Order data
-Pickup shop 12 / 19
-=== page 13 ===
-6 Controls
+Pickup shop 13 / 19
+=== page 14 ===
+7 Controls
 ID Name Kinds EvidenceState Attached 
 to
 Mitigates
@@ -549,35 +578,6 @@ orders
 Integrity – Implemented Place 
 order
 –
-Pickup shop 13 / 19
-=== page 14 ===
-7 Mitigation status
-0 of 37 threats (0 %) are settled. 0 are complete: verified, or accepted (an acceptance can’t be verified). 0 are closed 
-by triage: not applicable or duplicate. 37 are open.
-Complete: 0 Closed by triage: 0 Open: 37
-7.1 Threats by status
-Status Threats
-Identified, no decision yet 37
-Triaged, not applicable or duplicate 0
-Rated 0
-Treated, not verified 0
-Verified 0
-7.2 Threats by treatment
-Treatment Threats
-Accept 0
-Mitigate 0
-Transfer 0
-Eliminate 0
-7.3 Risk before and after treatment
-Risk level Rated After treatment
-LOW 0 0
-MEDIUM 0 0
-HIGH 0 0
-CRITICAL 0 0
-A threat without a treatment keeps its rating. Threats that are not rated are not counted. In every table of this 
-section, a full bar stands for the number of all threats (37).
-7.4 Threats in the risk matrix
-No threat is rated yet.
 Pickup shop 14 / 19
 === page 15 ===
 8 Lint summary

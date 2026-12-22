@@ -56,11 +56,40 @@ Orders database, Store order
 confidentiality: MEDIUM
 Web shop 3 / 10
 === page 4 ===
-4 Threats per element
-4.1 Customer customer
+4 Mitigation status
+2 of 4 threats (50 %) are settled. 1 is complete: verified, or accepted (an acceptance can’t be verified). 1 is closed by 
+triage: not applicable or duplicate. 2 are open.
+Complete: 1 Closed by triage: 1 Open: 2
+4.1 Threats by status
+Status Threats
+Identified, no decision yet 1
+Triaged, not applicable or duplicate 1
+Rated 1
+Treated, not verified 0
+Verified 1
+4.2 Threats by treatment
+Treatment Threats
+Accept 0
+Mitigate 1
+Transfer 0
+Eliminate 0
+4.3 Risk before and after treatment
+Risk level Rated After treatment
+NONE 0 0
+LOW 0 1
+MEDIUM 0 0
+HIGH 2 1
+CRITICAL 0 0
+A threat without a treatment keeps its rating. Threats that are not rated are not counted. In every table of this 
+section, a full bar stands for the number of all threats (4). Eliminated threats (0) and assessment entries that name 
+no threat (1) are listed in the section “Eliminated threats”.
+Web shop 4 / 10
+=== page 5 ===
+5 Threats per element
+5.1 Customer customer
 Rule or threat Threat Status Risk
 STRIDE.S.external-entity Customer can be spoofed Triaged –
-4.2 Place order f-order
+5.2 Place order f-order
 Rule or threat Threat Status Risk
 STRIDE.I.unencrypted-
 confidential-flow
@@ -68,22 +97,22 @@ Confidential data sent unencrypted over Place order Rated HIGH
 STRIDE.T.flow-
 tampering
 Data on Place order can be tampered with Verified HIGH  → LOW
-4.3 Orders API orders/api
+5.3 Orders API orders/api
 Rule or threat Threat Status Risk
 STRIDE.R.no-audit-
 logging
 No audit logging in Orders API Identified –
-Web shop 4 / 10
-=== page 5 ===
-5 Threat details
-5.1 Customer can be spoofed
+Web shop 5 / 10
+=== page 6 ===
+6 Threat details
+6.1 Customer can be spoofed
 ID: STRIDE.S.external-entity@customer
 Element: Customer customer
 Category: Spoofing
 Status: Triaged
 Description: An attacker may pose as Customer.
 Triage: Not applicable. The shop has no customer accounts. Posing as a customer gains nothing.
-5.2 Confidential data sent unencrypted over Place order
+6.2 Confidential data sent unencrypted over Place order
 ID: STRIDE.I.unencrypted-confidential-flow@f-order
 Element: Place order f-order
 Category: Information disclosure
@@ -92,7 +121,7 @@ Description: Card data, Order data is sent unencrypted.
 Affected assets: Card data, Order data
 Rating: HIGH : Card data is readable on the way.
 Controls on the element: Signed orders (implemented)
-5.3 Data on Place order can be tampered with
+6.3 Data on Place order can be tampered with
 ID: STRIDE.T.flow-tampering@f-order
 Element: Place order f-order
 Category: Tampering
@@ -107,14 +136,14 @@ Verification: Evidence: TEST-117
 Date: 2027-01-15
 By: QA
 Controls on the element: Signed orders (implemented)
-5.4 No audit logging in Orders API
+6.4 No audit logging in Orders API
 ID: STRIDE.R.no-audit-logging@orders/api
 Element: Orders API orders/api
 Category: Repudiation
 Status: Identified
-Web shop 5 / 10
-=== page 6 ===
-6 Controls
+Web shop 6 / 10
+=== page 7 ===
+7 Controls
 ID Name State Attached to Mitigates
 order-signing Signed orders
 The client signs each 
@@ -122,35 +151,6 @@ order, and the API
 checks the signature.
 Implemented Place order STRIDE.T.flow-
 tampering@f-order
-Web shop 6 / 10
-=== page 7 ===
-7 Mitigation status
-2 of 4 threats (50 %) are settled. 1 is complete: verified, or accepted (an acceptance can’t be verified). 1 is closed by 
-triage: not applicable or duplicate. 2 are open.
-Complete: 1 Closed by triage: 1 Open: 2
-7.1 Threats by status
-Status Threats
-Identified, no decision yet 1
-Triaged, not applicable or duplicate 1
-Rated 1
-Treated, not verified 0
-Verified 1
-7.2 Threats by treatment
-Treatment Threats
-Accept 0
-Mitigate 1
-Transfer 0
-Eliminate 0
-7.3 Risk before and after treatment
-Risk level Rated After treatment
-NONE 0 0
-LOW 0 1
-MEDIUM 0 0
-HIGH 2 1
-CRITICAL 0 0
-A threat without a treatment keeps its rating. Threats that are not rated are not counted. In every table of this 
-section, a full bar stands for the number of all threats (4). Eliminated threats (0) and assessment entries that name 
-no threat (1) are listed in the next section.
 Web shop 7 / 10
 === page 8 ===
 8 Lint summary

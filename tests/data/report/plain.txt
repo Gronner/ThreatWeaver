@@ -45,43 +45,24 @@ f-use Use User App – no
 The model has no data assets.
 Plain 3 / 10
 === page 4 ===
-4 Threats per element
-4.1 User user
-Rule or threat Threat Status Risk
-STRIDE.S.external-entity User can be spoofed Identified –
-Plain 4 / 10
-=== page 5 ===
-5 Threat details
-5.1 User can be spoofed
-ID: STRIDE.S.external-entity@user
-Element: User user
-Category: Spoofing
-Status: Identified
-Description: An attacker may pose as User.
-Plain 5 / 10
-=== page 6 ===
-6 Controls
-The model has no controls.
-Plain 6 / 10
-=== page 7 ===
-7 Mitigation status
+4 Mitigation status
 0 of 1 threat (0 %) are settled. 0 are complete: verified, or accepted (an acceptance can’t be verified). 0 are closed by 
 triage: not applicable or duplicate. 1 is open.
 Complete: 0 Closed by triage: 0 Open: 1
-7.1 Threats by status
+4.1 Threats by status
 Status Threats
 Identified, no decision yet 1
 Triaged, not applicable or duplicate 0
 Rated 0
 Treated, not verified 0
 Verified 0
-7.2 Threats by treatment
+4.2 Threats by treatment
 Treatment Threats
 Accept 0
 Mitigate 0
 Transfer 0
 Eliminate 0
-7.3 Risk before and after treatment
+4.3 Risk before and after treatment
 Risk level Rated After treatment
 NONE 0 0
 LOW 0 0
@@ -90,6 +71,25 @@ HIGH 0 0
 CRITICAL 0 0
 A threat without a treatment keeps its rating. Threats that are not rated are not counted. In every table of this 
 section, a full bar stands for the number of all threats (1).
+Plain 4 / 10
+=== page 5 ===
+5 Threats per element
+5.1 User user
+Rule or threat Threat Status Risk
+STRIDE.S.external-entity User can be spoofed Identified –
+Plain 5 / 10
+=== page 6 ===
+6 Threat details
+6.1 User can be spoofed
+ID: STRIDE.S.external-entity@user
+Element: User user
+Category: Spoofing
+Status: Identified
+Description: An attacker may pose as User.
+Plain 6 / 10
+=== page 7 ===
+7 Controls
+The model has no controls.
 Plain 7 / 10
 === page 8 ===
 8 Lint summary

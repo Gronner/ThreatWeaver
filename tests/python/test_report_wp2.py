@@ -138,7 +138,7 @@ def test_an_unpaired_flow_has_a_dash_in_the_column() -> None:
 
 def test_a_named_asset_is_an_affected_asset_of_the_threat() -> None:
     _, text = report(shop())
-    details = between(text, "5 Threat details", "6 Controls")
+    details = between(text, "6 Threat details", "7 Controls")
     spoofing = details[details.index("Spoofing of Customer") :]
     spoofing = spoofing[: spoofing.index("Tampering with Confirm order")]
     assert "Affected assets: Injury to a person" in spoofing
@@ -146,7 +146,7 @@ def test_a_named_asset_is_an_affected_asset_of_the_threat() -> None:
 
 def test_the_asset_table_says_when_an_element_names_an_asset() -> None:
     _, text = report(shop())
-    assets = between(text, "Data assets", "Threats")
+    assets = between(text, "Data assets", "Mitigation status")
     assert "Carried, held or named by" in assets
     assert "Injury to a person" in assets
 
@@ -175,7 +175,7 @@ def test_without_named_assets_the_asset_table_reads_as_before() -> None:
 
 def test_relevant_controls_come_before_the_others() -> None:
     _, text = report(shop())
-    details = between(text, "5 Threat details", "6 Controls")
+    details = between(text, "6 Threat details", "7 Controls")
     order = details[details.index("Tampering with Place order") :]
     assert "Relevant controls: Signing (implemented)" in order
     others = (
@@ -187,7 +187,7 @@ def test_relevant_controls_come_before_the_others() -> None:
 
 def test_without_a_relevant_control_all_are_the_controls_on_the_element() -> None:
     _, text = report(shop())
-    details = between(text, "5 Threat details", "6 Controls")
+    details = between(text, "6 Threat details", "7 Controls")
     confirm = details[details.index("Tampering with Confirm order") :]
     confirm = confirm[: confirm.index("Tampering with Place order")]
     assert "Controls on the element: TLS (implemented)" in confirm
@@ -197,7 +197,7 @@ def test_without_a_relevant_control_all_are_the_controls_on_the_element() -> Non
 
 def test_the_controls_table_has_kinds_and_evidence() -> None:
     _, text = report(shop())
-    controls = between(text, "Controls ID", "Mitigation status")
+    controls = between(text, "Controls ID", "Lint summary")
     assert "Kinds" in controls
     assert "Evidence" in controls
     assert "Integrity" in controls
@@ -220,7 +220,7 @@ def test_without_kinds_and_evidence_the_controls_table_reads_as_before() -> None
         ],
     )
     _, text = report(plain)
-    controls = between(text, "Controls ID", "Mitigation status")
+    controls = between(text, "Controls ID", "Lint summary")
     assert "Kinds" not in controls
     assert "Evidence" not in controls
 

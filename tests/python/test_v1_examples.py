@@ -272,7 +272,7 @@ def test_example_a_reports(assessed: bool) -> None:
     assert ("34 findings" if assessed else "39 findings") in text
     assert "Trust in the shop's brand" in text
     if assessed:  # SR-RPT-04
-        assert "Treated, not verified 2 Verified 1 7.2 Threats by treatment" in text
+        assert "Treated, not verified 2 Verified 1 4.2 Threats by treatment" in text
 
 
 # 33
