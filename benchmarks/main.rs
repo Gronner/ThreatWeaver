@@ -134,6 +134,7 @@ fn reports(
         creation_date: (2026, 12, 21),
         language: "en".into(),
         pdf_ua: true,
+        diagram_risk_colors: false,
     };
     if inspect {
         // Sample the process high-water mark before pypdf or the Rust phases run.
@@ -219,6 +220,7 @@ fn profile(case: &str, input: &str, iterations: usize) {
         creation_date: (2026, 12, 21),
         language: "en".into(),
         pdf_ua: true,
+        diagram_risk_colors: false,
     };
     for _ in 0..iterations {
         std::hint::black_box(_core::report::generate(&analysis, &options).unwrap());

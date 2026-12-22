@@ -8,7 +8,13 @@
 /// holds IDs. Names go in as labels with `math-mode: "text"`, so they are
 /// text and not evaluated. `fail-on: "error"` turns a failed layout into an
 /// error, since diagraph draws a broken diagram otherwise.
-#let diagram-section(data) = {
+///
+/// With `risk-colors`, elements and flows have the color of their highest risk
+/// level after treatment, and their labels name it. `auto` follows the option of
+/// the caller. The core provides the DOT in pieces for this: where a color
+/// belongs, a piece names the level instead (`(fill: "HIGH")` for an element,
+/// `(line: "HIGH")` for a flow).
+#let diagram-section(data, palette: color-palette, risk-colors: auto) = {
   chapter[System overview]
   let diagram = data.diagram
   if diagram.status == "empty" {
@@ -21,15 +27,45 @@
       and hard to read. The tables in the next sections list everything.
     ]
   } else {
+    let colored = if risk-colors == auto { diagram-risk-colors() } else { risk-colors }
+    let color = level-colors(data, palette)
+    let dot = if colored {
+      diagram.colored_dot.map(piece => {
+        if type(piece) == str {
+          piece
+        } else if "fill" in piece {
+          color(piece.fill).to-hex()
+        } else {
+          line-color(color(piece.line)).to-hex()
+        }
+      }).join()
+    } else {
+      diagram.dot
+    }
+    // A name, and below it the level, if there is one to show.
+    let named(name, level, fill) = if colored and level != none {
+      align(center, text(fill: fill)[#name \ #text(size: 0.8em, level)])
+    } else {
+      text(name)
+    }
+    let levels = data.elements.map(element => (element.id, element.highest_level)).to-dict()
+    let rated = levels.values().any(level => level != none)
+    let nodes = diagram.node_labels.pairs().map(((id, name)) => {
+      let level = levels.at(id)
+      (id, named(name, level, if level == none { black } else { ink(color(level)) }))
+    }).to-dict()
     let as-text(labels) = labels.pairs().map(((key, value)) => (key, text(value))).to-dict()
     let edges = (:)
     for (source, destinations) in diagram.edge_labels {
-      edges.insert(source, destinations.pairs().map(((destination, names)) => (destination, names.map(name => text(name)))).to-dict())
+      edges.insert(source, destinations.pairs().map(((destination, names)) => {
+        let flow-levels = diagram.edge_levels.at(source).at(destination)
+        (destination, names.zip(flow-levels).map(((name, level)) => named(name, level, black)))
+      }).to-dict())
     }
-    let alt = "Data flow diagram of " + data.model.name + ": " + str(diagram.elements) + " elements and " + str(diagram.flows) + " flows, in " + str(diagram.cluster_labels.len()) + " trust boundaries. The sections that follow list the same content as tables."
+    let alt = "Data flow diagram of " + data.model.name + ": " + str(diagram.elements) + " elements and " + str(diagram.flows) + " flows, in " + str(diagram.cluster_labels.len()) + " trust boundaries. The sections that follow list the same content as tables." + if colored and rated { " The labels name the highest risk level after treatment." }
     render(
-      diagram.dot,
-      labels: as-text(diagram.node_labels),
+      dot,
+      labels: nodes,
       clusters: as-text(diagram.cluster_labels),
       edges: edges,
       math-mode: "text",
@@ -43,5 +79,20 @@
       hexagons other element types. Dashed frames are trust boundaries. Arrows
       are data flows, labeled with the name of the flow.
     ]
+    if colored {
+      parbreak()
+      set text(size: 8.5pt)
+      if not rated [
+        No threat is rated yet. White means not rated, not safe.
+      ] else [
+        Colored elements and arrows show the highest risk level after treatment, which their labels name, too:
+
+        #data.rating_scheme.levels.map(level => chip(color(level.variant), level.variant)).join(h(0.6em))
+
+        Pale colors are darker on arrows.
+        White elements and black arrows have no rated threat. This means not rated, not safe.
+        The color counts rated threats only. An element can have others that are not rated yet.
+      ]
+    }
   }
 }

@@ -12,6 +12,10 @@
 /// The language of the report, set by the caller (`sys.inputs.language`).
 #let language() = sys.inputs.at("language", default: "en")
 
+/// Whether the caller wants the overview diagram colored by risk
+/// (`sys.inputs.diagram-risk-colors`).
+#let diagram-risk-colors() = sys.inputs.at("diagram-risk-colors", default: false)
+
 /// Sets the document title and language and the look of the report. Use it as
 /// `#show: report-style.with(data)`.
 #let report-style(data, body) = {
