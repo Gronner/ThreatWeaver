@@ -208,7 +208,7 @@ the work package that closes the gap.
 | SR-DIST-01 | done | abi3 wheels, `wheels.yaml`, `release.yaml`; every wheel tested from a fresh environment (`scripts/test_wheel.py`); 0.1.0-rc.1 on PyPI as `threatweaverlib` and on GitHub, installs with `pip install threatweaverlib` | | |
 | SR-DIST-02 | done | `requires-python >=3.12`, tests on 3.12 and 3.15 | | |
 | SR-DIST-03 | done | bundled fonts and diagraph (`src/report/world.rs`); wheel tests in a bare Alpine image | | |
-| SR-DIST-04 | done | no network code in the world or the dependencies | No test runs the report with the network switched off. | 5 |
+| SR-DIST-04 | done | no network code in the world or the dependencies; `just test-wheel-container` runs the whole suite, reports included, in containers without network (`scripts/test_wheel.py --offline`); `test_workflows.py::test_the_container_tests_run_without_network`, `test_scripts.py::test_offline_is_refused_with_a_network` | | 5 |
 | SR-DIST-06 | done | Apache-2.0, `just audit`, notices, license files checked in wheel and sdist | | |
 | SR-DIST-07 | done | the six wheels are built and tested on GitHub; published with 0.1.0-rc.1 on PyPI as `threatweaverlib` and on GitHub | | |
 | SR-DIST-08 | done | Windows arm64 wheel built, tested and published with 0.1.0-rc.1 | | |
@@ -228,7 +228,7 @@ the work package that closes the gap.
 | E2 | done | `test_rating_schemes.py::test_the_report_shows_the_matrix_and_the_marked_changes`, `::test_a_custom_template_reads_the_matrix`; `test_report.py::test_a_custom_template` | | 1 |
 | A1 | done | `test_rating_schemes.py::test_the_report_shows_the_matrix_and_the_marked_changes`, `test_v1_examples.py::test_example_a_reports` (the original and changed factors with their rationales, and the residual level) | | 1 |
 | P1 | partial | `just bench analyze` with the [results](benchmarks.md#results); `test_benchmark_workload.py::test_analysis`, `test_benchmarks.py::test_counts` | The median is 0.6 s, within the goal of a few seconds. The numerical target and its check follow the refactoring. | 7 |
-| O1 | partial | wheel tests in bare containers without Rust, Graphviz or TeX; 0.1.0-rc.1 installed from PyPI into a fresh environment and run by hand | No network isolation in the test. | 5 |
+| O1 | done | `just test-wheel-container` runs the whole suite, reports included, in containers without network (`scripts/test_wheel.py --offline`), which refuses to run next to Rust, Graphviz or TeX; `test_workflows.py::test_the_container_tests_run_without_network`, `test_scripts.py::test_offline_is_refused_with_a_network`, `::test_offline_is_refused_next_to_a_tool_users_dont_need`; 0.1.0-rc.1 installed from PyPI into a fresh environment and run by hand | Shown on Linux only; the macOS and Windows runners have a network and build tools. | 5 |
 
 ## Work packages
 
@@ -350,8 +350,8 @@ package 7 sets and checks the target.
 
 ### 5. Acceptance tests
 
-Tests for the gaps the trace found, where no other package closes them. All but
-the last are **done** (December 2026):
+**Done** (December 2026): tests for the gaps the trace found, where no other
+package closes them:
 
 - T1 and SR-ID-03.3: revising a rule's title, description or condition, and
   adding or removing unrelated elements, keeps the IDs and the attached
@@ -362,9 +362,8 @@ the last are **done** (December 2026):
 - SR-USE-01: a model file runs as `python model.py`;
 - SR-RPT-04: the "Verified" and "Treated, not verified" rows of the status
   section;
-- SR-DIST-04 and O1: the wheel test of one Linux image runs without network.
-
-They can go into the packages they touch or into one change.
+- SR-DIST-04 and O1: the wheel tests of the Linux images run without network
+  (7.2).
 
 ### 6. Missing design sections
 
