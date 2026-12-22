@@ -1,8 +1,63 @@
 """Correctness checks, never timings or builds."""
 
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+
+
+@pytest.mark.xfail(strict=True, reason="plain Cargo arguments panic")
+@pytest.mark.parametrize("args", [[], ["--bench"]])
+def test_plain_cargo(args: list[str]) -> None:
+    executable = os.getenv("THREATWEAVER_BENCH_EXE")
+    if not executable:
+        pytest.skip("requires a separately built analysis executable")
+    result = subprocess.run([executable, *args], text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+    assert "run with just bench" in result.stderr
+
+
+@pytest.mark.xfail(strict=True, reason="failed build reserves the baseline name")
+def test_retry_after_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import run
+
+    def fail_build(root: Path) -> None:
+        raise RuntimeError("build failed")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["run.py", "--save-baseline", "before"])
+    monkeypatch.setattr(run, "metadata", lambda: {"profile": "release"})
+    monkeypatch.setattr(run, "build", fail_build)
+    with pytest.raises(RuntimeError, match="build failed"):
+        run.main()
+    root = tmp_path / "target/benchmarks"
+    saved = run.directory(root, "before")
+    with pytest.raises(FileExistsError):
+        run.main()
+    assert saved.is_dir()
+
+
+@pytest.mark.parametrize(("count", "estimate"), [(9, 3), (10, 4), (10, 3)])
+def test_summary(tmp_path: Path, count: int, estimate: int) -> None:
+    import run
+
+    directory = tmp_path / "200-8/public/new"
+    directory.mkdir(parents=True)
+    sample = {"times": [6] * count, "iters": [2] * count}
+    (directory / "sample.json").write_text(json.dumps(sample))
+    estimates = {"median": {"point_estimate": estimate}}
+    (directory / "estimates.json").write_text(json.dumps(estimates))
+    medians = tmp_path / "medians.json"
+    if (count, estimate) == (10, 3):
+        run.summarize(tmp_path, {})
+        assert json.loads(medians.read_text()) == {"200-8/public": 3}
+    else:
+        with pytest.raises(ValueError, match="invalid samples for 200-8/public"):
+            run.summarize(tmp_path, {})
+        assert not medians.exists()
 
 
 def test_per_iteration() -> None:
