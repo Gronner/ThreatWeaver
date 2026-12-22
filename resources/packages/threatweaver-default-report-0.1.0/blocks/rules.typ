@@ -1,8 +1,8 @@
+// The rules of the profile.
 #import "../style.typ": *
 
 /// The rules of the profile and how many threats each produced.
-#let rules-section(data) = {
-  chapter[Rules used]
+#let rule-table(data) = {
   if data.rules.len() == 0 {
     [The model has no rules.]
   } else {

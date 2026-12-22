@@ -14,6 +14,8 @@ use super::testing::{
 use super::world::{Environment, ReportWorld};
 use super::*;
 
+mod blocks;
+
 fn options() -> Options {
     Options {
         template_dir: None,

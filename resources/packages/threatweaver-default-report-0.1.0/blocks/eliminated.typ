@@ -1,15 +1,9 @@
+// Eliminated threats and assessment entries that name no threat.
 #import "../style.typ": *
-#import "details.typ": assumption-text
 
-/// Eliminated threats and assessment entries that name no threat.
-///
-/// The eliminated threats are the `Eliminate` entries whose threat is no
-/// longer generated. The orphans are not part of the list of 8.9, but a
-/// reviewer needs them: after a rename, they are the entries that no longer
-/// apply to anything.
-#let eliminated-section(data) = {
-  chapter[Eliminated threats]
-  heading(level: 2)[Eliminated]
+/// The eliminated threats: the `Eliminate` entries whose threat is no longer
+/// generated.
+#let eliminated-table(data) = {
   if data.eliminated.len() == 0 {
     [No threat was eliminated.]
   } else {
@@ -27,8 +21,11 @@
       )).flatten(),
     )
   }
+}
 
-  heading(level: 2)[Assessment entries without a threat]
+/// The assessment entries that name no threat (orphans). A reviewer needs them:
+/// after a rename, they are the entries that no longer apply to anything.
+#let orphan-table(data) = {
   if data.orphans.len() == 0 {
     [Every assessment entry names a threat.]
   } else {

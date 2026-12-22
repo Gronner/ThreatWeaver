@@ -1,3 +1,4 @@
+// The lints and their findings.
 #import "../style.typ": *
 
 /// The IDs a finding concerns: threats, elements, data assets and
@@ -7,40 +8,40 @@
   if ids.len() == 0 [–] else [#ids.map(id-text).join[, ]]
 }
 
-/// The lint summary: how many findings there are per level and lint, and the
-/// findings with the IDs they concern.
-///
-/// A lint at level `allow` isn't evaluated, so the table says that instead of
-/// showing no findings. Findings at level `deny` come first.
-#let lints-section(data, palette: color-palette) = {
-  chapter[Lint summary]
-  let lints = data.lints
-  let total = lints.counts.total
-  if total == 0 {
+/// The number of findings per level, as a sentence.
+#let lint-summary(data) = {
+  let counts = data.lints.counts
+  if counts.total == 0 {
     [No lint finding.]
   } else {
     [
-      #count(total, "finding", "findings"):
-      #lints.counts.deny at level deny, #lints.counts.warn at level warn.
+      #count(counts.total, "finding", "findings"):
+      #counts.deny at level deny, #counts.warn at level warn.
     ]
   }
+}
 
-  heading(level: 2)[Lints]
+/// Every lint with its level and number of findings. A lint at level `allow`
+/// isn't evaluated, so the table says that instead of showing no findings.
+#let lint-table(data) = {
   table(
     columns: (1.6fr, auto, auto),
     table.header[Lint][Level][Findings],
-    ..lints.by_lint.map(lint => (
+    ..data.lints.by_lint.map(lint => (
       id-text(lint.id),
       lint.level,
       if lint.level == "allow" [not evaluated] else [#lint.findings],
     )).flatten(),
   )
+}
 
-  heading(level: 2)[Findings]
-  if total == 0 {
+/// The findings with the IDs they concern, those at level `deny` first.
+#let lint-findings(data, palette: color-palette) = {
+  let findings = data.lints.findings
+  if findings.len() == 0 {
     [Every lint that was evaluated found nothing.]
   } else {
-    let ordered = lints.findings.sorted(key: finding => if finding.level == "deny" { 0 } else { 1 })
+    let ordered = findings.sorted(key: finding => if finding.level == "deny" { 0 } else { 1 })
     table(
       columns: (auto, 1.2fr, 2fr, 1.6fr),
       table.header[Level][Lint][Finding][Concerns],

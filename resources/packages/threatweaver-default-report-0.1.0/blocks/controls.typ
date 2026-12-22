@@ -1,8 +1,8 @@
+// The controls of the model.
 #import "../style.typ": *
 
-/// The controls of the model, where they are attached and what they mitigate.
-#let controls-section(data) = {
-  chapter[Controls]
+/// The controls, where they are attached and what they mitigate.
+#let control-table(data) = {
   if data.controls.len() == 0 {
     [The model has no controls.]
   } else {
