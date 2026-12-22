@@ -275,6 +275,58 @@ def test_example_a_reports(assessed: bool) -> None:
         assert "Treated, not verified 2 Verified 1 4.2 Threats by treatment" in text
 
 
+STATUS_REPORT = Path(locker_shop.__file__).parent / "templates" / "status-report"
+
+
+# The worked example of report-blocks.md
+def test_the_status_report_template_with_the_assessment() -> None:
+    analysis = analyze(locker_shop.model, locker_shop.assessment)
+    pages = pages_of(analysis.report(template=STATUS_REPORT, creation_date=DATE))
+    text = " ".join(pages.split())
+    assert "1 Status of Pickup shop Model: pickup" in text
+    assert "3 of 37 threats (8 %) are settled. 2 are complete:" in text
+    assert "1 is closed by triage: not applicable or duplicate. 34 are open." in text
+    assert (
+        "1.1 Risk before and after treatment Risk level Rated After treatment "
+        "LOW 0 0 MEDIUM 1 2 HIGH 1 1 CRITICAL 2 1 A threat without"
+    ) in text
+    assert "Before treatment MINOR MODERATE MAJOR SEVERE RARE" in text
+    # A paragraph of its own, not the rest of the one before.
+    assert "all threats (37).\nThe number of threats per cell." in pages
+    # The two open threats with a high risk after treatment.
+    details = text.split("2 Open threats with a high risk", 1)[1]
+    assert [details.count(f"2.{number} ") for number in (1, 2, 3)] == [1, 1, 0]
+    first, second = (
+        "STRIDE.I.flow@f-order",
+        "locker-berlin/door-forced@locker-berlin/lock",
+    )
+    compact = details.replace(" ", "")
+    assert 0 < compact.index(f"ID:{first}") < compact.index(f"ID:{second}")
+    assert details.count("ID:") == 2
+    # None of the other sections of the default report.
+    for heading in ("Threats per element", "Rules used", "Lint summary"):
+        assert heading not in text
+
+
+def test_the_status_report_template_without_an_assessment() -> None:
+    analysis = analyze(locker_shop.model)
+    pages = pages_of(analysis.report(template=STATUS_REPORT, creation_date=DATE))
+    text = " ".join(pages.split())
+    assert "0 of 37 threats (0 %) are settled." in text
+    assert "No threat is rated yet." in text
+    assert (
+        "2 Open threats with a high risk No threat matches the filter. Pickup shop"
+        in text
+    )
+
+
+def test_the_status_report_template_works_for_the_other_example() -> None:
+    # A scheme without a matrix.
+    analysis = analyze(web_shop_cvss.model, web_shop_cvss.assessment)
+    pages = pages_of(analysis.report(template=STATUS_REPORT, creation_date=DATE))
+    assert "all threats (13).\nThe rating scheme has no risk matrix." in pages
+
+
 # 33
 def test_example_b() -> None:
     analysis = analyze(web_shop_cvss.model, web_shop_cvss.assessment)

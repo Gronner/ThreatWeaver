@@ -1698,7 +1698,7 @@ analysis.report(
   it holds facts and no presentation, with one exception (the diagram below).
   Every list is sorted by ID, and threats, eliminated threats and orphans keep
   the order of the analysis, so the data doesn't depend on the order of the IR.
-  The shape (`src/report/data.rs`, `format_version` 7):
+  The shape (`src/report/data.rs`, `format_version` 8):
 
   | Key | Content |
   |-----|---------|
@@ -1707,7 +1707,7 @@ analysis.report(
   | `elements` | Elements and flows: `kind` (`external_entity`, `process`, `data_store`, `flow` or `other`), `types`, `props` (all properties of the schema, `null` if unset), `component`, `boundary`, `controls`, the IDs of its named `assets`, the IDs of its `threats`, and `highest_level`, the highest risk level of its rated threats after treatment (`null` if none is rated). Flows add `flow` (`source`, `destination`, `data`, `pair`, `crosses_boundary`), data stores their `store` assets |
   | `controls` | `id`, `name`, `description`, `kinds`, `evidence`, `component`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` |
   | `assumptions` | As in 8.10: `id`, `name`, `description`, `status`, the related `elements`, `boundaries`, `assets` and `controls`, `evidence` and the `threats` whose treatment relies on it |
-  | `threats` | The threats as in 8.10 (rule, `manual`, rendered title and description, status, controls, `relevant_controls`, `affected_assets`, `relies_on_invalid_assumption`, triage, rating, treatment with its assumptions, residual, verification; a rating or residual has its factors with `changed`, the level, `value` and `vector`) plus `element_name` and `element_kind` |
+  | `threats` | The threats as in 8.10 (rule, `manual`, rendered title and description, status, controls, `relevant_controls`, `affected_assets`, `relies_on_invalid_assumption`, triage, rating, treatment with its assumptions, residual, verification; a rating or residual has its factors with `changed`, the level, `value` and `vector`) plus `open` (neither `complete` nor `closed_by_triage`, as `statistics` counts them), `element_name` and `element_kind` |
   | `eliminated`, `orphans` | As in 8.10 |
   | `lints` | The lint summary, facts only: `counts` (`deny`, `warn` and `total` findings), `by_lint` (every lint of the core sorted by ID, with `level`, `default` and the number of `findings`; a lint at `allow` wasn't evaluated and has none) and the `findings` as in 8.10 (`lint`, `level`, `message`, `elements`, `assets`, `assumptions`, `threats`) |
   | `statistics` | Threats by status and by treatment, how many threats are `manual`, how many are `complete` (verified, or accepted, which can't be verified), `closed_by_triage` (triaged) and `open` (the rest, so the three add up to the threats), the undecided ones, the counts of eliminated threats and orphans, for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating), and the assumptions by status (`unvalidated`, `validated`, `invalid`) |
@@ -1723,9 +1723,9 @@ analysis.report(
   the `controls` and `assets` a component owns, the named `assets` of elements,
   and `relevant_controls` and `affected_assets` of threats, version 7 the
   `highest_level` of elements and the `colored_dot` and `edge_levels` of the
-  diagram. The default template doesn't show `component`, since the ID of a
-  control or asset starts with the path of its owner. Custom templates can use
-  it.
+  diagram, version 8 `open` of threats. The default template doesn't show
+  `component`, since the ID of a control or asset starts with the path of its
+  owner, or `open`. Custom templates can use them.
 - The core generates the **DOT** text of the overview diagram (boundaries as
   nested clusters, element types as shapes: box for external entities, ellipse
   for processes, cylinder for data stores, hexagon for other types, flows as
@@ -1772,9 +1772,10 @@ analysis.report(
   text fonts.
 - The **default template** is a complete report and doubles as an example. Its
   entry point `resources/templates/default/main.typ` is a few lines: it imports
-  the package `@threatweaver/default-report:0.1.0` (the styling and one
-  function per section, `resources/packages/`), reads `data.json` and calls the
-  sections in this order:
+  the package `@threatweaver/default-report:0.1.0` (`resources/packages/`),
+  reads `data.json` and calls the sections in the order below. The package has
+  the styling, one function per section, and the
+  [building blocks](#building-blocks) the sections are made of:
 
   | Section function | Content |
   |------------------|---------|
@@ -1795,9 +1796,9 @@ analysis.report(
   Counts in the text are correct in singular and plural ("1 finding", "2
   findings").
 - Users select a custom template directory and optionally additional fonts. A
-  custom `main.typ` imports the sections it wants from the same package, writes
-  its own, or ignores them. A template is code that runs during report
-  generation, so only templates from trusted sources should be used. A
+  custom `main.typ` imports the sections and blocks it wants from the same
+  package, writes its own, or ignores them. A template is code that runs during
+  report generation, so only templates from trusted sources should be used. A
   template that loads a crafted CSL citation style can make report generation
   hang or run out of memory (see 8.13). The default template and the
   docstring of `Analysis.report` say so.
@@ -1864,24 +1865,22 @@ analysis.report(
   counts rated threats only: an element with one `MEDIUM` threat and six that
   aren't rated has the color of `MEDIUM`.
 - The option reaches the template as `language` does
-  (`sys.inputs.diagram-risk-colors`, a boolean), and `diagram-section` reads it,
-  also in a custom template. Its argument `risk-colors` (`true` or `false`) wins
-  over the option.
+  (`sys.inputs.diagram-risk-colors`, a boolean). `diagram-section` and the block
+  `overview-diagram` read it, also in a custom template. Their argument
+  `risk-colors` (`true` or `false`) wins over the option.
 
 ### Building blocks
-
-**Not implemented yet:** today a template can only call whole sections. This
-section specifies what
-[work package 12](../milestones/v1/README.md#12-building-blocks-for-report-templates)
-adds.
 
 A block is a function that shows one part of the report. Custom templates place
 it wherever they want, and the sections of the default template are built from
 the same blocks.
+[`examples/templates/status-report/`](../../examples/templates/status-report/main.typ)
+is a complete template made of them.
 
 ```typst
 = Management summary
 #progress(data)
+
 #risk-chart(data, palette: gray-palette)
 
 = Open work
@@ -1896,12 +1895,20 @@ the same blocks.
   allow a report to skip a level, so the default of 2 needs a heading of level 1
   before it.
 - Without data, a block shows a sentence instead of an empty table.
+- A block is part of the text around it. Leave a blank line between two blocks,
+  or a sentence at the end of the first and one at the start of the second run
+  into one paragraph.
+- A block says nothing about other parts of the report, since it can't know
+  whether they are there. Three sentences of the default report do that (the
+  tables that follow the diagram, in its text alternative and in the notice for
+  a large model, and the risk table above the heat maps), so only the sections
+  have them.
 - The look of the tables and the fonts come from `report-style`.
 
 | Block | | Content | Without data |
 |-------|---|---------|--------------|
 | `scope-facts` | | Model, report date, profile, rating scheme, size, number of threats and of assumptions | |
-| `rating-scheme` | P | The factors with their values, whether ratings have a risk value, the note about CVSS, and the matrix with colored levels | For a single factor without a value: that the rating is the level itself, and the levels |
+| `rating-scheme` | P | The factors with their values, whether ratings have a risk value, the note about CVSS, and the matrix with colored levels | If the only factor is the level itself and there is no value: a sentence that says so, with the levels |
 | `assumption-table` | | The assumptions with status, what they relate to and the threats that rely on them | "The model has no assumptions." |
 | `overview-diagram` | P | The data flow diagram with its legend. `risk-colors` works as in `diagram-section` | The sentence for a model without elements, or the notice for one that is too large |
 | `boundary-table` | | The trust boundaries | "The model has no trust boundaries." |
@@ -2482,6 +2489,13 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
     bars, no hue with the gray palette, no text that leaves its cell in a heat
     map) and the SVG of the diagram. The heat maps are checked cell by cell for
     the locker shop, and for 6 by 6 and 10 by 10 matrices and long names.
+  - The building blocks are tested in `src/report/tests/blocks.rs`: each one
+    alone below a heading (its content, no other heading, no page break and
+    PDF/UA-1), its sentence without data, its palette, and all of them together.
+    The table of one element is compared with the same table among all elements,
+    text run by text run with its position. The names in the table of 8.9 are
+    compared with the ones the package exports. `test_v1_examples.py` renders the
+    template in `examples/templates/`.
   - `tests/python/test_report.py` runs the public entry point end to end and
     reads the PDF with `pypdf`, which also covers the text in the diagram: the
     text of the PDF, the tags and the language, `path`, determinism, the

@@ -1,6 +1,6 @@
 # Work package 12: building blocks for report templates
 
-**Design, not implemented yet.** Chapter
+**Done** (December 2026). Chapter
 [8.9](../../design/08_crosscutting_concepts.md#building-blocks) is the spec: the
 blocks, their arguments and what they show without data. This document has the
 reasons, the restructured template, the worked example and the tests.
@@ -8,9 +8,9 @@ reasons, the restructured template, the worked example and the tests.
 ## Goal
 
 Everything the default report shows can be placed in a custom template with one
-function call. Today a template can only call whole sections, and each one
-brings its heading and a page break. A template that wants only the heat maps,
-or only some of the threats, has to write them itself.
+function call. Before, a template could only call whole sections, and each one
+brings its heading and a page break. A template that wanted only the heat maps,
+or only some of the threats, had to write them itself.
 
 The sections of the default report are built from the blocks, so that the
 package gets easier to read and its code shows how to use them (SR-RPT-05.2).
@@ -47,10 +47,10 @@ Decided by the maintainer on 2026-12-22:
 |------|---------|
 | `lib.typ` | The public names: `report-style`, the palettes, the sections and the blocks |
 | `sections.typ` | All sections, which hold only headings and calls of blocks, apart from the title and a few sentences |
-| `blocks/*.typ` | The blocks, grouped as the section files are today |
+| `blocks/*.typ` | The blocks, one file for each section |
 | `style.typ`, `color.typ`, `charts.typ` | Internal helpers. They aren't exported, so they can change after 1.0 |
 
-The ten files in `sections/` go away. The status section shows the result:
+The ten files in `sections/` are gone. The status section shows the result:
 
 ```typst
 #let status-section(data, palette: color-palette) = {
@@ -66,7 +66,7 @@ The ten files in `sections/` go away. The status section shows the result:
     [In every table of this section, a full bar stands for ...]
     if data.rating_scheme.matrix != none {
       heading(level: 2)[Threats in the risk matrix]
-      risk-heat-maps(data, palette: palette)
+      draw-heat-maps(data, palette, true)
     }
   }
   // Where to find the eliminated threats and the orphans.
@@ -75,6 +75,13 @@ The ten files in `sections/` go away. The status section shows the result:
 
 `main.typ` of the default template still calls the ten sections. Its comments
 mention the blocks.
+
+Three sentences of the default report point to other parts of it, which a block
+can't know: "The tables in the next sections list everything." and the same in
+the text alternative of the diagram, and "The risk table counts it." below the
+heat maps. The sections therefore call `draw-overview` and `draw-heat-maps`,
+which take that as an argument. `overview-diagram` and `risk-heat-maps` call the
+same functions without these sentences. This came up during the implementation.
 
 ## Speed
 
@@ -92,8 +99,14 @@ small one. A report calls most blocks once, so this only matters inside a block
 that goes through all elements. `threats-by-element` therefore sorts the threats
 by element once, in a plain loop, and passes each element only its own to an
 internal function. `threat-table` calls the same function, so the table exists
-once. This also removes the function per element that hashes all threats today.
-The time for 2,000 nodes is compared before and after.
+once. This also removed the function per element that hashed all threats.
+
+The default report for 2,000 nodes, in a debug build, three alternating runs
+with identical bytes:
+
+| Before step 4 | After |
+|---:|---:|
+| 11.6 to 11.9 s | 7.6 to 7.8 s |
 
 A template that calls `threat-table` in a loop of its own pays the cost for each
 element, so the comment of `threat-table` points to `threats-by-element`.
@@ -101,8 +114,8 @@ element, so the comment of `threat-table` points to `threats-by-element`.
 ## Worked example
 
 A status report of two pages for the locker shop: the facts, the progress, the
-risk before and after treatment, and the open threats with a high risk. It
-becomes `examples/templates/status-report/main.typ`.
+risk before and after treatment, and the open threats with a high risk. It is
+`examples/templates/status-report/main.typ`:
 
 ```typst
 #import "@threatweaver/default-report:0.1.0": *
@@ -118,18 +131,21 @@ becomes `examples/templates/status-report/main.typ`.
 
 = Status of #data.model.name
 #scope-facts(data)
+
 #progress(data)
 
 == Risk before and after treatment
 #risk-chart(data)
+
 #risk-heat-maps(data)
 
 = Open threats with a high risk
 #threat-details(data, filter: urgent)
 ```
 
-Expected with the assessment of the example, checked with a prototype of this
-template (which worked out `open` itself, since the field doesn't exist yet):
+The blank lines between the blocks keep their sentences in separate paragraphs.
+
+Expected with the assessment of the example:
 
 - "3 of 37 threats (8 %) are settled", 2 complete, 1 closed by triage, 34 open;
 - after treatment 2 threats are `MEDIUM`, 1 is `HIGH` and 1 `CRITICAL`;

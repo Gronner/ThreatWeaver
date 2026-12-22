@@ -232,8 +232,11 @@ Analysis ──▶ data::build ──▶ data.json ──┐
 - Only `report::world` reads the file system: extra fonts, and files inside the
   directory of a custom template. Nothing in `report` writes files.
 - Presentation is up to the Typst template, not to the Rust code. The default
-  template and its package are in `resources/`. In the package, `color.typ`
-  holds the palettes and `charts.typ` the bars and heat maps.
+  template and its package are in `resources/`. In the package, `blocks/` has a
+  function for each part of the report and `sections.typ` builds the sections of
+  the default report from them (8.9). `lib.typ` exports both, `report-style` and
+  the palettes. The rest is internal: `style.typ` with the shared helpers,
+  `color.typ` with the colors and `charts.typ` with the bars and heat maps.
 - `report::data` reads the `Analysis` and the types it is made of. `report::dot`
   reads only the `Model` and the highest level per element that `report::data`
   computed, and `report::world` knows neither: it gets the data as bytes. No
