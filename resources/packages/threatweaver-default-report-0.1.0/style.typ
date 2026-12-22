@@ -53,8 +53,8 @@
   body
 }
 
-/// `3 flows`, `1 flow`.
-#let count(number, one, many) = [#number #if number == 1 [#one] else [#many]]
+/// `3 flows`, `1 flow`, as a string, so that it also fits text alternatives.
+#let count(number, one, many) = str(number) + " " + if number == 1 { one } else { many }
 
 /// A level 1 heading on a new page.
 #let chapter(body) = {
@@ -85,6 +85,21 @@
   id => if id in lookup { lookup.at(id).name } else { id }
 }
 
+/// `name`, in which every word that is wider than `width` has invisible places
+/// where it can wrap: after underscores, and if that isn't enough, anywhere.
+#let wrappable(name, width) = {
+  let fits(part) = measure(strong(part)).width <= width
+  name.split(" ").map(word => {
+    if fits(word) {
+      word
+    } else if word.split("_").all(part => fits(part + "_")) {
+      word.replace("_", "_\u{200b}")
+    } else {
+      word.clusters().join("\u{200b}")
+    }
+  }).join(" ")
+}
+
 /// A property value as text.
 #let show-value(value) = {
   if value == none {
@@ -99,12 +114,14 @@
 }
 
 /// A level with its risk value in brackets, if the rating has one, on the color
-/// of the level. `color` is the function `level-colors` returns.
-#let level-text(rating, color) = chip(color(rating.level.variant))[#rating.level.variant#if rating.value != none [ (#rating.value)]]
+/// of the level. `color` is the function `level-colors` returns. A name that is
+/// wider than `width` wraps, if one is given.
+#let level-text(rating, color, width: none) = chip(color(rating.level.variant))[#if width == none [#rating.level.variant] else [#context wrappable(rating.level.variant, width)]#if rating.value != none [ (#rating.value)]]
 
 /// The risk of a threat: its level and risk value, or the risk before and
-/// after treatment.
-#let risk-text(threat, color) = {
+/// after treatment. `width` is the one of `level-text`.
+#let risk-text(threat, color, width: none) = {
+  let level-text = level-text.with(width: width)
   if threat.rating == none {
     [–]
   } else {

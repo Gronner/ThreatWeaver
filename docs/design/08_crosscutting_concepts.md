@@ -1833,9 +1833,10 @@ analysis.report(
   rating without factors (an elimination) has no cell, and a line below the maps
   says how many threats that concerns, so that the numbers add up with the risk
   table. The maps are next to each other if every name fits its cell, otherwise
-  one below the other. Names that are still too long wrap, after an underscore
-  or, if that isn't enough, anywhere (in the matrix of the scope, too). Without
-  a rated threat, a sentence replaces the maps.
+  one below the other. Without a rated threat, a sentence replaces the maps.
+- The names of levels, factors and their values can have any length. In the
+  tables with colors, a name that is too long for its column wraps after an
+  underscore or, if that isn't enough, anywhere.
 - The bars and heat maps are tables that contain the numbers. The progress bar
   is a figure with a text alternative.
 - Sections that use colors take a `palette` argument. The package exports
@@ -2402,7 +2403,7 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
     each of them, and the diagram's
     `fail-on: "error"` and the DOT's `newrank=true` were checked by mutation.
   - The colors and charts are tested there, too: a Typst test template asserts
-    for both palettes and for scales of 1 to 10 levels that the ramp gets darker
+    for both palettes and for scales of 1 to 30 levels that the ramp gets darker
     and that text and lines have enough contrast. The other tests read the
     filled shapes of the laid out pages (the colors by rank, the lengths of the
     bars, no hue with the gray palette, no text that leaves its cell in a heat

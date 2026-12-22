@@ -38,19 +38,6 @@
   scheme.factors.find(factor => factor.name == name).variants.map(variant => variant.variant)
 }
 
-/// `name`, or if it is wider than `width`, the name with invisible places where
-/// it can wrap: after underscores, and if that isn't enough, anywhere.
-#let wrappable(name, width) = {
-  let fits(part) = measure(strong(part)).width <= width
-  if fits(name) {
-    name
-  } else if name.split("_").all(part => fits(part + "_")) {
-    name.replace("_", "_\u{200b}")
-  } else {
-    name.clusters().join("\u{200b}")
-  }
-}
-
 /// The space around the text in a cell of a heat map.
 #let heat-map-inset = 3pt
 
@@ -124,18 +111,45 @@
   let rows = factor-variants(scheme, matrix.row)
   let columns = factor-variants(scheme, matrix.column)
   let inset = 5pt
-  let corner = [#nice(matrix.row) \ #nice(matrix.column)]
-  let widest = calc.max(measure(strong(corner)).width, ..rows.map(row => measure(row).width))
+  let factors = (nice(matrix.row), nice(matrix.column))
+  let widest = calc.max(..factors.map(name => measure(strong(name)).width), ..rows.map(row => measure(row).width))
   let label-width = calc.min(widest + 2 * inset, size.width / 4)
   let cell-width = (size.width - label-width) / columns.len()
   let text-width = cell-width - 2 * inset
   table(
     columns: (label-width, ..columns.map(_ => cell-width)),
     inset: (x: inset, y: 4pt),
-    table.header(corner, ..columns.map(column => wrappable(column, text-width))),
+    table.header(
+      factors.map(name => wrappable(name, label-width - 2 * inset)).join(linebreak()),
+      ..columns.map(column => wrappable(column, text-width)),
+    ),
     ..rows.zip(matrix.cells).map(((row, levels)) => (
       wrappable(row, label-width - 2 * inset),
       ..levels.map(level => table.cell(fill: color(level), text(fill: ink(color(level)), wrappable(level, text-width)))),
     )).flatten(),
+  )
+})
+
+/// The number of threats per risk level before and after treatment, with bars.
+/// `risk` are the counts per level, and `total` is the number a full bar stands
+/// for. The column of the levels grows with their names, within limits.
+#let risk-table(risk, total, color) = layout(size => {
+  let inset = 5pt
+  let chips = risk.map(level => measure(chip(white, level.variant)).width)
+  let widest = calc.max(..chips) + 2 * inset + 0.1pt
+  let label-width = calc.min(calc.max(widest, size.width / 4), size.width * 2 / 5)
+  let text-width = label-width - 2 * inset - 2 * chip-inset
+  table(
+    columns: (label-width, 1fr, 1fr),
+    inset: (x: inset, y: 4pt),
+    table.header[Risk level][Rated][After treatment],
+    ..risk.map(level => {
+      let fill = color(level.variant)
+      (
+        chip(fill, wrappable(level.variant, text-width)),
+        bar(level.initial, total, fill),
+        bar(level.residual, total, fill),
+      )
+    }).flatten(),
   )
 })
