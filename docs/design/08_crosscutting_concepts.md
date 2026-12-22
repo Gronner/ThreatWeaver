@@ -1885,14 +1885,16 @@ the same blocks.
 #risk-chart(data, palette: gray-palette)
 
 = Open work
-#threat-details(data, filter: threat => threat.status == "rated")
+#threat-details(data, filter: threat => threat.open)
 ```
 
 - Every block takes the report data as its first argument. The ones marked with
   a "P" also take a `palette`.
-- A block draws no heading and no page break. Only `threat-details` has a
-  heading for each threat, of level `level`. PDF/UA-1 doesn't allow a report to
-  skip a level, so the default of 2 needs a heading of level 1 before it.
+- A block draws no heading and no page break. The exceptions are
+  `threats-by-element` with a heading for each element and `threat-details` with
+  one for each threat. Their level is the argument `level`. PDF/UA-1 doesn't
+  allow a report to skip a level, so the default of 2 needs a heading of level 1
+  before it.
 - Without data, a block shows a sentence instead of an empty table.
 - The look of the tables and the fonts come from `report-style`.
 
@@ -1911,7 +1913,8 @@ the same blocks.
 | `treatment-chart` | P | The threats by treatment, with bars | "No threats were identified." |
 | `risk-chart` | P | The threats per risk level before and after treatment, with bars | "No threats were identified." |
 | `risk-heat-maps` | P | The risk matrix before and after treatment with the number of threats per cell | "No threat is rated yet.", or "The rating scheme has no risk matrix." |
-| `threat-table` | P | The threats of one element with status and risk: `threat-table(data, "orders/api")` | "No threat was identified for this element." |
+| `threats-by-element` | P | The threats of all elements that have any: a heading and a table with status and risk for each element | "No threats were identified." |
+| `threat-table` | P | The same table for a single element, without a heading: `threat-table(data, "orders/api")` | "No threat was identified for this element." |
 | `threat-details` | P | The details of all threats, or of those `filter` selects | "No threats were identified.", or "No threat matches the filter." |
 | `control-table` | | The controls | "The model has no controls." |
 | `lint-summary` | | The number of findings per level, as a sentence | "No lint finding." |
@@ -1925,11 +1928,12 @@ the same blocks.
   full bar stands for. `legend: false` leaves that out, e.g. to say it once for
   several charts.
 - The `filter` of `threat-details` is a function. It gets a threat as it is in
-  `threats` of the report data and returns whether to show it.
+  `threats` of the report data and returns whether to show it. For the most
+  common filter, each threat says whether it is `open`: neither complete
+  (verified or accepted) nor closed by triage, as `statistics.open` counts them.
+  This is version 8 of the report data format.
 - `threat-table` fails for an element ID the model doesn't have, and the
-  `ReportError` names it. It is meant for a few chosen elements: Typst hashes
-  the data of the whole report for each call, so a loop over all elements is
-  slow in a large model. `threats-section` lists all of them fast.
+  `ReportError` names it.
 - The charts always cover all threats. Their numbers come from the statistics of
   the core.
 - The names in the table, the sections, `report-style` and the palettes are the
