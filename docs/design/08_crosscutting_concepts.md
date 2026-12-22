@@ -920,7 +920,7 @@ The core reports the rest. These come before rule evaluation:
 | An unknown assumption, or one listed twice by the treatment | `assessment entry 'X': unknown assumption 'pki-managed'`, `assessment entry 'X': assumption 'pki-managed' is listed twice` |
 | A duplicate of itself | `assessment entry 'X': is a duplicate of itself` |
 | A duplicate target that isn't a threat ID | `assessment entry 'X': duplicate of 'Y', which is not a threat ID, expected '<rule-id>@<element-id>'` |
-| A rating scheme the core doesn't know or that is invalid (the checks of the vocabulary and of the CVSS kinds are listed in 8.6) | `rating scheme 'S': unknown kind 'matrix'` (known: `composed`, `cvss-3.1`, `cvss-4.0`), `rating scheme 'S': unknown level scale 'E'`, `rating scheme 'S': the level scale 'E' has no variants`, `rating scheme 'S': the variants 'A' and 'B' of scale 'E' have the same weight 1`, `rating scheme 'S': factor 'impact' is used by neither the level nor the value` |
+| A rating scheme the core doesn't know or that is invalid (the checks of the vocabulary and of the CVSS kinds are listed in 8.6) | `rating scheme 'S': unknown kind 'matrix'` (known: `composed`, `cvss-3.1`, `cvss-4.0`), `rating scheme 'S': unknown level scale 'E'`, `rating scheme 'S': the level scale 'E' has no variants`, `rating scheme 'S': the scale 'E' gives the variants 'A', 'B' the same weight 1`, `rating scheme 'S': factor 'impact' is used by neither the level nor the value` |
 | A control that an element lists but the model doesn't define, or a control ID with the wrong syntax | `element 'f-order': unknown control 'tls'`, `control 'Tls': IDs consist of lowercase letters, digits and '-'` |
 | An assumption ID with the wrong syntax, an unknown status, a related ID the model doesn't define, an empty evidence entry | `assumption 'Vpn': IDs consist of lowercase letters, digits and '-'`, `assumption 'vpn-only': unknown status 'maybe', expected unvalidated, validated or invalid`, `assumption 'vpn-only': unknown element 'backend'` (likewise boundary, asset and control), `assumption 'vpn-only': an evidence entry is empty` |
 | A manual threat ID with the wrong syntax, the ID of another manual threat or of a rule, an unknown target element, an empty title, a category that isn't an enum value | `manual threat 'a b': IDs consist of letters, digits, '.', '_' and '-'`, `manual threat 'api-risk': the ID must start with 'orders/', the component of its element` (or `the ID must have no component path` on a top-level element), `duplicate manual threat ID 'supply-chain'`, `manual threat 'X': a rule has this ID`, `manual threat 'X': unknown element 'api'`, `manual threat 'X': the title is empty`, `manual threat 'X': the category must be an enum value, got str` |
@@ -1891,11 +1891,11 @@ component instances, and reports as `ModelError` (all problems at once):
   raised by `from_vector` and `residual_from_vector` as `ModelError` when they
   are called (8.6).
 
-Everything else is up to the core. It collects all problems and reports them
-together:
+Everything else is up to the core. It first parses the document, and stops at
+the first problem there: a document that isn't valid JSON, an IR version it
+doesn't understand, unknown keys and values of the wrong type. Then it collects
+all of these problems and reports them together:
 
-- an IR version it doesn't understand (checked first), unknown keys, a document
-  that isn't valid JSON;
 - the syntax of element, component, control, asset, assumption, manual threat
   and rule IDs, and elements, controls and assets whose ID doesn't match their
   component (an owned one has the path of its component in front, one without
@@ -1931,13 +1931,12 @@ together:
   from the profile makes `untreated-risk-above` not run instead), and
   `untreated-risk-above` enabled without a risk level.
 
-Evaluation of a validated IR doesn't fail. The errors the engine still has are
-a safety net. After evaluation, the core adds the manual threats (06), then
-merges the assessment: statuses,
-residual risks, control states, eliminations, orphans, and which treatments
-rely on an invalid assumption. The only problem the
-merge can report is a duplicate of a duplicate (8.5). The lints run last, on the
-validated model and the merged result (8.8).
+Evaluation of a validated IR doesn't fail. The errors the engine still has are a
+safety net. After evaluation, the core adds the manual threats (6.1), then
+merges the assessment: statuses, residual risks, control states, eliminations,
+orphans, and which treatments rely on an invalid assumption. The only problem
+the merge can report on a validated IR is a duplicate of a duplicate (8.5). The
+lints run last, on the validated model and the merged result (8.8).
 
 Required properties are not checked here. That is the lint
 `missing-required-property`.
@@ -2101,9 +2100,118 @@ Required properties are not checked here. That is the lint
 
 ## 8.11 Error Handling and Diagnostics
 
-> *Not yet documented.* Planned: validation collects all errors before raising.
-> Diagnostics name the affected IDs and, where possible, the Python source
-> location where the element was created.
+ThreatWeaver tells apart what is wrong with the input, which stops an analysis,
+and what the analysis found out, which is part of its result:
+
+- A **problem** makes the model, the assessment or a report option unusable.
+  It is raised as an exception, together with the other problems of its stage.
+- A **lint finding** is a result (8.8). It only raises if its lint has the level
+  `deny`.
+- **Undecided threats** (8.4) and **orphaned entries** (8.5) are results, too.
+  They are no errors, and lints can report them.
+
+### Exceptions
+
+| Exception | Raised by | Carries |
+|-----------|-----------|---------|
+| `ModelError` | `analyze`, and some constructors and functions (below) | `problems`, a list of strings |
+| `ReportError` | `Analysis.report` | `problems`, a list of strings |
+| `LintError` | `analyze`, unless `raise_on_deny=False` | `findings` (those at level `deny`) and `analysis` (the complete result) |
+
+Each derives directly from `Exception`. They have no common base class. The text
+of the exception lists every problem or finding on a line of its own.
+
+A problem is a plain string without a code. It starts with the kind and the ID
+of the object it is about where there is one (`assessment entry 'X': records
+nothing`), and doesn't name the place in the Python source. IDs are unique in a
+model, so they are enough to find the object. Lint findings are structured: they
+have a stable lint ID and list the IDs they concern.
+
+The core has two exceptions of its own, `ValidationError` and `ReportError` in
+`threatweaver._core`, which hold the list of problems as `args[0]`.
+`threatweaver.analysis` translates them into the public ones and hides the
+originals from the traceback.
+
+### Stages of an analysis
+
+`analyze` stops after the first stage that finds problems. Later stages rely on
+what earlier ones checked (5.3), so their messages would be follow-ups.
+
+| Stage | Reports |
+|-------|---------|
+| Lowering | All problems that need the Python objects ([8.10](#lowering-and-the-ir), [8.5](#problems)) |
+| Parsing the IR | One problem: invalid JSON, another IR version, or the first place where the document doesn't have the expected shape |
+| Validation | All problems of the model, rules, scheme, assessment and lint levels ([8.10](#lowering-and-the-ir), [8.5](#problems)). Rule templates are only rendered if the model and the rules have no other problem; a syntax error in one is always reported. |
+| Rule evaluation | Nothing on a validated model. Its errors are a safety net. |
+| Merge | Duplicates of duplicates ([8.5](#problems)). A rating that can't be computed is an `engine error`, also a safety net. |
+| Lints | Findings, no problems |
+
+The user therefore sees all problems of one stage at once, but not those of the
+next. In particular, a problem in lowering hides everything the core checks,
+such as the syntax of IDs, a manual threat with the ID of a rule, or two entries
+for one threat. This is accepted: the second run shows them.
+
+### Mistakes that raise at once
+
+Constructors mostly store what they are given, and lowering reports what is
+wrong with it, so that one run shows all mistakes. These raise when they are
+called. The ones that raise `ModelError` list all problems of that call, except
+`Flow.pair_with`, which stops at the first:
+
+| Call | Raises |
+|------|--------|
+| `Component(...)` with wrong items, members that belong to another component, or ports that aren't part of it | `ModelError` |
+| `Flow(pair=...)` and `Flow.pair_with` with the flow itself or a flow that is already paired | `ModelError` |
+| `Profile(template=...)` with something that isn't a path, `Profile.derive` and `Profile.extended` with rules that don't fit | `ModelError` |
+| `from_vector` and `residual_from_vector` of the CVSS ratings | `ModelError` |
+| A property schema or an asset with a property it doesn't declare | `TypeError` |
+| A `Prop` declared on a class that is neither a property schema nor an asset | `TypeError` when the class is defined |
+| A rule expression used as a truth value (`and`, `not`, `if`) | `TypeError` |
+| `Assessment.threat` and `Entry.duplicate_of` with arguments that name no threat | `TypeError` |
+| Reading a property that is unset and has no default, or a value only the core derives (`flow.crosses_boundary`) | `AttributeError` |
+| Setting `affected_assets` or `pair` | `AttributeError` |
+| `Props.is_set` with a property the schema doesn't declare | `AttributeError` |
+| `Component.port` and `Analysis.threat` with an unknown name or ID | `KeyError` |
+
+`matrix(...)` and `composed_scheme(...)` don't raise. They keep their problems on
+the scheme, and lowering reports them (8.6).
+
+The checks don't cover every wrong type, since type checkers find those before
+the model runs. Some wrong types raise the error Python gives for them, such as
+an `AttributeError` or a `TypeError`, instead of a `ModelError`: a component as
+the endpoint of a flow, for example, or a `bool` as the condition of a rule.
+Others only fail when the core parses the IR, with a message that names no ID. A
+misspelled property that is assigned to an existing schema object
+(`props.encryptd = True`) isn't reported at all.
+
+### Reports
+
+Report generation (8.9) checks the language, the template directory and the
+fonts first and raises all their problems together. Then it runs the template.
+Every error Typst gives comes as `file:line:column: message` if it has a
+location, with the hints of Typst in parentheses. The file is relative to the
+template directory, or starts with the name of the package. Typst warnings are
+dropped.
+
+The core returns the PDF, and `Analysis.report` writes it. An error while
+writing is therefore the `OSError` of Python and not a `ReportError`.
+
+### Panics
+
+A panic in the core is a bug in ThreatWeaver or in a library it uses, never the
+answer to wrong input. The `expect` calls in the core state what they assume:
+
+- validation has checked a value: the status of an assumption, and the treatment
+  of an elimination;
+- something built into the core exists: the lint `untreated-risk-above`, and a
+  valid path for the entry point of a template;
+- results and report data can be written as JSON;
+- no thread panicked while it held the lock on the sources of a report.
+
+Panics unwind, and PyO3 turns them into a `PanicException` in the calling
+thread, also if they started in a worker thread of the rule engine. The process
+goes on. `PanicException` derives from `BaseException`, so `except Exception`
+doesn't catch it. ThreatWeaver doesn't translate it.
 
 ## 8.12 Testing
 
