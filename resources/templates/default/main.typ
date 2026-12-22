@@ -18,7 +18,8 @@
 //
 // The sections with colors take a `palette`. For a report without hues, pass
 // `palette: gray-palette` to the sections scope, threats, details, status and
-// lints.
+// lints, and to the diagram, which is colored by risk only if the caller asks
+// for it or with `#diagram-section(data, risk-colors: true)`.
 
 #import "@threatweaver/default-report:0.1.0": *
 

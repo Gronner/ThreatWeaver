@@ -42,6 +42,13 @@
 /// 0.179 both have a contrast of about 4.6 to 1, everywhere else one has more.
 #let ink(fill) = if luminance(fill) > 0.179 { black } else { white }
 
+/// The color of a level for a line on white paper. A pale one is darkened until
+/// its contrast is at least 3 to 1, or the line would be lost.
+#let line-color(color) = {
+  while 1.05 / (luminance(color) + 0.05) < 3 { color = color.darken(4%) }
+  color
+}
+
 /// Text on a colored background.
 #let chip(fill, body) = box(
   fill: fill,

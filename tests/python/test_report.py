@@ -748,3 +748,39 @@ def test_a_manual_threat_is_in_the_report_and_the_model_still_passes_pdf_ua() ->
         assert expected in compact, expected
     plain = analyze(web_shop, web_shop_assessment).report(creation_date=DATE)
     assert "manual" not in text_of(plain)
+
+
+# -- risk colors in the diagram ------------------------------------------------
+
+
+def test_the_diagram_is_colored_by_risk_on_request(analysis: Analysis) -> None:
+    plain = analysis.report(creation_date=DATE)
+    assert analysis.report(creation_date=DATE, diagram_risk_colors=False) == plain
+    assert "not rated, not safe" not in text_of(plain)
+    colored = analysis.report(creation_date=DATE, diagram_risk_colors=True)
+    text = text_of(colored)
+    assert "This means not rated, not safe." in text
+    assert "Place order HIGH" in text
+    assert any(
+        text.startswith("Data flow diagram of Web shop")
+        and text.endswith("The labels name the highest risk level after treatment.")
+        for text in alternative_texts(colored)
+    )
+
+
+def test_a_custom_template_gets_the_option_for_the_diagram(
+    analysis: Analysis, tmp_path: Path
+) -> None:
+    template = write_template(
+        tmp_path / "template",
+        """#import "@threatweaver/default-report:0.1.0": *
+#let data = json("data.json")
+#show: report-style.with(data)
+#diagram-section(data)
+""",
+    )
+    for option in (True, False):
+        pdf = analysis.report(
+            template=template, creation_date=DATE, diagram_risk_colors=option
+        )
+        assert ("not rated, not safe" in text_of(pdf)) is option

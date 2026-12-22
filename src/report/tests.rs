@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 use typst::World;
 use typst::layout::{Frame, FrameItem, Point};
-use typst::visualize::{Geometry, Paint};
+use typst::visualize::{Geometry, ImageKind, Paint};
 
 use super::testing::{
     analysis_of, generated, golden, locker_shop, with_assumptions, with_manual_threats,
@@ -21,6 +21,7 @@ fn options() -> Options {
         creation_date: (2027, 1, 15),
         language: "en".into(),
         pdf_ua: true,
+        diagram_risk_colors: false,
     }
 }
 
@@ -60,6 +61,7 @@ fn world_of(analysis: &Analysis, options: &Options) -> Result<ReportWorld, Vec<S
             font_paths: options.font_paths.clone(),
             date: options.creation_date,
             language: options.language.clone(),
+            diagram_risk_colors: options.diagram_risk_colors,
         },
     )
 }
@@ -968,6 +970,10 @@ fn the_ramp_gets_darker_with_every_level_and_text_on_it_is_readable() {
     for fill in colors {
       assert(ink(fill) in (black, white))
       assert(contrast(fill, ink(fill)) >= 4.5, message: "not readable")
+      // Lines on paper need less contrast than text, but pale yellow is lost.
+      let line = line-color(fill)
+      assert(contrast(line, white) >= 3, message: "a pale line")
+      if contrast(fill, white) >= 3 { assert(line == fill, message: "changed a dark line") }
     }
   }
   for fill in (palette.bar, palette.deny, palette.warn) {
@@ -1427,4 +1433,195 @@ fn the_names_in_the_matrix_of_the_scope_stay_in_their_cells() {
         let (boxes, runs) = marks_of(&section_of(name, &ir, calls));
         assert_text_stays_in_its_cells(&boxes, &runs);
     }
+}
+
+// ------------------------------------------------- risk colors in the diagram
+
+const OVERVIEW: &str = "#set page(height: auto)\n#diagram-section(data)";
+
+fn colored_options() -> Options {
+    Options {
+        diagram_risk_colors: true,
+        ..options()
+    }
+}
+
+/// The page with `calls`, with the option on or off.
+fn overview(name: &str, ir: &Value, calls: &str, option: bool) -> PagedDocument {
+    let directory = template_of(name, calls);
+    document_of(
+        ir,
+        &Options {
+            diagram_risk_colors: option,
+            ..with_template(&directory)
+        },
+    )
+}
+
+/// The SVG of the diagram, which Graphviz draws without the labels.
+fn diagram_svg(document: &PagedDocument) -> String {
+    fn find(frame: &Frame, out: &mut String) {
+        for (_, item) in frame.items() {
+            match item {
+                FrameItem::Image(image, _, _) => {
+                    if let ImageKind::Svg(svg) = image.kind() {
+                        out.push_str(std::str::from_utf8(svg.data()).unwrap());
+                    }
+                }
+                FrameItem::Group(group) => find(&group.frame, out),
+                _ => {}
+            }
+        }
+    }
+    let mut svg = String::new();
+    for page in document.pages() {
+        find(&page.frame, &mut svg);
+    }
+    svg
+}
+
+const LEGEND: &str = "White elements and black arrows have no rated threat. \
+    This means not rated, not safe.";
+const RATED_ONLY: &str = "The color counts rated threats only. \
+    An element can have others that are not rated yet.";
+
+#[test]
+fn the_diagram_has_no_risk_colors_unless_asked() {
+    let document = overview("diagram-off", &locker_shop(), OVERVIEW, false);
+    let text = pages_text(&document).join(" ");
+    assert!(!text.contains("not rated"), "{text}");
+    assert!(!text.contains("CRITICAL"), "{text}");
+    let svg = diagram_svg(&document);
+    assert!(svg.contains("<svg"), "{svg}");
+    for color in RAMP {
+        assert!(!svg.contains(color), "{svg}");
+    }
+}
+
+#[test]
+fn the_diagram_shows_the_highest_level_in_color_and_as_text() {
+    let document = overview("diagram-on", &locker_shop(), OVERVIEW, true);
+    let svg = diagram_svg(&document);
+    // The lock is CRITICAL, the API MEDIUM. The flow f-order is HIGH: its line
+    // and its arrowhead.
+    assert_eq!(svg.matches(&format!("fill=\"{}\"", RAMP[3])).count(), 1);
+    assert!(svg.contains(&format!("fill=\"{}\"", RAMP[1])), "{svg}");
+    assert!(svg.contains(&format!("stroke=\"{}\"", RAMP[2])), "{svg}");
+    assert!(!svg.contains(RAMP[0]), "{svg}");
+    let text = pages_text(&document).join(" ");
+    for (name, level) in [
+        ("Door lock", "CRITICAL"),
+        ("Orders API", "MEDIUM"),
+        ("Place order", "HIGH"),
+    ] {
+        assert!(text.contains(&format!("{name} {level}")), "{name}: {text}");
+    }
+    assert!(text.contains("LOW MEDIUM HIGH CRITICAL"), "{text}");
+    assert!(text.contains(LEGEND), "{text}");
+    assert!(text.contains(RATED_ONLY), "{text}");
+}
+
+#[test]
+fn the_argument_of_the_section_wins_over_the_option() {
+    let call = |value: &str| {
+        format!("#set page(height: auto)\n#diagram-section(data, risk-colors: {value})")
+    };
+    let on = overview("argument-on", &locker_shop(), &call("true"), false);
+    assert!(diagram_svg(&on).contains(RAMP[3]));
+    let off = overview("argument-off", &locker_shop(), &call("false"), true);
+    assert!(!diagram_svg(&off).contains(RAMP[3]));
+    assert!(!pages_text(&off).join(" ").contains("not rated"));
+}
+
+#[test]
+fn the_diagram_takes_a_palette() {
+    let calls = "#set page(height: auto)\n#diagram-section(data, palette: gray-palette)";
+    let svg = diagram_svg(&overview("diagram-gray", &locker_shop(), calls, true));
+    assert!(svg.contains("fill=\"#282828\""), "{svg}");
+    assert!(!svg.contains(RAMP[3]), "{svg}");
+}
+
+#[test]
+fn without_ratings_the_diagram_stays_white_and_says_so() {
+    let mut ir = locker_shop();
+    ir["assessment"] = json!([]);
+    let off = overview("unrated-off", &ir, OVERVIEW, false);
+    let on = overview("unrated-on", &ir, OVERVIEW, true);
+    assert_eq!(diagram_svg(&off), diagram_svg(&on));
+    let text = pages_text(&on).join(" ");
+    assert!(
+        text.contains("No threat is rated yet. White means not rated, not safe."),
+        "{text}"
+    );
+    assert!(!text.contains(RATED_ONLY), "{text}");
+    assert!(!text.contains("CRITICAL"), "{text}");
+}
+
+#[test]
+fn without_a_diagram_the_option_changes_nothing() {
+    for (name, ir) in [
+        ("large", generated(101, &[(0, 1)], json!([]), |_| None)),
+        ("empty", generated(0, &[], json!([]), |_| None)),
+    ] {
+        let text = |option| pages_text(&overview(name, &ir, OVERVIEW, option));
+        assert_eq!(text(true), text(false));
+        pdf_of(&ir, &colored_options());
+    }
+}
+
+#[test]
+fn a_colored_diagram_conforms_to_pdf_ua_and_is_the_same_twice() {
+    // `generate` checks PDF/UA-1.
+    let first = pdf_of(&locker_shop(), &colored_options());
+    assert_eq!(first, pdf_of(&locker_shop(), &colored_options()));
+    assert_ne!(first, pdf_of(&locker_shop(), &options()));
+    let directory = template_of(
+        "diagram-gray-ua",
+        &all_sections("gray-palette").replace(
+            "#diagram-section(data)",
+            "#diagram-section(data, palette: gray-palette)",
+        ),
+    );
+    pdf_of(
+        &locker_shop(),
+        &Options {
+            diagram_risk_colors: true,
+            ..with_template(&directory)
+        },
+    );
+}
+
+#[test]
+fn a_colored_diagram_at_the_limit_lays_out() {
+    // The levels make every label higher. Rate a threat on each of the 100
+    // elements and 200 flows, the heaviest diagram.
+    let mut ir = crowded(100, 200);
+    let ids: Vec<String> = ir["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|element| element["id"].as_str().unwrap().to_owned())
+        .collect();
+    let levels = ["NONE", "LOW", "MEDIUM", "HIGH", "CRITICAL"];
+    ir["manual_threats"] = ids
+        .iter()
+        .map(|id| {
+            json!({"id": format!("m-{id}"), "element": id, "title": "Manual",
+                   "description": "", "category": null, "references": []})
+        })
+        .collect();
+    ir["assessment"] = ids
+        .iter()
+        .enumerate()
+        .map(|(index, id)| {
+            json!({"threat": format!("m-{id}@{id}"), "triage": null, "treatment": null,
+                "verification": null, "rating": {"factors": {"level": {
+                    "value": {"type": "enum", "id": "threatweaver.rating.RiskLevel",
+                              "variant": levels[index % 5]},
+                    "rationale": "Because."}}}})
+        })
+        .collect();
+    let svg = diagram_svg(&overview("colored-limit", &ir, OVERVIEW, true));
+    // Every fifth element is CRITICAL.
+    assert_eq!(svg.matches("fill=\"#5e1030\" stroke=\"black\"").count(), 20);
 }

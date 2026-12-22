@@ -64,7 +64,8 @@ impl PyAnalysis {
 
     /// The PDF report. The interpreter lock is released while the report is
     /// built and compiled.
-    #[pyo3(signature = (*, template, fonts, creation_date, language, pdf_ua))]
+    #[expect(clippy::too_many_arguments, reason = "the options of the Python API")]
+    #[pyo3(signature = (*, template, fonts, creation_date, language, pdf_ua, diagram_risk_colors))]
     fn report<'py>(
         &self,
         py: Python<'py>,
@@ -73,6 +74,7 @@ impl PyAnalysis {
         creation_date: (i32, u8, u8),
         language: String,
         pdf_ua: bool,
+        diagram_risk_colors: bool,
     ) -> PyResult<Bound<'py, PyBytes>> {
         let analysis = Arc::clone(&self.inner);
         let options = report::Options {
@@ -81,6 +83,7 @@ impl PyAnalysis {
             creation_date,
             language,
             pdf_ua,
+            diagram_risk_colors,
         };
         match py.detach(move || report::generate(&analysis, &options)) {
             Ok(pdf) => Ok(PyBytes::new(py, &pdf)),

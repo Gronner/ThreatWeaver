@@ -110,6 +110,9 @@ pub struct Environment {
     /// The language of the report, available to templates as
     /// `sys.inputs.language`.
     pub language: String,
+    /// Whether the overview diagram is colored by risk, available to
+    /// templates as the boolean `sys.inputs.diagram-risk-colors`.
+    pub diagram_risk_colors: bool,
 }
 
 pub struct ReportWorld {
@@ -165,6 +168,10 @@ impl ReportWorld {
         inputs.insert(
             "language".into(),
             Value::Str(Str::from(environment.language.as_str())),
+        );
+        inputs.insert(
+            "diagram-risk-colors".into(),
+            Value::Bool(environment.diagram_risk_colors),
         );
         let library = Library::builder().with_inputs(inputs).build();
         let main = RootedPath::new(

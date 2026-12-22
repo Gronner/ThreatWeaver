@@ -41,6 +41,9 @@ pub struct Options {
     pub language: String,
     /// Check the PDF against PDF/UA-1 and fail if it doesn't conform.
     pub pdf_ua: bool,
+    /// Color the overview diagram by the highest risk level after treatment.
+    /// The template decides how, so a custom template can ignore it.
+    pub diagram_risk_colors: bool,
 }
 
 /// Build a report as PDF bytes.
@@ -72,6 +75,7 @@ fn prepare(analysis: &Analysis, options: &Options) -> Result<ReportWorld, Vec<St
             font_paths: options.font_paths.clone(),
             date: options.creation_date,
             language: options.language.clone(),
+            diagram_risk_colors: options.diagram_risk_colors,
         },
     ) {
         Ok(world) => Some(world),

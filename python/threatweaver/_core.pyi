@@ -33,12 +33,14 @@ class Analysis:
         creation_date: tuple[int, int, int],
         language: str,
         pdf_ua: bool,
+        diagram_risk_colors: bool,
     ) -> bytes:
         """The PDF report.
 
         `template` is a directory with a `main.typ`, `fonts` are font files or
         directories, `creation_date` is year, month and day. The default
-        template and the bundled fonts are used if none are given. Raises
+        template and the bundled fonts are used if none are given.
+        `diagram_risk_colors` is passed on to the template. Raises
         `ReportError` with every problem.
         """
 

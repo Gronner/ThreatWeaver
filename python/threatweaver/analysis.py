@@ -562,6 +562,7 @@ class Analysis:
         creation_date: datetime.date | None = None,
         language: str = "en",
         pdf_ua: bool = True,
+        diagram_risk_colors: bool = False,
     ) -> bytes:
         """Generate the PDF report and return its bytes.
 
@@ -590,6 +591,12 @@ class Analysis:
         - `pdf_ua`: check the PDF against PDF/UA-1 (accessibility) and fail if
           it doesn't conform. The default template does. Switch it off for a
           template that doesn't.
+        - `diagram_risk_colors`: color the elements and flows of the overview
+          diagram by their highest risk level after treatment, name the level
+          in their labels and add a legend. Elements and flows without a rated
+          threat stay as they are, which means "not rated", not "safe". It
+          has no effect if the model is too large for the diagram. A custom
+          template gets it through `diagram-section`.
 
         Raises `ReportError` listing every problem. Errors in a template come
         with file, line and column.
@@ -610,6 +617,7 @@ class Analysis:
                 ),
                 language=language,
                 pdf_ua=pdf_ua,
+                diagram_risk_colors=diagram_risk_colors,
             )
         except _core.ReportError as error:
             raise ReportError(error.args[0]) from None
