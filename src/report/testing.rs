@@ -10,6 +10,12 @@ pub fn golden() -> Value {
         .expect("the golden file is JSON")
 }
 
+/// The IR of the locker shop example, with its assessment on a 4x4 matrix.
+pub fn locker_shop() -> Value {
+    serde_json::from_str(include_str!("../../tests/data/locker_shop.ir.json"))
+        .expect("the golden file is JSON")
+}
+
 /// The golden IR with an assumption of each status. The verified mitigation
 /// relies on the validated and the invalid one, an elimination on the invalid
 /// one.

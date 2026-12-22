@@ -6,8 +6,11 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 use typst::World;
 use typst::layout::{Frame, FrameItem};
+use typst::visualize::Paint;
 
-use super::testing::{analysis_of, generated, golden, with_assumptions, with_manual_threats};
+use super::testing::{
+    analysis_of, generated, golden, locker_shop, with_assumptions, with_manual_threats,
+};
 use super::world::{Environment, ReportWorld};
 use super::*;
 
@@ -61,12 +64,15 @@ fn world_of(analysis: &Analysis, options: &Options) -> Result<ReportWorld, Vec<S
     )
 }
 
-/// The text of the report of `ir`, one string per page.
-fn pages_of(ir: &Value, options: &Options) -> Vec<String> {
+fn document_of(ir: &Value, options: &Options) -> PagedDocument {
     let analysis = analysis_of(ir);
     let world = world_of(&analysis, options).unwrap_or_else(|problems| panic!("{problems:?}"));
-    let document = layout(&world).unwrap_or_else(|problems| panic!("{problems:#?}"));
-    pages_text(&document)
+    layout(&world).unwrap_or_else(|problems| panic!("{problems:#?}"))
+}
+
+/// The text of the report of `ir`, one string per page.
+fn pages_of(ir: &Value, options: &Options) -> Vec<String> {
+    pages_text(&document_of(ir, options))
 }
 
 fn pdf_of(ir: &Value, options: &Options) -> Vec<u8> {
@@ -863,4 +869,216 @@ fn bad_options_are_all_reported() {
     .unwrap_err();
     assert_eq!(problems.len(), 3, "{problems:?}");
     assert!(problems[0].contains("language 'English'"));
+}
+
+// ------------------------------------------------------------------- colors
+
+/// The colors of the filled shapes of a frame, as hex codes.
+fn collect_fills(frame: &Frame, out: &mut Vec<String>) {
+    for (_, item) in frame.items() {
+        match item {
+            FrameItem::Shape(shape, _) => {
+                if let Some(Paint::Solid(color)) = &shape.fill {
+                    out.push(color.to_hex().to_string());
+                }
+            }
+            FrameItem::Group(group) => collect_fills(&group.frame, out),
+            _ => {}
+        }
+    }
+}
+
+fn fills_of(document: &PagedDocument) -> Vec<String> {
+    let mut fills = Vec::new();
+    for page in document.pages() {
+        collect_fills(&page.frame, &mut fills);
+    }
+    fills
+}
+
+/// A template in a directory of its own that only calls some sections.
+fn template_of(name: &str, calls: &str) -> Scratch {
+    let directory = Scratch::new(name);
+    directory.write(
+        "main.typ",
+        &format!(
+            r#"#import "@threatweaver/default-report:0.1.0": *
+#let data = json("data.json")
+#show: report-style.with(data)
+{calls}
+"#
+        ),
+    );
+    directory
+}
+
+/// The laid out `calls` (Typst markup) on the data of `ir`.
+fn section_of(name: &str, ir: &Value, calls: &str) -> PagedDocument {
+    let directory = template_of(name, calls);
+    document_of(ir, &with_template(&directory))
+}
+
+/// The golden IR with a finding at level `deny` and one at level `warn`.
+fn golden_with_a_denied_finding() -> Value {
+    let mut ir = golden();
+    ir["lints"]["levels"] = json!({"unassessed-threat": "deny"});
+    ir
+}
+
+/// The stops of the color palette, which are the levels of a scale of four.
+const RAMP: [&str; 4] = ["#fff1bf", "#f7a144", "#c43c2e", "#5e1030"];
+const ACCENT: &str = "#2f6594";
+const PALE_ACCENT: &str = "#dce8f3";
+
+fn has(fills: &[String], color: &str) -> bool {
+    fills.iter().any(|fill| fill == color)
+}
+
+#[test]
+fn the_ramp_gets_darker_with_every_level_and_text_on_it_is_readable() {
+    // The template fails to compile if an assertion fails.
+    let directory = Scratch::new("ramp");
+    directory.write(
+        "color.typ",
+        include_str!("../../resources/packages/threatweaver-default-report-0.1.0/color.typ"),
+    );
+    directory.write(
+        "main.typ",
+        r##"#import "color.typ": *
+#let luminance(fill) = {
+  let (red, green, blue) = rgb(fill).components(alpha: false).map(part => {
+    let value = part / 100%
+    if value <= 0.04045 { value / 12.92 } else { calc.pow((value + 0.055) / 1.055, 2.4) }
+  })
+  0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+#let contrast(one, other) = {
+  let (low, high) = (luminance(one), luminance(other)).sorted()
+  (high + 0.05) / (low + 0.05)
+}
+#assert(calc.abs(contrast(black, white) - 21) < 0.01)
+#for palette in (color-palette, gray-palette) {
+  for number in range(1, 11) {
+    let levels = range(number).map(rank => (variant: "L" + str(rank)))
+    let color = level-colors((rating_scheme: (levels: levels)), palette)
+    let colors = levels.map(level => color(level.variant))
+    for (lower, higher) in colors.zip(colors.slice(1)) {
+      assert(luminance(lower) > luminance(higher), message: "not darker")
+    }
+    for fill in colors {
+      assert(ink(fill) in (black, white))
+      assert(contrast(fill, ink(fill)) >= 4.5, message: "not readable")
+    }
+  }
+  for fill in (palette.bar, palette.deny, palette.warn) {
+    assert(contrast(fill, ink(fill)) >= 4.5, message: "not readable")
+  }
+}
+Checked.
+"##,
+    );
+    let text = pages_of(&golden(), &with_template(&directory)).join("\n");
+    assert_eq!(text, "Checked.");
+}
+
+#[test]
+fn the_matrix_of_the_scope_has_the_colors_of_its_levels() {
+    let fills = fills_of(&section_of(
+        "scope-color",
+        &locker_shop(),
+        "#scope-section(data)",
+    ));
+    // The cells of the 4x4 matrix of the example, by level.
+    let matrix = &locker_shop()["rating_scheme"]["level"]["cells"];
+    for (rank, level) in ["LOW", "MEDIUM", "HIGH", "CRITICAL"].iter().enumerate() {
+        let cells = matrix.to_string().matches(&format!("\"{level}\"")).count();
+        assert!(cells > 0);
+        let colored = fills.iter().filter(|fill| *fill == RAMP[rank]).count();
+        assert_eq!(colored, cells, "{level}: {fills:?}");
+    }
+}
+
+#[test]
+fn risk_levels_are_colored_by_their_rank() {
+    // f-order has HIGH, and CRITICAL that is MEDIUM after treatment, the lock
+    // CRITICAL and the API MEDIUM. Nothing is LOW.
+    let threats = section_of("threats-color", &locker_shop(), "#threats-section(data)");
+    let details = section_of("details-color", &locker_shop(), "#details-section(data)");
+    for document in [threats, details] {
+        let fills = fills_of(&document);
+        let counts = RAMP.map(|color| fills.iter().filter(|fill| *fill == color).count());
+        assert_eq!(counts[0], 0, "{fills:?}");
+        assert_eq!(counts[2], 1, "{fills:?}");
+        assert!(counts[1] >= 2 && counts[3] >= 2, "{fills:?}");
+    }
+}
+
+#[test]
+fn lint_levels_have_the_accent_color_and_not_the_ramp() {
+    let fills = fills_of(&section_of(
+        "lints-color",
+        &golden_with_a_denied_finding(),
+        "#lints-section(data)",
+    ));
+    assert!(has(&fills, ACCENT) && has(&fills, PALE_ACCENT), "{fills:?}");
+    assert!(RAMP.iter().all(|color| !has(&fills, color)), "{fills:?}");
+}
+
+const SECTIONS: [&str; 10] = [
+    "scope",
+    "diagram",
+    "elements",
+    "threats",
+    "details",
+    "controls",
+    "status",
+    "lints",
+    "eliminated",
+    "rules",
+];
+/// The sections with a `palette` argument.
+const COLORED: [&str; 4] = ["scope", "threats", "details", "lints"];
+
+/// Every section, the ones with colors with this palette.
+fn all_sections(palette: &str) -> String {
+    SECTIONS
+        .iter()
+        .map(|name| {
+            if COLORED.contains(name) {
+                format!("#{name}-section(data, palette: {palette})\n")
+            } else {
+                format!("#{name}-section(data)\n")
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn the_gray_palette_leaves_no_hue_and_conforms_to_pdf_ua() {
+    let directory = template_of("gray", &all_sections("gray-palette"));
+    for ir in [locker_shop(), golden_with_a_denied_finding()] {
+        let fills = fills_of(&document_of(&ir, &with_template(&directory)));
+        assert!(!fills.is_empty());
+        for fill in &fills {
+            // Sampling the ramp may round one channel differently.
+            let parts = [1, 3, 5].map(|at| i32::from_str_radix(&fill[at..at + 2], 16).unwrap());
+            let spread = parts.iter().max().unwrap() - parts.iter().min().unwrap();
+            assert!(spread <= 1, "{fill} isn't gray");
+        }
+        pdf_of(&ir, &with_template(&directory));
+    }
+}
+
+#[test]
+fn a_template_can_change_a_single_color() {
+    let fills = fills_of(&section_of(
+        "one-color",
+        &golden_with_a_denied_finding(),
+        "#lints-section(data, palette: (..color-palette, deny: rgb(\"#00594f\")))",
+    ));
+    assert!(
+        has(&fills, "#00594f") && has(&fills, PALE_ACCENT),
+        "{fills:?}"
+    );
+    assert!(!has(&fills, ACCENT), "{fills:?}");
 }

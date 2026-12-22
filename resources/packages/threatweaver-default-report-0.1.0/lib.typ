@@ -9,7 +9,13 @@
 // Every section takes the data of the report (chapter 8.9 of the design
 // documents) and starts with a level 1 heading. `report-style` sets the
 // document title and language, the page, the fonts and the look of tables.
+//
+// The sections that use colors take a `palette`: `color-palette`, the default,
+// `gray-palette`, or one of your own. To change a single color:
+//
+//   #lints-section(data, palette: (..color-palette, deny: rgb("#00594f")))
 
+#import "color.typ": color-palette, gray-palette
 #import "style.typ": report-style
 #import "sections/scope.typ": scope-section
 #import "sections/diagram.typ": diagram-section

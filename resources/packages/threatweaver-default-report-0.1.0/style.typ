@@ -4,6 +4,8 @@
 // reaches Typst as data. It is inserted as text with `#value` or `text(value)`
 // and never evaluated, so it can't run code or break the layout.
 
+#import "color.typ": *
+
 #let sans = ("Source Sans 3", "Libertinus Serif")
 #let mono = ("DejaVu Sans Mono", "Source Sans 3")
 
@@ -92,18 +94,19 @@
   }
 }
 
-/// A level with its risk value in brackets, if the rating has one.
-#let level-text(rating) = [#rating.level.variant#if rating.value != none [ (#rating.value)]]
+/// A level with its risk value in brackets, if the rating has one, on the color
+/// of the level. `color` is the function `level-colors` returns.
+#let level-text(rating, color) = chip(color(rating.level.variant))[#rating.level.variant#if rating.value != none [ (#rating.value)]]
 
 /// The risk of a threat: its level and risk value, or the risk before and
 /// after treatment.
-#let risk-text(threat) = {
+#let risk-text(threat, color) = {
   if threat.rating == none {
     [–]
   } else {
     let initial = threat.rating
     let residual = if threat.residual == none { initial } else { threat.residual }
-    if initial.level.variant == residual.level.variant and initial.value == residual.value [#level-text(initial)] else [#level-text(initial) → #level-text(residual)]
+    if initial.level.variant == residual.level.variant and initial.value == residual.value [#level-text(initial, color)] else [#level-text(initial, color) → #level-text(residual, color)]
   }
 }
 

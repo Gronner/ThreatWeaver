@@ -93,9 +93,9 @@ STRIDE.D.flow Place order can be disrupted Identified (undecided) –
 STRIDE.I.flow Confidential data sent unencrypted 
 over Place order
 Rated HIGH (8.7)
-STRIDE.T.flow Data on Place order can be tampered 
-with
-Verified HIGH (8.7) → MEDIUM (5.9)
+STRIDE.T.flow Data on Place order can be 
+tampered with
+Verified HIGH (8.7)  → MEDIUM (5.9)
 Web shop 4 / 13
 === page 5 ===
 5 Threat details
@@ -304,8 +304,9 @@ warn unassessed-threat threat 'STRIDE.E.process@api' is
 identified: the assessment has no valid 
 entry for it
 STRIDE.E.process@api, api
-warn unassessed-threat threat 'STRIDE.I.process@api' is identified: 
-the assessment has no valid entry for it
+warn unassessed-threat threat 'STRIDE.I.process@api' is 
+identified: the assessment has no valid 
+entry for it
 STRIDE.I.process@api, api
 warn unassessed-threat threat 'STRIDE.R.data-store@db' is 
 identified: the assessment has no valid 

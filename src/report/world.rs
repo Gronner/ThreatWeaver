@@ -77,6 +77,7 @@ const PACKAGES: &[Package] = &[
         files: &[
             package_file!("threatweaver-default-report-0.1.0", "typst.toml"),
             package_file!("threatweaver-default-report-0.1.0", "lib.typ"),
+            package_file!("threatweaver-default-report-0.1.0", "color.typ"),
             package_file!("threatweaver-default-report-0.1.0", "style.typ"),
             package_file!("threatweaver-default-report-0.1.0", "sections/scope.typ"),
             package_file!("threatweaver-default-report-0.1.0", "sections/diagram.typ"),
