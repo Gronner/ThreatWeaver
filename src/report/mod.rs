@@ -48,6 +48,15 @@ pub struct Options {
 /// All problems are collected: an unusable template directory or font, and
 /// every error Typst reports, with the file and line.
 pub fn generate(analysis: &Analysis, options: &Options) -> Result<Vec<u8>, Vec<String>> {
+    let world = prepare(analysis, options)?;
+    let result = layout(&world).and_then(|document| export(&world, &document, analysis, options));
+    // Typst remembers results for the whole process. A report doesn't profit
+    // from that after it is done.
+    typst::comemo::evict(0);
+    result
+}
+
+fn prepare(analysis: &Analysis, options: &Options) -> Result<ReportWorld, Vec<String>> {
     let mut problems = Vec::new();
     if !is_language_code(&options.language) {
         problems.push(format!(
@@ -74,12 +83,31 @@ pub fn generate(analysis: &Analysis, options: &Options) -> Result<Vec<u8>, Vec<S
     let Some(world) = world.filter(|_| problems.is_empty()) else {
         return Err(problems);
     };
+    Ok(world)
+}
 
-    let result = layout(&world).and_then(|document| export(&world, &document, analysis, options));
-    // Typst remembers results for the whole process. A report doesn't profit
-    // from that after it is done.
-    typst::comemo::evict(0);
-    result
+/// The standalone Criterion executable is a separate crate. Keep these
+/// entry points out of ordinary builds, including the Python extension.
+#[cfg(feature = "bench-report")]
+pub mod benchmark {
+    use super::{Analysis, Options, PagedDocument, ReportWorld};
+
+    pub fn prepare(analysis: &Analysis, options: &Options) -> Result<ReportWorld, Vec<String>> {
+        super::prepare(analysis, options)
+    }
+
+    pub fn layout(world: &ReportWorld) -> Result<PagedDocument, Vec<String>> {
+        super::layout(world)
+    }
+
+    pub fn export(
+        world: &ReportWorld,
+        document: &PagedDocument,
+        analysis: &Analysis,
+        options: &Options,
+    ) -> Result<Vec<u8>, Vec<String>> {
+        super::export(world, document, analysis, options)
+    }
 }
 
 /// Run the template.

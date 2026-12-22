@@ -113,6 +113,96 @@ fn core(group: &mut Group<'_>, text: &str, model: &Model, full: bool) {
     sample(group, "core", || (), |()| analysis::analyze(text).unwrap());
 }
 
+#[cfg(feature = "bench-report")]
+fn reports(
+    group: &mut Group<'_>,
+    helpers: &Bound<'_, PyModule>,
+    size: usize,
+    output: &str,
+    packages: &str,
+    inspect: bool,
+) -> PyResult<()> {
+    use _core::report::{self, benchmark};
+    use pyo3::types::PyBytes;
+
+    let (result, text, status): (Bound<'_, PyAny>, String, String) = helpers
+        .call_method1("prepare_report", (size, output, packages))?
+        .extract()?;
+    let options = report::Options {
+        template_dir: None,
+        font_paths: vec![],
+        creation_date: (2026, 12, 21),
+        language: "en".into(),
+        pdf_ua: true,
+    };
+    if inspect {
+        // Sample the process high-water mark before pypdf or the Rust phases run.
+        let pdf = helpers.call_method1("inspect_report", (&result, size, output, &status))?;
+        let analysis = analysis::analyze(&text).unwrap();
+        let diagram = report::data::build(&analysis).diagram;
+        assert_eq!(serde_json::to_value(diagram.status).unwrap(), status);
+        let world = benchmark::prepare(&analysis, &options).unwrap();
+        let document = benchmark::layout(&world).unwrap();
+        let bytes = benchmark::export(&world, &document, &analysis, &options).unwrap();
+        typst::comemo::evict(0);
+        assert!(
+            bytes == pdf.cast::<PyBytes>()?.as_bytes(),
+            "phase PDF differs from wheel"
+        );
+        return Ok(());
+    }
+    let render = helpers.getattr("render")?;
+    sample(
+        group,
+        "public",
+        || (),
+        |()| render.call1((&result,)).unwrap(),
+    );
+    drop(result);
+    let analysis = analysis::analyze(&text).unwrap();
+    let prepare = || benchmark::prepare(&analysis, &options).unwrap();
+    phase(group, "prepare", || (), |()| prepare());
+    // ReportWorld caches parsed sources independently of Typst's global cache.
+    phase(group, "layout", prepare, |world| {
+        benchmark::layout(world).unwrap()
+    });
+    phase(
+        group,
+        "export",
+        || {
+            let world = prepare();
+            let document = benchmark::layout(&world).unwrap();
+            (world, document)
+        },
+        |(world, document)| benchmark::export(world, document, &analysis, &options).unwrap(),
+    );
+    Ok(())
+}
+
+// A fresh cache for every iteration, without charging eviction or disposal to the phase.
+#[cfg(feature = "bench-report")]
+fn phase<I, O>(
+    group: &mut Group<'_>,
+    name: &str,
+    setup: impl Fn() -> I,
+    operation: impl Fn(&I) -> O,
+) {
+    group.bench_function(name, |bencher| {
+        bencher.iter_custom(|iterations| {
+            let mut elapsed = Duration::ZERO;
+            for _ in 0..iterations {
+                let input = setup();
+                let start = Instant::now();
+                let value = operation(&input);
+                elapsed += start.elapsed();
+                drop(std::hint::black_box(value));
+                typst::comemo::evict(0);
+            }
+            elapsed
+        });
+    });
+}
+
 fn main() -> PyResult<()> {
     // Cargo invokes harness-free targets with no arguments or with --bench.
     let args: Vec<_> = env::args().skip(1).collect();
@@ -131,18 +221,33 @@ fn main() -> PyResult<()> {
         let paths: Vec<String> = serde_json::from_str(&env::var("BENCH_PATHS").unwrap()).unwrap();
         py.import("sys")?.setattr("path", paths)?;
         let helpers = py.import("measure")?;
-        let (case, text, threats, lints): (Bound<'_, PyAny>, String, String, String) = helpers
-            .call_method1("prepare", (size, output, packages))?
-            .extract()?;
-        let model = (mode != "public").then(|| diagnostics(&text, &threats, &lints));
         let mut criterion = Criterion::default()
             .without_plots()
             .output_directory(Path::new(output));
-        let mut group = criterion.benchmark_group(format!("{size}-{threads}"));
+        let report = matches!(mode.as_str(), "inspect" | "report");
+        let prefix = if report { "report-" } else { "" };
+        let mut group = criterion.benchmark_group(format!("{prefix}{size}-{threads}"));
         group
             .sample_size(10)
             .sampling_mode(SamplingMode::Flat)
             .warm_up_time(Duration::from_secs(1));
+        if report {
+            #[cfg(feature = "bench-report")]
+            return reports(
+                &mut group,
+                &helpers,
+                size,
+                output,
+                packages,
+                mode == "inspect",
+            );
+            #[cfg(not(feature = "bench-report"))]
+            panic!("report measurements require --features bench-report");
+        }
+        let (case, text, threats, lints): (Bound<'_, PyAny>, String, String, String) = helpers
+            .call_method1("prepare", (size, output, packages))?
+            .extract()?;
+        let model = (mode != "public").then(|| diagnostics(&text, &threats, &lints));
         python(&mut group, &case, &helpers, mode == "full");
         if let Some(model) = model {
             core(&mut group, &text, &model, mode == "full");
