@@ -271,6 +271,29 @@ fn duplicate_ids_are_reported_per_kind() {
     );
 }
 
+/// Scenario U3 for the checks of the core. `test_acceptance.py` has it for the
+/// Python API, where lowering finds these problems first.
+#[test]
+fn three_duplicate_ids_and_a_dangling_reference_are_reported_in_one_run() {
+    let mut ir = golden();
+    let customer = element(&mut ir, "customer").clone();
+    ir["elements"].as_array_mut().unwrap().push(customer);
+    for list in ["assets", "rules"] {
+        let first = ir[list][0].clone();
+        ir[list].as_array_mut().unwrap().push(first);
+    }
+    element(&mut ir, "f-order")["flow"]["source"] = json!("nobody");
+    assert_eq!(
+        problems(&ir),
+        [
+            "duplicate element ID 'customer'",
+            "duplicate asset ID 'card-data'",
+            "duplicate rule ID 'STRIDE.I.unencrypted-confidential-flow'",
+            "element 'f-order': unknown source 'nobody'",
+        ]
+    );
+}
+
 #[test]
 fn id_syntax_is_checked() {
     let mut ir = golden();
