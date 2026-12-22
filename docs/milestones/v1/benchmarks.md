@@ -4,7 +4,7 @@
 interactive analysis of thousands of elements with hundreds of rules.
 [Scenario P1](../../design/10_quality_requirements.md) measures the public
 Python call. The other measurements explain its cost or describe the report,
-which is outside P1. The recipes below are planned, not yet implemented.
+which is outside P1. The [results](#results) are at the end of this document.
 
 ## Decisions
 
@@ -127,7 +127,7 @@ use the all-thread P1 result in both the scaling and thread comparisons.
   RSS of a separate process per report size before PDF inspection, not a
   claimed allocation count for Typst alone.
 
-## Prototype and questions for WP7
+## Prototype
 
 A throwaway Criterion 0.8.2 executable embedded CPython 3.12.11 with PyO3
 0.30.1 on the
@@ -146,17 +146,10 @@ median empty Python call in this harness was 28 ns.
 | Report, 2,000 nodes | 24 | 85.906 s | 84.364 s | 764 | 25,521,484 | 3,108,152 |
 
 The small PDF contained the diagram. The large PDF named both counts in the
-omission notice and continued with the tables. Budget more than 14 minutes
-for the ten large report samples alone on this machine, before warm-up,
-inspection and phase measurements.
-
-P1 took longer than the interactive goal suggests. The two thread counts
-produced similar public call times. This does not measure engine speedup.
-Check the phase measurements before attributing the difference: validation
-renders templates for every compatible pair, whereas only matching pairs
-produce threats. How much time lies outside parallel evaluation? How much of
-the large report is layout rather than export? No change to either path is
-part of WP4.
+omission notice and continued with the tables. The prototype left two
+questions to the phase measurements: how much of P1 lies outside parallel
+evaluation, and how much of the large report is layout rather than export.
+The [results](#results) answer both.
 
 ## Variations
 
@@ -200,3 +193,93 @@ Each step has its own review. The design is reviewed before step 1.
 4. `bench-results`: run the complete recipe. Record the results and WP7
    investigation points here. Update [the trace](README.md) with the actual
    recipe and test names. Both rows remain partial until WP7.
+
+## Results
+
+`just bench --save-baseline wp4` ran on December 22, 2026 on the
+[reference desktop](../../design/10_quality_requirements.md#measuring-p1), at
+revision `6ff90e1c` without local changes. It took 65 minutes, 42 of them for
+the samples and phases of the large report. Versions: Linux 7.0.0-48, glibc
+2.43, CPython 3.12.11, Rust 1.101.0-nightly (4ebd25825 2026-10-15), Criterion
+0.8.2, release profile. The desktop session stayed open, with a load average
+of 0.28 before the start, and the CPU frequency governor was `powersave`.
+
+Every case has ten samples. All workload counts match the tables above, and
+both thread counts gave identical threats and findings. The samples stay in
+`target/benchmarks/baselines/wp4` on that machine and aren't committed. WP7
+takes its own baseline before it changes the code.
+
+### Analysis
+
+The public call, with the difference of a second run (`just bench scaling
+--baseline wp4`, same revision, shortly afterward):
+
+| Services | DFD elements | Rayon threads | Median | Minimum | Median of the second run |
+|---:|---:|---:|---:|---:|---:|
+| 25 | 250 | 24 | 1.086 s | 1.071 s | 1.149 s (+5.8%) |
+| 50 | 500 | 24 | 2.167 s | 2.158 s | 2.164 s (−0.1%) |
+| 100 | 1,000 | 24 | 4.377 s | 4.360 s | 4.402 s (+0.6%) |
+| 200 (P1) | 2,000 | 24 | 9.260 s | 9.194 s | 8.975 s (−3.1%) |
+| 200 | 2,000 | 1 | 9.598 s | 9.464 s | – |
+| 400 | 4,000 | 24 | 19.044 s | 18.878 s | 19.472 s (+2.2%) |
+
+The operations for 200 services. They overlap, so they don't add up to P1:
+
+| Operation | Rayon threads | Median | Minimum |
+|---|---:|---:|---:|
+| Python: construct the model and assessment | 24 | 31.1 ms | 30.1 ms |
+| Python: lower | 24 | 63.6 ms | 62.6 ms |
+| Python: encode as JSON | 24 | 10.5 ms | 10.4 ms |
+| Python: first read of `threats` | 24 | 18.7 ms | 18.5 ms |
+| Python: first read of `lints` | 24 | 5.6 ms | 5.3 ms |
+| Python: construct, analyze and read both views | 24 | 9.380 s | 9.269 s |
+| Core: parse | 24 | 18.2 ms | 18.2 ms |
+| Core: validate | 24 | 9.156 s | 9.122 s |
+| Core: evaluate the rules | 24 | 64.5 ms | 63.8 ms |
+| Core: evaluate the rules | 1 | 358.7 ms | 349.8 ms |
+| Core: merge | 24 | 0.86 ms | 0.86 ms |
+| Core: lint | 24 | 1.28 ms | 1.28 ms |
+| Core: complete analysis | 24 | 9.311 s | 9.246 s |
+
+### Report
+
+| Operation, 24 Rayon threads | 100 nodes, median | Minimum | 2,000 nodes, median | Minimum |
+|---|---:|---:|---:|---:|
+| `Analysis.report()` | 0.946 s | 0.913 s | 82.758 s | 80.991 s |
+| Prepare data and world | 2.3 ms | 2.2 ms | 163.7 ms | 162.0 ms |
+| Typst layout | 0.877 s | 0.875 s | 73.181 s | 72.307 s |
+| PDF export | 41.6 ms | 41.1 ms | 0.803 s | 0.765 s |
+
+| Nodes | Diagram | Pages | Bytes | Peak RSS (KiB) |
+|---:|---|---:|---:|---:|
+| 100 | `drawn` | 50 | 1,320,200 | 170,228 |
+| 2,000 | `too_large` | 820 | 24,878,657 | 1,590,092 |
+
+### Observations for WP7
+
+These are starting points for the assessment, not decisions.
+
+- P1 takes 9.3 s, more than the few seconds of the goal in chapter 10.
+- Validation takes about 98% of the core analysis. `Checker::templates` in
+  `src/validate.rs` renders title and description for each of the 320,000
+  compatible pairs, one after the other, and builds the template context anew
+  for every render. Only 1,800 pairs become threats. That this loop is the
+  dominant part of validation follows from reading the code; it needs a
+  profile first. Rendering every pair is also what guarantees that a threat
+  can't fail to render (chapter 8.4), so a change has to keep that guarantee
+  or amend it.
+- Evaluating the rules is 5.6 times as fast with 24 threads as with one, but
+  is under 1% of P1 with 24. More threads therefore hardly change P1 (3.5%).
+- The public call grows about linearly with the elements while the rules stay
+  fixed. The effect of the number of rules wasn't measured.
+- Lowering and encoding take less than 1% of P1 together.
+- Layout is 88% of the large report, export 1%. Twenty times the nodes take 83
+  times the layout time for 16 times the pages, so layout grows faster than
+  the document, although only the small report contains the diagram. The cause
+  isn't known.
+- The three report phases leave 8.6 s of the large public call unexplained.
+  They exclude releasing the document and clearing Typst's cache, which the
+  public call includes. Neither was timed separately.
+- The two runs of the same revision differ by up to 6%. Earlier trial runs of
+  the analysis on the same day had P1 medians between 9.5 and 12.6 s, so
+  close other programs and repeat a surprising result.

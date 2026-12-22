@@ -89,6 +89,7 @@ The rest of v1, in the order of the
    ([v1 milestone](milestones/v1/README.md), decision 7).
 10. The `generic` profile with STRIDE per element, and a v1 example model.
 11. [Benchmarks](milestones/v1/benchmarks.md) for scenario P1 and the report.
+    Done: `just bench` and the first results. The target follows in item 13.
 12. Acceptance tests for the gaps the milestone lists, and the missing design
     sections 5.3 and 8.11.
 13. Refactoring as a quality step, before the user documentation. Set and
