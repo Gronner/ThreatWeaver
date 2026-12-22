@@ -372,13 +372,28 @@ def test_only_the_arguments_after_a_double_dash_go_to_pytest(
 # -- test_wheel --offline: SR-DIST-04 and scenario O1 -------------------------
 
 
-def use_routes(monkeypatch: pytest.MonkeyPatch, answer: int | None) -> None:
-    """Let every probe fail with the error number `answer`, or find a route."""
+def use_routes(
+    monkeypatch: pytest.MonkeyPatch,
+    *reachable: socket.AddressFamily,
+    error: int = errno.ENETUNREACH,
+) -> None:
+    """Let the probes of the `reachable` families find a route, and the others
+    fail with the error number `error`. No real socket is opened, so the tests
+    don't depend on the IPv6 support of the machine."""
 
-    class Socket(socket.socket):
-        def connect(self, address: Any, /) -> None:
-            if answer is not None:
-                raise OSError(answer, os.strerror(answer))
+    class Socket:
+        def __init__(self, family: socket.AddressFamily, kind: int) -> None:
+            self.family = family
+
+        def __enter__(self) -> Socket:
+            return self
+
+        def __exit__(self, *exception: object) -> None:
+            pass
+
+        def connect(self, address: tuple[str, int]) -> None:
+            if self.family not in reachable:
+                raise OSError(error, os.strerror(error))
 
     monkeypatch.setattr(socket, "socket", Socket)
 
@@ -395,7 +410,7 @@ def test_offline_installs_only_from_the_directory_and_checks_the_hashes(
 ) -> None:
     commands = Commands(tmp_path)
     commands.install(monkeypatch)
-    use_routes(monkeypatch, errno.ENETUNREACH)
+    use_routes(monkeypatch)
     use_tools(monkeypatch)
     arguments = [*wheel_and_requirements(tmp_path), "--offline", str(tmp_path)]
     assert test_wheel.main(arguments) == 0
@@ -406,12 +421,14 @@ def test_offline_installs_only_from_the_directory_and_checks_the_hashes(
     assert "--require-hashes" in hashed
 
 
+@pytest.mark.parametrize("family", [socket.AF_INET, socket.AF_INET6])
 def test_offline_is_refused_with_a_network(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    family: socket.AddressFamily, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # A route of one family is enough.
     commands = Commands(tmp_path)
     commands.install(monkeypatch)
-    use_routes(monkeypatch, None)
+    use_routes(monkeypatch, family)
     use_tools(monkeypatch)
     with pytest.raises(SystemExit, match="the network is reachable"):
         test_wheel.main([*wheel_and_requirements(tmp_path), "--offline", str(tmp_path)])
@@ -421,7 +438,7 @@ def test_offline_is_refused_with_a_network(
 def test_an_unexpected_error_is_no_proof_that_the_network_is_off(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    use_routes(monkeypatch, errno.EACCES)
+    use_routes(monkeypatch, error=errno.EACCES)
     with pytest.raises(PermissionError):
         test_wheel.has_network()
 
@@ -432,7 +449,7 @@ def test_offline_is_refused_next_to_a_tool_users_dont_need(
 ) -> None:
     commands = Commands(tmp_path)
     commands.install(monkeypatch)
-    use_routes(monkeypatch, errno.ENETUNREACH)
+    use_routes(monkeypatch)
     use_tools(monkeypatch, tool)
     with pytest.raises(SystemExit, match=f"found /usr/bin/{tool}"):
         test_wheel.main([*wheel_and_requirements(tmp_path), "--offline", str(tmp_path)])
