@@ -3,6 +3,8 @@
 import json
 import sys
 from collections import Counter
+from datetime import date
+from io import BytesIO
 from pathlib import Path
 
 import workload
@@ -25,9 +27,9 @@ ROWS = {
 
 
 class Case:
-    def __init__(self, size: int):
+    def __init__(self, size: int, *, report: bool = False):
         self.size = size
-        self.inputs = workload.build(size)
+        self.inputs = workload.build(size, report=report)
         self.ir, _ = lower_with_scales(*self.inputs)
 
     def construct(self) -> Inputs:
@@ -86,6 +88,71 @@ class Case:
         return result
 
 
+REPORT_DATE = date(2026, 12, 21)
+REPORT_ROWS = {
+    25: (100, 150, 250, 3, 225, 100, 25, 75),
+    500: (2000, 3000, 5000, 3, 4500, 2000, 500, 1500),
+}
+
+
+def prepare_report(size: int, output: str, packages: str) -> tuple[Analysis, str, str]:
+    check_paths(Path(packages))
+    case = Case(size, report=True)
+    result = case.public()
+    row = REPORT_ROWS[size]
+    case.verify(result, row)
+    record_counts(Path(output), f"report-{size}", row)
+    return result, case.encode(), "too_large" if size == 500 else "drawn"
+
+
+def inspect_report(result: Analysis, size: int, output: str, status: str) -> bytes:
+    pdf = render(result)
+    metrics: dict[str, int | str] = {"diagram": status, "bytes": len(pdf)}
+    if sys.platform == "linux":
+        import resource
+
+        metrics["peak_rss_kib"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    metrics["pages"] = inspect_pdf(pdf, size, status)
+    print(size, metrics, flush=True)
+    (Path(output) / f"report-{size}.json").write_text(
+        json.dumps(metrics), encoding="utf-8"
+    )
+    return pdf
+
+
+def render(result: Analysis) -> bytes:
+    return result.report(creation_date=REPORT_DATE, language="en", pdf_ua=True)
+
+
+def inspect_pdf(pdf: bytes, size: int, status: str) -> int:
+    from pypdf import PdfReader
+
+    pages = PdfReader(BytesIO(pdf)).pages
+    text = "".join("".join(page.extract_text().split()) for page in pages)
+    check_content(text, size, status)
+    return len(pages)
+
+
+def check_content(text: str, size: int, status: str) -> None:
+    overview = text.partition("Systemoverview")[2]
+    notice = "Thediagramisleftout."
+    diagram, legend, _ = overview.partition("Boxesareexternalentities")
+    if status == "drawn":
+        if (
+            not legend
+            or notice in overview
+            or not all(name in diagram for name in ("Client0", "Worker", "Readorder"))
+        ):
+            raise ValueError("missing or incorrect diagram")
+    elif (
+        legend
+        or f"{notice}Themodelhas{size * 4}elementsand{size * 6}flows" not in overview
+    ):
+        raise ValueError("missing or incorrect omission notice")
+    if f"logging@service-{size - 1}/gateway" not in overview:
+        raise ValueError("last service missing from report")
+
+
 def cached(result: Analysis, view: str, value: object) -> None:
     if getattr(result, view) is not value:
         raise ValueError(f"not cached: {view}")
@@ -120,6 +187,11 @@ def prepare(size: int, output: str, packages: str) -> tuple[Case, str, str, str]
     handle = vars(result)["_handle"]
     threats, findings = handle.threats_json(), handle.lints_json()
     compare(Path(output), size, threats, findings)
+    record_counts(Path(output), str(size), ROWS[size])
+    return case, case.encode(), threats, findings
+
+
+def record_counts(output: Path, name: str, row: tuple[int, ...]) -> None:
     counts = dict(
         zip(
             (
@@ -132,12 +204,9 @@ def prepare(size: int, output: str, packages: str) -> tuple[Case, str, str, str]
                 "entries",
                 "findings",
             ),
-            ROWS[size],
+            row,
             strict=True,
         )
     )
-    print(size, counts, flush=True)
-    (Path(output) / f"counts-{size}.json").write_text(
-        json.dumps(counts), encoding="utf-8"
-    )
-    return case, case.encode(), threats, findings
+    print(name, counts, flush=True)
+    (output / f"counts-{name}.json").write_text(json.dumps(counts), encoding="utf-8")

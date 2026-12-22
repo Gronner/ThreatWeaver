@@ -22,16 +22,21 @@ def statistics(times: list[float], iters: list[float]) -> tuple[float, float, in
 
 def processes(group: str, threads: int) -> list[tuple[int, int, str]]:
     jobs: list[tuple[int, int, str]] = []
-    if group != "scaling":
+    if group in ("analyze", "all"):
         if threads != 1:
             jobs.append((200, 1, "pair"))
         jobs.append((200, threads, "full"))
-    if group != "analyze":
+    if group in ("scaling", "all"):
         jobs.extend(
             (size, threads, "public")
             for size in (25, 50, 100, 200, 400)
             if size != 200 or group == "scaling"
         )
+    if group in ("report", "all"):
+        # Inspect in a separate process: neither pypdf nor its allocations
+        # should carry over into sampling.
+        for size in (25, 500):
+            jobs.extend([(size, threads, "inspect"), (size, threads, "report")])
     return jobs
 
 
@@ -107,6 +112,8 @@ def build(root: Path) -> tuple[Path, dict[str, str], str]:
             "build",
             "--release",
             "--locked",
+            "--features",
+            "bench-report",
             "--bench",
             "analysis",
             "--message-format=json-render-diagnostics",
@@ -210,7 +217,10 @@ def summarize(path: Path, previous: dict[str, float]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "group", choices=("analyze", "scaling", "all"), nargs="?", default="all"
+        "group",
+        choices=("analyze", "scaling", "report", "all"),
+        nargs="?",
+        default="all",
     )
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--save-baseline")

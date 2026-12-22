@@ -141,8 +141,55 @@ def test_processes() -> None:
     analysis = [(200, 1, "pair"), (200, 8, "full")]
     assert run.processes("analyze", 8) == analysis
     assert run.processes("scaling", 8) == scaling
-    assert run.processes("all", 8) == analysis + scaling[:3] + scaling[4:]
+    reports = [(size, 8, mode) for size in (25, 500) for mode in ("inspect", "report")]
+    assert run.processes("report", 8) == reports
+    assert run.processes("all", 8) == analysis + scaling[:3] + scaling[4:] + reports
     assert run.processes("analyze", 1) == [(200, 1, "full")]
+
+
+def test_report_case() -> None:
+    import measure
+
+    case = measure.Case(1, report=True)
+    result = case.public()
+    case.verify(result, (4, 6, 10, 3, 9, 4, 1, 3))
+    pdf = measure.render(result)
+    assert measure.inspect_pdf(pdf, 1, "drawn") > 0
+    with pytest.raises(ValueError, match="omission"):
+        measure.inspect_pdf(pdf, 1, "too_large")
+    with pytest.raises(ValueError, match="last service"):
+        measure.inspect_pdf(pdf, 2, "drawn")
+
+
+def test_large_report_content() -> None:
+    import measure
+
+    overview = "SystemoverviewThediagramisleftout.Themodelhas2000elementsand3000flows"
+    text = overview + "logging@service-499/gateway"
+    measure.check_content(text, 500, "too_large")
+    for wrong in (text.replace("3000", "2999"), text.replace("2000", "1999")):
+        with pytest.raises(ValueError, match="omission"):
+            measure.check_content(wrong, 500, "too_large")
+    with pytest.raises(ValueError, match="diagram"):
+        measure.check_content(text, 500, "drawn")
+    with pytest.raises(ValueError, match="last service"):
+        measure.check_content(overview, 500, "too_large")
+
+
+def test_report_metadata(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import measure
+
+    monkeypatch.setitem(measure.REPORT_ROWS, 1, (4, 6, 10, 3, 9, 4, 1, 3))
+    packages = Path(str(sys.modules["threatweaver"].__file__)).resolve().parents[1]
+    result, text, status = measure.prepare_report(1, str(tmp_path), str(packages))
+    assert status == "drawn" and len(json.loads(text)["rules"]) == 3
+    pdf = measure.inspect_report(result, 1, str(tmp_path), status)
+    metrics = json.loads((tmp_path / "report-1.json").read_text(encoding="utf-8"))
+    assert metrics["bytes"] == len(pdf) and metrics["pages"] > 0
+    if sys.platform == "linux":
+        assert metrics["peak_rss_kib"] > 0
+    assert (tmp_path / "counts-report-1.json").is_file()
+    assert not (tmp_path / "counts-1.json").exists()
 
 
 def test_baseline(tmp_path: Path) -> None:
