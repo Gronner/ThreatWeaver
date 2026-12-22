@@ -7,6 +7,10 @@
 //! the diagram as JSON, and the template hands them to diagraph as labels
 //! (`Diagram::node_labels`, `cluster_labels` and `edge_labels`).
 //!
+//! The DOT also comes in pieces that a template can color by risk level
+//! (`Diagram::colored_dot`). The core knows the levels, the template their
+//! colors, so the pieces name a level wherever a color belongs.
+//!
 //! Layout runs in WebAssembly and fails for large graphs, so the diagram has a
 //! size limit: [`MAX_ELEMENTS`] elements or [`MAX_FLOWS`] flows, whichever is
 //! reached first. Above it, the diagram has no DOT and the report says so.
@@ -34,6 +38,22 @@ pub enum DiagramStatus {
     TooLarge,
 }
 
+/// A piece of the DOT that is colored by risk level. The template replaces
+/// `Fill` and `Line` by a color such as `#c43c2e` and joins the pieces.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case", untagged)]
+pub enum DotPart {
+    Text(String),
+    /// The fill of an element with this level.
+    Fill {
+        fill: String,
+    },
+    /// The line of a flow with this level.
+    Line {
+        line: String,
+    },
+}
+
 /// The overview diagram: the counts, the limit, and, if the diagram is drawn,
 /// the DOT with the texts the template hands to diagraph.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -45,6 +65,9 @@ pub struct Diagram {
     pub max_elements: usize,
     pub max_flows: usize,
     pub dot: Option<String>,
+    /// The same DOT, in which the elements and flows with a level are colored.
+    /// Empty if the diagram isn't drawn.
+    pub colored_dot: Vec<DotPart>,
     /// Node name (the element ID) to the name of the element.
     pub node_labels: BTreeMap<String, String>,
     /// Cluster name to the name of the boundary.
@@ -53,6 +76,40 @@ pub struct Diagram {
     /// flows between them, in the order of the edges in the DOT. diagraph
     /// addresses an edge by its endpoints and its index among them.
     pub edge_labels: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    /// The levels of the flows, `None` without a rated threat, in the shape and
+    /// order of `edge_labels`.
+    pub edge_levels: BTreeMap<String, BTreeMap<String, Vec<Option<String>>>>,
+}
+
+/// Collects the DOT and its colored version side by side, so that they can't
+/// differ in anything but the colors.
+#[derive(Default)]
+struct Dot {
+    plain: String,
+    colored: Vec<DotPart>,
+}
+
+impl Dot {
+    fn push(&mut self, text: &str) {
+        self.plain.push_str(text);
+        self.push_colored(text);
+    }
+
+    fn push_colored(&mut self, text: &str) {
+        if let Some(DotPart::Text(last)) = self.colored.last_mut() {
+            last.push_str(text);
+        } else {
+            self.colored.push(DotPart::Text(text.to_owned()));
+        }
+    }
+
+    /// Attributes that are only in the colored version, with the color of a
+    /// level as the last value.
+    fn push_color(&mut self, attributes: &str, color: DotPart) {
+        self.push_colored(&format!(", {attributes}=\""));
+        self.colored.push(color);
+        self.push_colored("\"");
+    }
 }
 
 /// A DOT string: quoted, with `\` and `"` escaped.
@@ -69,9 +126,9 @@ fn shape(kind: ElementKind) -> &'static str {
     }
 }
 
-/// Build the diagram of a model. Deterministic: the order of the IR doesn't
-/// matter.
-pub fn diagram(model: &Model) -> Diagram {
+/// Build the diagram of a model. `levels` holds the risk level of each element
+/// and flow to color. Deterministic: the order of the IR doesn't matter.
+pub fn diagram(model: &Model, levels: &HashMap<&str, &str>) -> Diagram {
     let mut nodes: Vec<&ElementDefinition> = Vec::new();
     let mut flows: Vec<&ElementDefinition> = Vec::new();
     for element in &model.ir.elements {
@@ -98,16 +155,19 @@ pub fn diagram(model: &Model) -> Diagram {
         max_elements: MAX_ELEMENTS,
         max_flows: MAX_FLOWS,
         dot: None,
+        colored_dot: Vec::new(),
         node_labels: BTreeMap::new(),
         cluster_labels: BTreeMap::new(),
         edge_labels: BTreeMap::new(),
+        edge_levels: BTreeMap::new(),
     };
     if status != DiagramStatus::Drawn {
         return diagram;
     }
 
-    let mut writer = Writer::new(model, &nodes);
-    let mut dot = String::from("digraph {\n  newrank=true;\n  rankdir=LR;\n");
+    let mut writer = Writer::new(model, &nodes, levels);
+    let mut dot = Dot::default();
+    dot.push("digraph {\n  newrank=true;\n  rankdir=LR;\n");
     writer.top_level(&mut dot, &mut diagram);
     for flow in &flows {
         let Some(endpoints) = &flow.flow else {
@@ -117,12 +177,26 @@ pub fn diagram(model: &Model) -> Diagram {
         if !(known(&endpoints.source) && known(&endpoints.destination)) {
             continue;
         }
-        dot.push_str(&format!(
-            "  {} -> {} [label={}];\n",
+        let level = levels.get(flow.id.as_str()).map(|level| level.to_string());
+        dot.push(&format!(
+            "  {} -> {} [label={}",
             quote(&endpoints.source),
             quote(&endpoints.destination),
             quote(&flow.id)
         ));
+        if let Some(line) = level.clone() {
+            // A bit thicker, so that the color shows. Much thicker lines hide
+            // the arrowheads of other flows.
+            dot.push_color("penwidth=1.6, color", DotPart::Line { line });
+        }
+        dot.push("];\n");
+        diagram
+            .edge_levels
+            .entry(endpoints.source.clone())
+            .or_default()
+            .entry(endpoints.destination.clone())
+            .or_default()
+            .push(level);
         diagram
             .edge_labels
             .entry(endpoints.source.clone())
@@ -131,19 +205,21 @@ pub fn diagram(model: &Model) -> Diagram {
             .or_default()
             .push(flow.name.clone());
     }
-    dot.push_str("}\n");
+    dot.push("}\n");
     for node in &nodes {
         diagram
             .node_labels
             .insert(node.id.clone(), node.name.clone());
     }
-    diagram.dot = Some(dot);
+    diagram.dot = Some(dot.plain);
+    diagram.colored_dot = dot.colored;
     diagram
 }
 
 /// Writes the nodes and the nested clusters.
 struct Writer<'a> {
     model: &'a Model,
+    levels: &'a HashMap<&'a str, &'a str>,
     /// The nodes of each boundary, sorted by ID. `None` is the top level.
     members: HashMap<Option<&'a str>, Vec<&'a ElementDefinition>>,
     /// The child boundaries of each boundary, sorted by ID.
@@ -154,7 +230,11 @@ struct Writer<'a> {
 }
 
 impl<'a> Writer<'a> {
-    fn new(model: &'a Model, nodes: &[&'a ElementDefinition]) -> Self {
+    fn new(
+        model: &'a Model,
+        nodes: &[&'a ElementDefinition],
+        levels: &'a HashMap<&'a str, &'a str>,
+    ) -> Self {
         let mut members: HashMap<Option<&str>, Vec<&ElementDefinition>> = HashMap::new();
         for &node in nodes {
             members
@@ -175,6 +255,7 @@ impl<'a> Writer<'a> {
         }
         let mut writer = Self {
             model,
+            levels,
             members,
             children,
             populated: HashSet::new(),
@@ -208,7 +289,7 @@ impl<'a> Writer<'a> {
         populated
     }
 
-    fn top_level(&mut self, dot: &mut String, diagram: &mut Diagram) {
+    fn top_level(&mut self, dot: &mut Dot, diagram: &mut Diagram) {
         self.scope(None, 1, dot, diagram);
     }
 
@@ -217,16 +298,21 @@ impl<'a> Writer<'a> {
         &mut self,
         boundary: Option<&'a str>,
         depth: usize,
-        dot: &mut String,
+        dot: &mut Dot,
         diagram: &mut Diagram,
     ) {
         let indent = "  ".repeat(depth);
         for node in self.members.get(&boundary).cloned().unwrap_or_default() {
-            dot.push_str(&format!(
-                "{indent}{} [shape={}];\n",
+            dot.push(&format!(
+                "{indent}{} [shape={}",
                 quote(&node.id),
                 shape(ElementKind::of(node))
             ));
+            if let Some(level) = self.levels.get(node.id.as_str()) {
+                let fill = level.to_string();
+                dot.push_color("style=filled, fillcolor", DotPart::Fill { fill });
+            }
+            dot.push("];\n");
         }
         for child in self.children.get(&boundary).cloned().unwrap_or_default() {
             if !self.populated.contains(child) {
@@ -243,10 +329,10 @@ impl<'a> Writer<'a> {
                 .map(|candidate| candidate.name.clone())
                 .unwrap_or_default();
             diagram.cluster_labels.insert(name.clone(), label);
-            dot.push_str(&format!("{indent}subgraph {} {{\n", quote(&name)));
-            dot.push_str(&format!("{indent}  style=dashed;\n"));
+            dot.push(&format!("{indent}subgraph {} {{\n", quote(&name)));
+            dot.push(&format!("{indent}  style=dashed;\n"));
             self.scope(Some(child), depth + 1, dot, diagram);
-            dot.push_str(&format!("{indent}}}\n"));
+            dot.push(&format!("{indent}}}\n"));
         }
     }
 }
@@ -259,7 +345,7 @@ mod tests {
     use crate::report::testing::{analysis_of, generated, golden};
 
     fn diagram_of(ir: &Value) -> Diagram {
-        diagram(&analysis_of(ir).model)
+        diagram(&analysis_of(ir).model, &HashMap::new())
     }
 
     fn boundary(id: &str, name: &str, parent: Option<&str>) -> Value {
