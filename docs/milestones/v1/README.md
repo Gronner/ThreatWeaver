@@ -74,7 +74,7 @@ the work package that closes the gap.
 | SR-ID-03 | done | `src/ids.rs` `threat_id`; `test_assessment.py::test_threat_takes_a_rule_and_an_element_or_an_id` | | |
 | SR-ID-03.1 | done | `<rule-id>@<element-id>`; `test_analysis.py::test_a_threat_has_its_rule_data` | | |
 | SR-ID-03.2 | done | `test_analysis.py::test_the_analysis_is_deterministic`, `webshop.rs::the_same_input_gives_the_same_json_every_time` | | |
-| SR-ID-03.3 | partial | met by construction (the ID depends on the rule ID and the element ID only); reordering is tested | No test revises a rule's text or condition, or adds and removes unrelated elements, and checks that the IDs stay (scenario T1). | 5 |
+| SR-ID-03.3 | done | the ID depends on the rule ID and the element ID only (`src/ids.rs`); `test_acceptance.py::test_t1_revising_the_wording_of_a_rule_keeps_ids_and_entries`, `::test_t1_revising_the_condition_keeps_ids_and_entries_of_what_still_matches`, `::test_t1_adding_removing_and_reordering_elements_keeps_ids_and_entries` | | 5 |
 | SR-ID-03.4 | done | orphans with suggestions in `src/assessment.rs`; `webshop.rs::renaming_an_element_changes_its_threat_ids`, `test_assessment.py::test_a_renamed_element_orphans_the_entry_and_suggests_the_new_id` | | |
 | SR-ID-04 | done | `ManualThreat`; `test_manual_threats.py`, `manual_threats.rs` | | |
 
@@ -107,7 +107,7 @@ the work package that closes the gap.
 | SR-ASM-04 | done | `Entry.treat`; `test_assessment.py::test_treatments_have_a_kind_and_keyword_fields` | | |
 | SR-ASM-04.1 | done | `Accept`, `Mitigate`, `Transfer`, `Eliminate`; `assessment.rs::a_transfer_without_a_residual_keeps_the_rating` | | |
 | SR-ASM-04.2 | done | required rationale; `validate/assessment.rs::empty_text_is_a_problem` | | |
-| SR-ASM-05 | done | residuals, `src/rating.rs`; `assessment.rs::the_mitigation_has_a_computed_residual_and_keeps_its_verification` | Tested with the one-factor simple scheme only. | 1 |
+| SR-ASM-05 | done | residuals, `src/rating.rs`; `assessment.rs::the_mitigation_has_a_computed_residual_and_keeps_its_verification`, `rating_schemes.rs::a_matrix_gives_the_level_and_the_residual_changes_one_factor` | | 1 |
 | SR-ASM-06 | done | eliminations; `assessment.rs::an_elimination_survives_its_threat_and_other_entries_do_not`, `test_report.py::test_the_assessment_branches_of_the_default_template` | | |
 | SR-ASM-07 | done | `Mitigate(controls=...)`; `assessment.rs::one_verified_mitigation_is_enough_to_implement_a_control` | | |
 | SR-ASM-08 | done | `assumptions=` on all treatments; `test_assumptions.py::test_every_treatment_kind_flags_a_threat_that_relies_on_an_invalid_one` | | |
@@ -178,7 +178,7 @@ the work package that closes the gap.
 | SR-RPT-03.1 | done | `test_report.py::test_the_web_shop_report_is_a_pdf` | | |
 | SR-RPT-03.2 | done | `test_report.py::test_hostile_text_in_descriptions_and_the_assessment` | Ratings with several factors are covered by `test_rating_schemes.py` and `test_cvss.py` (report tests). | |
 | SR-RPT-03.3 | done | `test_report.py::test_the_assessment_branches_of_the_default_template`, `::test_the_report_lists_the_assumptions_and_what_relies_on_them`; relevant controls, affected assets and pairs: `test_report_wp2.py`, the golden texts in `tests/data/report/` | | |
-| SR-RPT-04 | done | `sections/status.typ`; `test_report.py::test_the_status_section_counts_complete_closed_and_open_threats` | No test asserts the "Verified" and "Treated, not verified" rows. | 5 |
+| SR-RPT-04 | done | `sections/status.typ`; `test_report.py::test_the_status_section_counts_complete_closed_and_open_threats`, `test_v1_examples.py::test_example_a_reports` (the "Treated, not verified" and "Verified" rows) | | 5 |
 | SR-RPT-05 | done | `template=`, `fonts=`, `language=` | | |
 | SR-RPT-05.1 | done | custom template directory in `src/report/world.rs`; `test_report.py::test_a_custom_template` | | |
 | SR-RPT-05.2 | done | `resources/templates/default`, the default report package | Its role as an example isn't explained to users yet (SR-USE-03). | 8 |
@@ -189,7 +189,7 @@ the work package that closes the gap.
 
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
-| SR-USE-01 | done | `analyze`, `LintError`, `Analysis.report` | No test runs a model file as `python model.py`. | 5 |
+| SR-USE-01 | done | `analyze`, `LintError`, `Analysis.report`; `test_v1_examples.py::test_an_example_runs_as_a_script` | | 5 |
 | SR-USE-02 | missing | | No generated API documentation, no docs build. | 8 |
 | SR-USE-02.1 | missing | docstrings on 57 of 62 exported names and 34 of 44 public methods | No rendered reference; the four `*Props` base classes have no docstrings; `RatingScheme` isn't public yet (WP1). | 8 |
 | SR-USE-02.2 | missing | `//!` docs on every Rust module, `///` on about 130 of 203 `pub` items | No `cargo doc` build and no `missing_docs` lint. | 8 |
@@ -221,12 +221,12 @@ the work package that closes the gap.
 |----|--------|----------|-----|----|
 | U1 | done | `test_typing.py::check_misuse_is_rejected`, `test_lowering.py::test_values_of_the_wrong_type_are_reported` | | |
 | U2 | done | `test_lowering.py::test_the_same_component_twice_gets_distinct_prefixes` | | |
-| U3 | partial | `webshop.rs::problems_are_collected_not_stopped_at_the_first`, `::duplicate_ids_are_reported_per_kind` | No test with three duplicates and one dangling reference in one run. | 5 |
-| T1 | partial | IDs by construction | No test revises a rule and checks IDs and attached entries. | 5 |
+| U3 | done | `test_acceptance.py::test_u3_three_duplicate_ids_and_a_dangling_reference_in_one_run`, `webshop.rs::three_duplicate_ids_and_a_dangling_reference_are_reported_in_one_run`, `::problems_are_collected_not_stopped_at_the_first` | The front end and the core each report all their problems, but the core runs only if the front end finds none (8.10). | 5 |
+| T1 | done | `test_acceptance.py::test_t1_revising_the_wording_of_a_rule_keeps_ids_and_entries`, `::test_t1_revising_the_condition_keeps_ids_and_entries_of_what_still_matches` | | 5 |
 | T2 | done | `assessment.rs::a_renamed_element_orphans_its_entry_with_a_suggestion`, `::an_elimination_survives_its_threat_and_other_entries_do_not` | | |
-| E1 | partial | `WebApp(Process[WebAppProps])` in the web shop fixture | No `DataStore` subclass (the scenario's `KeyStore`). | 5 |
-| E2 | partial | `test_report.py::test_a_custom_template` | No matrix scheme for the 4×4 matrix. | 1 |
-| A1 | partial | rationales in the report | Needs a scheme with several factors; no test of the original rationale in the report. | 1 |
+| E1 | done | `test_acceptance.py::test_e1_a_key_store_is_a_data_store_with_properties_of_its_own`, `rules.rs::a_rule_matches_subtypes_of_its_target_but_not_parents` | | 5 |
+| E2 | done | `test_rating_schemes.py::test_the_report_shows_the_matrix_and_the_marked_changes`, `::test_a_custom_template_reads_the_matrix`; `test_report.py::test_a_custom_template` | | 1 |
+| A1 | done | `test_rating_schemes.py::test_the_report_shows_the_matrix_and_the_marked_changes`, `test_v1_examples.py::test_example_a_reports` (the original and changed factors with their rationales, and the residual level) | | 1 |
 | P1 | partial | `just bench analyze` with the [results](benchmarks.md#results); `test_benchmark_workload.py::test_analysis`, `test_benchmarks.py::test_counts` | The median is 0.6 s, within the goal of a few seconds. The numerical target and its check follow the refactoring. | 7 |
 | O1 | partial | wheel tests in bare containers without Rust, Graphviz or TeX; 0.1.0-rc.1 installed from PyPI into a fresh environment and run by hand | No network isolation in the test. | 5 |
 
@@ -350,7 +350,8 @@ package 7 sets and checks the target.
 
 ### 5. Acceptance tests
 
-Tests for the gaps the trace found, where no other package closes them:
+Tests for the gaps the trace found, where no other package closes them. All but
+the last are **done** (December 2026):
 
 - T1 and SR-ID-03.3: revising a rule's title, description or condition, and
   adding or removing unrelated elements, keeps the IDs and the attached
