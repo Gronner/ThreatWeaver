@@ -31,15 +31,17 @@ Important interfaces:
 - **Python API**: the public interface (see [chapter 3](03_context_and_scope.md)).
 - **Lowering interface**: an internal, versioned intermediate representation
   (IR) of model, rules, rating scheme and assessment. It's the only data that
-  crosses from Python to Rust. Results cross back as read-only objects (lints,
-  threats, status), and the report is written to a file.
+  crosses from Python to Rust. The result stays in the core behind an opaque
+  handle, and Python reads it as JSON into read-only views (threats, lints,
+  assumptions). The report crosses back as the bytes of the PDF.
+  `Analysis.report` writes them to a file if it is given a path.
 
 ## 5.2 Level 2
 
 ### 5.2.1 Python front end
 
-| Module (planned) | Responsibility |
-|------------------|----------------|
+| Module | Responsibility |
+|--------|----------------|
 | `threatweaver.model` | `Model`, the element base classes (`ExternalEntity`, `Process`, `DataStore`, `Flow`, `Boundary`), `Asset`, `Control`, `ControlKind`, `Assumption`, `Component`, `request_response`. |
 | `threatweaver.props` | The property schema base class, typed field descriptors, built-in property schemas and enums. |
 | `threatweaver.rules` | `Rule`, the expression builders (comparison, boolean logic, collection predicates, type tests), manual threat definitions (`ManualThreat`, to keep them apart from the generated `threatweaver.analysis.Threat`). |
@@ -48,31 +50,191 @@ Important interfaces:
 | `threatweaver.lints` | The lint IDs (`Lint`), the levels (`LintLevel`) and the configuration (`LintConfig`), which profile, model and analysis call each provide. The findings are `LintFinding` in `threatweaver.analysis`, the exception for `deny` is `LintError` in `threatweaver.errors`. |
 | `threatweaver.profiles` | The `Profile` type and the built-in profiles `generic` (STRIDE, CVSS v4.0) and `simple` (the same rules, the simple scheme). Standard profiles come later. |
 | `threatweaver.analysis` | `analyze`, the read-only views of the result and `Analysis.report`, which passes the report options (template, fonts, creation date, language, PDF/UA check) to the native core and writes the file. The report has no module of its own. |
-| `threatweaver._lower` | Internal. Converts the Python objects into the IR and calls the native core. |
+| `threatweaver.errors` | The public exceptions `ModelError`, `ReportError` and `LintError` (8.11). |
+| `threatweaver._fields` | Internal. The descriptors behind typed fields: `Prop` for properties, `Rel` and `Affected` for relations, `Counterpart` for the pair of a flow, `Derived` for values the core derives. On a class they give rule expressions, on an instance values. |
+| `threatweaver._expr` | Internal. The rule expressions (`Expr`, `ListExpr`, `PairExpr`), which build a tree of `Node` objects and evaluate nothing. |
+| `threatweaver._lower` | Internal. Converts the Python objects into the IR (5.3.1). `threatweaver.analysis.analyze` passes the IR to the native core. |
+| `threatweaver._core` | The native module (5.2.2). `_core.pyi` holds its hand-written type stubs. |
 
 ### 5.2.2 Native core
 
-| Crate module (planned) | Responsibility |
-|------------------------|----------------|
+| Crate module | Responsibility |
+|--------------|----------------|
 | `bindings` | PyO3 entry points. Converts the lowered IR into Rust types and exposes results to Python. Releases the Python interpreter lock during analysis. |
 | `ir` | The intermediate representation: elements with type chains, typed property values, flows, boundaries, assets, controls, assumptions, rules, rating scheme, assessment. Parsing and the version check. |
 | `schema` | Property schemas and enums: resolved fields in method resolution order, defaults, value checks against types. |
 | `model` | The indexed IR: elements, assets, components, boundaries. Relations and derived values the core resolves (`Flow.data`, `Flow.crosses_boundary`). |
 | `validate` | Model validation: ID syntax, unique IDs, references, boundary nesting, flow endpoints, values against schemas, the rules including the types of their conditions. |
-| `engine` | Rule expression evaluation over elements (parallel, three-valued), threat instantiation. Description templating is planned. |
-| `threat` | The generated threats, with category, affected assets and the `undecided` marker. |
+| `engine` | Rule expression evaluation over elements (parallel, three-valued), threat instantiation, manual threats. |
+| `render` | The titles and descriptions of rules: minijinja templates, compiled when the IR is indexed, checked by validation and rendered for each threat. |
+| `threat` | The threats, with category, affected assets and the `undecided` marker. |
 | `ids` | ID syntax, construction and indexing (`<threat-id>@<element-id>`, component namespaces). |
 | `analysis` | The `Analysis` result: runs parse, validate, evaluate, merge and the lints in order and keeps the result. |
 | `assessment` | Merges the assessment with the threats: status derivation, orphan detection, assumption propagation. |
 | `rating` | Generic engine for data-defined schemes (the combination vocabulary). CVSS v3.1 and v4.0 through the `cvss` crate. Residual computation. |
 | `lint` | The lint registry (ID, default level, declarative check), the validation of the level configuration and the findings. It runs after the assessment merge, for every lint that isn't `allow`. |
 | `report` | `report::data` builds the report data model, `report::dot` generates the DOT of the overview diagram, `report::world` is the Typst world (virtual files, bundled fonts and packages), and `report::generate` compiles the template to a PDF. The bundled resources are in `resources/`. |
-| `export` | Serializes structured results (JSON). |
 
 ## 5.3 Level 3
 
-> *Not yet documented.* Will be refined once the implementation of the building
-> blocks above starts.
+This level covers the blocks whose inside isn't obvious from the tables in 5.2:
+the lowering in the front end, and the analysis pipeline, the rating and the
+report in the core. Chapter
+[8.11](08_crosscutting_concepts.md#811-error-handling-and-diagnostics) describes
+what happens when one of them finds a problem.
+
+### 5.3.1 Lowering
+
+`threatweaver._lower` turns a `Model`, an optional `Assessment` and the lint
+levels of the call into one IR document, a JSON-compatible dict (8.10).
+Everything that needs the identity of Python objects happens here, since the
+core only sees IDs.
+
+`lower_with_scales` is what `analyze` calls. It returns the IR and the `Scale`
+classes the IR refers to, by enum ID, so that the views can turn the enum values
+of a result back into Python members. `lower` returns the IR only. Each call
+works on a fresh internal state and leaves the model unchanged.
+
+The passes run in this order. Later ones look up what earlier ones found:
+
+| Pass | What it does |
+|------|--------------|
+| Collect | Follows references from the flows, elements, components and boundaries of the model to everything they reach. Adds the assets, assumptions and manual threats passed to `Model`. |
+| Assign IDs | Collects the controls of the elements. Builds the full ID of every object from its component path and registers it by object identity. Finds two objects with one ID. |
+| Check ports | Checks that flows from outside a component end at its ports. |
+| Resolve boundaries | Finds the parent of each boundary and the innermost boundary of each element. |
+| Lower the model | Converts elements, assets, components, boundaries, controls and assumptions. |
+| Lower the rules | Converts the rules of the profile with their expression trees, then the manual threats. |
+| Lower the scheme | Converts the rating scheme of the model, its profile or the simple one, with its combination steps. |
+| Lower the assessment | Converts the entries, and resolves the threats, controls and assumptions they name. |
+| Lower the lint levels | Layers the configurations of profile, model and call. |
+
+Property schemas and enums have no pass of their own. They are registered when
+something in the model first uses them, so the IR holds only those in use. All
+passes add to one list of problems. Lowering raises it after the last pass, or
+returns the IR with its lists sorted.
+
+Lowering reads the declarations of properties from the `Prop` descriptors in
+`_fields` and the conditions from the `Node` trees in `_expr`. It depends on the
+modules that define the model, rules, rating, assessment and lints, and none of
+them depends on it. It doesn't call the native module.
+
+### 5.3.2 Analysis pipeline
+
+`analysis::analyze` runs the stages of the core in a fixed order. Each one takes
+the result of the one before:
+
+```text
+IR (JSON text)
+   │
+   │  ir::parse              JSON, IR version, shape of the document
+   ▼
+Ir
+   │
+   │  validate::validate     index the IR, then check all of it
+   ▼
+Model
+   │
+   │  engine::run            evaluate rules, add manual threats, sort
+   ▼
+Vec<Threat>
+   │
+   │  assessment::merge      status, residual risk, controls, orphans
+   ▼
+Merged
+   │
+   │  lint::run              every lint that isn't `allow`
+   ▼
+Analysis
+```
+
+| Type | Role |
+|------|------|
+| `ir::Ir` | The parsed document, one Rust type per kind of definition. References are still plain IDs. |
+| `model::Model` | The `Ir` with lookup tables, the resolved `Schemas`, the `Scheme` and the compiled `Templates`. `Model::index` builds it even if the IR has problems. Only a `Model` that `validate` returned is consistent. |
+| `threat::Threat` | A threat with its rendered texts. The engine leaves its `Assessed` part empty, and the merge fills it in. |
+| `assessment::Merged` | The assessed threats, and the control states, eliminated threats, orphans and assumptions. |
+| `analysis::Analysis` | The `Model`, the contents of `Merged`, the lint settings and the findings. The handle that Python holds wraps it. |
+
+- **Validation makes the later stages safe.** It checks the types of rule
+  conditions, renders every rule template for every element the rule targets,
+  and checks the rating scheme and the assessment entries. Evaluation and merge
+  therefore don't expect to fail.
+- **Rule evaluation is the parallel stage.** The engine evaluates each pair of a
+  rule and a matching element independently, with rayon, and sorts the threats
+  afterwards. The result depends neither on the number of threads nor on the
+  order of the IR. The other stages run on one thread.
+- `lint` takes part twice: validation calls it to check the configured levels,
+  and `analyze` calls it to run the lints on the merged result.
+
+Which modules a stage uses, apart from `ir`, which all of them use:
+
+| Module | Uses |
+|--------|------|
+| `schema` | `ids` |
+| `model` | `ids`, `schema`, `rating`, `render` |
+| `render` | `model` |
+| `validate` | `ids`, `schema`, `model`, `render`, `rating`, `lint` |
+| `engine` | `ids`, `model`, `threat`, `assessment` |
+| `threat` | `assessment` |
+| `assessment` | `ids`, `model`, `rating`, `threat` |
+| `lint` | `model`, `rating`, `threat`, `assessment` |
+
+Two pairs of modules use each other. `Model` holds the compiled templates of
+`render`, which reads the `Model` to render them. A `Threat` holds the
+`Assessed` part that `assessment` defines, and `assessment` works on threats.
+No stage uses `analysis`, `report` or `bindings`, and only `lib` and `bindings`
+use PyO3, so the pipeline runs in Rust tests without Python.
+
+### 5.3.3 Rating
+
+`rating` computes the risk level and risk value of a rating from data. It knows
+no scheme by name except the CVSS versions (8.6).
+
+| Part | Responsibility |
+|------|----------------|
+| `rating` | `Scheme`, a validated rating scheme. `Scheme::resolve` checks a definition and returns the scheme or all its problems. `rating`, `residual` and `eliminated` give a `RatingResult`: the factors, the level, and the value and CVSS vector if there are any. |
+| `rating::steps` | The combination vocabulary of composed schemes. Its `Checker` validates a tree of steps, including the range of sums, and `evaluate` computes it. It uses integers only, so nothing is rounded. |
+| `rating::cvss` | One table per CVSS version with the Base metrics, their values and their ranks. It builds the vector string of a rating, gets the score from the `cvss` crate and maps the score to a level. |
+
+- `Scheme` chooses by its `Kind`: a composed scheme evaluates its steps, a CVSS
+  scheme goes through the table. Callers don't see the difference.
+- A residual is computed like a rating, from the original factors with the
+  changed ones replaced and marked.
+- The Python modules `rating/cvss31.py` and `rating/cvss40.py` are generated
+  from the tables in `rating::cvss`, and a test fails if they differ
+  ([ADR-0028](../adr/0028-cvss-scores-from-the-cvss-crate.md)).
+- `rating` depends on `ir` and `schema` only, and `rating::cvss` on neither. The
+  merge computes the results, validation resolves the scheme, and `lint` and
+  `report` read both.
+
+### 5.3.4 Report
+
+`report::generate` turns an `Analysis` and the `Options` of the call into the
+bytes of a PDF:
+
+```text
+Analysis ──▶ data::build ──▶ data.json ──┐
+                 │                       ▼
+             dot::diagram          ReportWorld ──▶ layout ──▶ export ──▶ PDF
+                                         ▲
+        template, fonts, date, language ─┘
+```
+
+| Part | Responsibility |
+|------|----------------|
+| `report::data` | `ReportData`, the facts of the report as serializable types, with a format version (8.9). It computes the statistics, and holds nothing about the presentation except the diagram. |
+| `report::dot` | `Diagram`: the DOT text of the overview diagram, the texts of its labels, and whether the model is too large to draw. |
+| `report::world` | `ReportWorld`, the file system of the Typst compiler. It holds the report data, the bundled fonts, packages and default template, and gives access to a custom template directory. |
+| `report` | `generate` and `Options`. It checks the language code, runs the template (layout), writes the pages as PDF (export) and turns the errors of Typst into messages with a location. |
+
+- Only `report::world` reads the file system: extra fonts, and files inside the
+  directory of a custom template. Nothing in `report` writes files.
+- Presentation is up to the Typst template, not to the Rust code. The default
+  template and its package are in `resources/`.
+- `report::data` reads the `Analysis` and the types it is made of. `report::dot`
+  reads only the `Model`, and `report::world` knows neither: it gets the data as
+  bytes. No other part of the core except `bindings` uses `report`.
 
 ## 5.4 Repository Layout
 
