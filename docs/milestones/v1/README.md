@@ -22,10 +22,11 @@ requirements that are already done or listed here:
   and SR-RPT-07 (structured export). They stay in the requirements, since
   they are planned and not postponed.
 
-Four steps aren't requirements but are part of v1 all the same: a refactoring
+Five steps aren't requirements but are part of v1 all the same: a refactoring
 before 1.0 as a quality step (work package 7), benchmarks for scenario P1 and
-report generation (work package 4), faster CI pipelines (work package 10), and
-colors and charts in the default report (work package 11).
+report generation (work package 4), faster CI pipelines (work package 10),
+colors and charts in the default report (work package 11), and building blocks
+for report templates (work package 12).
 
 ## State of the requirements
 
@@ -238,8 +239,9 @@ profile builds on the rating schemes and the model features. The first release
 candidate, 0.1.0-rc.1, ran the tag-only release jobs; further candidates (work
 package 9) can be published at any time. Faster pipelines (work package 10)
 depend on nothing and speed up every other package, so they come first. Colors
-and charts in the report (work package 11) come before the refactoring (work
-package 7), which uses the report bytes as its safety net.
+and charts in the report (work package 11) and the building blocks for
+templates (work package 12) come before the refactoring (work package 7), which
+uses the report bytes as its safety net.
 
 ### 1. Rating schemes
 
@@ -399,15 +401,6 @@ it, since it knows the element a schema object belongs to. The same goes for
 the properties of assets. Chapter 8.11 describes the current behavior and
 changes with it.
 
-One step to try for large reports: `sections/threats.typ` of the default
-template builds the rows of each element in a function that captures the table
-of all threats. Typst hashes what a function captures, so it hashes the whole
-table once per element. Looking the threats up in a plain loop avoids that. In
-work package 11, a second function of this kind made the report for 2,000 nodes
-about a third slower (12 to 17 s in a debug build), and a loop took the cost
-away again. What the existing function costs isn't measured. The output must
-stay the same.
-
 Capture a baseline with `just bench` right before changing the code (it also
 measures the charts of work package 11 for the first time) and include
 observations from [work package 4](benchmarks.md) in the assessment. Repeat the
@@ -419,7 +412,8 @@ manual check against it and record the result for SR-PERF-01 and P1.
 - A user guide in Markdown (SR-USE-03, chapter 2): getting started, concepts
   (model, rules, assessment, rating, lints, report), how-tos (element types,
   rules, rating schemes, profiles, templates, lints in CI), built on the v1
-  example. Its examples run as tests. The how-to for templates has a section on
+  example. Its examples run as tests. The how-to for templates composes a
+  report from the building blocks (work package 12) and has a section on
   using other Typst packages, e.g. for plots (decision 7, 8.9): copy the package
   and everything it imports into the template directory, change the
   `@preview/...` imports to paths in that directory, and mind the license of
@@ -546,6 +540,25 @@ for 2,000 nodes took 8.4 to 9.0 s without charts and 8.7 to 8.8 s with them. The
 baseline of work package 7 measures the final report (decided by the maintainer
 on 2026-12-22).
 
+### 12. Building blocks for report templates
+
+Design first: the [blocks and the worked example](report-blocks.md), with
+chapter [8.9](../../design/08_crosscutting_concepts.md#building-blocks) as the
+spec. It runs before work package 7 and its baseline, since it settles the
+interface of the template package that the refactoring and the user guide build
+on:
+
+- one function for each part of the report (tables, charts, diagram, threat
+  details), which a custom template can place anywhere;
+- the sections of the default template are built from them, without changing the
+  report;
+- the threats of an element are looked up in a plain loop. Today a function per
+  element captures the table of all threats, and Typst hashes it each time. In
+  work package 11, a second function of this kind made the report for 2,000
+  nodes about a third slower (12 to 17 s in a debug build). What the existing
+  one costs isn't measured;
+- an example template that composes a short status report.
+
 ## Done when
 
 - every requirement in scope is *done* in the tables above;
@@ -553,7 +566,8 @@ on 2026-12-22).
   package 7; every other quality scenario is shown by a test;
 - the v1 example gives its expected threats, statuses and report, from an
   installed wheel on every platform of the matrix;
-- the default report has the colors and charts of work package 11;
+- the default report has the colors and charts of work package 11, and a
+  template can compose a report from the blocks of work package 12;
 - the refactoring findings the maintainer chose are applied;
 - the user guide and both API references build in CI, and the guide's
   examples run as tests;
