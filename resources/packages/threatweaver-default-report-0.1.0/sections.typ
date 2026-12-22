@@ -6,6 +6,8 @@
 #import "blocks/diagram.typ": *
 #import "blocks/elements.typ": *
 #import "blocks/status.typ": *
+#import "blocks/threats.typ": *
+#import "blocks/details.typ": *
 #import "blocks/controls.typ": *
 #import "blocks/lints.typ": *
 #import "blocks/eliminated.typ": *
@@ -80,6 +82,19 @@
   if counts.eliminated > 0 or counts.orphans > 0 [
     Eliminated threats (#counts.eliminated) and assessment entries that name no threat (#counts.orphans) are listed in the section “Eliminated threats”.
   ]
+}
+
+/// The threats of each element that has any, with status and risk.
+#let threats-section(data, palette: color-palette) = {
+  chapter[Threats per element]
+  threats-by-element(data, palette: palette)
+}
+
+/// Every threat with its rating, treatment, controls, residual risk and
+/// verification.
+#let details-section(data, palette: color-palette) = {
+  chapter[Threat details]
+  threat-details(data, palette: palette)
 }
 
 /// The controls of the model.

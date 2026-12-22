@@ -74,6 +74,13 @@ const BLOCKS: &[Block] = &[
         true,
         "The number of threats per cell. Rows: Likelihood, columns: Impact.",
     ),
+    block(
+        "threats-by-element",
+        true,
+        "1.1 Customer customer Rule or threat Threat Status Risk",
+    ),
+    block("threat-table", true, "Rule or threat Threat Status Risk"),
+    block("threat-details", true, "1.1 "),
     block("control-table", false, "ID Name Kinds"),
     block(
         "lint-summary",
@@ -94,6 +101,37 @@ const BLOCKS: &[Block] = &[
         "Rule Category Target Threats References",
     ),
 ];
+
+impl Block {
+    /// The arguments it needs. The other ones have a default.
+    fn arguments(&self) -> &'static str {
+        if self.name == "threat-table" {
+            "data, \"f-order\""
+        } else {
+            "data"
+        }
+    }
+
+    /// How many headings it draws for the locker shop: one per element with
+    /// threats, or one per threat.
+    fn headings(&self) -> usize {
+        match self.name {
+            "threats-by-element" => elements_with_threats().len(),
+            "threat-details" => 37,
+            _ => 0,
+        }
+    }
+}
+
+/// The IDs of the elements of the locker shop that have threats.
+fn elements_with_threats() -> Vec<String> {
+    data::build(&analysis_of(&locker_shop()))
+        .elements
+        .into_iter()
+        .filter(|element| !element.threats.is_empty())
+        .map(|element| element.id)
+        .collect()
+}
 
 /// Numbers the directories, since tests run in parallel.
 static DIRECTORIES: AtomicUsize = AtomicUsize::new(0);
@@ -117,7 +155,12 @@ fn alone(name: &str, calls: &str, headings: usize) -> Scratch {
 /// The text between the heading and the footer of [`alone`]. Fails if there is
 /// a page break, a heading or a violation of PDF/UA-1.
 fn text_alone(name: &str, ir: &Value, calls: &str) -> String {
-    let directory = alone(name, calls, 0);
+    text_with_headings(name, ir, calls, 0)
+}
+
+/// The same for `calls` that draw this many headings.
+fn text_with_headings(name: &str, ir: &Value, calls: &str, headings: usize) -> String {
+    let directory = alone(name, calls, headings);
     pdf_of(ir, &with_template(&directory));
     body_of(&document_of(ir, &with_template(&directory)), ir)
 }
@@ -169,10 +212,10 @@ fn the_package_exports_the_blocks_the_sections_and_the_style_only() {
 }
 
 #[test]
-fn a_block_alone_has_no_heading_and_no_page_break() {
+fn a_block_alone_has_no_other_heading_and_no_page_break() {
     for block in BLOCKS {
-        let calls = format!("#{}(data)", block.name);
-        let text = text_alone(block.name, &locker_shop(), &calls);
+        let calls = format!("#{}({})", block.name, block.arguments());
+        let text = text_with_headings(block.name, &locker_shop(), &calls, block.headings());
         assert!(!text.is_empty(), "{}", block.name);
         assert!(
             text.starts_with(block.starts_with),
@@ -194,6 +237,8 @@ fn without_data_a_block_has_a_sentence() {
         ("element-table", "The model has no elements."),
         ("flow-table", "The model has no data flows."),
         ("asset-table", "The model has no data assets."),
+        ("threats-by-element", "No threats were identified."),
+        ("threat-details", "No threats were identified."),
         ("progress", "No threats were identified."),
         ("status-chart", "No threats were identified."),
         ("treatment-chart", "No threats were identified."),
@@ -320,7 +365,7 @@ fn the_blocks_with_colors_take_a_palette() {
             let arguments = if block.name == "overview-diagram" {
                 format!("data, risk-colors: true, palette: {palette}")
             } else {
-                format!("data, palette: {palette}")
+                format!("{}, palette: {palette}", block.arguments())
             };
             let calls = format!("= Alone\n#{}({arguments})", block.name);
             let document = section_of(&format!("{palette}-{}", block.name), &locker_shop(), &calls);
@@ -416,4 +461,178 @@ fn the_heat_maps_count_an_elimination_without_naming_another_table() {
         section.contains(&format!("{sentence} The risk table counts it.")),
         "{section}"
     );
+}
+
+#[test]
+fn all_blocks_together_conform_to_pdf_ua_and_are_the_same_twice() {
+    let calls: String = BLOCKS
+        .iter()
+        .map(|block| format!("#{}({})\n", block.name, block.arguments()))
+        .collect();
+    let headings = BLOCKS.iter().map(Block::headings).sum();
+    let directory = alone("all", &calls, headings);
+    let first = pdf_of(&locker_shop(), &with_template(&directory));
+    assert_eq!(first, pdf_of(&locker_shop(), &with_template(&directory)));
+}
+
+/// The text runs of a document of one page with their place from the left,
+/// without the heading `Alone` and the footer.
+fn columns_of(name: &str, ir: &Value, calls: &str) -> Vec<(String, String)> {
+    let calls = format!("#set page(height: auto, footer: none)\n{calls}");
+    marks_of(&section_of(name, ir, &calls))
+        .1
+        .into_iter()
+        .map(|run| (run.content, format!("{:.2}", run.x)))
+        .collect()
+}
+
+#[test]
+fn the_table_of_one_element_is_the_one_among_all_elements() {
+    let long = with_rule_and_level(
+        "ACME.DataExposure",
+        "HIGH",
+        "BARELY_ACCEPTABLE_WITH_APPROVAL",
+    );
+    // The long level is on f-order, whose table has another layout.
+    for (name, ir) in [("one-of-all", locker_shop()), ("one-of-all-long", long)] {
+        let all = columns_of(&format!("{name}-all"), &ir, "#threats-by-element(data)");
+        for id in elements_with_threats() {
+            let calls = format!("#threat-table(data, \"{id}\")");
+            let one = columns_of(name, &ir, &calls);
+            assert!(one.len() > 4, "{one:?}");
+            assert!(
+                all.windows(one.len()).any(|window| window == one),
+                "{id}: {one:?} isn't in {all:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_threats_by_element_name_every_element_with_threats_once() {
+    let ir = locker_shop();
+    let expected = elements_with_threats();
+    let text = text_with_headings(
+        "by-element",
+        &ir,
+        "#threats-by-element(data)",
+        expected.len(),
+    );
+    assert_eq!(
+        text.matches("Rule or threat Threat Status Risk").count(),
+        expected.len()
+    );
+    // orders/api has the only threat of this rule.
+    assert_eq!(text.matches("SHOP.no-audit-logging").count(), 1, "{text}");
+    // Nothing is known about the confirmation, so it is left out.
+    assert!(!text.contains("f-confirm"), "{text}");
+}
+
+#[test]
+fn the_table_of_an_element_without_threats_says_so() {
+    let text = text_alone(
+        "no-threats",
+        &locker_shop(),
+        "#threat-table(data, \"f-confirm\")",
+    );
+    assert_eq!(text, "No threat was identified for this element.");
+}
+
+#[test]
+fn the_table_of_an_unknown_element_is_an_error_that_names_it() {
+    let directory = alone("unknown-element", "#threat-table(data, \"orders/ap\")", 0);
+    let problems = generate(&analysis_of(&locker_shop()), &with_template(&directory)).unwrap_err();
+    assert_eq!(problems.len(), 1, "{problems:#?}");
+    assert!(
+        problems[0].contains("threat-table: the model has no element 'orders/ap'"),
+        "{problems:#?}"
+    );
+}
+
+/// The IDs of the threats in the text of `threat-details`.
+fn detailed(text: &str) -> usize {
+    text.matches(" ID : ").count()
+}
+
+#[test]
+fn the_details_show_the_threats_the_filter_selects() {
+    let ir = locker_shop();
+    let text = |filter: &str, headings| {
+        let calls = format!("#threat-details(data{filter})");
+        text_with_headings("details", &ir, &calls, headings)
+    };
+    assert_eq!(detailed(&text("", 37)), 37);
+    assert_eq!(detailed(&text(", filter: threat => threat.open", 34)), 34);
+    let some = text(", filter: threat => threat.element_id == \"orders/db\"", 1);
+    assert_eq!(detailed(&some), 1);
+    assert!(
+        compact(&some).contains("STRIDE.T.data-store@orders/db"),
+        "{some}"
+    );
+    assert_eq!(
+        text(", filter: threat => false", 0),
+        "No threat matches the filter."
+    );
+    // Without threats, the filter isn't the reason.
+    let none = text_alone(
+        "details-none",
+        &nothing(),
+        "#threat-details(data, filter: threat => false)",
+    );
+    assert_eq!(none, "No threats were identified.");
+}
+
+#[test]
+fn the_headings_of_the_threats_have_the_level_of_the_argument() {
+    for block in ["threats-by-element", "threat-details"] {
+        // Level 2 by default, and 3 below a heading of level 2.
+        for (before, arguments, level) in [("", "", 2), ("== Below", ", level: 3", 3)] {
+            let calls = format!(
+                "= Alone\n{before}\n#{block}(data{arguments})\n\
+                 #context {{\n\
+                   let levels = query(heading).map(it => it.level).filter(it => it > 1)\n\
+                   let below = if levels.len() > 0 and \"{before}\" != \"\" {{ levels.slice(1) }} else {{ levels }}\n\
+                   assert(below.len() > 10)\n\
+                   assert(below.all(it => it == {level}), message: repr(levels))\n\
+                 }}"
+            );
+            let directory = template_of(&format!("level-{block}-{level}"), &calls);
+            // `generate` checks PDF/UA-1.
+            pdf_of(&locker_shop(), &with_template(&directory));
+        }
+    }
+}
+
+/// The names in the table of the blocks in chapter 8.9, and whether they are
+/// marked with a "P" for `palette`.
+fn documented_blocks() -> Vec<(String, bool)> {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/design/08_crosscutting_concepts.md");
+    let text = fs::read_to_string(path).unwrap();
+    let table = text
+        .split_once("| Block | | Content | Without data |")
+        .expect("the table of the blocks")
+        .1;
+    table
+        .lines()
+        .skip(2)
+        .take_while(|line| line.starts_with('|'))
+        .map(|line| {
+            let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+            (cells[1].trim_matches('`').to_owned(), cells[2] == "P")
+        })
+        .collect()
+}
+
+#[test]
+fn the_blocks_are_the_ones_of_the_design() {
+    let mut documented = documented_blocks();
+    let mut blocks: Vec<(String, bool)> = BLOCKS
+        .iter()
+        .map(|block| (block.name.to_owned(), block.colored))
+        .collect();
+    documented.sort();
+    blocks.sort();
+    assert_eq!(blocks, documented);
+    assert_eq!(blocks.len(), 23);
 }
