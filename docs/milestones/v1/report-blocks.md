@@ -48,6 +48,7 @@ Decided by the maintainer on 2026-12-22:
 | `lib.typ` | The public names: `report-style`, the palettes, the sections and the blocks |
 | `sections.typ` | All sections, which hold only headings and calls of blocks, apart from the title and a few sentences |
 | `blocks/*.typ` | The blocks, one file for each section |
+| `blocks.typ` | The blocks as they are exported, each with a paragraph break at the end |
 | `style.typ`, `color.typ`, `charts.typ` | Internal helpers. They aren't exported, so they can change after 1.0 |
 
 The ten files in `sections/` are gone. The status section shows the result:
@@ -82,6 +83,12 @@ the text alternative of the diagram, and "The risk table counts it." below the
 heat maps. The sections therefore call `draw-overview` and `draw-heat-maps`,
 which take that as an argument. `overview-diagram` and `risk-heat-maps` call the
 same functions without these sentences. This came up during the implementation.
+
+The exported blocks end with a paragraph break (`blocks.typ`), or two of them on
+consecutive lines would run into one paragraph (decided by the maintainer on
+2026-12-22). The sections use the functions in `blocks/` without it: in the
+status section, the sentence about the full bar continues the paragraph below
+the risk table, and the default report doesn't change.
 
 ## Speed
 
@@ -131,19 +138,15 @@ risk before and after treatment, and the open threats with a high risk. It is
 
 = Status of #data.model.name
 #scope-facts(data)
-
 #progress(data)
 
 == Risk before and after treatment
 #risk-chart(data)
-
 #risk-heat-maps(data)
 
 = Open threats with a high risk
 #threat-details(data, filter: urgent)
 ```
-
-The blank lines between the blocks keep their sentences in separate paragraphs.
 
 Expected with the assessment of the example:
 

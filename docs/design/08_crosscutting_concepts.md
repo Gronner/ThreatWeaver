@@ -1880,7 +1880,6 @@ is a complete template made of them.
 ```typst
 = Management summary
 #progress(data)
-
 #risk-chart(data, palette: gray-palette)
 
 = Open work
@@ -1895,9 +1894,8 @@ is a complete template made of them.
   allow a report to skip a level, so the default of 2 needs a heading of level 1
   before it.
 - Without data, a block shows a sentence instead of an empty table.
-- A block is part of the text around it. Leave a blank line between two blocks,
-  or a sentence at the end of the first and one at the start of the second run
-  into one paragraph.
+- A block ends its paragraph, so the text of the next one starts a new
+  paragraph.
 - A block says nothing about other parts of the report, since it can't know
   whether they are there. Three sentences of the default report do that (the
   tables that follow the diagram, in its text alternative and in the notice for
