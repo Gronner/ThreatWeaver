@@ -6,6 +6,7 @@ import math
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -218,6 +219,19 @@ def main() -> None:
             (baseline(root, args.baseline) / "medians.json").read_text()
         )
     path = directory(root, args.save_baseline)
+    try:
+        measure(root, path, args.group)
+        if args.baseline is not None:
+            check_workloads(path, baseline(root, args.baseline))
+        summarize(path, previous)
+    except BaseException:
+        # Release only the name reserved by this invocation, also on Ctrl-C.
+        if args.save_baseline is not None:
+            shutil.rmtree(path)
+        raise
+
+
+def measure(root: Path, path: Path, group: str) -> None:
     info = metadata()
     print(path, info, flush=True)
     (path / "metadata.json").write_text(json.dumps(info, indent=2))
@@ -228,7 +242,7 @@ def main() -> None:
     )
     with tempfile.TemporaryDirectory(dir=root) as temporary:
         executable, environment, packages = build(Path(temporary))
-        for size, count, mode in processes(args.group, threads):
+        for size, count, mode in processes(group, threads):
             print(f"{size} services, {count} threads: {mode}", flush=True)
             subprocess.run(
                 [executable, str(size), mode, path, packages],
@@ -236,9 +250,6 @@ def main() -> None:
                 env={**environment, "RAYON_NUM_THREADS": str(count)},
                 check=True,
             )
-    if args.baseline is not None:
-        check_workloads(path, baseline(root, args.baseline))
-    summarize(path, previous)
 
 
 if __name__ == "__main__":

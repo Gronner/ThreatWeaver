@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 
-@pytest.mark.xfail(strict=True, reason="plain Cargo arguments panic")
 @pytest.mark.parametrize("args", [[], ["--bench"]])
 def test_plain_cargo(args: list[str]) -> None:
     executable = os.getenv("THREATWEAVER_BENCH_EXE")
@@ -20,7 +19,6 @@ def test_plain_cargo(args: list[str]) -> None:
     assert "run with just bench" in result.stderr
 
 
-@pytest.mark.xfail(strict=True, reason="failed build reserves the baseline name")
 def test_retry_after_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import run
 
@@ -99,8 +97,6 @@ def test_uncached(view: str) -> None:
 
 
 def test_operations() -> None:
-    import json
-
     import measure
 
     case = measure.Case(1)
@@ -117,8 +113,6 @@ def test_operations() -> None:
 def test_wrong_import(
     tmp_path: Path, wrong: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import sys
-
     import measure
 
     import threatweaver

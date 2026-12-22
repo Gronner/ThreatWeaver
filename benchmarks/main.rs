@@ -114,9 +114,16 @@ fn core(group: &mut Group<'_>, text: &str, model: &Model, full: bool) {
 }
 
 fn main() -> PyResult<()> {
-    let [size, mode, output, packages]: [String; 4] =
-        env::args().skip(1).collect::<Vec<_>>().try_into().unwrap();
-    let size: usize = size.parse().unwrap();
+    // Cargo invokes harness-free targets with no arguments or with --bench.
+    let args: Vec<_> = env::args().skip(1).collect();
+    let [size, mode, output, packages] = args.as_slice() else {
+        eprintln!("run with just bench");
+        return Ok(());
+    };
+    let Ok(size) = size.parse::<usize>() else {
+        eprintln!("run with just bench");
+        return Ok(());
+    };
     let threads = rayon::current_num_threads();
     assert_eq!(threads.to_string(), env::var("RAYON_NUM_THREADS").unwrap());
     Python::initialize();
@@ -125,12 +132,12 @@ fn main() -> PyResult<()> {
         py.import("sys")?.setattr("path", paths)?;
         let helpers = py.import("measure")?;
         let (case, text, threats, lints): (Bound<'_, PyAny>, String, String, String) = helpers
-            .call_method1("prepare", (size, &output, packages))?
+            .call_method1("prepare", (size, output, packages))?
             .extract()?;
         let model = (mode != "public").then(|| diagnostics(&text, &threats, &lints));
         let mut criterion = Criterion::default()
             .without_plots()
-            .output_directory(Path::new(&output));
+            .output_directory(Path::new(output));
         let mut group = criterion.benchmark_group(format!("{size}-{threads}"));
         group
             .sample_size(10)
