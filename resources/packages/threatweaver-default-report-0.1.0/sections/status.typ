@@ -1,5 +1,5 @@
 #import "../style.typ": *
-#import "../charts.typ": bar, heat-maps, progress-bar
+#import "../charts.typ": bar, heat-maps, progress-bar, risk-table
 
 /// How far the threats have come: how many are complete, closed by triage or
 /// open, counts by status and treatment, and the risk before and after
@@ -32,7 +32,7 @@
         ([Closed by triage], counts.closed_by_triage, palette.bar.lighten(55%)),
         ([Open], counts.open, white),
       ),
-      "Progress: of " + str(total) + " threats, " + str(counts.complete) + " complete, " + str(counts.closed_by_triage) + " closed by triage, " + str(counts.open) + " open.",
+      "Progress: of " + count(total, "threat", "threats") + ", " + str(counts.complete) + " complete, " + str(counts.closed_by_triage) + " closed by triage, " + str(counts.open) + " open.",
     )
     // In every table of this section, a full bar stands for all threats.
     let plain-bar(number) = bar(number, total, palette.bar)
@@ -61,14 +61,7 @@
     if counts.risk.len() > 0 {
       heading(level: 2)[Risk before and after treatment]
       let color = level-colors(data, palette)
-      table(
-        columns: (1fr, 1.5fr, 1.5fr),
-        table.header[Risk level][Rated][After treatment],
-        ..counts.risk.map(level => {
-          let fill = color(level.variant)
-          (chip(fill, level.variant), bar(level.initial, total, fill), bar(level.residual, total, fill))
-        }).flatten(),
-      )
+      risk-table(counts.risk, total, color)
       [
         A threat without a treatment keeps its rating. Threats that are not rated are not counted.
         In every table of this section, a full bar stands for the number of all threats (#total).

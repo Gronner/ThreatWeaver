@@ -21,8 +21,8 @@
     [The model has no elements, so there is no diagram.]
   } else if diagram.status == "too_large" {
     notice[
-      The diagram is left out. The model has #diagram.elements elements and
-      #diagram.flows flows, and the diagram shows up to #diagram.max_elements
+      The diagram is left out. The model has #count(diagram.elements, "element", "elements") and
+      #count(diagram.flows, "flow", "flows"), and the diagram shows up to #diagram.max_elements
       elements and #diagram.max_flows flows. Larger diagrams are slow to lay out
       and hard to read. The tables in the next sections list everything.
     ]
@@ -62,7 +62,7 @@
         (destination, names.zip(flow-levels).map(((name, level)) => named(name, level, black)))
       }).to-dict())
     }
-    let alt = "Data flow diagram of " + data.model.name + ": " + str(diagram.elements) + " elements and " + str(diagram.flows) + " flows, in " + str(diagram.cluster_labels.len()) + " trust boundaries. The sections that follow list the same content as tables." + if colored and rated { " The labels name the highest risk level after treatment." }
+    let alt = "Data flow diagram of " + data.model.name + ": " + count(diagram.elements, "element", "elements") + " and " + count(diagram.flows, "flow", "flows") + ", in " + count(diagram.cluster_labels.len(), "trust boundary", "trust boundaries") + ". The sections that follow list the same content as tables." + if colored and rated { " The labels name the highest risk level after treatment." }
     render(
       dot,
       labels: nodes,

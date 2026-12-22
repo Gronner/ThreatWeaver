@@ -43,18 +43,22 @@
 #let ink(fill) = if luminance(fill) > 0.179 { black } else { white }
 
 /// The color of a level for a line on white paper. A pale one is darkened until
-/// its contrast is at least 3 to 1, or the line would be lost.
+/// its contrast is at least 3 to 1, or the line would be lost. The DOT has the
+/// color as a hex code, which rounds it, so that is the one to check.
 #let line-color(color) = {
-  while 1.05 / (luminance(color) + 0.05) < 3 { color = color.darken(4%) }
+  while 1.05 / (luminance(rgb(color.to-hex())) + 0.05) < 3 { color = color.darken(4%) }
   color
 }
+
+/// The space left and right of the text of a chip.
+#let chip-inset = 3.5pt
 
 /// Text on a colored background.
 #let chip(fill, body) = box(
   fill: fill,
   stroke: outline,
   radius: 2pt,
-  inset: (x: 3.5pt),
+  inset: (x: chip-inset),
   outset: (y: 2.2pt),
   text(fill: ink(fill), body),
 )

@@ -968,7 +968,7 @@ fn the_ramp_gets_darker_with_every_level_and_text_on_it_is_readable() {
 }
 #assert(calc.abs(contrast(black, white) - 21) < 0.01)
 #for palette in (color-palette, gray-palette) {
-  for number in range(1, 11) {
+  for number in range(1, 31) {
     let levels = range(number).map(rank => (variant: "L" + str(rank)))
     let color = level-colors((rating_scheme: (levels: levels)), palette)
     let colors = levels.map(level => color(level.variant))
@@ -979,9 +979,10 @@ fn the_ramp_gets_darker_with_every_level_and_text_on_it_is_readable() {
       assert(ink(fill) in (black, white))
       assert(contrast(fill, ink(fill)) >= 4.5, message: "not readable")
       // Lines on paper need less contrast than text, but pale yellow is lost.
+      // The DOT has the color as a hex code, which rounds it.
       let line = line-color(fill)
-      assert(contrast(line, white) >= 3, message: "a pale line")
-      if contrast(fill, white) >= 3 { assert(line == fill, message: "changed a dark line") }
+      assert(contrast(rgb(line.to-hex()), white) >= 3, message: "a pale line")
+      if contrast(rgb(fill.to-hex()), white) >= 3 { assert(line == fill, message: "changed a dark line") }
     }
   }
   for fill in (palette.bar, palette.deny, palette.warn) {
@@ -1269,6 +1270,11 @@ fn the_risk_table_has_a_bar_per_level_in_its_color() {
     };
     assert!(widths(RAMP[0]).is_empty());
     let one = widths(RAMP[2])[0];
+    // A full bar stands for all 37 threats, not for the 4 rated ones. The column
+    // is 1.5 of 4 parts of the table, less the insets of the cell, the number
+    // (three digits of 0.55em) and the gap.
+    let column = (595.28 - 2.0 * 56.69) * 1.5 / 4.0 - 2.0 * 5.0 - 3.0 * 5.5 - 6.0;
+    assert!((one * 37.0 - column).abs() < 0.5, "{one} of {column}");
     for (color, expected) in [
         (RAMP[1], [1.0, 2.0]),
         (RAMP[2], [1.0, 1.0]),
@@ -1632,4 +1638,63 @@ fn a_colored_diagram_at_the_limit_lays_out() {
     let svg = diagram_svg(&overview("colored-limit", &ir, OVERVIEW, true));
     // Every fifth element is CRITICAL.
     assert_eq!(svg.matches("fill=\"#5e1030\" stroke=\"black\"").count(), 20);
+}
+
+/// Fails if two runs of text on the same line overlap.
+fn assert_no_text_overlaps(runs: &[Mark]) {
+    for (index, left) in runs.iter().enumerate() {
+        for right in &runs[index + 1..] {
+            let apart = left.x + left.width <= right.x + 0.1
+                || right.x + right.width <= left.x + 0.1
+                || (left.y - right.y).abs() > 4.0;
+            assert!(apart, "{left:?} overlaps {right:?}");
+        }
+    }
+}
+
+/// The locker shop with `new` for a name in the rating scheme.
+fn renamed(old: &str, new: &str) -> Value {
+    let text = locker_shop()
+        .to_string()
+        .replace(&format!("\"{old}\""), &format!("\"{new}\""));
+    serde_json::from_str(&text).unwrap()
+}
+
+#[test]
+fn long_names_of_levels_and_factors_dont_run_into_other_text() {
+    for (case, ir) in [
+        ("short", locker_shop()),
+        (
+            "level",
+            renamed("CRITICAL", "UNACCEPTABLE_WITHOUT_EXECUTIVE_APPROVAL"),
+        ),
+        (
+            "level-word",
+            renamed(
+                "CRITICAL",
+                "UNACCEPTABLEWITHOUTTHEEXECUTIVEAPPROVALOFTHEBOARD",
+            ),
+        ),
+        (
+            "row",
+            renamed("likelihood", "likelihoodofsuccessfulcompromise"),
+        ),
+        (
+            "column",
+            renamed("impact", "impact_on_everything_that_the_company_does"),
+        ),
+    ] {
+        for section in ["scope", "status", "threats", "details"] {
+            let calls = format!("#set page(height: auto)\n#{section}-section(data)");
+            let (_, runs) = marks_of(&section_of(&format!("{case}-{section}"), &ir, &calls));
+            println!("{case}, {section}");
+            assert_no_text_overlaps(&runs);
+            for run in &runs {
+                assert!(
+                    run.x + run.width <= 595.28 - 56.0,
+                    "{run:?} leaves the page"
+                );
+            }
+        }
+    }
 }

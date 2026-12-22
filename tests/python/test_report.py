@@ -138,6 +138,24 @@ def test_the_progress_bar_has_a_text_alternative_with_the_numbers(
     assert expected in texts
 
 
+def test_the_text_alternatives_count_one_in_the_singular() -> None:
+    user = ExternalEntity("user", "User")
+    threat = ManualThreat("odd", "Odd", element=user)
+    model = Model(
+        "one",
+        "One",
+        boundaries=[Boundary("home", "Home", [user])],
+        threats=[threat],
+    )
+    texts = alternative_texts(analyze(model).report(creation_date=DATE))
+    assert "Progress: of 1 threat, 0 complete, 0 closed by triage, 1 open." in texts, (
+        texts
+    )
+    assert any(
+        "One: 1 element and 0 flows, in 1 trust boundary." in text for text in texts
+    ), texts
+
+
 def test_a_duplicate_is_settled_while_the_threat_it_duplicates_is_open() -> None:
     shop = fresh_web_shop()
     shop.assessment.threat("STRIDE.R.no-audit-logging@orders/api").duplicate_of(
