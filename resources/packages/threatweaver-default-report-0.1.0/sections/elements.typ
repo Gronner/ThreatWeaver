@@ -11,14 +11,15 @@
 }
 
 /// A list of names, or a dash.
-#let names-text(ids, lookup) = if ids.len() == 0 { [–] } else { ids.map(id => name-of(lookup, id)).join[, ] }
+#let names-text(ids, name) = if ids.len() == 0 { [–] } else { ids.map(name).join[, ] }
 
 /// Trust boundaries, elements, flows and data assets as tables.
 #let elements-section(data) = {
   chapter[Elements and assets]
   let lookup = by-id(data.elements)
-  let boundaries = by-id(data.boundaries)
-  let assets = by-id(data.assets)
+  let element-name = namer(data.elements)
+  let boundary-name = namer(data.boundaries)
+  let asset-name = namer(data.assets)
   let components = by-id(data.components)
   let nodes = data.elements.filter(element => element.kind != "flow")
   let flows = data.elements.filter(element => element.kind == "flow")
@@ -31,8 +32,8 @@
       ..data.boundaries.map(boundary => (
         id-text(boundary.id),
         boundary.name,
-        if boundary.parent == none [–] else [#name-of(boundaries, boundary.parent)],
-        names-text(boundary.elements, lookup),
+        if boundary.parent == none [–] else [#boundary-name(boundary.parent)],
+        names-text(boundary.elements, element-name),
       )).flatten(),
     )
   }
@@ -46,7 +47,7 @@
         id-text(element.id),
         [#element.name#if element.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#element.description]]],
         short-type(element.types.last()),
-        if element.boundary == none [–] else [#name-of(boundaries, element.boundary)],
+        if element.boundary == none [–] else [#boundary-name(element.boundary)],
         props-text(element.props),
       )).flatten(),
     )
@@ -76,10 +77,10 @@
       ..ordered.map(flow => (
         id-text(flow.id),
         flow.name,
-        name-of(lookup, flow.flow.source),
-        name-of(lookup, flow.flow.destination),
-        names-text(flow.flow.data, assets),
-        ..if paired { (if flow.flow.pair == none [–] else [#name-of(lookup, flow.flow.pair)],) } else { () },
+        element-name(flow.flow.source),
+        element-name(flow.flow.destination),
+        names-text(flow.flow.data, asset-name),
+        ..if paired { (if flow.flow.pair == none [–] else [#element-name(flow.flow.pair)],) } else { () },
         if flow.flow.crosses_boundary [yes] else [no],
       )).flatten(),
     )
@@ -95,7 +96,7 @@
       ..data.assets.map(asset => (
         id-text(asset.id),
         [#asset.name#if asset.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#asset.description]]],
-        names-text(asset.elements, lookup),
+        names-text(asset.elements, element-name),
         props-text(asset.props),
       )).flatten(),
     )

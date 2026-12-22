@@ -6,7 +6,7 @@
   if data.controls.len() == 0 {
     [The model has no controls.]
   } else {
-    let lookup = by-id(data.elements)
+    let element-name = namer(data.elements)
     // The columns for kinds and evidence are there if a control has any.
     let kinds = data.controls.any(control => control.kinds.len() > 0)
     let evidence = data.controls.any(control => control.evidence.len() > 0)
@@ -19,7 +19,7 @@
         ..if kinds { (if control.kinds.len() == 0 [–] else [#control.kinds.map(kind => nice(kind.variant)).join[, ]],) } else { () },
         ..if evidence { (if control.evidence.len() == 0 [–] else [#control.evidence.join[, ]],) } else { () },
         nice(control.state),
-        if control.elements.len() == 0 [–] else [#control.elements.map(id => name-of(lookup, id)).join[, ]],
+        if control.elements.len() == 0 [–] else [#control.elements.map(element-name).join[, ]],
         if control.mitigates.len() == 0 [–] else [#control.mitigates.map(id-text).join[, ]],
       )).flatten(),
     )

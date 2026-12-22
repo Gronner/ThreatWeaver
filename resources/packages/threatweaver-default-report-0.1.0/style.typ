@@ -71,8 +71,13 @@
 /// A lookup table of the items of a list by their `id`.
 #let by-id(items) = items.map(item => (item.id, item)).to-dict()
 
-/// The name of an item, or its ID if the ID is unknown.
-#let name-of(lookup, id) = if id in lookup { lookup.at(id).name } else { id }
+/// A function that gives the name of an item, or its ID if the ID is unknown.
+/// Typst hashes the arguments of every call of a template function. So the
+/// lookup table is captured, which hashes it once, and must not be an argument.
+#let namer(items) = {
+  let lookup = by-id(items)
+  id => if id in lookup { lookup.at(id).name } else { id }
+}
 
 /// A property value as text.
 #let show-value(value) = {
