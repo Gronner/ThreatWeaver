@@ -27,12 +27,12 @@ use crate::ir::{
 };
 use crate::lint::{Finding, Level};
 use crate::model::{AssumptionStatus, ElementKind, Model};
-use crate::rating::{RatingResult, Scheme, ordered_variants};
+use crate::rating::{LevelResult, RatingResult, Scheme, ordered_variants};
 use crate::render::props;
 use crate::threat::{Category, Threat};
 
 /// The version of the shape of the data.
-pub const FORMAT_VERSION: u32 = 6;
+pub const FORMAT_VERSION: u32 = 7;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ReportData {
@@ -170,6 +170,9 @@ pub struct ElementData {
     pub store: Option<Vec<String>>,
     /// The IDs of the threats on the element.
     pub threats: Vec<String>,
+    /// The highest risk level of its rated threats after treatment. A threat
+    /// without a residual keeps its rating. `None` if no threat is rated.
+    pub highest_level: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -330,6 +333,7 @@ pub fn build(analysis: &Analysis) -> ReportData {
             .or_default()
             .push(threat.id.clone());
     }
+    let levels = highest_levels(analysis);
 
     ReportData {
         format_version: FORMAT_VERSION,
@@ -345,7 +349,7 @@ pub fn build(analysis: &Analysis) -> ReportData {
         assets: assets(model, &elements),
         elements: elements
             .iter()
-            .map(|element| element_data(model, element, &threats_of))
+            .map(|element| element_data(model, element, &threats_of, &levels))
             .collect(),
         controls: controls(analysis, &elements),
         assumptions: analysis.assumptions.clone(),
@@ -355,8 +359,32 @@ pub fn build(analysis: &Analysis) -> ReportData {
         lints: lints(analysis),
         statistics: statistics(analysis),
         rules: rules(analysis),
-        diagram: dot::diagram(model),
+        diagram: dot::diagram(model, &levels),
     }
+}
+
+/// The rating of a threat after treatment. A threat without a residual keeps
+/// its rating.
+fn current_rating(threat: &Threat) -> Option<&RatingResult> {
+    let rating = threat.assessment.rating.as_ref()?;
+    Some(threat.assessment.residual.as_ref().unwrap_or(rating))
+}
+
+/// The highest level after treatment of each element with a rated threat.
+fn highest_levels(analysis: &Analysis) -> HashMap<&str, &str> {
+    let mut highest: HashMap<&str, &LevelResult> = HashMap::new();
+    for threat in &analysis.threats {
+        if let Some(rating) = current_rating(threat) {
+            let known = highest.entry(&threat.element_id).or_insert(&rating.level);
+            if rating.level.weight > known.weight {
+                *known = &rating.level;
+            }
+        }
+    }
+    highest
+        .into_iter()
+        .map(|(element, level)| (element, level.variant.as_str()))
+        .collect()
 }
 
 fn lints(analysis: &Analysis) -> LintsData {
@@ -572,6 +600,7 @@ fn element_data(
     model: &Model,
     element: &ElementDefinition,
     threats_of: &HashMap<&str, Vec<String>>,
+    levels: &HashMap<&str, &str>,
 ) -> ElementData {
     ElementData {
         id: element.id.clone(),
@@ -597,6 +626,9 @@ fn element_data(
             .get(element.id.as_str())
             .cloned()
             .unwrap_or_default(),
+        highest_level: levels
+            .get(element.id.as_str())
+            .map(|level| level.to_string()),
     }
 }
 
@@ -756,10 +788,7 @@ fn risk_counts(analysis: &Analysis) -> Vec<RiskCount> {
         .iter()
         .filter_map(|threat| {
             let rating = threat.assessment.rating.as_ref()?;
-            Some((
-                rating,
-                threat.assessment.residual.as_ref().unwrap_or(rating),
-            ))
+            Some((rating, current_rating(threat)?))
         })
         .collect();
     scheme
@@ -786,7 +815,8 @@ mod tests {
 
     use super::*;
     use crate::report::testing::{
-        analysis_of, golden, with_assumptions, with_manual_threats, with_ownership_and_kinds,
+        analysis_of, generated, golden, locker_shop, with_assumptions, with_manual_threats,
+        with_ownership_and_kinds,
     };
 
     fn data_of(ir: &Value) -> Value {
@@ -805,7 +835,7 @@ mod tests {
     #[test]
     fn the_model_and_its_scheme() {
         let data = data_of(&golden());
-        assert_eq!(data["format_version"], 6);
+        assert_eq!(data["format_version"], 7);
         assert_eq!(data["model"]["name"], "Web shop");
         assert_eq!(data["profile"], "shop");
         assert_eq!(data["rating_scheme"]["id"], "threatweaver.rating.simple");
@@ -1594,5 +1624,188 @@ mod tests {
             reversed[key].as_array_mut().unwrap().reverse();
         }
         assert_eq!(data_of(&reversed)["lints"], expected["lints"]);
+    }
+
+    fn highest_levels(data: &Value) -> Vec<(&str, &str)> {
+        data["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|element| !element["highest_level"].is_null())
+            .map(|element| {
+                (
+                    element["id"].as_str().unwrap(),
+                    element["highest_level"].as_str().unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_element_has_the_highest_level_after_treatment() {
+        // f-order has HIGH without a treatment and CRITICAL that is MEDIUM after
+        // treatment. The transferred threat on the lock keeps its CRITICAL. The
+        // customer has only a triaged threat, the others none that is rated.
+        let data = data_of(&locker_shop());
+        assert_eq!(
+            highest_levels(&data),
+            [
+                ("f-order", "HIGH"),
+                ("locker-berlin/lock", "CRITICAL"),
+                ("orders/api", "MEDIUM"),
+            ]
+        );
+        // The key is there for every element.
+        for element in data["elements"].as_array().unwrap() {
+            assert!(element.as_object().unwrap().contains_key("highest_level"));
+        }
+    }
+
+    #[test]
+    fn a_lower_level_that_comes_first_doesnt_win() {
+        // STRIDE.D.flow comes before STRIDE.I.flow, which is HIGH.
+        let mut ir = locker_shop();
+        let mut entry = ir["assessment"][0].clone();
+        entry["threat"] = json!("STRIDE.D.flow@f-order");
+        entry["rating"]["factors"]["likelihood"]["value"]["variant"] = json!("RARE");
+        entry["rating"]["factors"]["impact"]["value"]["variant"] = json!("MINOR");
+        ir["assessment"].as_array_mut().unwrap().push(entry);
+        let data = data_of(&ir);
+        assert_eq!(highest_levels(&data)[0], ("f-order", "HIGH"));
+        assert_eq!(data["statistics"]["risk"][0]["residual"], 1);
+    }
+
+    #[test]
+    fn the_treated_level_counts_even_if_it_is_the_only_one() {
+        let mut ir = locker_shop();
+        ir["assessment"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|entry| entry["threat"] == "STRIDE.T.flow@f-order");
+        assert_eq!(highest_levels(&data_of(&ir)), [("f-order", "MEDIUM")]);
+        // An elimination whose threat is still there has the lowest level.
+        ir["assessment"][0]["treatment"] = json!({"kind": "eliminate",
+            "rationale": "Removed.", "change_reference": "ADR-14", "residual": null,
+            "references": [], "assumptions": []});
+        assert_eq!(highest_levels(&data_of(&ir)), [("f-order", "LOW")]);
+    }
+
+    /// The DOT with the colors a template would fill in.
+    fn colored(diagram: &Value) -> String {
+        diagram["colored_dot"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|part| {
+                if let Some(text) = part.as_str() {
+                    text.to_owned()
+                } else if let Some(level) = part["fill"].as_str() {
+                    format!("<fill {level}>")
+                } else {
+                    format!("<line {}>", part["line"].as_str().unwrap())
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_colored_dot_leaves_the_colors_to_the_template() {
+        let mut ir = golden();
+        // The API gets a rated threat, too.
+        let mut entry = ir["assessment"][0].clone();
+        entry["threat"] = json!("STRIDE.R.no-audit-logging@orders/api");
+        entry["rating"]["factors"]["level"]["value"]["variant"] = json!("LOW");
+        ir["assessment"].as_array_mut().unwrap().push(entry);
+        let diagram = &data_of(&ir)["diagram"];
+        assert_eq!(
+            colored(diagram),
+            r#"digraph {
+  newrank=true;
+  rankdir=LR;
+  subgraph "cluster_0" {
+    style=dashed;
+    "orders/api" [shape=ellipse, style=filled, fillcolor="<fill LOW>"];
+    "orders/db" [shape=cylinder];
+  }
+  subgraph "cluster_1" {
+    style=dashed;
+    "customer" [shape=box];
+  }
+  "orders/api" -> "customer" [label="f-confirm"];
+  "customer" -> "orders/api" [label="f-order", penwidth=1.6, color="<line HIGH>"];
+  "orders/api" -> "orders/db" [label="orders/f-store"];
+}
+"#
+        );
+        // The plain DOT knows nothing of it.
+        assert_eq!(diagram["dot"], data_of(&golden())["diagram"]["dot"]);
+        assert!(!diagram["dot"].as_str().unwrap().contains("color"));
+        assert_eq!(
+            diagram["edge_levels"],
+            json!({"orders/api": {"customer": [null], "orders/db": [null]},
+                   "customer": {"orders/api": ["HIGH"]}})
+        );
+    }
+
+    /// Two flows from `n-0` to `n-1`; only the second one has a rated threat.
+    fn parallel_flows() -> Value {
+        let mut ir = generated(2, &[(0, 1), (0, 1)], json!([]), |_| None);
+        ir["manual_threats"] = json!([{"id": "manual", "element": "f-1", "title": "Manual",
+            "description": "", "category": null, "references": []}]);
+        ir["assessment"] = json!([{"threat": "manual@f-1", "triage": null,
+            "treatment": null, "verification": null,
+            "rating": {"factors": {"level": {
+                "value": {"type": "enum", "id": "threatweaver.rating.RiskLevel",
+                          "variant": "CRITICAL"},
+                "rationale": "Why not."}}}}]);
+        ir
+    }
+
+    #[test]
+    fn a_flow_next_to_another_one_has_its_own_level() {
+        let diagram = &data_of(&parallel_flows())["diagram"];
+        assert_eq!(
+            diagram["edge_levels"],
+            json!({"n-0": {"n-1": [null, "CRITICAL"]}})
+        );
+        assert_eq!(
+            diagram["edge_labels"],
+            json!({"n-0": {"n-1": ["Flow 0", "Flow 1"]}})
+        );
+        let dot = colored(diagram);
+        assert!(dot.contains("[label=\"f-0\"];"), "{dot}");
+        assert!(
+            dot.contains("[label=\"f-1\", penwidth=1.6, color=\"<line CRITICAL>\"];"),
+            "{dot}"
+        );
+    }
+
+    #[test]
+    fn without_ratings_the_colored_dot_is_the_plain_one() {
+        let mut ir = locker_shop();
+        ir["assessment"] = json!([]);
+        let data = data_of(&ir);
+        assert!(highest_levels(&data).is_empty());
+        assert_eq!(colored(&data["diagram"]), data["diagram"]["dot"]);
+    }
+
+    #[test]
+    fn a_diagram_that_is_too_large_has_no_colored_dot() {
+        let diagram = &data_of(&generated(101, &[(0, 1)], json!([]), |_| None))["diagram"];
+        assert_eq!(diagram["status"], "too_large");
+        assert_eq!(diagram["colored_dot"], json!([]));
+        assert_eq!(diagram["edge_levels"], json!({}));
+    }
+
+    #[test]
+    fn the_levels_dont_depend_on_the_order_of_the_ir() {
+        let ir = locker_shop();
+        let mut reversed = ir.clone();
+        for key in ["elements", "boundaries", "rules", "assessment"] {
+            reversed[key].as_array_mut().unwrap().reverse();
+        }
+        let (data, other) = (data_of(&ir), data_of(&reversed));
+        assert_eq!(data["diagram"], other["diagram"]);
+        assert_eq!(data["elements"], other["elements"]);
     }
 }
