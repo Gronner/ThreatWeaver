@@ -31,7 +31,7 @@ the Should and Could requirements the
   [chapter 8.8](design/08_crosscutting_concepts.md), including
   `residual-above-rating` and `mitigation-without-control`
 - PDF report with embedded Typst and diagraph; default template with colors and
-  charts
+  charts, and building blocks for custom templates
 - abi3 wheels for Python ≥ 3.12 built in CI: Linux x86_64/aarch64 (glibc and
   musl), macOS arm64 and Windows x86_64; Windows arm64 and macOS x86_64 if CI
   makes them cheap ([ADR-0025](adr/0025-wheel-platform-matrix.md))
@@ -102,6 +102,8 @@ The rest of v1, in the order of the
 17. Colors and charts in the default report
     ([chapter 8.9](design/08_crosscutting_concepts.md#colors-and-charts)). It
     comes before the refactoring (item 13). Done.
+18. [Building blocks](milestones/v1/report-blocks.md) for report templates: one
+    function for each part of the report. Before the refactoring (item 13).
 
 ### M0: vertical slice
 

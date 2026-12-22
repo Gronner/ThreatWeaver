@@ -1868,6 +1868,73 @@ analysis.report(
   also in a custom template. Its argument `risk-colors` (`true` or `false`) wins
   over the option.
 
+### Building blocks
+
+**Not implemented yet:** today a template can only call whole sections. This
+section specifies what
+[work package 12](../milestones/v1/README.md#12-building-blocks-for-report-templates)
+adds.
+
+A block is a function that shows one part of the report. Custom templates place
+it wherever they want, and the sections of the default template are built from
+the same blocks.
+
+```typst
+= Management summary
+#progress(data)
+#risk-chart(data, palette: gray-palette)
+
+= Open work
+#threat-details(data, filter: threat => threat.status == "rated")
+```
+
+- Every block takes the report data as its first argument. The ones marked with
+  a "P" also take a `palette`.
+- A block draws no heading and no page break. Only `threat-details` has a
+  heading for each threat, of level `level`. PDF/UA-1 doesn't allow a report to
+  skip a level, so the default of 2 needs a heading of level 1 before it.
+- Without data, a block shows a sentence instead of an empty table.
+- The look of the tables and the fonts come from `report-style`.
+
+| Block | | Content | Without data |
+|-------|---|---------|--------------|
+| `scope-facts` | | Model, report date, profile, rating scheme, size, number of threats and of assumptions | |
+| `rating-scheme` | P | The factors with their values, whether ratings have a risk value, the note about CVSS, and the matrix with colored levels | For a single factor without a value: that the rating is the level itself, and the levels |
+| `assumption-table` | | The assumptions with status, what they relate to and the threats that rely on them | "The model has no assumptions." |
+| `overview-diagram` | P | The data flow diagram with its legend. `risk-colors` works as in `diagram-section` | The sentence for a model without elements, or the notice for one that is too large |
+| `boundary-table` | | The trust boundaries | "The model has no trust boundaries." |
+| `element-table` | | The elements except flows | "The model has no elements." |
+| `flow-table` | | The data flows, pairs next to each other | "The model has no data flows." |
+| `asset-table` | | The assets | "The model has no data assets." |
+| `progress` | P | How many threats are settled, complete, closed by triage and open, as a sentence and a bar | "No threats were identified." |
+| `status-chart` | P | The threats by status, with bars | "No threats were identified." |
+| `treatment-chart` | P | The threats by treatment, with bars | "No threats were identified." |
+| `risk-chart` | P | The threats per risk level before and after treatment, with bars | "No threats were identified." |
+| `risk-heat-maps` | P | The risk matrix before and after treatment with the number of threats per cell | "No threat is rated yet.", or "The rating scheme has no risk matrix." |
+| `threat-table` | P | The threats of one element with status and risk: `threat-table(data, "orders/api")` | "No threat was identified for this element." |
+| `threat-details` | P | The details of all threats, or of those `filter` selects | "No threats were identified.", or "No threat matches the filter." |
+| `control-table` | | The controls | "The model has no controls." |
+| `lint-summary` | | The number of findings per level, as a sentence | "No lint finding." |
+| `lint-table` | | Every lint with its level and number of findings | |
+| `lint-findings` | P | The findings, those at level `deny` first | "Every lint that was evaluated found nothing." |
+| `eliminated-table` | | The eliminated threats | "No threat was eliminated." |
+| `orphan-table` | | The assessment entries that name no threat | "Every assessment entry names a threat." |
+| `rule-table` | | The rules with the number of their threats | "The model has no rules." |
+
+- `status-chart`, `treatment-chart` and `risk-chart` say below the table what a
+  full bar stands for. `legend: false` leaves that out, e.g. to say it once for
+  several charts.
+- The `filter` of `threat-details` is a function. It gets a threat as it is in
+  `threats` of the report data and returns whether to show it.
+- `threat-table` fails for an element ID the model doesn't have, and the
+  `ReportError` names it. It is meant for a few chosen elements: Typst hashes
+  the data of the whole report for each call, so a loop over all elements is
+  slow in a large model. `threats-section` lists all of them fast.
+- The charts always cover all threats. Their numbers come from the statistics of
+  the core.
+- The names in the table, the sections, `report-style` and the palettes are the
+  interface of the package. Everything else in it is internal and not exported.
+
 ### Other Typst packages
 
 A template can import the bundled packages only, since a report never downloads
