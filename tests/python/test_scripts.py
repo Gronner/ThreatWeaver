@@ -4,9 +4,12 @@ tests)."""
 from __future__ import annotations
 
 import copy
+import errno
 import importlib.util
 import json
 import os
+import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -364,3 +367,73 @@ def test_only_the_arguments_after_a_double_dash_go_to_pytest(
     pytest_run, _cwd = commands.recorded[-1]
     assert pytest_run[-2:] == ["-k", "report"]
     assert "--" not in pytest_run
+
+
+# -- test_wheel --offline: SR-DIST-04 and scenario O1 -------------------------
+
+
+def use_routes(monkeypatch: pytest.MonkeyPatch, answer: int | None) -> None:
+    """Let every probe fail with the error number `answer`, or find a route."""
+
+    class Socket(socket.socket):
+        def connect(self, address: Any, /) -> None:
+            if answer is not None:
+                raise OSError(answer, os.strerror(answer))
+
+    monkeypatch.setattr(socket, "socket", Socket)
+
+
+def use_tools(monkeypatch: pytest.MonkeyPatch, *tools: str) -> None:
+    def which(name: str) -> str | None:
+        return f"/usr/bin/{name}" if name in tools else None
+
+    monkeypatch.setattr(shutil, "which", which)
+
+
+def test_offline_installs_only_from_the_directory_and_checks_the_hashes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = Commands(tmp_path)
+    commands.install(monkeypatch)
+    use_routes(monkeypatch, errno.ENETUNREACH)
+    use_tools(monkeypatch)
+    arguments = [*wheel_and_requirements(tmp_path), "--offline", str(tmp_path)]
+    assert test_wheel.main(arguments) == 0
+    _venv, (hashed, _), (wheel, _), _pytest = commands.recorded
+    for install in (hashed, wheel):
+        assert "--no-index" in install
+        assert install[install.index("--find-links") + 1] == str(tmp_path)
+    assert "--require-hashes" in hashed
+
+
+def test_offline_is_refused_with_a_network(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = Commands(tmp_path)
+    commands.install(monkeypatch)
+    use_routes(monkeypatch, None)
+    use_tools(monkeypatch)
+    with pytest.raises(SystemExit, match="the network is reachable"):
+        test_wheel.main([*wheel_and_requirements(tmp_path), "--offline", str(tmp_path)])
+    assert commands.recorded == []
+
+
+def test_an_unexpected_error_is_no_proof_that_the_network_is_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use_routes(monkeypatch, errno.EACCES)
+    with pytest.raises(PermissionError):
+        test_wheel.has_network()
+
+
+@pytest.mark.parametrize("tool", ["cargo", "rustc", "dot", "tex"])
+def test_offline_is_refused_next_to_a_tool_users_dont_need(
+    tool: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = Commands(tmp_path)
+    commands.install(monkeypatch)
+    use_routes(monkeypatch, errno.ENETUNREACH)
+    use_tools(monkeypatch, tool)
+    with pytest.raises(SystemExit, match=f"found /usr/bin/{tool}"):
+        test_wheel.main([*wheel_and_requirements(tmp_path), "--offline", str(tmp_path)])
+    assert commands.recorded == []

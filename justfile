@@ -139,10 +139,14 @@ test-wheel-musl wheel: (test-wheel-container alpine_312 wheel) (test-wheel-conta
 # glibc of its tag (the manylinux image of this machine's architecture).
 test-wheel-manylinux wheel: (test-wheel-container manylinux_image wheel "/opt/python/cp312-cp312/bin/python") (test-wheel-container manylinux_image wheel "/opt/python/cp315-cp315/bin/python")
 
-# Test a wheel inside a container. The repository is mounted read-only, so the
-# wheel must be inside it (e.g. in dist/).
+# Test a wheel inside a container without network (SR-DIST-04). A first
+# container of the same image downloads the test dependencies. The repository is
+# mounted read-only, so the wheel must be inside it (e.g. in dist/).
 test-wheel-container image wheel python="python3": requirements-test
-    docker run --rm --volume "$PWD:/src:ro" --workdir /src {{ image }} {{ python }} scripts/test_wheel.py {{ wheel }} --requirements target/requirements-test.txt
+    rm -rf target/test-dependencies
+    mkdir -p target/test-dependencies
+    docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --volume "$PWD:/src:ro" --volume "$PWD/target/test-dependencies:/dependencies" --workdir /src {{ image }} {{ python }} -m pip --disable-pip-version-check --no-cache-dir download --quiet --only-binary :all: --require-hashes --requirement target/requirements-test.txt --dest /dependencies
+    docker run --rm --network none --volume "$PWD:/src:ro" --workdir /src {{ image }} {{ python }} scripts/test_wheel.py {{ wheel }} --requirements target/requirements-test.txt --offline target/test-dependencies
 
 # The pinned test dependencies (pytest, pypdf, typing_extensions) with hashes.
 [private]

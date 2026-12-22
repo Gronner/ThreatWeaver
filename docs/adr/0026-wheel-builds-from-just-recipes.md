@@ -46,9 +46,10 @@ SBOM, no stray files, size) and then installed into fresh environments with
 Python 3.12 and the newest Python release. The Python test suite runs against
 the installed wheel, from a checkout of the tests, never from the package
 source. On Linux the tests run in containers: musllinux wheels on bare Alpine,
-manylinux wheels on the glibc 2.28 manylinux image. The source distribution is
-checked the same way, and a wheel built from it with a Rust toolchain is
-tested, too.
+manylinux wheels on the glibc 2.28 manylinux image. These containers have no
+network: another container of the same image downloads the test dependencies
+first. The source distribution is checked the same way, and a wheel built from
+it with a Rust toolchain is tested, too.
 
 Fast checks gate the slow ones: the source distribution and the linters run
 first, and only then the wheel builds.

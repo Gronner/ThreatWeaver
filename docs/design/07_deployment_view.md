@@ -222,8 +222,16 @@ dry run before the tag.
   installs it into a fresh virtual environment, with the test dependencies
   pinned in `uv.lock` (dependency group `test`), checks that `threatweaver` is
   imported from that environment, and runs the whole Python test suite from the
-  checkout. The container tests mount the repository read-only. The wheel is
-  uploaded only after its tests have passed.
+  checkout. The wheel is uploaded only after its tests have passed.
+- The container tests mount the repository read-only and run without network
+  (SR-DIST-04, scenario O1). A first container of the same image downloads the
+  test dependencies, with their hashes checked. The second one has no network
+  (`docker run --network none`). There, `scripts/test_wheel.py --offline`
+  installs from the downloaded files, again with their hashes checked. Before
+  that it fails if there is a route to another machine, or if `cargo`, `rustc`,
+  `dot` or `tex` is on the path, so the test can't pass by accident. The
+  manylinux image runs on pull requests, too, bare Alpine only in a release run.
+  The macOS and Windows tests have a network.
 - Fast checks gate the slow ones: the source distribution and the linters
   (`just lint`) first, then the wheel builds. In a release these are the eight
   wheels and a wheel built from the source distribution with a Rust toolchain

@@ -137,6 +137,21 @@ def test_every_recipe_the_workflows_call_exists() -> None:
     assert {item for item in called if item[1] not in recipes()} == set()
 
 
+def test_the_container_tests_run_without_network() -> None:
+    # SR-DIST-04, O1. Only the download of the test dependencies has a network.
+    text = text_of(ROOT / "justfile")
+    recipe = text.split("\ntest-wheel-container ", 1)[1].split("\n\n", 1)[0]
+    download, test = [line for line in recipe.splitlines() if "docker run" in line]
+    assert " download " in download and "--require-hashes" in download
+    assert "scripts/test_wheel.py" in test
+    assert "--network none" in test and "--offline " in test
+    # Both images go through this recipe.
+    for name in ("test-wheel-musl", "test-wheel-manylinux"):
+        (line,) = re.findall(rf"^{name} .*$", text, re.MULTILINE)
+        assert line.count("(test-wheel-container ") == 2
+        assert name in text_of(ROOT / ".github" / "workflows" / "build-wheel.yaml")
+
+
 def values_in_workflows(pattern: str) -> dict[str, set[str]]:
     """What `pattern` (one group) finds, by workflow, for the workflows that
     contain it."""
