@@ -219,9 +219,9 @@ the work package that closes the gap.
 
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
-| U1 | done | `test_typing.py::check_misuse_is_rejected`, `test_lowering.py::test_values_of_the_wrong_type_are_reported` | | |
+| U1 | partial | `test_typing.py::check_misuse_is_rejected`, `test_lowering.py::test_values_of_the_wrong_type_are_reported` | Without a type checker, a misspelled property isn't reported with the element ID: the constructor of the schema raises a `TypeError` without it, and an assignment (`props.encryptd = True`) goes unnoticed (8.11). Report it, or narrow the scenario. | 7 |
 | U2 | done | `test_lowering.py::test_the_same_component_twice_gets_distinct_prefixes` | | |
-| U3 | done | `test_acceptance.py::test_u3_three_duplicate_ids_and_a_dangling_reference_in_one_run`, `webshop.rs::three_duplicate_ids_and_a_dangling_reference_are_reported_in_one_run`, `::problems_are_collected_not_stopped_at_the_first` | The front end and the core each report all their problems, but the core runs only if the front end finds none (8.10). | 5 |
+| U3 | done | `test_acceptance.py::test_u3_three_duplicate_ids_and_a_dangling_reference_in_one_run`, `webshop.rs::three_duplicate_ids_and_a_dangling_reference_are_reported_in_one_run`, `::problems_are_collected_not_stopped_at_the_first` | The front end and the core each collect their problems, but the core runs only if the front end finds none (8.10). | 5 |
 | T1 | done | `test_acceptance.py::test_t1_revising_the_wording_of_a_rule_keeps_ids_and_entries`, `::test_t1_revising_the_condition_keeps_ids_and_entries_of_what_still_matches` | | 5 |
 | T2 | done | `assessment.rs::a_renamed_element_orphans_its_entry_with_a_suggestion`, `::an_elimination_survives_its_threat_and_other_entries_do_not` | | |
 | E1 | done | `test_acceptance.py::test_e1_a_key_store_is_a_data_store_with_properties_of_its_own`, `rules.rs::a_rule_matches_subtypes_of_its_target_but_not_parents` | | 5 |

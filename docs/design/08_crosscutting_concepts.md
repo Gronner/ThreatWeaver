@@ -1894,7 +1894,7 @@ component instances, and reports as `ModelError` (all problems at once):
 Everything else is up to the core. It first parses the document, and stops at
 the first problem there: a document that isn't valid JSON, an IR version it
 doesn't understand, unknown keys and values of the wrong type. Then it collects
-all of these problems and reports them together:
+these problems and reports them together (8.11 says which checks it skips):
 
 - the syntax of element, component, control, asset, assumption, manual threat
   and rule IDs, and elements, controls and assets whose ID doesn't match their
@@ -2121,10 +2121,11 @@ and what the analysis found out, which is part of its result:
 Each derives directly from `Exception`. They have no common base class. The text
 of the exception lists every problem or finding on a line of its own.
 
-A problem is a plain string without a code. It starts with the kind and the ID
-of the object it is about where there is one (`assessment entry 'X': records
-nothing`), and doesn't name the place in the Python source. IDs are unique in a
-model, so they are enough to find the object. Lint findings are structured: they
+A problem is a plain string without a code. It names the ID of the object it is
+about where there is one, mostly with its kind (`assessment entry 'X': records
+nothing`), and doesn't name the place in the Python source. IDs are unique
+within their kind (8.3), so kind and ID together identify the object. A message
+that gives only an ID is about an element. Lint findings are structured: they
 have a stable lint ID and list the IDs they concern.
 
 The core has two exceptions of its own, `ValidationError` and `ReportError` in
@@ -2139,42 +2140,45 @@ what earlier ones checked (5.3), so their messages would be follow-ups.
 
 | Stage | Reports |
 |-------|---------|
-| Lowering | All problems that need the Python objects ([8.10](#lowering-and-the-ir), [8.5](#problems)) |
+| Lowering | The problems that need the Python objects ([8.10](#lowering-and-the-ir), [8.5](#problems)) |
 | Parsing the IR | One problem: invalid JSON, another IR version, or the first place where the document doesn't have the expected shape |
-| Validation | All problems of the model, rules, scheme, assessment and lint levels ([8.10](#lowering-and-the-ir), [8.5](#problems)). Rule templates are only rendered if the model and the rules have no other problem; a syntax error in one is always reported. |
+| Validation | The problems of the model, rules, scheme, assessment and lint levels ([8.10](#lowering-and-the-ir), [8.5](#problems)). Rule templates are only rendered if the model and the rules have no other problem; a syntax error in one is always reported. |
 | Rule evaluation | Nothing on a validated model. Its errors are a safety net. |
 | Merge | Duplicates of duplicates ([8.5](#problems)). A rating that can't be computed is an `engine error`, also a safety net. |
 | Lints | Findings, no problems |
 
-The user therefore sees all problems of one stage at once, but not those of the
-next. In particular, a problem in lowering hides everything the core checks,
-such as the syntax of IDs, a manual threat with the ID of a rule, or two entries
-for one threat. This is accepted: the second run shows them.
+Lowering and validation collect every problem they can check independently. A
+check whose precondition failed is skipped, since its messages would be
+follow-ups: without a valid rating scheme, for example, the factors of the
+ratings aren't checked. Fixing a problem can therefore reveal others, in the
+same stage or in the next. In particular, a problem in lowering hides everything
+the core checks, such as the syntax of IDs, a manual threat with the ID of a
+rule, or two entries for one threat. This is accepted: a later run shows them.
 
 ### Mistakes that raise at once
 
 Constructors mostly store what they are given, and lowering reports what is
-wrong with it, so that one run shows all mistakes. These raise when they are
-called. The ones that raise `ModelError` list all problems of that call, except
-`Flow.pair_with`, which stops at the first:
+wrong with it, so that one run shows as many mistakes as possible. These raise
+when they are called. The ones that raise `ModelError` collect the problems of
+that call in the same way, except `Flow.pair_with`, which stops at the first:
 
 | Call | Raises |
 |------|--------|
 | `Component(...)` with wrong items, members that belong to another component, or ports that aren't part of it | `ModelError` |
-| `Flow(pair=...)` and `Flow.pair_with` with the flow itself or a flow that is already paired | `ModelError` |
+| `Flow(pair=...)` and `Flow.pair_with` with the flow itself or if one of the two is already paired with another flow | `ModelError` |
 | `Profile(template=...)` with something that isn't a path, `Profile.derive` and `Profile.extended` with rules that don't fit | `ModelError` |
 | `from_vector` and `residual_from_vector` of the CVSS ratings | `ModelError` |
 | A property schema or an asset with a property it doesn't declare | `TypeError` |
 | A `Prop` declared on a class that is neither a property schema nor an asset | `TypeError` when the class is defined |
 | A rule expression used as a truth value (`and`, `not`, `if`) | `TypeError` |
-| `Assessment.threat` and `Entry.duplicate_of` with arguments that name no threat | `TypeError` |
+| `Assessment.threat` with anything but a threat ID string, a manual threat, or a rule and an element, and `Entry.duplicate_of` with anything else before the justification. Whether the threat exists isn't checked here (8.5). | `TypeError` |
 | Reading a property that is unset and has no default, or a value only the core derives (`flow.crosses_boundary`) | `AttributeError` |
 | Setting `affected_assets` or `pair` | `AttributeError` |
 | `Props.is_set` with a property the schema doesn't declare | `AttributeError` |
 | `Component.port` and `Analysis.threat` with an unknown name or ID | `KeyError` |
 
-`matrix(...)` and `composed_scheme(...)` don't raise. They keep their problems on
-the scheme, and lowering reports them (8.6).
+`matrix(...)` and `composed_scheme(...)` don't raise. They keep their problems
+on the scheme, and lowering reports them (8.6).
 
 The checks don't cover every wrong type, since type checkers find those before
 the model runs. Some wrong types raise the error Python gives for them, such as
