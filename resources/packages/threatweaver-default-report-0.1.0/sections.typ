@@ -25,9 +25,10 @@
   if data.model.description != "" [#data.model.description]
   scope-facts(data)
 
-  // The facts name the levels, which is all there is to a simple scheme.
+  // The facts name the levels, which is all there is to a scheme that rates the
+  // level itself.
   let scheme = data.rating_scheme
-  if scheme.factors.len() > 1 or scheme.has_value {
+  if not scheme.level_is_factor or scheme.has_value {
     heading(level: 2)[Rating scheme]
     rating-scheme(data, palette: palette)
   }
