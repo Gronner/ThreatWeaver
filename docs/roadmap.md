@@ -30,7 +30,8 @@ the Should and Could requirements the
 - Configurable lints, with the initial set in
   [chapter 8.8](design/08_crosscutting_concepts.md), including
   `residual-above-rating` and `mitigation-without-control`
-- PDF report with embedded Typst and diagraph; default template
+- PDF report with embedded Typst and diagraph; default template with colors and
+  charts
 - abi3 wheels for Python ≥ 3.12 built in CI: Linux x86_64/aarch64 (glibc and
   musl), macOS arm64 and Windows x86_64; Windows arm64 and macOS x86_64 if CI
   makes them cheap ([ADR-0025](adr/0025-wheel-platform-matrix.md))
@@ -85,8 +86,8 @@ The rest of v1, in the order of the
    Designed in chapters 8.1 to 8.4, 8.8 to 8.10 and the
    [worked example](milestones/v1/model-features.md). Done: the report shows
    the pairs, relevant controls and affected assets, too. Colors and charts in
-   the default report are an open decision, to be made before the refactoring
-   ([v1 milestone](milestones/v1/README.md), decision 7).
+   the default report are decided ([v1 milestone](milestones/v1/README.md),
+   decision 7) and follow as item 17.
 10. The `generic` profile with STRIDE per element, and a v1 example model.
 11. [Benchmarks](milestones/v1/benchmarks.md) for scenario P1 and the report.
     Done: `just bench` and the first results. The target follows in item 13.
@@ -100,6 +101,9 @@ The rest of v1, in the order of the
     nothing and speeds up the rest, so it comes first. Implemented: pull
     requests build one cached quick wheel, releases all eight from scratch
     (7.2); the times on GitHub are measured after the merge.
+17. Colors and charts in the default report
+    ([chapter 8.9](design/08_crosscutting_concepts.md#colors-and-charts)). It
+    comes before the refactoring (item 13).
 
 ### M0: vertical slice
 
@@ -205,6 +209,7 @@ M0 is done when:
 | Rename detection for eliminations | Report why an `Eliminate` entry's threat is gone (unknown element, unknown rule, rule doesn't match) and suggest current threat IDs, as for orphans. After a rename, the old entry silently becomes *eliminated* while the renamed element's threat is *identified*. | Left out of the v1 design. Until then, the `unassessed-threat` lint and review are expected to catch it. |
 | Automatic element IDs | Revisit user-provided element IDs, e.g. generated or derived IDs, or assisted renaming that re-keys assessment entries. | User-provided IDs for now ([ADR-0006](adr/0006-user-provided-element-ids-with-component-namespaces.md)). |
 | Additional report formats | Formats other than PDF (e.g. HTML). | PDF only for now ([ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md)). |
+| Bundled plotting package | Vendor lilaq, so that custom templates can plot without copying packages. | Left out of v1: six packages, pre-1.0, and the default report draws its own charts (decision 7 of the [v1 milestone](milestones/v1/README.md)). Until then, template authors copy it into their template directory ([chapter 8.9](design/08_crosscutting_concepts.md#other-typst-packages)). To be reconsidered if they ask for it. |
 | Free-threaded Python wheels | Separate wheels for free-threaded CPython builds (3.13t and newer), which can't use abi3 wheels. | [ADR-0015](adr/0015-python-3-12-and-abi3-wheels.md). |
 | pyrefly as type checker | Test the typing with pyrefly instead of, or next to, pyright. It is fast, and the typing prototype of the rating classes passes it with the same errors as pyright. | pyright is the checker we test with; mypy and pyrefly are best effort (chapter 8.6, decision 5 of the [v1 milestone](milestones/v1/README.md)). |
 | Licensing review | Reconsider copyleft (e.g. AGPL) or dual licensing to protect against proprietary integration without contribution. Dual licensing would require contributor agreements, ideally introduced before significant outside contributions. | Apache-2.0 for now ([ADR-0016](adr/0016-apache-2-0-license.md)). |

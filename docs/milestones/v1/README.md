@@ -22,9 +22,10 @@ requirements that are already done or listed here:
   and SR-RPT-07 (structured export). They stay in the requirements, since
   they are planned and not postponed.
 
-Three steps aren't requirements but are part of v1 all the same: a refactoring
+Four steps aren't requirements but are part of v1 all the same: a refactoring
 before 1.0 as a quality step (work package 7), benchmarks for scenario P1 and
-report generation (work package 4), and faster CI pipelines (work package 10).
+report generation (work package 4), faster CI pipelines (work package 10), and
+colors and charts in the default report (work package 11).
 
 ## State of the requirements
 
@@ -236,7 +237,9 @@ The order follows the dependencies: the rating schemes change the IR, and the
 profile builds on the rating schemes and the model features. The first release
 candidate, 0.1.0-rc.1, ran the tag-only release jobs; further candidates (work
 package 9) can be published at any time. Faster pipelines (work package 10)
-depend on nothing and speed up every other package, so they come first.
+depend on nothing and speed up every other package, so they come first. Colors
+and charts in the report (work package 11) come before the refactoring (work
+package 7), which uses the report bytes as its safety net.
 
 ### 1. Rating schemes
 
@@ -406,7 +409,11 @@ check against it and record the result for SR-PERF-01 and P1.
 - A user guide in Markdown (SR-USE-03, chapter 2): getting started, concepts
   (model, rules, assessment, rating, lints, report), how-tos (element types,
   rules, rating schemes, profiles, templates, lints in CI), built on the v1
-  example. Its examples run as tests.
+  example. Its examples run as tests. The how-to for templates has a section on
+  using other Typst packages, e.g. for plots (decision 7, 8.9): copy the package
+  and everything it imports into the template directory, change the
+  `@preview/...` imports to paths in that directory, and mind the license of
+  the package.
 - A Python API reference generated from the docstrings and stubs
   (SR-USE-02.1) with Sphinx (decision 1). Missing docstrings are written
   first.
@@ -506,6 +513,28 @@ pull-request runs after the merge, read from the GitHub API. Runs after a
 `Cargo.lock` change (partial cache) are reported separately. The estimate is
 about 5 and 3 minutes; it is not measured yet.
 
+### 11. Colors and charts in the default report
+
+Decision 7 says what and why, chapter
+[8.9](../../design/08_crosscutting_concepts.md#colors-and-charts) is the spec.
+It runs before work package 7:
+
+- a palette by rank for the risk levels, an accent color for bars and lint
+  levels, and a gray palette, as `palette` arguments of the sections;
+- in the status section a progress bar, bars in the three tables and the matrix
+  as heat maps before and after treatment;
+- `Analysis.report(diagram_risk_colors=...)` with the change to
+  `src/report/dot.rs` that lets the template color elements and flows. Colored
+  arrows must not hide the arrowheads of other flows, as the thick ones of the
+  prototype did;
+- tests: PDF/UA with both palettes and with the colored diagram, the order of
+  the palette in grayscale and the text contrast for scales of different
+  lengths, schemes without a matrix, a model without ratings, and larger
+  matrices and long level names. The golden texts change;
+- `just bench report` before and after: the report for 2,000 nodes must not get
+  noticeably slower. The prototype showed no difference (8.4 to 9.0 s without
+  charts, 8.7 to 8.8 s with them).
+
 ## Done when
 
 - every requirement in scope is *done* in the tables above;
@@ -513,6 +542,7 @@ about 5 and 3 minutes; it is not measured yet.
   package 7; every other quality scenario is shown by a test;
 - the v1 example gives its expected threats, statuses and report, from an
   installed wheel on every platform of the matrix;
+- the default report has the colors and charts of work package 11;
 - the refactoring findings the maintainer chose are applied;
 - the user guide and both API references build in CI, and the guide's
   examples run as tests;
@@ -569,22 +599,29 @@ Decided by the maintainer on 2026-12-19:
    and records this with decision 1 in an ADR. Read the Docs (versions and
    previews without work, but ads and builds outside our CI) stays the
    alternative.
-7. **Open: colors and charts in the default report, and lilaq.** To be decided
-   before the refactoring (work package 7), by the maintainer. The default
-   template uses only grays and draws no charts. Colors and hand-drawn charts
-   (risk before and after treatment, status, the matrix as a heat map) need no
-   code change: the report data has what they need, new template files are
-   added to the list in `src/report/world.rs`, and PDF/UA requires a text
-   alternative and no meaning by color alone. The question is whether to also
-   vendor the plotting package lilaq, so that custom templates can plot.
-   Proposal: our own chart helpers in the default package first, lilaq only if
-   template authors need more. What a probe found on 2026-12-21 (versions and
-   numbers as of then):
-   - lilaq 0.7.0 is pre-1.0 and changes between 0.x releases, so a vendored copy
-     would be pinned. It needs elembic 1.1.1, tiptoe 0.4.0 and zero 0.7.1, all
-     MIT or MIT OR Apache-2.0, in total about 116 files;
-   - a chart built with Typst 0.15.1 (0.3 s), passed the PDF/UA check inside a
-     `figure` with alt text, and gave identical bytes twice;
-   - vendoring needs the four packages registered in `world.rs` (a generated
-     list instead of one line per file), lilaq's own `typst.toml`, a
-     `SOURCE.md` and an SBOM and notices entry for each.
+7. **The default report gets colors and charts, and lilaq isn't vendored**
+   (decided on 2026-12-22 with a prototype). Work package 11 implements it,
+   before the refactoring, so that the refactoring starts from the final report.
+   - Charts: a progress bar, bars in the status, treatment and risk tables, and
+     the matrix as heat maps before and after treatment, all in the status
+     section. The bars and heat maps are tables with the numbers in them, so
+     they are accessible without a text alternative.
+   - Palette: pale yellow, orange, red and burgundy by the rank of the level.
+     It gets darker with every level, so the order survives a grayscale print
+     and color blindness. There is no green, since it implies "good" and a low
+     risk is still a risk.
+   - Changing the colors: a `palette` argument of the sections, with a gray
+     palette included. There is no option in Python: colors are styling, and an
+     option can be added later without breaking anything.
+   - The overview diagram shows risk colors on request only
+     (`Analysis.report(diagram_risk_colors=True)`), because elements without a
+     rated threat stay white and could be read as safe. It is an option in
+     Python, so that nobody needs a template of their own for it.
+   - lilaq (0.7.0) is left out: our own charts read better and take about the
+     same template code. It needs five more packages (elembic, tiptoe and zero,
+     and komet and suiji, WebAssembly modules that box plots, contours and
+     jitter load), 146 files and about 0.36 MB compressed, and it changes
+     between 0.x releases. Template authors can use it without us by copying it
+     into their template directory (tried with all six packages); the user
+     guide explains how (work package 8). Vendoring it is on the
+     [roadmap](../../roadmap.md) as postponed.
