@@ -1658,7 +1658,7 @@ Reports are PDFs compiled by an embedded Typst compiler
 ```python
 analysis.report(
     path=None, *, template=None, fonts=(), creation_date=None,
-    language="en", pdf_ua=True,
+    language="en", pdf_ua=True, diagram_risk_colors=False,
 ) -> bytes
 ```
 
@@ -1680,6 +1680,10 @@ analysis.report(
 - `pdf_ua` checks the PDF against PDF/UA-1 and fails if it doesn't conform. The
   default template does. A custom template that doesn't (no title, a diagram
   without alt text) needs `pdf_ua=False`.
+- `diagram_risk_colors` colors the overview diagram by risk (see
+  [Colors and charts](#colors-and-charts)). It never fails: a model without
+  ratings has a white diagram and a legend that says so, and one that is too
+  large for the diagram has the usual notice.
 - The core builds the report with the interpreter lock released. Problems come
   back as a `ReportError` that carries every message in `problems`: an unusable
   template directory or font, a language that isn't a code, and every error
@@ -1694,13 +1698,13 @@ analysis.report(
   it holds facts and no presentation, with one exception (the diagram below).
   Every list is sorted by ID, and threats, eliminated threats and orphans keep
   the order of the analysis, so the data doesn't depend on the order of the IR.
-  The shape (`src/report/data.rs`, `format_version` 6):
+  The shape (`src/report/data.rs`, `format_version` 7):
 
   | Key | Content |
   |-----|---------|
   | `model`, `profile`, `rating_scheme` | ID, name and description of the model, the profile ID, and the scheme: `id`, `kind` (`composed`, `cvss-3.1` or `cvss-4.0`), the levels of its risk scale, lowest first, its `factors` (`name`, `scale` and the scale's variants, lowest first), `has_value` (whether it computes a risk value), and `matrix` if its level is a `Matrix` step over two factors (`row` and `column` factor, `cells` as level variants, rows and columns lowest first), otherwise `null` |
   | `boundaries`, `components`, `assets` | Each with `id`, `name`, `description`. Boundaries add `parent`, `depth` and their `elements`, components `parent` and their `elements`, `controls` and `assets` (the IDs they own), assets their `props`, their owning `component` and the flows and data stores that carry or hold them, and the elements that name them (`elements`) |
-  | `elements` | Elements and flows: `kind` (`external_entity`, `process`, `data_store`, `flow` or `other`), `types`, `props` (all properties of the schema, `null` if unset), `component`, `boundary`, `controls`, the IDs of its named `assets`, the IDs of its `threats`. Flows add `flow` (`source`, `destination`, `data`, `pair`, `crosses_boundary`), data stores their `store` assets |
+  | `elements` | Elements and flows: `kind` (`external_entity`, `process`, `data_store`, `flow` or `other`), `types`, `props` (all properties of the schema, `null` if unset), `component`, `boundary`, `controls`, the IDs of its named `assets`, the IDs of its `threats`, and `highest_level`, the highest risk level of its rated threats after treatment (`null` if none is rated). Flows add `flow` (`source`, `destination`, `data`, `pair`, `crosses_boundary`), data stores their `store` assets |
   | `controls` | `id`, `name`, `description`, `kinds`, `evidence`, `component`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` |
   | `assumptions` | As in 8.10: `id`, `name`, `description`, `status`, the related `elements`, `boundaries`, `assets` and `controls`, `evidence` and the `threats` whose treatment relies on it |
   | `threats` | The threats as in 8.10 (rule, `manual`, rendered title and description, status, controls, `relevant_controls`, `affected_assets`, `relies_on_invalid_assumption`, triage, rating, treatment with its assumptions, residual, verification; a rating or residual has its factors with `changed`, the level, `value` and `vector`) plus `element_name` and `element_kind` |
@@ -1713,13 +1717,15 @@ analysis.report(
   Version 2 added `lints`, version 3 `assumptions`, the assumptions of
   treatments, `relies_on_invalid_assumption`, the `assumptions` of findings and
   the assumption counts of `statistics`, version 4 `manual` on threats and
-  `statistics.manual`, version 5 the `kind`, `factors`, `has_value` and
-  `matrix` of `rating_scheme` and the `value` and `vector` of ratings, version
-  6 the `kinds`, `evidence` and `component` of controls, the `component` of
-  assets, the `controls` and `assets` a component owns, the named `assets` of
-  elements, and `relevant_controls` and `affected_assets` of threats. The
-  default template doesn't show `component`, since the ID of a control or asset
-  starts with the path of its owner. Custom templates can use it.
+  `statistics.manual`, version 5 the `kind`, `factors`, `has_value` and `matrix`
+  of `rating_scheme` and the `value` and `vector` of ratings, version 6 the
+  `kinds`, `evidence` and `component` of controls, the `component` of assets,
+  the `controls` and `assets` a component owns, the named `assets` of elements,
+  and `relevant_controls` and `affected_assets` of threats, version 7 the
+  `highest_level` of elements and the `colored_dot` and `edge_levels` of the
+  diagram. The default template doesn't show `component`, since the ID of a
+  control or asset starts with the path of its owner. Custom templates can use
+  it.
 - The core generates the **DOT** text of the overview diagram (boundaries as
   nested clusters, element types as shapes: box for external entities, ellipse
   for processes, cylinder for data stores, hexagon for other types, flows as
@@ -1747,6 +1753,14 @@ analysis.report(
   so they aren't evaluated as math. diagraph addresses an edge by its endpoints
   and its index among the edges between them, so `edge_labels` lists the flow
   names in the order of the edges in the DOT.
+- The core knows the risk levels, but the colors belong to the palette of the
+  template. So the diagram has the DOT a second time as `colored_dot`, a list of
+  pieces. A piece is DOT text, or the level whose color belongs there:
+  `{"fill": "HIGH"}` for an element and `{"line": "HIGH"}` for a flow. The
+  template replaces the levels by colors and joins the list, and never edits
+  or writes DOT. `edge_levels` has the levels of the flows in the shape and
+  order of `edge_labels` (`null` if none of its threats is rated), so two flows
+  between the same elements keep their own.
 - The core implements Typst's file-access interface (`World`,
   `src/report/world.rs`): virtual files, bundled fonts, the bundled default
   template and the vendored packages. Report generation needs no network
@@ -1764,13 +1778,13 @@ analysis.report(
 
   | Section function | Content |
   |------------------|---------|
-  | `scope-section` | Title, model, profile, rating scheme (its factors, the matrix as a table if it has one, and for CVSS the note that CVSS is owned by FIRST and used by permission), size, the number of threats (and how many of them were added manually), and the assumptions: their number by status and a table with ID, name, status, what they relate to and the threats that rely on them |
-  | `diagram-section` | The system overview diagram, or the notice |
+  | `scope-section` | Title, model, profile, rating scheme (its factors, the matrix as a table with colored levels if it has one, and for CVSS the note that CVSS is owned by FIRST and used by permission), size, the number of threats (and how many of them were added manually), and the assumptions: their number by status and a table with ID, name, status, what they relate to and the threats that rely on them |
+  | `diagram-section` | The system overview diagram, colored by risk on request, or the notice |
   | `elements-section` | Tables of trust boundaries, elements, flows and assets. The two flows of a request/response pair follow each other and name their counterpart (a column that is only there if a flow is paired). The asset table says "Carried, held or named by" if an element names an asset |
   | `threats-section` | The threats of each element with status and risk (level and risk value). Manual threats are marked |
   | `details-section` | Per threat: rating (factors with rationales, level, risk value, vector), treatment with the assumptions it relies on (an invalid one is marked), the affected assets, the relevant controls and then the other controls of the element, residual risk (the factors the treatment changed are marked, with their rationales, next to the recomputed level and value), verification, triage. A manual threat says so |
   | `controls-section` | Controls with their kinds, evidence (columns that are only there if a control has any), state, where they are attached and what they mitigate |
-  | `status-section` | Mitigation status: how many threats are settled (complete or closed by triage) and how many are open, counts by status and treatment, risk before and after treatment |
+  | `status-section` | Mitigation status: how many threats are settled (complete or closed by triage) and how many are open, with a progress bar, counts by status and treatment and the risk before and after treatment with bars, and the risk matrix as heat maps if the scheme has one |
   | `lints-section` | Lint summary: the number of findings per level, every lint with its level (a lint at `allow` is marked as not evaluated) and the findings, those at level `deny` first, with the IDs they concern (threats, elements, assets and assumptions) |
   | `eliminated-section` | Eliminated threats with the assumptions they rely on, and the assessment entries that name no threat (orphans) |
   | `rules-section` | Rules with category, target and number of threats |
@@ -1793,11 +1807,6 @@ analysis.report(
 
 ### Colors and charts
 
-**Not implemented yet:** the default template uses only grays and draws no
-charts. This section specifies what
-[work package 11](../milestones/v1/README.md#11-colors-and-charts-in-the-default-report)
-adds.
-
 - No meaning is carried by color alone (SR-RPT-08): every colored thing also has
   its name or number as text.
 - The color of a risk level comes from its **rank** in the scale, since a scheme
@@ -1810,13 +1819,20 @@ adds.
   contrast.
 - Risk levels are colored in the threats and details sections, in the matrix of
   the scope and in the status section. The ramp is for risk only: bars that
-  don't show a risk level and the lint levels use a blue accent color.
-- The status section gets a progress bar (complete, closed by triage, open),
+  don't show a risk level and the levels of lint findings use a blue accent
+  color.
+- The status section has a progress bar (complete, closed by triage, open),
   bars in the tables by status, by treatment and of the risk before and after
   treatment, and, if the scheme has a matrix, the matrix as two heat maps with
-  the number of threats per cell, before and after treatment. The rows and
-  columns have the same order as in the scope. A rating without factors (an
-  elimination) has no cell.
+  the number of threats per cell, before and after treatment. A full bar stands
+  for all threats in every table.
+- The rows and columns of the heat maps have the same order as in the scope. A
+  rating without factors (an elimination) has no cell, and a line below the maps
+  says how many threats that concerns, so that the numbers add up with the risk
+  table. The maps are next to each other if every name fits its cell, otherwise
+  one below the other. Names that are still too long wrap, after an underscore
+  or, if that isn't enough, anywhere (in the matrix of the scope, too). Without
+  a rated threat, a sentence replaces the maps.
 - The bars and heat maps are tables that contain the numbers. The progress bar
   is a figure with a text alternative.
 - Sections that use colors take a `palette` argument. The package exports
@@ -1828,13 +1844,23 @@ adds.
   #status-section(data, palette: (..color-palette, bar: rgb("#00594f")))
   ```
 
+  The `levels` of a palette are two or more stops, which have to get darker. The
+  text on them is black or white by itself.
 - `Analysis.report(diagram_risk_colors=True)` colors the overview diagram; the
-  default is `False`. Elements and flows with a rated threat get the color of
-  their highest level after treatment, and a legend appears. The others stay
-  white, and the legend says that this means "not rated", not "safe". The option
-  reaches the template as `language` does, and `diagram-section` reads it, also
-  in a custom template. Its argument `risk-colors` (`true` or `false`) wins over
-  the option.
+  default is `False`. Elements (their fill) and flows (their arrow) with a rated
+  threat get the color of their highest level after treatment, their labels name
+  the level, and a legend appears. Pale colors are darkened on arrows to a
+  contrast of at least 3 to 1 on white, so the arrows of the lowest levels can
+  look alike, and the label tells them apart. The arrows are only a little
+  thicker than the black ones, since thick ones hide the arrowheads of others.
+- Elements without a rated threat stay white and flows black, and the legend
+  says that this means "not rated", not "safe". It also says that the color
+  counts rated threats only: an element with one `MEDIUM` threat and six that
+  aren't rated has the color of `MEDIUM`.
+- The option reaches the template as `language` does
+  (`sys.inputs.diagram-risk-colors`, a boolean), and `diagram-section` reads it,
+  also in a custom template. Its argument `risk-colors` (`true` or `false`) wins
+  over the option.
 
 ### Other Typst packages
 
@@ -2356,7 +2382,8 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
   - The report data model and the DOT are unit tests of the core against the
     golden IR (`src/report/data.rs`, `src/report/dot.rs`). The DOT is compared as
     exact strings (the web shop, nested and empty boundaries, shapes, and the
-    limit at 100 and 101 elements and at 200 and 201 flows). Both are
+    limit at 100 and 101 elements and at 200 and 201 flows), and so is the
+    colored DOT, with a level where a color belongs. Both are
     compared for the IR in reverse order, and the size limit, the sorting and
     the escaping were checked by mutation (the test fails without them).
   - `src/report/tests.rs` compiles real reports. It reads the text of the laid
@@ -2368,8 +2395,16 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
     fonts, and the options. Hostile names (`a*b_c #x $`, `#panic("injected")`,
     `$#panic("x")$`) are checked as the name of an element, a boundary and a
     flow and in a rule title. A model with 100 elements and 200 flows across
-    64 boundaries three levels deep must lay out, and the diagram's
+    64 boundaries three levels deep must lay out, also with a colored level on
+    each of them, and the diagram's
     `fail-on: "error"` and the DOT's `newrank=true` were checked by mutation.
+  - The colors and charts are tested there, too: a Typst test template asserts
+    for both palettes and for scales of 1 to 10 levels that the ramp gets darker
+    and that text and lines have enough contrast. The other tests read the
+    filled shapes of the laid out pages (the colors by rank, the lengths of the
+    bars, no hue with the gray palette, no text that leaves its cell in a heat
+    map) and the SVG of the diagram. The heat maps are checked cell by cell for
+    the locker shop, and for 6 by 6 and 10 by 10 matrices and long names.
   - `tests/python/test_report.py` runs the public entry point end to end and
     reads the PDF with `pypdf`, which also covers the text in the diagram: the
     text of the PDF, the tags and the language, `path`, determinism, the

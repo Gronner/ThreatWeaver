@@ -218,23 +218,26 @@ Analysis ──▶ data::build ──▶ data.json ──┐
                  │                       ▼
              dot::diagram          ReportWorld ──▶ layout ──▶ export ──▶ PDF
                                          ▲
-        template, fonts, date, language ─┘
+    template, fonts, date, language,     │
+    diagram_risk_colors ─────────────────┘
 ```
 
 | Part | Responsibility |
 |------|----------------|
 | `report::data` | `ReportData`, the facts of the report as serializable types, with a format version (8.9). It computes the statistics, and holds nothing about the presentation except the diagram. |
-| `report::dot` | `Diagram`: the DOT text of the overview diagram, the texts of its labels, and whether the model is too large to draw. |
+| `report::dot` | `Diagram`: the DOT text of the overview diagram, the same in pieces that name the risk levels to color, the texts of its labels, and whether the model is too large to draw. |
 | `report::world` | `ReportWorld`, the file system of the Typst compiler. It holds the report data, the bundled fonts, packages and default template, and gives access to a custom template directory. |
 | `report` | `generate` and `Options`. It checks the language code, runs the template (layout), writes the pages as PDF (export) and turns the errors of Typst into messages with a location. |
 
 - Only `report::world` reads the file system: extra fonts, and files inside the
   directory of a custom template. Nothing in `report` writes files.
 - Presentation is up to the Typst template, not to the Rust code. The default
-  template and its package are in `resources/`.
+  template and its package are in `resources/`. In the package, `color.typ`
+  holds the palettes and `charts.typ` the bars and heat maps.
 - `report::data` reads the `Analysis` and the types it is made of. `report::dot`
-  reads only the `Model`, and `report::world` knows neither: it gets the data as
-  bytes. No other part of the core except `bindings` uses `report`.
+  reads only the `Model` and the highest level per element that `report::data`
+  computed, and `report::world` knows neither: it gets the data as bytes. No
+  other part of the core except `bindings` uses `report`.
 
 ## 5.4 Repository Layout
 

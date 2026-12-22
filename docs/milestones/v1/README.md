@@ -179,12 +179,12 @@ the work package that closes the gap.
 | SR-RPT-03.1 | done | `test_report.py::test_the_web_shop_report_is_a_pdf` | | |
 | SR-RPT-03.2 | done | `test_report.py::test_hostile_text_in_descriptions_and_the_assessment` | Ratings with several factors are covered by `test_rating_schemes.py` and `test_cvss.py` (report tests). | |
 | SR-RPT-03.3 | done | `test_report.py::test_the_assessment_branches_of_the_default_template`, `::test_the_report_lists_the_assumptions_and_what_relies_on_them`; relevant controls, affected assets and pairs: `test_report_wp2.py`, the golden texts in `tests/data/report/` | | |
-| SR-RPT-04 | done | `sections/status.typ`; `test_report.py::test_the_status_section_counts_complete_closed_and_open_threats`, `test_v1_examples.py::test_example_a_reports` (the "Treated, not verified" and "Verified" rows) | | 5 |
+| SR-RPT-04 | done | `sections/status.typ`; `test_report.py::test_the_status_section_counts_complete_closed_and_open_threats`, `test_v1_examples.py::test_example_a_reports` (the "Treated, not verified" and "Verified" rows); progress bar, bars and heat maps in `charts.typ`: `report/tests.rs::the_heat_maps_count_the_threats_per_cell_before_and_after_treatment`, `report/tests.rs::bars_are_as_long_as_their_part_of_all_threats` | | 5, 11 |
 | SR-RPT-05 | done | `template=`, `fonts=`, `language=` | | |
 | SR-RPT-05.1 | done | custom template directory in `src/report/world.rs`; `test_report.py::test_a_custom_template` | | |
 | SR-RPT-05.2 | done | `resources/templates/default`, the default report package | Its role as an example isn't explained to users yet (SR-USE-03). | 8 |
 | SR-RPT-07 | after v1 | | Roadmap: structured result export. | |
-| SR-RPT-08 | done | PDF/UA-1; `report/tests.rs::the_default_template_conforms_to_pdf_ua`, `test_report.py::test_the_pdf_is_tagged_and_has_a_language` | Typst's own checker only; no external validator. | |
+| SR-RPT-08 | done | PDF/UA-1; `report/tests.rs::the_default_template_conforms_to_pdf_ua`, `test_report.py::test_the_pdf_is_tagged_and_has_a_language`; no meaning by color alone: `report/tests.rs::the_diagram_shows_the_highest_level_in_color_and_as_text`, `report/tests.rs::the_ramp_gets_darker_with_every_level_and_text_on_it_is_readable`, `test_report.py::test_the_progress_bar_has_a_text_alternative_with_the_numbers` | Typst's own checker only; no external validator. | 11 |
 
 ### Usage (USE)
 
@@ -399,10 +399,11 @@ it, since it knows the element a schema object belongs to. The same goes for
 the properties of assets. Chapter 8.11 describes the current behavior and
 changes with it.
 
-Capture a baseline before changing the code and include observations from
-[work package 4](benchmarks.md) in the assessment. Repeat the measurements
-after refactoring. Set the numerical P1 target in chapter 10, add a manual
-check against it and record the result for SR-PERF-01 and P1.
+Capture a baseline with `just bench` right before changing the code (it also
+measures the charts of work package 11 for the first time) and include
+observations from [work package 4](benchmarks.md) in the assessment. Repeat the
+measurements after refactoring. Set the numerical P1 target in chapter 10, add a
+manual check against it and record the result for SR-PERF-01 and P1.
 
 ### 8. User documentation
 
@@ -515,25 +516,26 @@ about 5 and 3 minutes; it is not measured yet.
 
 ### 11. Colors and charts in the default report
 
-Decision 7 says what and why, chapter
-[8.9](../../design/08_crosscutting_concepts.md#colors-and-charts) is the spec.
-It runs before work package 7:
+**Done** (December 2026). Decision 7 says what and why, chapter
+[8.9](../../design/08_crosscutting_concepts.md#colors-and-charts) describes it.
+It ran before work package 7:
 
 - a palette by rank for the risk levels, an accent color for bars and lint
   levels, and a gray palette, as `palette` arguments of the sections;
 - in the status section a progress bar, bars in the three tables and the matrix
   as heat maps before and after treatment;
-- `Analysis.report(diagram_risk_colors=...)` with the change to
-  `src/report/dot.rs` that lets the template color elements and flows. Colored
-  arrows must not hide the arrowheads of other flows, as the thick ones of the
-  prototype did;
-- tests: PDF/UA with both palettes and with the colored diagram, the order of
-  the palette in grayscale and the text contrast for scales of different
-  lengths, schemes without a matrix, a model without ratings, and larger
-  matrices and long level names. The golden texts change;
-- `just bench report` before and after: the report for 2,000 nodes must not get
-  noticeably slower. The prototype showed no difference (8.4 to 9.0 s without
-  charts, 8.7 to 8.8 s with them).
+- `Analysis.report(diagram_risk_colors=...)`. The core provides the DOT in
+  pieces that name a level where a color belongs, and the highest level per
+  element (report data format 7). The arrows are slightly thicker than the black
+  ones and pale colors are darkened on them (decided by the maintainer on
+  2026-12-22: the line instead of the label carries the color, the labels name
+  the level, and an element with a rated and an unrated threat has the color of
+  the rated one, which the legend explains).
+
+The report wasn't benchmarked in this work package. In the prototype, the report
+for 2,000 nodes took 8.4 to 9.0 s without charts and 8.7 to 8.8 s with them. The
+baseline of work package 7 measures the final report (decided by the maintainer
+on 2026-12-22).
 
 ## Done when
 

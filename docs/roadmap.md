@@ -85,9 +85,7 @@ The rest of v1, in the order of the
    assets, and the request/response pair helper, navigation and lint.
    Designed in chapters 8.1 to 8.4, 8.8 to 8.10 and the
    [worked example](milestones/v1/model-features.md). Done: the report shows
-   the pairs, relevant controls and affected assets, too. Colors and charts in
-   the default report are decided ([v1 milestone](milestones/v1/README.md),
-   decision 7) and follow as item 17.
+   the pairs, relevant controls and affected assets, too.
 10. The `generic` profile with STRIDE per element, and a v1 example model.
 11. [Benchmarks](milestones/v1/benchmarks.md) for scenario P1 and the report.
     Done: `just bench` and the first results. The target follows in item 13.
@@ -103,7 +101,7 @@ The rest of v1, in the order of the
     (7.2); the times on GitHub are measured after the merge.
 17. Colors and charts in the default report
     ([chapter 8.9](design/08_crosscutting_concepts.md#colors-and-charts)). It
-    comes before the refactoring (item 13).
+    comes before the refactoring (item 13). Done.
 
 ### M0: vertical slice
 
