@@ -399,6 +399,15 @@ it, since it knows the element a schema object belongs to. The same goes for
 the properties of assets. Chapter 8.11 describes the current behavior and
 changes with it.
 
+One step to try for large reports: `sections/threats.typ` of the default
+template builds the rows of each element in a function that captures the table
+of all threats. Typst hashes what a function captures, so it hashes the whole
+table once per element. Looking the threats up in a plain loop avoids that. In
+work package 11, a second function of this kind made the report for 2,000 nodes
+about a third slower (12 to 17 s in a debug build), and a loop took the cost
+away again. What the existing function costs isn't measured. The output must
+stay the same.
+
 Capture a baseline with `just bench` right before changing the code (it also
 measures the charts of work package 11 for the first time) and include
 observations from [work package 4](benchmarks.md) in the assessment. Repeat the
