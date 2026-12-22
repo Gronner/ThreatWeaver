@@ -21,7 +21,6 @@
 //
 //   = Open work
 //   #progress(data)
-//
 //   #threat-details(data, filter: threat => threat.open)
 //
 // The file `lib.typ` of the package lists the blocks. A complete example is

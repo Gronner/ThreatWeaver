@@ -636,3 +636,27 @@ fn the_blocks_are_the_ones_of_the_design() {
     assert_eq!(blocks, documented);
     assert_eq!(blocks.len(), 23);
 }
+
+#[test]
+fn text_after_a_block_starts_a_new_paragraph() {
+    // With and without data, since most blocks end with text only without.
+    for ir in [locker_shop(), nothing()] {
+        for block in BLOCKS {
+            if block.name == "threat-table" && ir["elements"] == json!([]) {
+                continue; // It needs an element.
+            }
+            // The places of the text if more follows the block right away.
+            let places = |between: &str| -> Vec<(String, String)> {
+                let call = format!("#{}({})", block.name, block.arguments());
+                let calls = format!("#set page(height: auto)\n= Alone\n{call}{between}Afterwards.");
+                let name = format!("paragraph-{}-{}", block.name, between.len());
+                marks_of(&section_of(&name, &ir, &calls))
+                    .1
+                    .into_iter()
+                    .map(|run| (run.content, format!("{:.2} {:.2}", run.x, run.y)))
+                    .collect()
+            };
+            assert_eq!(places(" "), places("\n\n"), "{}", block.name);
+        }
+    }
+}

@@ -234,8 +234,9 @@ Analysis ──▶ data::build ──▶ data.json ──┐
 - Presentation is up to the Typst template, not to the Rust code. The default
   template and its package are in `resources/`. In the package, `blocks/` has a
   function for each part of the report and `sections.typ` builds the sections of
-  the default report from them (8.9). `lib.typ` exports both, `report-style` and
-  the palettes. The rest is internal: `style.typ` with the shared helpers,
+  the default report from them (8.9). `blocks.typ` ends each block with a
+  paragraph break for templates. `lib.typ` exports these blocks, the sections,
+  `report-style` and the palettes. The rest is internal: `style.typ` with the shared helpers,
   `color.typ` with the colors and `charts.typ` with the bars and heat maps.
 - `report::data` reads the `Analysis` and the types it is made of. `report::dot`
   reads only the `Model` and the highest level per element that `report::data`
