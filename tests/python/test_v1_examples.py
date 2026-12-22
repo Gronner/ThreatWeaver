@@ -16,15 +16,20 @@ import datetime
 import io
 import json
 import os
+import shutil
+import subprocess
+import sys
 from collections import Counter
 from decimal import Decimal
 from pathlib import Path
+from types import ModuleType
 
 import locker_shop
 import pytest
 import web_shop_cvss
 from pypdf import PdfReader
 
+import threatweaver
 from threatweaver import (
     Analysis,
     Assessment,
@@ -266,6 +271,8 @@ def test_example_a_reports(assessed: bool) -> None:
     assert "1 assumption: 1 unvalidated, 0 validated, 0 invalid" in text
     assert ("34 findings" if assessed else "39 findings") in text
     assert "Trust in the shop's brand" in text
+    if assessed:  # SR-RPT-04
+        assert "Treated, not verified 2 Verified 1 7.2 Threats by treatment" in text
 
 
 # 33
@@ -346,6 +353,47 @@ def test_the_default_flow_tampering_rule_needs_a_boundary() -> None:
     tampering = sorted(t.id for t in analysis.threats if t.rule_id == "STRIDE.T.flow")
     assert tampering == ["STRIDE.T.flow@f-order", "STRIDE.T.flow@sync-berlin-response"]
     assert len(analysis.threats) == 36
+
+
+def run_python(directory: Path, *arguments: str) -> str:
+    """The standard output of the Python of the tests, started in `directory`."""
+    environment = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    # The installed package must be found without help from the caller.
+    environment.pop("PYTHONPATH", None)
+    result = subprocess.run(
+        [sys.executable, *arguments],
+        cwd=directory,
+        env=environment,
+        capture_output=True,
+        encoding="utf-8",
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+# SR-USE-01
+@pytest.mark.parametrize("module", [locker_shop, web_shop_cvss])
+def test_an_example_runs_as_a_script(module: ModuleType, tmp_path: Path) -> None:
+    # A copy, since the script writes its report next to itself and the
+    # checkout may be read-only (the wheel tests).
+    assert module.__file__ is not None
+    script = Path(shutil.copy(module.__file__, tmp_path))
+    imported = run_python(tmp_path, "-c", "import threatweaver as t; print(t.__file__)")
+    assert Path(imported.strip()).samefile(threatweaver.__file__)
+
+    lines = run_python(tmp_path, script.name).splitlines()
+
+    analysis = analyze(module.model, module.assessment)
+    threats = analysis.text().splitlines()
+    assert lines[: len(threats)] == threats
+    unassessed = findings(analysis, "unassessed-threat")
+    assert f"{len(unassessed)} threats have no assessment entry yet." in lines
+    others = [f for f in analysis.lints if f.lint != "unassessed-threat"]
+    assert others
+    for finding in others:
+        assert f"{finding.level.value}: {finding.lint}: {finding.message}" in lines
+    text = " ".join(pages_of(script.with_suffix(".pdf").read_bytes()).split())
+    assert module.model.name in text and "Threat model report" in text
 
 
 def test_the_examples_verify_in_the_past() -> None:
