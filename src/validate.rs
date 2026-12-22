@@ -14,7 +14,7 @@ use crate::ir::{ElementDefinition, Expr, FieldType, Ir, RefKind, RuleDefinition,
 use crate::model::{
     ASSET, AssumptionStatus, DATA_STORE, Derived, FLOW, FLOW_PROPS, Model, PAIR, Relation,
 };
-use crate::render::Part;
+use crate::render::{ElementContext, Part};
 use crate::schema::kind;
 
 mod assessment;
@@ -684,17 +684,21 @@ impl Checker<'_> {
     /// reported when the model is indexed.
     fn templates(&mut self) {
         let model = self.model;
+        let contexts: Vec<(&ElementDefinition, ElementContext)> = model
+            .ir
+            .elements
+            .iter()
+            .map(|element| (element, ElementContext::new(model, element)))
+            .collect();
         for (rule_index, rule) in model.ir.rules.iter().enumerate() {
             for part in [Part::Title, Part::Description] {
-                let failure = model
-                    .ir
-                    .elements
+                let failure = contexts
                     .iter()
-                    .filter(|element| element.types.contains(&rule.target))
-                    .find_map(|element| {
+                    .filter(|(element, _)| element.types.contains(&rule.target))
+                    .find_map(|(element, context)| {
                         model
                             .templates
-                            .render_part(model, rule_index, part, element)
+                            .render_part(model, rule_index, part, context)
                             .err()
                             .map(|error| (element, error))
                     });

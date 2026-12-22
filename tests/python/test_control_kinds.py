@@ -407,3 +407,28 @@ def test_a_template_sees_the_kinds_and_the_relevant_controls() -> None:
     assert found.threats[0].title == (
         "lock-auth;|lock-auth:AUTHENTICATION,AUTHORIZATION,;lock-signing:INTEGRITY,;"
     )
+
+
+def test_rules_on_the_same_element_see_their_own_relevant_controls() -> None:
+    auth = ctl("lock-auth", ControlKind.AUTHENTICATION)
+    signing = ctl("lock-signing", ControlKind.INTEGRITY)
+    rules = [
+        Rule(
+            id=name,
+            target=Flow,
+            category=category,
+            title="{% for c in relevant_controls %}{{ c.id }};{% endfor %}",
+            description="{{ relevant_controls | length }} of {{ controls | length }}",
+        )
+        for name, category in [
+            ("s", Stride.SPOOFING),
+            ("t", Stride.TAMPERING),
+            ("d", Stride.DENIAL_OF_SERVICE),
+        ]
+    ]
+    found = analyze(model_of(rules, [signing, auth]))
+    assert {t.rule_id: (t.title, t.description) for t in found.threats} == {
+        "s": ("lock-auth;", "1 of 2"),
+        "t": ("lock-signing;", "1 of 2"),
+        "d": ("", "0 of 2"),
+    }
