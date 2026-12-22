@@ -1076,12 +1076,7 @@ fn the_gray_palette_leaves_no_hue_and_conforms_to_pdf_ua() {
     for ir in [locker_shop(), golden_with_a_denied_finding()] {
         let fills = fills_of(&document_of(&ir, &with_template(&directory)));
         assert!(!fills.is_empty());
-        for fill in &fills {
-            // Sampling the ramp may round one channel differently.
-            let parts = [1, 3, 5].map(|at| i32::from_str_radix(&fill[at..at + 2], 16).unwrap());
-            let spread = parts.iter().max().unwrap() - parts.iter().min().unwrap();
-            assert!(spread <= 1, "{fill} isn't gray");
-        }
+        assert_gray(&fills);
         pdf_of(&ir, &with_template(&directory));
     }
 }
@@ -1496,6 +1491,34 @@ fn diagram_svg(document: &PagedDocument) -> String {
     svg
 }
 
+/// Every color in the `fill` and `stroke` attributes of an SVG that is written
+/// as a hex code. Fails for a named one other than black, white and none.
+fn svg_colors(svg: &str) -> Vec<String> {
+    let mut colors = Vec::new();
+    for attribute in [" fill=\"", " stroke=\""] {
+        for rest in svg.split(attribute).skip(1) {
+            let color = rest.split('"').next().unwrap();
+            if color.starts_with('#') {
+                colors.push(color.to_owned());
+            } else {
+                let plain = ["black", "white", "none", "transparent"];
+                assert!(plain.contains(&color), "unexpected color {color}");
+            }
+        }
+    }
+    colors
+}
+
+/// Fails if a color isn't gray. Sampling the ramp may round one channel
+/// differently.
+fn assert_gray(colors: &[String]) {
+    for color in colors {
+        let parts = [1, 3, 5].map(|at| i32::from_str_radix(&color[at..at + 2], 16).unwrap());
+        let spread = parts.iter().max().unwrap() - parts.iter().min().unwrap();
+        assert!(spread <= 1, "{color} isn't gray");
+    }
+}
+
 const LEGEND: &str = "White elements and black arrows have no rated threat. \
     This means not rated, not safe.";
 const RATED_ONLY: &str = "The color counts rated threats only. \
@@ -1554,7 +1577,7 @@ fn the_diagram_takes_a_palette() {
     let calls = "#set page(height: auto)\n#diagram-section(data, palette: gray-palette)";
     let svg = diagram_svg(&overview("diagram-gray", &locker_shop(), calls, true));
     assert!(svg.contains("fill=\"#282828\""), "{svg}");
-    assert!(!svg.contains(RAMP[3]), "{svg}");
+    assert_gray(&svg_colors(&svg));
 }
 
 #[test]

@@ -22,11 +22,11 @@
 }
 
 /// The factors of the rating scheme with their values, whether ratings have a
-/// risk value, and the matrix with colored levels, if it has one. If the only
-/// factor is the level itself, a sentence says so.
+/// risk value, and the matrix with colored levels, if it has one. If the level
+/// is a factor as it was rated, and there is no value, a sentence says so.
 #let rating-scheme(data, palette: color-palette) = {
   let scheme = data.rating_scheme
-  if scheme.factors.len() == 1 and scheme.factors.first().scale == scheme.scale and not scheme.has_value {
+  if scheme.level_is_factor and not scheme.has_value {
     [A rating of this scheme is the risk level itself: #scheme.levels.map(level => level.variant).join(", ").]
   } else {
     table(

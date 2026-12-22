@@ -1702,7 +1702,7 @@ analysis.report(
 
   | Key | Content |
   |-----|---------|
-  | `model`, `profile`, `rating_scheme` | ID, name and description of the model, the profile ID, and the scheme: `id`, `kind` (`composed`, `cvss-3.1` or `cvss-4.0`), the levels of its risk scale, lowest first, its `factors` (`name`, `scale` and the scale's variants, lowest first), `has_value` (whether it computes a risk value), and `matrix` if its level is a `Matrix` step over two factors (`row` and `column` factor, `cells` as level variants, rows and columns lowest first), otherwise `null` |
+  | `model`, `profile`, `rating_scheme` | ID, name and description of the model, the profile ID, and the scheme: `id`, `kind` (`composed`, `cvss-3.1` or `cvss-4.0`), the levels of its risk scale, lowest first, its `factors` (`name`, `scale` and the scale's variants, lowest first), `has_value` (whether it computes a risk value), `level_is_factor` (whether the level is a factor as it was rated, not computed from the factors), and `matrix` if its level is a `Matrix` step over two factors (`row` and `column` factor, `cells` as level variants, rows and columns lowest first), otherwise `null` |
   | `boundaries`, `components`, `assets` | Each with `id`, `name`, `description`. Boundaries add `parent`, `depth` and their `elements`, components `parent` and their `elements`, `controls` and `assets` (the IDs they own), assets their `props`, their owning `component` and the flows and data stores that carry or hold them, and the elements that name them (`elements`) |
   | `elements` | Elements and flows: `kind` (`external_entity`, `process`, `data_store`, `flow` or `other`), `types`, `props` (all properties of the schema, `null` if unset), `component`, `boundary`, `controls`, the IDs of its named `assets`, the IDs of its `threats`, and `highest_level`, the highest risk level of its rated threats after treatment (`null` if none is rated). Flows add `flow` (`source`, `destination`, `data`, `pair`, `crosses_boundary`), data stores their `store` assets |
   | `controls` | `id`, `name`, `description`, `kinds`, `evidence`, `component`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` |
@@ -1723,9 +1723,10 @@ analysis.report(
   the `controls` and `assets` a component owns, the named `assets` of elements,
   and `relevant_controls` and `affected_assets` of threats, version 7 the
   `highest_level` of elements and the `colored_dot` and `edge_levels` of the
-  diagram, version 8 `open` of threats. The default template doesn't show
-  `component`, since the ID of a control or asset starts with the path of its
-  owner, or `open`. Custom templates can use them.
+  diagram, version 8 the `open` of threats and the `level_is_factor` of
+  `rating_scheme`. The default template doesn't show `component`, since the ID
+  of a control or asset starts with the path of its owner, or `open`. Custom
+  templates can use them.
 - The core generates the **DOT** text of the overview diagram (boundaries as
   nested clusters, element types as shapes: box for external entities, ellipse
   for processes, cylinder for data stores, hexagon for other types, flows as
@@ -1906,7 +1907,7 @@ is a complete template made of them.
 | Block | | Content | Without data |
 |-------|---|---------|--------------|
 | `scope-facts` | | Model, report date, profile, rating scheme, size, number of threats and of assumptions | |
-| `rating-scheme` | P | The factors with their values, whether ratings have a risk value, the note about CVSS, and the matrix with colored levels | If the only factor is the level itself and there is no value: a sentence that says so, with the levels |
+| `rating-scheme` | P | The factors with their values, whether ratings have a risk value, the note about CVSS, and the matrix with colored levels | If the level is a factor as it was rated and there is no value: a sentence that says so, with the levels |
 | `assumption-table` | | The assumptions with status, what they relate to and the threats that rely on them | "The model has no assumptions." |
 | `overview-diagram` | P | The data flow diagram with its legend. `risk-colors` works as in `diagram-section` | The sentence for a model without elements, or the notice for one that is too large |
 | `boundary-table` | | The trust boundaries | "The model has no trust boundaries." |
@@ -2492,8 +2493,8 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
     PDF/UA-1), its sentence without data, its palette, and all of them together.
     The table of one element is compared with the same table among all elements,
     text run by text run with its position. The names in the table of 8.9 are
-    compared with the ones the package exports. `test_v1_examples.py` renders the
-    template in `examples/templates/`.
+    compared with the ones the package exports. `test_v1_examples.py` renders
+    the template in `examples/templates/`.
   - `tests/python/test_report.py` runs the public entry point end to end and
     reads the PDF with `pypdf`, which also covers the text in the diagram: the
     text of the PDF, the tags and the language, `path`, determinism, the
