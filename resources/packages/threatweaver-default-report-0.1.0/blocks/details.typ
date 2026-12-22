@@ -1,3 +1,4 @@
+// The details of the threats.
 #import "../style.typ": *
 
 /// A rating or residual: the risk level and value with the rationale of its
@@ -21,17 +22,22 @@
 /// A control with its state.
 #let control-text(control) = [#control.name (#control.state)]
 
-/// Every threat with its rating, treatment (with the assumptions it relies
-/// on), controls, residual risk and verification.
-#let details-section(data, palette: color-palette) = {
-  chapter[Threat details]
+/// The threats with their rating, treatment (with the assumptions it relies on),
+/// controls, residual risk and verification, each below a heading of this
+/// `level`. `filter` is a function that gets a threat of the report data and
+/// returns whether to show it, e.g. `threat => threat.open`. Without one, all
+/// threats are shown.
+#let threat-details(data, palette: color-palette, filter: none, level: 2) = {
+  let threats = if filter == none { data.threats } else { data.threats.filter(filter) }
   if data.threats.len() == 0 {
     [No threats were identified.]
+  } else if threats.len() == 0 {
+    [No threat matches the filter.]
   } else {
     let asset-name = namer(data.assets)
     let color = level-colors(data, palette)
-    for threat in data.threats {
-      heading(level: 2)[#if threat.title == "" [#threat.id] else [#threat.title]]
+    for threat in threats {
+      heading(level: level)[#if threat.title == "" [#threat.id] else [#threat.title]]
       let items = (
         terms.item[ID][#id-text(threat.id)],
         terms.item[Element][#threat.element_name #id-text(threat.element_id)],
