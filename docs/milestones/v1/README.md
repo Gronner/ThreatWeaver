@@ -219,7 +219,7 @@ the work package that closes the gap.
 
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
-| U1 | partial | `test_typing.py::check_misuse_is_rejected`, `test_lowering.py::test_values_of_the_wrong_type_are_reported` | Without a type checker, a misspelled property isn't reported with the element ID: the constructor of the schema raises a `TypeError` without it, and an assignment (`props.encryptd = True`) goes unnoticed (8.11). Report it, or narrow the scenario. | 7 |
+| U1 | partial | `test_typing.py::check_misuse_is_rejected`, `test_lowering.py::test_values_of_the_wrong_type_are_reported` | Without a type checker, a misspelled property isn't reported with the element ID: the constructor of the schema raises a `TypeError` without it, and an assignment (`props.encryptd = True`) goes unnoticed (8.11). Decided: report both with the element ID. | 7 |
 | U2 | done | `test_lowering.py::test_the_same_component_twice_gets_distinct_prefixes` | | |
 | U3 | done | `test_acceptance.py::test_u3_three_duplicate_ids_and_a_dangling_reference_in_one_run`, `webshop.rs::three_duplicate_ids_and_a_dangling_reference_are_reported_in_one_run`, `::problems_are_collected_not_stopped_at_the_first` | The front end and the core each collect their problems, but the core runs only if the front end finds none (8.10). | 5 |
 | T1 | done | `test_acceptance.py::test_t1_revising_the_wording_of_a_rule_keeps_ids_and_entries`, `::test_t1_revising_the_condition_keeps_ids_and_entries_of_what_still_matches` | | 5 |
@@ -388,6 +388,13 @@ hand-written IR), in Python and Rust. The result is a list of findings with
 cost and benefit, and the maintainer picks the ones to do. Rules for the
 edits: one finding per change, every change green, the golden files and the
 report bytes as the safety net unless a finding changes them on purpose.
+
+One change is already decided (by the maintainer, 2026-12-22), to meet scenario
+U1: a misspelled property is a problem that names the element, whether it is
+given to the constructor of the schema or assigned later. Lowering can report
+it, since it knows the element a schema object belongs to. The same goes for
+the properties of assets. Chapter 8.11 describes the current behavior and
+changes with it.
 
 Capture a baseline before changing the code and include observations from
 [work package 4](benchmarks.md) in the assessment. Repeat the measurements
