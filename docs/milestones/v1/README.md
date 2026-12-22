@@ -175,15 +175,15 @@ the work package that closes the gap.
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
 | SR-RPT-01 | done | `Analysis.report`, `src/report/`; `test_report.py::test_the_web_shop_report_is_a_pdf` | | |
-| SR-RPT-02 | done | `src/report/dot.rs`, `sections/diagram.typ`; `test_report.py::test_the_diagram_text_is_in_the_pdf` | Above 100 elements or 200 flows there is a notice instead of the diagram, as specified (8.9); hierarchical diagrams are planned after v1. | |
+| SR-RPT-02 | done | `src/report/dot.rs`, `blocks/diagram.typ`; `test_report.py::test_the_diagram_text_is_in_the_pdf` | Above 100 elements or 200 flows there is a notice instead of the diagram, as specified (8.9); hierarchical diagrams are planned after v1. | |
 | SR-RPT-03 | done | sections `threats`, `details`, `eliminated` | | |
 | SR-RPT-03.1 | done | `test_report.py::test_the_web_shop_report_is_a_pdf` | | |
 | SR-RPT-03.2 | done | `test_report.py::test_hostile_text_in_descriptions_and_the_assessment` | Ratings with several factors are covered by `test_rating_schemes.py` and `test_cvss.py` (report tests). | |
 | SR-RPT-03.3 | done | `test_report.py::test_the_assessment_branches_of_the_default_template`, `::test_the_report_lists_the_assumptions_and_what_relies_on_them`; relevant controls, affected assets and pairs: `test_report_wp2.py`, the golden texts in `tests/data/report/` | | |
-| SR-RPT-04 | done | `sections/status.typ`; `test_report.py::test_the_status_section_counts_complete_closed_and_open_threats`, `test_v1_examples.py::test_example_a_reports` (the "Treated, not verified" and "Verified" rows); progress bar, bars and heat maps in `charts.typ`: `report/tests.rs::the_heat_maps_count_the_threats_per_cell_before_and_after_treatment`, `report/tests.rs::bars_are_as_long_as_their_part_of_all_threats` | | 5, 11 |
+| SR-RPT-04 | done | `blocks/status.typ`; `test_report.py::test_the_status_section_counts_complete_closed_and_open_threats`, `test_v1_examples.py::test_example_a_reports` (the "Treated, not verified" and "Verified" rows); progress bar, bars and heat maps in `charts.typ`: `report/tests.rs::the_heat_maps_count_the_threats_per_cell_before_and_after_treatment`, `report/tests.rs::bars_are_as_long_as_their_part_of_all_threats` | | 5, 11 |
 | SR-RPT-05 | done | `template=`, `fonts=`, `language=` | | |
-| SR-RPT-05.1 | done | custom template directory in `src/report/world.rs`; `test_report.py::test_a_custom_template` | | |
-| SR-RPT-05.2 | done | `resources/templates/default`, the default report package | Its role as an example isn't explained to users yet (SR-USE-03). | 8 |
+| SR-RPT-05.1 | done | custom template directory in `src/report/world.rs`; `test_report.py::test_a_custom_template`; a block for each part of the report in `blocks/`: `report/tests/blocks.rs::a_block_alone_has_no_other_heading_and_no_page_break`, `report/tests/blocks.rs::the_details_show_the_threats_the_filter_selects` | | 12 |
+| SR-RPT-05.2 | done | `resources/templates/default`, the default report package with sections built from blocks; `examples/templates/status-report`: `test_v1_examples.py::test_the_status_report_template_with_the_assessment` | Its role as an example isn't explained to users yet (SR-USE-03). | 8, 12 |
 | SR-RPT-07 | after v1 | | Roadmap: structured result export. | |
 | SR-RPT-08 | done | PDF/UA-1; `report/tests.rs::the_default_template_conforms_to_pdf_ua`, `test_report.py::test_the_pdf_is_tagged_and_has_a_language`; no meaning by color alone: `report/tests.rs::the_diagram_shows_the_highest_level_in_color_and_as_text`, `report/tests.rs::the_ramp_gets_darker_with_every_level_and_text_on_it_is_readable`, `test_report.py::test_the_progress_bar_has_a_text_alternative_with_the_numbers` | Typst's own checker only; no external validator. | 11 |
 
@@ -542,22 +542,25 @@ on 2026-12-22).
 
 ### 12. Building blocks for report templates
 
-Design first: the [blocks and the worked example](report-blocks.md), with
-chapter [8.9](../../design/08_crosscutting_concepts.md#building-blocks) as the
-spec. It runs before work package 7 and its baseline, since it settles the
-interface of the template package that the refactoring and the user guide build
-on:
+**Done** (December 2026). The [design document](report-blocks.md) has the
+decisions, the worked example and the tests, and chapter
+[8.9](../../design/08_crosscutting_concepts.md#building-blocks) the spec. It ran
+before work package 7 and its baseline, since it settles the interface of the
+template package that the refactoring and the user guide build on:
 
-- one function for each part of the report (tables, charts, diagram, threat
-  details), which a custom template can place anywhere;
-- the sections of the default template are built from them, without changing the
-  report;
-- the threats of an element are looked up in a plain loop. Today a function per
-  element captures the table of all threats, and Typst hashes it each time. In
-  work package 11, a second function of this kind made the report for 2,000
-  nodes about a third slower (12 to 17 s in a debug build). What the existing
-  one costs isn't measured;
-- an example template that composes a short status report.
+- one function for each of the 23 parts of the report (tables, charts, diagram,
+  threat details), which a custom template can place anywhere
+  (`report/tests/blocks.rs`);
+- the sections of the default template are built from them. The default reports
+  of the example models have the same bytes as before (compared by hand), and
+  the golden texts didn't change;
+- each threat in the report data says whether it is `open` (format 8), so that
+  a template can select the open threats without repeating the rule;
+- the threats are sorted by element in a plain loop. The function per element
+  that captured the table of all threats is gone, which makes the report for
+  2,000 nodes about a third faster (11.7 to 7.7 s in a debug build);
+- an example template that composes a short status report
+  (`examples/templates/status-report/`).
 
 ## Done when
 

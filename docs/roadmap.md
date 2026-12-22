@@ -103,7 +103,8 @@ The rest of v1, in the order of the
     ([chapter 8.9](design/08_crosscutting_concepts.md#colors-and-charts)). It
     comes before the refactoring (item 13). Done.
 18. [Building blocks](milestones/v1/report-blocks.md) for report templates: one
-    function for each part of the report. Before the refactoring (item 13).
+    function for each part of the report. It comes before the refactoring
+    (item 13). Done.
 
 ### M0: vertical slice
 

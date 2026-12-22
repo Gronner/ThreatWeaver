@@ -1,5 +1,5 @@
-// How far the threats have come. The numbers come from the statistics of the
-// core and always cover all threats.
+// How far the threats have come. The blocks always cover all threats. Except for
+// the cells of the heat maps, their numbers come from the statistics of the core.
 #import "../style.typ": *
 #import "../charts.typ": bar, heat-maps, progress-bar, risk-table
 

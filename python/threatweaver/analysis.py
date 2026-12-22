@@ -596,7 +596,7 @@ class Analysis:
           in their labels and add a legend. Elements and flows without a rated
           threat stay as they are, which means "not rated", not "safe". It
           has no effect if the model is too large for the diagram. A custom
-          template gets it through `diagram-section`.
+          template gets it through `diagram-section` or `overview-diagram`.
 
         Raises `ReportError` listing every problem. Errors in a template come
         with file, line and column.

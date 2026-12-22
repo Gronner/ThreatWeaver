@@ -16,6 +16,17 @@
 // The sections live in the package below. Replace a section by your own, drop
 // it by deleting its line, or write a new one.
 //
+// For your own sections, the package also has a block for each part of the
+// report, e.g. each table and chart. A block draws no heading and no page break:
+//
+//   = Open work
+//   #progress(data)
+//
+//   #threat-details(data, filter: threat => threat.open)
+//
+// The file `lib.typ` of the package lists the blocks. A complete example is
+// `examples/templates/status-report/` in the repository of ThreatWeaver.
+//
 // The sections with colors take a `palette`. For a report without hues, pass
 // `palette: gray-palette` to the sections scope, threats, details, status and
 // lints, and to the diagram, which is colored by risk only if the caller asks
