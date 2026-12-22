@@ -17,13 +17,14 @@
 
 #import "color.typ": color-palette, gray-palette
 #import "style.typ": report-style
-#import "sections/scope.typ": scope-section
-#import "sections/diagram.typ": diagram-section
-#import "sections/elements.typ": elements-section
+#import "sections.typ": scope-section, diagram-section, elements-section, controls-section, lints-section, eliminated-section, rules-section
 #import "sections/threats.typ": threats-section
 #import "sections/details.typ": details-section
-#import "sections/controls.typ": controls-section
 #import "sections/status.typ": status-section
-#import "sections/lints.typ": lints-section
-#import "sections/eliminated.typ": eliminated-section
-#import "sections/rules.typ": rules-section
+#import "blocks/scope.typ": scope-facts, rating-scheme, assumption-table
+#import "blocks/diagram.typ": overview-diagram
+#import "blocks/elements.typ": boundary-table, element-table, flow-table, asset-table
+#import "blocks/controls.typ": control-table
+#import "blocks/lints.typ": lint-summary, lint-table, lint-findings
+#import "blocks/eliminated.typ": eliminated-table, orphan-table
+#import "blocks/rules.typ": rule-table

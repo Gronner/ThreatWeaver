@@ -156,6 +156,26 @@ def test_the_text_alternatives_count_one_in_the_singular() -> None:
     ), texts
 
 
+def test_only_the_section_says_that_tables_follow_the_diagram(
+    analysis: Analysis, tmp_path: Path
+) -> None:
+    # The block can be anywhere, also in a report without the tables.
+    sentence = "The sections that follow list the same content as tables."
+    for name, expected in (("diagram-section", True), ("overview-diagram", False)):
+        template = write_template(
+            tmp_path / name,
+            '#import "@threatweaver/default-report:0.1.0": *\n'
+            '#let data = json("data.json")\n'
+            "#show: report-style.with(data)\n"
+            f"= Overview\n#{name}(data)\n",
+        )
+        (text,) = alternative_texts(
+            analysis.report(template=template, creation_date=DATE)
+        )
+        assert text.startswith("Data flow diagram of Web shop: 3 elements"), text
+        assert (sentence in text) is expected, text
+
+
 def test_a_duplicate_is_settled_while_the_threat_it_duplicates_is_open() -> None:
     shop = fresh_web_shop()
     shop.assessment.threat("STRIDE.R.no-audit-logging@orders/api").duplicate_of(

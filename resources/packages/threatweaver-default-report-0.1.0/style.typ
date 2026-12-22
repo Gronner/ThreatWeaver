@@ -128,6 +128,9 @@
   }
 }
 
+/// An assumption with its status. An invalid one stands out.
+#let assumption-text(assumption) = [#assumption.name (#if assumption.status == "invalid" [*invalid*] else [#assumption.status])]
+
 /// A short note in a framed box.
 #let notice(body) = block(
   width: 100%,

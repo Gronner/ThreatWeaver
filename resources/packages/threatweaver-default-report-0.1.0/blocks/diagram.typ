@@ -1,8 +1,11 @@
+// The system overview diagram.
 #import "@preview/diagraph:0.3.8": render
 #import "../style.typ": *
 
-/// The system overview: the data flow diagram, or a notice if the model is
-/// empty or above the size limit of the diagram.
+/// The data flow diagram, or a notice if the model is empty or above the size
+/// limit of the diagram. `tables-follow` says that the report lists the same
+/// content as tables further below, as the default report does. A block can't
+/// know that.
 ///
 /// diagraph runs Graphviz and sizes the labels with Typst. The DOT only
 /// holds IDs. Names go in as labels with `math-mode: "text"`, so they are
@@ -14,8 +17,7 @@
 /// the caller. The core provides the DOT in pieces for this: where a color
 /// belongs, a piece names the level instead (`(fill: "HIGH")` for an element,
 /// `(line: "HIGH")` for a flow).
-#let diagram-section(data, palette: color-palette, risk-colors: auto) = {
-  chapter[System overview]
+#let draw-overview(data, palette, risk-colors, tables-follow) = {
   let diagram = data.diagram
   if diagram.status == "empty" {
     [The model has no elements, so there is no diagram.]
@@ -24,7 +26,7 @@
       The diagram is left out. The model has #count(diagram.elements, "element", "elements") and
       #count(diagram.flows, "flow", "flows"), and the diagram shows up to #diagram.max_elements
       elements and #diagram.max_flows flows. Larger diagrams are slow to lay out
-      and hard to read. The tables in the next sections list everything.
+      and hard to read.#if tables-follow [ The tables in the next sections list everything.]
     ]
   } else {
     let colored = if risk-colors == auto { diagram-risk-colors() } else { risk-colors }
@@ -62,7 +64,7 @@
         (destination, names.zip(flow-levels).map(((name, level)) => named(name, level, black)))
       }).to-dict())
     }
-    let alt = "Data flow diagram of " + data.model.name + ": " + count(diagram.elements, "element", "elements") + " and " + count(diagram.flows, "flow", "flows") + ", in " + count(diagram.cluster_labels.len(), "trust boundary", "trust boundaries") + ". The sections that follow list the same content as tables." + if colored and rated { " The labels name the highest risk level after treatment." }
+    let alt = "Data flow diagram of " + data.model.name + ": " + count(diagram.elements, "element", "elements") + " and " + count(diagram.flows, "flow", "flows") + ", in " + count(diagram.cluster_labels.len(), "trust boundary", "trust boundaries") + "." + if tables-follow { " The sections that follow list the same content as tables." } + if colored and rated { " The labels name the highest risk level after treatment." }
     render(
       dot,
       labels: nodes,
@@ -95,4 +97,10 @@
       ]
     }
   }
+}
+
+/// The data flow diagram with its legend. `risk-colors` colors it by risk
+/// (`true` or `false`), and `auto` follows the option of the caller.
+#let overview-diagram(data, palette: color-palette, risk-colors: auto) = {
+  draw-overview(data, palette, risk-colors, false)
 }

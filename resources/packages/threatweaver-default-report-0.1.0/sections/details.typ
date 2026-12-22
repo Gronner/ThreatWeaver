@@ -21,9 +21,6 @@
 /// A control with its state.
 #let control-text(control) = [#control.name (#control.state)]
 
-/// An assumption with its status. An invalid one stands out.
-#let assumption-text(assumption) = [#assumption.name (#if assumption.status == "invalid" [*invalid*] else [#assumption.status])]
-
 /// Every threat with its rating, treatment (with the assumptions it relies
 /// on), controls, residual risk and verification.
 #let details-section(data, palette: color-palette) = {

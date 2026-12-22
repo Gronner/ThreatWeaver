@@ -1,3 +1,4 @@
+// Trust boundaries, elements, flows and data assets as tables.
 #import "../style.typ": *
 
 /// The properties that are set, as `name: value, ...`.
@@ -13,19 +14,13 @@
 /// A list of names, or a dash.
 #let names-text(ids, name) = if ids.len() == 0 { [–] } else { ids.map(name).join[, ] }
 
-/// Trust boundaries, elements, flows and data assets as tables.
-#let elements-section(data) = {
-  chapter[Elements and assets]
-  let lookup = by-id(data.elements)
+/// The trust boundaries, what they are inside of and their elements.
+#let boundary-table(data) = {
   let element-name = namer(data.elements)
   let boundary-name = namer(data.boundaries)
-  let asset-name = namer(data.assets)
-  let components = by-id(data.components)
-  let nodes = data.elements.filter(element => element.kind != "flow")
-  let flows = data.elements.filter(element => element.kind == "flow")
-
-  heading(level: 2)[Trust boundaries]
-  if data.boundaries.len() == 0 [The model has no trust boundaries.] else {
+  if data.boundaries.len() == 0 {
+    [The model has no trust boundaries.]
+  } else {
     table(
       columns: (auto, 1fr, 1fr, 2fr),
       table.header[ID][Name][Inside][Elements],
@@ -37,9 +32,15 @@
       )).flatten(),
     )
   }
+}
 
-  heading(level: 2)[Elements]
-  if nodes.len() == 0 [The model has no elements.] else {
+/// The elements except flows, with their type, boundary and properties.
+#let element-table(data) = {
+  let boundary-name = namer(data.boundaries)
+  let nodes = data.elements.filter(element => element.kind != "flow")
+  if nodes.len() == 0 {
+    [The model has no elements.]
+  } else {
     table(
       columns: (auto, 1fr, auto, auto, 1.2fr),
       table.header[ID][Name][Type][Boundary][Properties],
@@ -52,9 +53,17 @@
       )).flatten(),
     )
   }
+}
 
-  heading(level: 2)[Data flows]
-  if flows.len() == 0 [The model has no data flows.] else {
+/// The data flows, with the two flows of a pair next to each other.
+#let flow-table(data) = {
+  let lookup = by-id(data.elements)
+  let element-name = namer(data.elements)
+  let asset-name = namer(data.assets)
+  let flows = data.elements.filter(element => element.kind == "flow")
+  if flows.len() == 0 {
+    [The model has no data flows.]
+  } else {
     // The two flows of a pair follow each other and name their counterpart.
     // Without a pair the order is by ID, and there is no extra column.
     let paired = flows.any(flow => flow.flow.pair != none)
@@ -85,11 +94,16 @@
       )).flatten(),
     )
   }
+}
 
-  heading(level: 2)[Data assets]
+/// The data assets, with what carries, holds or names them.
+#let asset-table(data) = {
+  let element-name = namer(data.elements)
   // An element that names an asset (`assets=`) uses it without carrying it.
   let named = data.elements.any(element => element.assets.len() > 0)
-  if data.assets.len() == 0 [The model has no data assets.] else {
+  if data.assets.len() == 0 {
+    [The model has no data assets.]
+  } else {
     table(
       columns: (auto, 1fr, 1.2fr, 1.2fr),
       table.header[ID][Name][#if named [Carried, held or named by] else [Carried or held by]][Properties],
