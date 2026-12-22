@@ -84,6 +84,12 @@ inherits = "release"
 lto = false
 codegen-units = 16
 
+# The release profile with symbols and line tables, for `just flamegraph`.
+[profile.profiling]
+inherits = "release"
+debug = "line-tables-only"
+strip = false
+
 # Dependencies (not this crate) are optimized a little in dev and test builds:
 # Typst's PDF generation unoptimized makes `cargo test` and pytest several times
 # slower. Costs time on a cold build only; CI restores the dependencies.

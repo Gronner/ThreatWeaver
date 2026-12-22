@@ -127,6 +127,16 @@ use the all-thread P1 result in both the scaling and thread comparisons.
   RSS of a separate process per report size before PDF inspection, not a
   claimed allocation count for Typst alone.
 
+### Flamegraphs
+
+`just flamegraph [analyze|report-small|report-large] [iterations] [frequency]`
+profiles only the core on the IR of P1 or of a report workload, without
+Criterion or Python in the graph. It needs Linux, `perf` and
+`cargo-flamegraph`, and `kernel.perf_event_paranoid` at 1 or lower. The SVG and
+`perf.data` are written to `target/flamegraphs/`. The `profiling` profile is
+`release` with symbols, and frame pointers are on. Use the graphs to find where
+the time goes, and `just bench` to measure it.
+
 ## Prototype
 
 A throwaway Criterion 0.8.2 executable embedded CPython 3.12.11 with PyO3

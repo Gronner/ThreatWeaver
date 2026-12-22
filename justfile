@@ -38,6 +38,21 @@ fmt:
 bench *args:
     uv run --locked --no-sync python -I benchmarks/run.py "$@"
 
+# Flamegraph of the core on a benchmark workload (analyze, report-small or
+# report-large) in target/flamegraphs/. Needs Linux, perf and cargo-flamegraph,
+# and kernel.perf_event_paranoid at 1 or lower. Frame pointers instead of DWARF
+# stacks keep the recording small.
+flamegraph case="analyze" iterations="1" frequency="499":
+    mkdir -p target/flamegraphs
+    uv run --locked --no-sync python benchmarks/profile_input.py {{ case }} target/flamegraphs/{{ case }}.json
+    python="$(uv run --locked --no-sync python -c 'import sys; print(sys.executable)')"; \
+    library="$("$python" -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))')"; \
+    cd target/flamegraphs; \
+    PYO3_PYTHON="$python" LD_LIBRARY_PATH="$library" RUSTFLAGS="-C force-frame-pointers=yes" \
+    cargo flamegraph --profile profiling --bench analysis --deterministic \
+        --cmd "record -F {{ frequency }} --call-graph fp" --title "{{ case }}" --output {{ case }}.svg \
+        -- profile {{ case }} {{ case }}.json {{ iterations }}
+
 # Run all tests.
 test: test-rust test-python
 

@@ -203,9 +203,37 @@ fn phase<I, O>(
     });
 }
 
+/// Run only the core, without Criterion and Python, for `just flamegraph`.
+fn profile(case: &str, input: &str, iterations: usize) {
+    let text = std::fs::read_to_string(input).unwrap();
+    if case == "analyze" {
+        for _ in 0..iterations {
+            std::hint::black_box(analysis::analyze(&text).unwrap());
+        }
+        return;
+    }
+    let analysis = analysis::analyze(&text).unwrap();
+    let options = _core::report::Options {
+        template_dir: None,
+        font_paths: vec![],
+        creation_date: (2026, 12, 21),
+        language: "en".into(),
+        pdf_ua: true,
+    };
+    for _ in 0..iterations {
+        std::hint::black_box(_core::report::generate(&analysis, &options).unwrap());
+    }
+}
+
 fn main() -> PyResult<()> {
     // Cargo invokes harness-free targets with no arguments or with --bench.
     let args: Vec<_> = env::args().skip(1).collect();
+    if let [mode, case, input, iterations] = args.as_slice()
+        && mode == "profile"
+    {
+        profile(case, input, iterations.parse().unwrap());
+        return Ok(());
+    }
     let [size, mode, output, packages] = args.as_slice() else {
         eprintln!("run with just bench");
         return Ok(());
