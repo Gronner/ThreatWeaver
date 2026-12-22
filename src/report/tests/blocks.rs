@@ -681,3 +681,62 @@ fn text_after_a_block_starts_a_new_paragraph() {
         }
     }
 }
+
+/// A scheme that looks up the level from the exposure. A threat on f-order is
+/// HIGH before and LOW after treatment, the other one has no rationale.
+fn rated_by_exposure() -> Value {
+    let mut ir = with_a_lookup(
+        "threatweaver.props.Level",
+        &[("LOW", "LOW"), ("MEDIUM", "HIGH"), ("HIGH", "CRITICAL")],
+    );
+    let rating = |variant: &str, rationale: Value| {
+        json!({"factors": {"exposure": {"rationale": rationale, "value": {
+            "type": "enum", "id": "threatweaver.props.Level", "variant": variant}}}})
+    };
+    ir["assessment"] = json!([
+        {"threat": "STRIDE.T.flow-tampering@f-order", "triage": null, "verification": null,
+         "rating": rating("MEDIUM", json!("Partners reach it.")),
+         "treatment": {"kind": "mitigate", "rationale": "Signed.",
+                       "residual": rating("LOW", json!("Only we do.")),
+                       "controls": ["order-signing"], "references": [], "assumptions": []}},
+        {"threat": "STRIDE.I.unencrypted-confidential-flow@f-order", "triage": null,
+         "verification": null, "treatment": null, "rating": rating("HIGH", Value::Null)},
+    ]);
+    ir
+}
+
+#[test]
+fn the_details_show_the_factor_a_level_is_looked_up_from() {
+    let calls = "#threat-details(data, filter: threat => threat.rating != none)";
+    let text = text_with_headings("exposure", &rated_by_exposure(), calls, 2);
+    for expected in [
+        "Rating : HIGH • Exposure: MEDIUM – Partners reach it.",
+        "Residual risk : LOW • Exposure: LOW (changed) – Only we do.",
+        // Without a rationale, the value stands alone.
+        "Rating : CRITICAL • Exposure: HIGH Controls",
+    ] {
+        assert!(text.contains(expected), "{expected}: {text}");
+    }
+    // If the factor is the level, it isn't repeated.
+    let text = text_with_headings("simple-details", &golden(), calls, 2);
+    assert!(
+        text.contains("Rating : HIGH : Card data is readable on the way."),
+        "{text}"
+    );
+    assert!(!text.contains("Level:"), "{text}");
+}
+
+#[test]
+fn the_scope_lists_a_factor_the_level_is_looked_up_from() {
+    let text = pages_text(&section_of(
+        "exposure-scope",
+        &rated_by_exposure(),
+        "#scope-section(data)",
+    ))
+    .join(" ");
+    assert!(
+        text.contains("Rating scheme Factor Values, lowest first Exposure LOW, MEDIUM, HIGH"),
+        "{text}"
+    );
+    pdf_of(&rated_by_exposure(), &options());
+}
