@@ -67,6 +67,7 @@ Plain 6 / 10
 7 Mitigation status
 0 of 1 threat (0 %) are settled. 0 are complete: verified, or accepted (an acceptance can’t be verified). 0 are closed by 
 triage: not applicable or duplicate. 1 is open.
+Complete: 0 Closed by triage: 0 Open: 1
 7.1 Threats by status
 Status Threats
 Identified, no decision yet 1
@@ -87,7 +88,8 @@ LOW 0 0
 MEDIUM 0 0
 HIGH 0 0
 CRITICAL 0 0
-A threat without a treatment keeps its rating. Threats that are not rated are not counted.
+A threat without a treatment keeps its rating. Threats that are not rated are not counted. In every table of this 
+section, a full bar stands for the number of all threats (1).
 Plain 7 / 10
 === page 8 ===
 8 Lint summary

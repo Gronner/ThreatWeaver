@@ -17,7 +17,8 @@
 // it by deleting its line, or write a new one.
 //
 // The sections with colors take a `palette`. For a report without hues, pass
-// `palette: gray-palette` to the sections scope, threats, details and lints.
+// `palette: gray-palette` to the sections scope, threats, details, status and
+// lints.
 
 #import "@threatweaver/default-report:0.1.0": *
 

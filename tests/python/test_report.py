@@ -9,6 +9,7 @@ import threading
 import time
 from pathlib import Path
 from types import ModuleType
+from typing import Any, cast
 
 import pytest
 from pypdf import PdfReader
@@ -107,6 +108,34 @@ def test_the_status_section_counts_complete_closed_and_open_threats(
     text = text_of(analysis.report(creation_date=DATE))
     assert "2 of 4 threats (50 %) are settled. 1 is complete:" in text
     assert "1 is closed by triage: not applicable or duplicate. 2 are open." in text
+
+
+def alternative_texts(pdf: bytes) -> list[str]:
+    """The text alternatives in the structure tree of the PDF."""
+    found: list[str] = []
+
+    def visit(item: Any) -> None:
+        node = item.get_object()
+        if isinstance(node, list):
+            for child in cast("list[Any]", node):
+                visit(child)
+        elif isinstance(node, dict):
+            element = cast("dict[str, Any]", node)
+            if "/Alt" in element:
+                found.append(str(element["/Alt"]))
+            if "/K" in element:
+                visit(element["/K"])
+
+    visit(read(pdf).root_object["/StructTreeRoot"])
+    return found
+
+
+def test_the_progress_bar_has_a_text_alternative_with_the_numbers(
+    analysis: Analysis,
+) -> None:
+    texts = alternative_texts(analysis.report(creation_date=DATE))
+    expected = "Progress: of 4 threats, 1 complete, 1 closed by triage, 2 open."
+    assert expected in texts
 
 
 def test_a_duplicate_is_settled_while_the_threat_it_duplicates_is_open() -> None:
