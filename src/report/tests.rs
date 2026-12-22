@@ -121,22 +121,34 @@ fn the_web_shop_report_is_a_pdf_with_every_section() {
     assert!(pdf.starts_with(b"%PDF-"));
     let pages = pages_of(&golden(), &options());
     let text = pages.join("\n");
-    for heading in [
+    let headings = [
         "Scope",
         "System overview",
         "Elements and assets",
+        "Mitigation status",
         "Threats per element",
         "Threat details",
         "Controls",
-        "Mitigation status",
         "Lint summary",
         "Eliminated threats",
         "Rules used",
-    ] {
-        assert!(text.contains(heading), "no section {heading}: {text}");
+    ];
+    // Every chapter starts on a page of its own, in this order. The first page
+    // has the title above the heading.
+    assert_eq!(pages.len(), headings.len(), "{pages:#?}");
+    for (index, (page, heading)) in pages.iter().zip(headings).enumerate() {
+        let numbered = format!("{} {heading}", index + 1);
+        assert!(
+            page.starts_with(&numbered) || index == 0 && page.contains(&numbered),
+            "no {numbered}: {page}"
+        );
     }
-    // Every chapter starts on a page of its own.
-    assert_eq!(pages.len(), 10, "{pages:#?}");
+    // The status section says where to find the orphaned entry.
+    assert!(
+        pages[3].contains("are listed in the section “Eliminated threats”."),
+        "{}",
+        pages[3]
+    );
     assert!(pages[0].contains("Web shop"));
     assert!(text.contains("STRIDE.T.flow-tampering@f-order"));
     assert!(text.contains("HIGH → LOW"));
@@ -419,11 +431,7 @@ fn the_threats_of_an_element_mark_manual_threats() {
 
 #[test]
 fn the_details_show_a_manual_threat_as_written() {
-    let text = between(
-        &with_manual_threats(),
-        "Threat details",
-        "Mitigation status",
-    );
+    let text = between(&with_manual_threats(), "Threat details", "Controls ID");
     let squeezed = compact(&text);
     for expected in [
         "Compromised{{dependency}}intheorderservice",
@@ -458,7 +466,7 @@ fn the_rules_section_lists_rules_only() {
 fn the_details_name_the_assumptions_a_treatment_relies_on() {
     let text = pages_of(&with_assumptions(), &options()).join(" ");
     let start = text.find("Threat details").expect("details");
-    let end = text.find("Mitigation status").expect("the status chapter");
+    let end = text.find("Controls ID").expect("the controls chapter");
     let details = &text[start..end];
     // Bold text is a run of its own, so spaces are compared away.
     assert!(
@@ -471,7 +479,7 @@ fn the_details_name_the_assumptions_a_treatment_relies_on() {
         details.contains("(relies on an invalid assumption)"),
         "{details}"
     );
-    let eliminated = &text[text.find("Eliminated threats").expect("eliminated")..];
+    let eliminated = &text[text.rfind("Eliminated threats").expect("eliminated")..];
     assert!(
         compact(eliminated).contains(&compact(
             "Relies on: Orders only come through the VPN (invalid)"
@@ -1034,10 +1042,10 @@ const SECTIONS: [&str; 10] = [
     "scope",
     "diagram",
     "elements",
+    "status",
     "threats",
     "details",
     "controls",
-    "status",
     "lints",
     "eliminated",
     "rules",

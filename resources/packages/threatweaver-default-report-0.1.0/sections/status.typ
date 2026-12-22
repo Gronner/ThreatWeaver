@@ -93,6 +93,6 @@
     }
   }
   if counts.eliminated > 0 or counts.orphans > 0 [
-    Eliminated threats (#counts.eliminated) and assessment entries that name no threat (#counts.orphans) are listed in the next section.
+    Eliminated threats (#counts.eliminated) and assessment entries that name no threat (#counts.orphans) are listed in the section “Eliminated threats”.
   ]
 }

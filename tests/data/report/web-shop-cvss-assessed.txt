@@ -70,8 +70,36 @@ availability: LOW, confidentiality:
 MEDIUM, integrity: HIGH
 Web shop 3 / 13
 === page 4 ===
-4 Threats per element
-4.1 Orders API api
+4 Mitigation status
+2 of 13 threats (15 %) are settled. 1 is complete: verified, or accepted (an acceptance can’t be verified). 1 is closed by 
+triage: not applicable or duplicate. 11 are open.
+Complete: 1 Closed by triage: 1 Open: 11
+4.1 Threats by status
+Status Threats
+Identified, no decision yet 10
+Triaged, not applicable or duplicate 1
+Rated 1
+Treated, not verified 0
+Verified 1
+4.2 Threats by treatment
+Treatment Threats
+Accept 0
+Mitigate 1
+Transfer 0
+Eliminate 0
+4.3 Risk before and after treatment
+Risk level Rated After treatment
+NONE 0 0
+LOW 0 0
+MEDIUM 0 1
+HIGH 2 1
+CRITICAL 0 0
+A threat without a treatment keeps its rating. Threats that are not rated are not counted. In every table of this 
+section, a full bar stands for the number of all threats (13).
+Web shop 4 / 13
+=== page 5 ===
+5 Threats per element
+5.1 Orders API api
 Rule or threat Threat Status Risk
 STRIDE.D.process Orders API can be made unavailable Identified –
 STRIDE.E.process Orders API can be made to do more than intended Identified –
@@ -79,15 +107,15 @@ STRIDE.I.process Orders API can disclose information Identified –
 STRIDE.R.process Actions of Orders API can be denied Identified –
 STRIDE.S.process Orders API can be spoofed Identified –
 STRIDE.T.process Orders API can be tampered with Identified –
-4.2 Customer customer
+5.2 Customer customer
 Rule or threat Threat Status Risk
 STRIDE.R.external-entity Customer can deny its actions Identified –
 STRIDE.S.external-entity Customer can be spoofed Triaged –
-4.3 Orders database db
+5.3 Orders database db
 Rule or threat Threat Status Risk
 STRIDE.R.data-store Actions on Orders database can be denied Identified –
 STRIDE.T.data-store Data in Orders database can be tampered with Identified –
-4.4 Place order f-order
+5.4 Place order f-order
 Rule or threat Threat Status Risk
 STRIDE.D.flow Place order can be disrupted Identified (undecided) –
 STRIDE.I.flow Confidential data sent unencrypted 
@@ -96,62 +124,62 @@ Rated HIGH (8.7)
 STRIDE.T.flow Data on Place order can be 
 tampered with
 Verified HIGH (8.7)  → MEDIUM (5.9)
-Web shop 4 / 13
-=== page 5 ===
-5 Threat details
-5.1 Orders API can be made unavailable
+Web shop 5 / 13
+=== page 6 ===
+6 Threat details
+6.1 Orders API can be made unavailable
 ID: STRIDE.D.process@api
 Element: Orders API api
 Category: Denial of service
 Status: Identified
 Description: An attacker may keep Orders API from serving requests, for example by exhausting its resources.
-5.2 Orders API can be made to do more than intended
+6.2 Orders API can be made to do more than intended
 ID: STRIDE.E.process@api
 Element: Orders API api
 Category: Elevation of privilege
 Status: Identified
 Description: An attacker may make Orders API do something that its caller isn't allowed to do.
-5.3 Orders API can disclose information
+6.3 Orders API can disclose information
 ID: STRIDE.I.process@api
 Element: Orders API api
 Category: Information disclosure
 Status: Identified
 Description: Orders API may reveal information to someone who shouldn't see it, for example through errors, logs 
 or side channels.
-5.4 Actions of Orders API can be denied
+6.4 Actions of Orders API can be denied
 ID: STRIDE.R.process@api
 Element: Orders API api
 Category: Repudiation
 Status: Identified
 Description: Orders API may act without leaving a record that ties the action to whoever caused it.
-5.5 Orders API can be spoofed
+6.5 Orders API can be spoofed
 ID: STRIDE.S.process@api
 Element: Orders API api
 Category: Spoofing
 Status: Identified
 Description: An attacker may pose as Orders API to the elements it talks to.
-5.6 Orders API can be tampered with
+6.6 Orders API can be tampered with
 ID: STRIDE.T.process@api
 Element: Orders API api
 Category: Tampering
 Status: Identified
 Description: An attacker may change the code, the configuration or the memory of Orders API.
-5.7 Customer can deny its actions
+6.7 Customer can deny its actions
 ID: STRIDE.R.external-entity@customer
 Element: Customer customer
 Category: Repudiation
 Status: Identified
 Description: Customer may deny having sent or done something, and nothing in the system proves otherwise.
-5.8 Customer can be spoofed
+6.8 Customer can be spoofed
 ID: STRIDE.S.external-entity@customer
 Element: Customer customer
-Web shop 5 / 13
-=== page 6 ===
+Web shop 6 / 13
+=== page 7 ===
 Category: Spoofing
 Status: Triaged
 Description: An attacker may pose as Customer.
 Triage: Not applicable. The shop has no accounts.
-5.9 Actions on Orders database can be denied
+6.9 Actions on Orders database can be denied
 ID: STRIDE.R.data-store@db
 Element: Orders database db
 Category: Repudiation
@@ -159,14 +187,14 @@ Status: Identified
 Description: This threat applies only if the store holds logs. Entries of the log may be changed or deleted in Orders 
 database without a trace.
 Affected assets: Order data
-5.10 Data in Orders database can be tampered with
+6.10 Data in Orders database can be tampered with
 ID: STRIDE.T.data-store@db
 Element: Orders database db
 Category: Tampering
 Status: Identified
 Description: An attacker may change Order data in Orders database.
 Affected assets: Order data
-5.11 Place order can be disrupted
+6.11 Place order can be disrupted
 ID: STRIDE.D.flow@f-order
 Element: Place order f-order
 Category: Denial of service
@@ -174,7 +202,7 @@ Status: Identified (undecided: a value is missing)
 Description: Place order may be blocked or slowed down, so that Card data, Order data doesn't arrive.
 Affected assets: Card data, Order data
 Controls on the element: Signed orders (implemented)
-5.12 Confidential data sent unencrypted over Place order
+6.12 Confidential data sent unencrypted over Place order
 ID: STRIDE.I.flow@f-order
 Element: Place order f-order
 Category: Information disclosure
@@ -195,9 +223,9 @@ Rating: HIGH (8.7)
 • Subsequent availability: NONE – No other system is blocked.
 Vector: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N
 Controls on the element: Signed orders (implemented)
-Web shop 6 / 13
-=== page 7 ===
-5.13 Data on Place order can be tampered with
+Web shop 7 / 13
+=== page 8 ===
+6.13 Data on Place order can be tampered with
 ID: STRIDE.T.flow@f-order
 Element: Place order f-order
 Category: Tampering
@@ -236,40 +264,12 @@ Verification: Evidence: TEST-117
 Date: 2026-12-15
 By: QA
 Relevant controls: Signed orders (implemented)
-Web shop 7 / 13
-=== page 8 ===
-6 Controls
+Web shop 8 / 13
+=== page 9 ===
+7 Controls
 ID Name Kinds State Attached to Mitigates
 order-signing Signed orders Integrity Implemented Place order STRIDE.T.flow@f-
 order
-Web shop 8 / 13
-=== page 9 ===
-7 Mitigation status
-2 of 13 threats (15 %) are settled. 1 is complete: verified, or accepted (an acceptance can’t be verified). 1 is closed by 
-triage: not applicable or duplicate. 11 are open.
-Complete: 1 Closed by triage: 1 Open: 11
-7.1 Threats by status
-Status Threats
-Identified, no decision yet 10
-Triaged, not applicable or duplicate 1
-Rated 1
-Treated, not verified 0
-Verified 1
-7.2 Threats by treatment
-Treatment Threats
-Accept 0
-Mitigate 1
-Transfer 0
-Eliminate 0
-7.3 Risk before and after treatment
-Risk level Rated After treatment
-NONE 0 0
-LOW 0 0
-MEDIUM 0 1
-HIGH 2 1
-CRITICAL 0 0
-A threat without a treatment keeps its rating. Threats that are not rated are not counted. In every table of this 
-section, a full bar stands for the number of all threats (13).
 Web shop 9 / 13
 === page 10 ===
 8 Lint summary
