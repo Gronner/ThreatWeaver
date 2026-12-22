@@ -31,7 +31,7 @@
   if data.threats.len() == 0 {
     [No threats were identified.]
   } else {
-    let assets = by-id(data.assets)
+    let asset-name = namer(data.assets)
     for threat in data.threats {
       heading(level: 2)[#if threat.title == "" [#threat.id] else [#threat.title]]
       let items = (
@@ -49,7 +49,7 @@
         items.push(terms.item[Description][#threat.description])
       }
       if threat.affected_assets.len() > 0 {
-        items.push(terms.item[Affected assets][#threat.affected_assets.map(id => name-of(assets, id)).join[, ]])
+        items.push(terms.item[Affected assets][#threat.affected_assets.map(asset-name).join[, ]])
       }
       if threat.references.len() > 0 {
         items.push(terms.item[References][#threat.references.join[, ]])
