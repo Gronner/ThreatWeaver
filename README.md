@@ -94,21 +94,7 @@ STRIDE.I.process@shop: identified
 STRIDE.R.process@shop: identified
 STRIDE.S.process@shop: identified
 STRIDE.T.process@shop: identified
-warn unassessed-threat: threat 'STRIDE.D.data-store@db' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.D.flow@f-place' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.D.flow@f-store' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.D.process@shop' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.E.process@shop' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.I.data-store@db' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.I.flow@f-store' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.I.process@shop' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.R.data-store@db' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.R.external-entity@customer' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.R.process@shop' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.S.external-entity@customer' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.S.process@shop' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.T.data-store@db' is identified: the assessment has no valid entry for it
-warn unassessed-threat: threat 'STRIDE.T.process@shop' is identified: the assessment has no valid entry for it
+warn unassessed-threat: 15 threats are identified: there is no assessment yet
 ```
 
 `f-store` isn't encrypted and carries confidential data, so it has the threat

@@ -518,8 +518,8 @@ exactly and problems word for word.
 ### The examples
 
 29. Example A without an assessment: 37 *identified* threats with the IDs of
-    the tables, `undecided` for the two that are, and the 37 findings of
-    `unassessed-threat` plus `unvalidated-assumption` and
+    the tables, `undecided` for the two that are, one `unassessed-threat`
+    that counts them, `unvalidated-assumption` and
     `lint-config-not-applicable` (word for word).
 30. Example A with the assessment: the statuses of the table, the text output
     above, the 32 `unassessed-threat` findings, `unvalidated-assumption` and

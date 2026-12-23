@@ -114,11 +114,9 @@ unverified-treatment allow not evaluated
 8.2 Findings
 Level Lint Finding Concerns
 warn flow-without-data flow 'f-use' carries no asset f-use
-warn unassessed-threat threat 'STRIDE.S.external-entity@user' is 
-identified: the assessment has no valid 
-entry for it
-STRIDE.S.external-
-entity@user, user
+warn unassessed-threat 1 threat is identified: there is no 
+assessment yet
+–
 Plain 8 / 10
 === page 9 ===
 9 Eliminated threats

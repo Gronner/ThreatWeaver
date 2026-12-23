@@ -33,7 +33,8 @@ class Lint(StrEnum):
     MISSING_REQUIRED_PROPERTY = "missing-required-property"
     """Required properties without a value. Default: deny."""
     UNASSESSED_THREAT = "unassessed-threat"
-    """Threats without a valid assessment entry. Default: warn."""
+    """Threats without a valid assessment entry. Default: warn. Without any
+    entry, a single finding counts the threats and names none of them."""
     ORPHANED_ASSESSMENT = "orphaned-assessment"
     """Entries without a threat, except eliminations. Default: warn."""
     ELIMINATED_THREAT_STILL_PRESENT = "eliminated-threat-still-present"

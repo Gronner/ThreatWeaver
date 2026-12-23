@@ -6,8 +6,9 @@ use _core::lint::{Finding, Level};
 use serde_json::{Value, json};
 
 use crate::common::{
-    DISCLOSURE, REPUDIATION, RISK_LEVEL, STORE, TAMPERING, add_assumption, add_entry, add_manual,
-    assumption, bare, element, entry, golden, item, manual, problems, push, rating, run,
+    DISCLOSURE, REPUDIATION, RISK_LEVEL, SPOOFING, STORE, TAMPERING, add_assumption, add_entry,
+    add_manual, assumption, bare, element, entry, golden, item, manual, minimal, problems, push,
+    rating, run,
 };
 
 const GONE: &str = "STRIDE.T.flow-tampering@f-gone";
@@ -428,6 +429,80 @@ fn entry_for_repudiation(ir: &mut Value) {
     let mut triaged = bare(REPUDIATION);
     triaged["triage"] = json!({"kind": "not_applicable", "justification": "Not needed."});
     add_entry(ir, triaged);
+}
+
+// -- without an assessment ----------------------------------------------------
+
+/// The golden IR as `analyze(model)` lowers it.
+fn unassessed() -> Value {
+    let mut ir = golden();
+    ir["assessment"] = json!([]);
+    ir
+}
+
+#[test]
+fn without_an_assessment_one_finding_counts_the_threats() {
+    let mut ir = unassessed();
+    add_manual(&mut ir, manual("supply-chain", "f-order"));
+    let analysis = run(&ir);
+    assert_eq!(analysis.threats.len(), 5);
+    let findings = found(&analysis, "unassessed-threat");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(
+        findings[0].message,
+        "5 threats are identified: there is no assessment yet"
+    );
+    assert_eq!(findings[0].level, Level::Warn);
+    // It concerns every threat, so it doesn't list them.
+    assert!(findings[0].threats.is_empty() && findings[0].elements.is_empty());
+}
+
+#[test]
+fn the_finding_without_an_assessment_has_a_singular_and_needs_a_threat() {
+    let mut ir = minimal();
+    assert!(run(&ir).lints.is_empty());
+    push(
+        &mut ir,
+        "elements",
+        element(&mut golden(), "customer").clone(),
+    );
+    let golden = golden();
+    for key in ["schemas", "boundaries"] {
+        ir[key] = golden[key].clone();
+    }
+    ir["enums"]
+        .as_array_mut()
+        .unwrap()
+        .extend(golden["enums"].as_array().unwrap().iter().cloned());
+    add_manual(&mut ir, manual("phishing", "customer"));
+    let analysis = run(&ir);
+    let messages: Vec<&str> = found(&analysis, "unassessed-threat")
+        .iter()
+        .map(|finding| finding.message.as_str())
+        .collect();
+    assert_eq!(
+        messages,
+        ["1 threat is identified: there is no assessment yet"]
+    );
+}
+
+#[test]
+fn one_entry_makes_every_unassessed_threat_a_finding() {
+    let mut ir = unassessed();
+    entry_for_repudiation(&mut ir);
+    let findings = |ir: &Value| -> Vec<Vec<String>> {
+        found(&run(ir), "unassessed-threat")
+            .iter()
+            .map(|finding| finding.threats.clone())
+            .collect()
+    };
+    assert_eq!(findings(&ir), [[DISCLOSURE], [SPOOFING], [TAMPERING]]);
+    // An entry that names no threat counts: the user has started an assessment.
+    let mut ir = unassessed();
+    let mut orphan = bare(GONE);
+    orphan["rating"] = rating("LOW", Some("Gone."));
+    add_entry(&mut ir, orphan);
+    assert_eq!(findings(&ir).len(), 4);
 }
 
 // -- the edge of each lint ----------------------------------------------------

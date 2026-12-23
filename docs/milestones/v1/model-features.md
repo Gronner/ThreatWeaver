@@ -206,9 +206,9 @@ problem there.
 
 ### Expected lint findings
 
-Without an assessment: `unassessed-threat` for each of the eight threats, and
-`unvalidated-assumption` for `brand-trust`. No other lint finds anything: every
-element has a flow, every flow carries an asset (`response_data` gives the
+Without an assessment: one `unassessed-threat` that counts the eight threats,
+and `unvalidated-assumption` for `brand-trust`. No other lint finds anything:
+every element has a flow, every flow carries an asset (`response_data` gives the
 responses theirs), and no required property is missing.
 
 ### Affected assets and relevant controls

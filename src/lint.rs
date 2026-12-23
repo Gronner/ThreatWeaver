@@ -362,7 +362,22 @@ fn missing_required_property(input: &Input) -> Vec<Draft> {
     drafts
 }
 
+/// One finding per threat, or a single one with their number if the assessment
+/// is empty. Nothing is assessed on a first run, so a finding for each threat
+/// would only hide the others. The single finding names no IDs, since it
+/// concerns every threat.
 fn unassessed_threat(input: &Input) -> Vec<Draft> {
+    if input.model.ir.assessment.is_empty() {
+        let message = match input.threats.len() {
+            0 => return Vec::new(),
+            1 => "1 threat is identified: there is no assessment yet".to_owned(),
+            count => format!("{count} threats are identified: there is no assessment yet"),
+        };
+        return vec![Draft {
+            message,
+            ..Draft::default()
+        }];
+    }
     input
         .threats
         .iter()
