@@ -10,7 +10,7 @@ from typing import Any
 from threatweaver._expr import Node, condition
 from threatweaver._fields import Rel, object_id, wrong_item
 from threatweaver._lower.schemas import Schemas
-from threatweaver._lower.state import IR
+from threatweaver._lower.state import DEEPEST_LEVEL, IR
 from threatweaver.model import Asset, ControlKind, Element, Flow
 from threatweaver.props import FlowProps
 from threatweaver.rules import ManualThreat, Rule, Stride
@@ -24,9 +24,6 @@ _STRIDE_KINDS: dict[Stride, ControlKind] = {
     Stride.ELEVATION_OF_PRIVILEGE: ControlKind.AUTHORIZATION,
 }
 """The kind of the property each STRIDE category violates."""
-
-_DEEPEST_LEVEL = 127
-"""How deep the JSON parser of the core lets objects and arrays be nested."""
 
 _CONDITION_LEVEL = 4
 """The level of a condition, inside the document, the rules and its rule."""
@@ -151,7 +148,7 @@ class Rules(Schemas):
         """
         operation = node.op
         inner_level = level + _levels_to_arguments(node)
-        if level > _DEEPEST_LEVEL or (
+        if level > DEEPEST_LEVEL or (
             operation == "lit" and not _literal_fits(node.args[0], inner_level)
         ):
             self._report_once(
@@ -284,7 +281,7 @@ def _fits(condition: Node) -> bool:
     while pending:
         node, level = pending.pop()
         inner_level = level + _levels_to_arguments(node)
-        if level > _DEEPEST_LEVEL:
+        if level > DEEPEST_LEVEL:
             return False
         if node.op == "lit" and not _literal_fits(node.args[0], inner_level):
             return False
@@ -298,7 +295,7 @@ def _fits(condition: Node) -> bool:
 
 def _literal_fits(value: Any, level: int) -> bool:
     """Whether the core can read a value that is nested this deep, with its items."""
-    return level + _literal_height(value) <= _DEEPEST_LEVEL
+    return level + _literal_height(value) <= DEEPEST_LEVEL
 
 
 def _literal_height(value: Any) -> int:
@@ -308,7 +305,7 @@ def _literal_height(value: Any) -> int:
     """
     highest = 0
     pending = [(value, 0)]
-    while pending and highest <= _DEEPEST_LEVEL:
+    while pending and highest <= DEEPEST_LEVEL:
         value, height = pending.pop()
         if isinstance(value, (list, tuple)):
             # The items are in an array, which is a level of its own.
@@ -327,7 +324,7 @@ def _balanced(node: Node, depth: int = 0) -> tuple[Node, int]:
     as the logarithm of the length. Nesting without chains can stay too deep. Below
     the deepest level nothing is changed, since lowering stops there.
     """
-    if depth > _DEEPEST_LEVEL:
+    if depth > DEEPEST_LEVEL:
         return node, 0
     if node.op in ("and", "or"):
         operands = [_balanced(operand, depth + 1) for operand in _operands(node)]
