@@ -19,7 +19,8 @@ from typing import Any
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+from helpers import ROOT
+
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yaml"))
 DEPLOYMENT_VIEW = ROOT / "docs" / "design" / "07_deployment_view.md"
 

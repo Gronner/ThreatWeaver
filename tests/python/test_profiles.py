@@ -9,16 +9,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, cast
 
-import pytest
-
 import three_rules
+from helpers import analysis_problems, lowering_problems, problems_of
 from threatweaver import (
     Assessment,
     ExternalEntity,
     Lint,
     LintConfig,
     LintLevel,
-    ModelError,
     Profile,
     RiskLevel,
     Rule,
@@ -93,12 +91,6 @@ def rule_ids(profile: Profile[Any]) -> list[str]:
     return [rule.id for rule in profile.rules]
 
 
-def problems_of(call: Any) -> list[str]:
-    with pytest.raises(ModelError) as raised:
-        call()
-    return raised.value.problems
-
-
 # -- 14: add and extended ---------------------------------------------------
 
 
@@ -157,9 +149,7 @@ def test_the_replaced_rule_object_is_not_in_the_derived_profile() -> None:
     model = _model(derived)
     assessment = Assessment(model)
     assessment.threat(spoofing, CUSTOMER).not_applicable("No.")
-    with pytest.raises(ModelError) as raised:
-        lower(model, assessment)
-    assert raised.value.problems == [
+    assert lowering_problems(model, assessment) == [
         "assessment entry 'STRIDE.S.external-entity@customer': "
         "rule 'STRIDE.S.external-entity' is not in the profile 'x'"
     ]
@@ -333,9 +323,7 @@ def test_a_level_without_a_threshold_on_the_new_scale_is_the_problem_of_8_8() ->
         rating_scheme=ACME,
         lints=LintConfig({Lint.UNTREATED_RISK_ABOVE: LintLevel.WARN}),
     )
-    with pytest.raises(ModelError) as raised:
-        analyze(_model(derived))
-    assert raised.value.problems == [
+    assert analysis_problems(_model(derived)) == [
         "lint 'untreated-risk-above' is enabled, but no risk level is configured"
     ]
 
@@ -431,9 +419,9 @@ def test_a_path_like_object_that_gives_bytes_is_no_path() -> None:
 
 def test_a_wrong_scheme_is_reported_by_lowering_not_a_crash() -> None:
     derived = parent().derive("x", rating_scheme=cast("Any", "cvss"))
-    with pytest.raises(ModelError) as raised:
-        lower(_model(derived))
-    assert raised.value.problems == ["profile 'x': 'cvss' is not a rating scheme"]
+    assert lowering_problems(_model(derived)) == [
+        "profile 'x': 'cvss' is not a rating scheme"
+    ]
 
 
 def test_a_repeated_unknown_id_is_reported_once() -> None:
@@ -477,6 +465,6 @@ def test_of_two_rules_with_one_id_in_the_parent_the_first_counts() -> None:
         "of that ID in the profile 'broken'"
     ]
     assert broken.derive("y", remove=[spoofing]).rules == []
-    with pytest.raises(ModelError) as raised:
-        lower(_model(broken))
-    assert raised.value.problems == ["duplicate rule ID 'STRIDE.S.external-entity'"]
+    assert lowering_problems(_model(broken)) == [
+        "duplicate rule ID 'STRIDE.S.external-entity'"
+    ]

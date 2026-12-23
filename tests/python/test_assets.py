@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 
+from helpers import lowering_problems
 from threatweaver import (
     Analysis,
     Asset,
@@ -16,7 +17,6 @@ from threatweaver import (
     FlowProps,
     Level,
     Model,
-    ModelError,
     Process,
     Profile,
     Prop,
@@ -42,12 +42,6 @@ class SafetyAsset(Asset):
 
 def endpoints() -> tuple[ExternalEntity, Process]:
     return ExternalEntity("customer", "Customer"), Process("api", "API")
-
-
-def problems_of(model: Model[Any]) -> list[str]:
-    with pytest.raises(ModelError) as info:
-        lower(model)
-    return info.value.problems
 
 
 def level(variant: str) -> dict[str, str]:
@@ -130,7 +124,7 @@ def test_model_assets_are_part_of_the_model_and_an_assumption_can_name_them() ->
 def test_an_asset_that_only_an_assumption_names_is_not_part_of_the_model() -> None:
     reputation = Asset("reputation", "Reputation of the brand")
     trust = Assumption("brand-trust", "Customers trust us", relates_to=[reputation])
-    assert problems_of(Model("m", "M", assumptions=[trust])) == [
+    assert lowering_problems(Model("m", "M", assumptions=[trust])) == [
         "assumption 'brand-trust': asset 'reputation' is not part of the model"
     ]
 
@@ -153,7 +147,7 @@ def test_two_different_assets_with_one_id_are_a_problem() -> None:
     customer, api = endpoints()
     order = Flow("f-order", "Order", customer, api, assets=[second])
     model = Model("m", "M", flows=[order], assets=[first])
-    assert problems_of(model) == ["duplicate asset ID 'reputation'"]
+    assert lowering_problems(model) == ["duplicate asset ID 'reputation'"]
 
 
 # ------------------------------------------------- Variation 3: wrong items
@@ -162,7 +156,7 @@ def test_two_different_assets_with_one_id_are_a_problem() -> None:
 def test_a_wrong_item_in_assets_is_a_problem_of_its_element() -> None:
     customer, api = endpoints()
     order = Flow("f-order", "Order", customer, api, assets=[3])  # pyright: ignore[reportArgumentType]
-    assert problems_of(Model("m", "M", flows=[order])) == [
+    assert lowering_problems(Model("m", "M", flows=[order])) == [
         "'f-order': 3 is not an asset"
     ]
 
@@ -170,7 +164,7 @@ def test_a_wrong_item_in_assets_is_a_problem_of_its_element() -> None:
 def test_a_bare_string_in_assets_is_reported_once() -> None:
     customer, api = endpoints()
     order = Flow("f-order", "Order", customer, api, assets="injury")  # pyright: ignore[reportArgumentType]
-    assert problems_of(Model("m", "M", flows=[order])) == [
+    assert lowering_problems(Model("m", "M", flows=[order])) == [
         "'f-order': 'injury' is not an asset"
     ]
 
@@ -187,7 +181,7 @@ def test_wrong_items_in_the_assets_of_every_element_type_and_the_model() -> None
         elements=[customer_with, process_with, store_with, api, customer],
         assets=[wrong],
     )
-    assert sorted(problems_of(model)) == [
+    assert sorted(lowering_problems(model)) == [
         "'c2': 3 is not an asset",
         "'db': 3 is not an asset",
         "'p2': 3 is not an asset",
@@ -198,7 +192,7 @@ def test_wrong_items_in_the_assets_of_every_element_type_and_the_model() -> None
 def test_a_wrong_item_in_data_says_asset_and_not_data_asset() -> None:
     customer, api = endpoints()
     order = Flow("f-order", "Order", customer, api, data=[3])  # pyright: ignore[reportArgumentType]
-    assert problems_of(Model("m", "M", flows=[order])) == [
+    assert lowering_problems(Model("m", "M", flows=[order])) == [
         "'f-order': 3 is not an asset"
     ]
 
@@ -425,7 +419,7 @@ def test_a_property_of_an_unrelated_class_is_a_rule_problem() -> None:
         profile=Profile("p", rules=[rule]),
         flows=[Flow("f", "F", *endpoints())],
     )
-    assert problems_of(model) == [
+    assert lowering_problems(model) == [
         "rule 'r': property 'encrypted' of FlowProps is not part of SafetyAsset,"
         " the schema of SafetyAsset"
     ]
@@ -457,7 +451,7 @@ def test_a_property_of_a_subclass_is_a_problem_without_of_type() -> None:
         profile=Profile("p", rules=[rule]),
         flows=[Flow("f", "F", *endpoints())],
     )
-    assert problems_of(model) == [
+    assert lowering_problems(model) == [
         "rule 'r': property 'severity' of SafetyAsset is not part of Asset,"
         " the schema of Asset"
     ]
@@ -472,7 +466,7 @@ def test_of_type_needs_an_asset_class() -> None:
         profile=Profile("p", rules=[rule]),
         flows=[Flow("f", "F", *endpoints())],
     )
-    assert problems_of(model) == ["rule 'r': 'Process' is not an asset class"]
+    assert lowering_problems(model) == ["rule 'r': 'Process' is not an asset class"]
 
 
 def test_a_relation_of_elements_is_not_available_on_assets() -> None:
@@ -483,6 +477,6 @@ def test_a_relation_of_elements_is_not_available_on_assets() -> None:
         profile=Profile("p", rules=[rule]),
         flows=[Flow("f", "F", *endpoints())],
     )
-    assert problems_of(model) == [
+    assert lowering_problems(model) == [
         "rule 'r': 'assets' of Element is not available on Asset"
     ]

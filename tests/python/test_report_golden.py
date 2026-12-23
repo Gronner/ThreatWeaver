@@ -11,15 +11,12 @@ reviewed: `UPDATE_GOLDEN=1 pytest tests/python/test_report_golden.py`.
 from __future__ import annotations
 
 import datetime
-import io
-import os
-from pathlib import Path
 
 import pytest
-from pypdf import PdfReader
 
 import three_rules
 import webshop
+from helpers import ROOT, check_golden, pages_of
 from threatweaver import (
     Analysis,
     ExternalEntity,
@@ -29,26 +26,12 @@ from threatweaver import (
     analyze,
 )
 
-DATA = Path(__file__).parent.parent / "data" / "report"
+DATA = ROOT / "tests" / "data" / "report"
 DATE = datetime.date(2027, 1, 15)
 
 
-def pages_of(pdf: bytes) -> str:
-    """The text of every page, with a marker line before each."""
-    reader = PdfReader(io.BytesIO(pdf))
-    return "".join(
-        f"=== page {number} ===\n{page.extract_text()}\n"
-        for number, page in enumerate(reader.pages, start=1)
-    )
-
-
-def check_golden(name: str, analysis: Analysis) -> None:
-    text = pages_of(analysis.report(creation_date=DATE))
-    path = DATA / f"{name}.txt"
-    if os.environ.get("UPDATE_GOLDEN"):
-        path.parent.mkdir(exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    assert text == path.read_text(encoding="utf-8")
+def check_report(name: str, analysis: Analysis) -> None:
+    check_golden(DATA / f"{name}.txt", pages_of(analysis.report(creation_date=DATE)))
 
 
 def plain_model() -> Model:
@@ -64,7 +47,7 @@ def plain_model() -> Model:
 
 
 def test_a_model_without_the_new_features_reads_as_before() -> None:
-    check_golden("plain", analyze(plain_model()))
+    check_report("plain", analyze(plain_model()))
 
 
 @pytest.mark.parametrize("assessed", [False, True])
@@ -74,4 +57,4 @@ def test_the_example_report(assessed: bool) -> None:
         if assessed
         else analyze(webshop.model)
     )
-    check_golden("webshop-assessed" if assessed else "webshop", analysis)
+    check_report("webshop-assessed" if assessed else "webshop", analysis)

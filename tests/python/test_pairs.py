@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 
+from helpers import lowering_problems
 from threatweaver import (
     Analysis,
     Asset,
@@ -121,12 +122,6 @@ FLOW_ID = "threatweaver.model.Flow"
 FLOW_PROPS_ID = "threatweaver.props.FlowProps"
 ENCRYPTED_IR = {"op": "prop", "schema": FLOW_PROPS_ID, "name": "encrypted"}
 PAIR_IR = {"op": "rel", "owner": FLOW_ID, "name": "pair"}
-
-
-def lowering_problems(model: Model) -> list[str]:
-    with pytest.raises(ModelError) as info:
-        lower(model)
-    return info.value.problems
 
 
 def model_with(

@@ -2,31 +2,16 @@
 
 from __future__ import annotations
 
-import importlib.util
 import subprocess
-import sys
 from collections.abc import Sequence
 from pathlib import Path
-from types import ModuleType
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+from helpers import ROOT, load_script
 
-
-def load(name: str) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    # Registered first: dataclasses look their module up by name, and
-    # `prepare_release` imports its sibling `check_dist` by name.
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-check_dist = load("check_dist")
-prepare_release = load("prepare_release")
+check_dist = load_script("check_dist")
+prepare_release = load_script("prepare_release")
 
 CARGO_TOML = """\
 [package]

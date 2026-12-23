@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import datetime
 import importlib.util
-import io
 import threading
 import time
 from pathlib import Path
@@ -12,10 +11,10 @@ from types import ModuleType
 from typing import Any, cast
 
 import pytest
-from pypdf import PdfReader
 
 import three_rules
 import webshop
+from helpers import read_pdf, text_of, write_template
 from threatweaver import (
     Accept,
     Analysis,
@@ -63,16 +62,6 @@ def analysis() -> Analysis:
     return analyze(web_shop, web_shop_assessment)
 
 
-def read(pdf: bytes) -> PdfReader:
-    return PdfReader(io.BytesIO(pdf))
-
-
-def text_of(pdf: bytes) -> str:
-    """The text of the pages, with white space collapsed."""
-    reader = read(pdf)
-    return " ".join(" ".join(page.extract_text().split()) for page in reader.pages)
-
-
 def fresh_web_shop() -> ModuleType:
     """A fresh copy of the example module, so a test may change it."""
     # Schema annotations are resolved through `sys.modules["webshop"]`, so
@@ -87,7 +76,7 @@ def fresh_web_shop() -> ModuleType:
 def test_the_web_shop_report_is_a_pdf(analysis: Analysis) -> None:
     pdf = analysis.report(creation_date=DATE)
     assert pdf.startswith(b"%PDF-")
-    reader = read(pdf)
+    reader = read_pdf(pdf)
     assert reader.metadata is not None
     assert reader.metadata.title == "Web shop \u2013 threat model report"
     assert len(reader.pages) == 10
@@ -130,7 +119,7 @@ def alternative_texts(pdf: bytes) -> list[str]:
             if "/K" in element:
                 visit(element["/K"])
 
-    visit(read(pdf).root_object["/StructTreeRoot"])
+    visit(read_pdf(pdf).root_object["/StructTreeRoot"])
     return found
 
 
@@ -232,7 +221,7 @@ def test_the_diagram_text_is_in_the_pdf(analysis: Analysis, tmp_path: Path) -> N
 
 
 def test_the_pdf_is_tagged_and_has_a_language(analysis: Analysis) -> None:
-    reader = read(analysis.report(creation_date=DATE, language="de"))
+    reader = read_pdf(analysis.report(creation_date=DATE, language="de"))
     root = reader.trailer["/Root"]
     assert root["/Lang"] == "de"  # pyright: ignore[reportIndexIssue]
     assert root["/MarkInfo"]["/Marked"]  # pyright: ignore[reportIndexIssue]
@@ -404,14 +393,6 @@ def test_a_model_at_the_limit_has_the_diagram(tmp_path: Path) -> None:
 
 
 # -- templates, fonts, options --------------------------------------------------
-
-
-def write_template(directory: Path, main: str, **files: str) -> Path:
-    directory.mkdir()
-    (directory / "main.typ").write_text(main, encoding="utf-8")
-    for name, text in files.items():
-        (directory / name).write_text(text, encoding="utf-8")
-    return directory
 
 
 def test_a_custom_template(analysis: Analysis, tmp_path: Path) -> None:
@@ -738,7 +719,7 @@ def test_a_report_with_assumptions_is_tagged_and_the_same_for_the_same_input() -
     first = analysis.report(creation_date=DATE, pdf_ua=True)
     assert first == analysis.report(creation_date=DATE, pdf_ua=True)
     assert first == shop_with_assumptions().report(creation_date=DATE, pdf_ua=True)
-    root = read(first).trailer["/Root"]
+    root = read_pdf(first).trailer["/Root"]
     assert root["/MarkInfo"]["/Marked"]  # pyright: ignore[reportIndexIssue]
 
 

@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 import three_rules
+from helpers import lowering_problems
 from test_rating_schemes import (
     AcmeLevel,
     Exposure,
@@ -829,18 +830,15 @@ def test_a_profile_threshold_that_does_not_fit_its_own_scheme_is_a_problem() -> 
         lints=LintConfig(untreated_risk_above=RiskLevel.HIGH),
     )
     model = Model("shop", "Web shop", profile=profile)
-    with pytest.raises(ModelError) as info:
-        lower(model)
-    assert info.value.problems == [
+    problems = [
         "profile 'acme': untreated_risk_above RiskLevel.HIGH is not on the level"
         " scale AcmeLevel of its scheme 'acme.risk-4x4'"
     ]
+    assert lowering_problems(model) == problems
     # The profile wrote it for another scale than its own, whatever scheme the
     # model brings.
     replaced = Model("shop", "Web shop", profile=profile, rating_scheme=simple_scheme)
-    with pytest.raises(ModelError) as replaced_info:
-        lower(replaced)
-    assert replaced_info.value.problems == info.value.problems
+    assert lowering_problems(replaced) == problems
 
 
 def acme_assessment() -> tuple[Model[Any], Assessment[Any]]:

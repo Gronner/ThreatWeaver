@@ -2,18 +2,17 @@ from __future__ import annotations
 
 import importlib.machinery
 import json
-import os
 import sys
 import types
 from collections.abc import Callable
 from enum import Enum
-from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
 import three_rules
 import webshop
+from helpers import ROOT, check_golden, lowering_problems
 from threatweaver import (
     Assessment,
     Asset,
@@ -42,17 +41,11 @@ from threatweaver import (
 from threatweaver._lower import IR_VERSION, lower, lower_with_scales, type_id
 from threatweaver.rating import Scale
 
-GOLDEN = Path(__file__).parent.parent / "data" / "webshop.ir.json"
+GOLDEN = ROOT / "tests" / "data" / "webshop.ir.json"
 
 
 def by_id(items: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {item["id"]: item for item in items}
-
-
-def problems(model: Model) -> list[str]:
-    with pytest.raises(ModelError) as info:
-        lower(model)
-    return info.value.problems
 
 
 # -- the web shop --------------------------------------------------------
@@ -60,10 +53,7 @@ def problems(model: Model) -> list[str]:
 
 def test_web_shop_matches_the_golden_ir() -> None:
     ir = lower(webshop.model, webshop.assessment)
-    text = json.dumps(ir, indent=2) + "\n"
-    if os.environ.get("UPDATE_GOLDEN"):
-        GOLDEN.write_text(text, encoding="utf-8")
-    assert text == GOLDEN.read_text(encoding="utf-8")
+    check_golden(GOLDEN, json.dumps(ir, indent=2) + "\n")
 
 
 def test_the_ir_is_versioned_and_json_compatible() -> None:
@@ -151,7 +141,7 @@ def test_the_same_component_twice_gets_distinct_prefixes() -> None:
 
 def test_two_different_elements_with_the_same_id_are_an_error() -> None:
     model = Model("m", "M", elements=[Process("x", "One"), Process("x", "Two")])
-    assert problems(model) == ["duplicate element ID 'x'"]
+    assert lowering_problems(model) == ["duplicate element ID 'x'"]
 
 
 def test_reusing_the_same_object_is_fine() -> None:
@@ -171,7 +161,7 @@ def test_a_component_id_clashes_with_an_element_id() -> None:
     model = Model(
         "m", "M", elements=[Process("c", "P")], components=[Component("c", "C")]
     )
-    assert problems(model) == ["duplicate element ID 'c'"]
+    assert lowering_problems(model) == ["duplicate element ID 'c'"]
 
 
 def test_duplicate_assets_boundaries_and_rules_are_errors() -> None:
@@ -188,7 +178,7 @@ def test_duplicate_assets_boundaries_and_rules_are_errors() -> None:
         boundaries=[Boundary("x", "X1", [a]), Boundary("x", "X2", [b])],
         profile=Profile("p", rules=rules),
     )
-    found = problems(model)
+    found = lowering_problems(model)
     assert "duplicate asset ID 'd'" in found
     assert "duplicate boundary ID 'x'" in found
     assert "duplicate rule ID 'r'" in found
@@ -201,7 +191,7 @@ def test_all_problems_are_reported_together() -> None:
         elements=[Process("x", "One"), Process("x", "Two")],
         boundaries=[Boundary("b", "B1"), Boundary("b", "B2")],
     )
-    found = problems(model)
+    found = lowering_problems(model)
     assert len(found) == 2
 
 
@@ -213,7 +203,7 @@ def test_outer_flows_need_a_port() -> None:
     inner = Component("c", "C", elements=[api])  # no ports
     outside = ExternalEntity("user", "User")
     model = Model("m", "M", flows=[Flow("f", "F", outside, api)], components=[inner])
-    assert problems(model) == [
+    assert lowering_problems(model) == [
         "flow 'f': endpoint 'c/api' is not exposed as a port of component 'c'"
     ]
 
@@ -230,7 +220,7 @@ def test_nested_ports_must_be_exposed_on_every_level() -> None:
     outer = Component("outer", "Outer", components=[inner])  # does not re-expose
     user = ExternalEntity("user", "User")
     model = Model("m", "M", flows=[Flow("f", "F", user, api)], components=[outer])
-    assert problems(model) == [
+    assert lowering_problems(model) == [
         "flow 'f': endpoint 'outer/inner/api' is not exposed as a port of"
         " component 'outer'"
     ]
@@ -279,7 +269,7 @@ def test_an_element_in_two_unrelated_boundaries_is_an_error() -> None:
     model = Model(
         "m", "M", boundaries=[Boundary("x", "X", [a]), Boundary("y", "Y", [a])]
     )
-    assert problems(model) == [
+    assert lowering_problems(model) == [
         "'a' is in several boundaries that don't contain each other: x, y"
     ]
 
@@ -295,7 +285,7 @@ def test_a_boundary_with_a_component_holds_its_elements() -> None:
 def test_flows_cannot_be_boundary_children() -> None:
     a, b = ExternalEntity("a", "A"), Process("b", "B")
     flow = Flow("f", "F", a, b)
-    found = problems(Model("m", "M", boundaries=[Boundary("x", "X", [flow])]))
+    found = lowering_problems(Model("m", "M", boundaries=[Boundary("x", "X", [flow])]))
     assert any("flow 'f' can't be a child" in p for p in found)
 
 
@@ -306,7 +296,9 @@ def test_a_boundary_with_two_parents_is_an_error() -> None:
         "M",
         boundaries=[Boundary("one", "One", [child]), Boundary("two", "Two", [child])],
     )
-    assert problems(model) == ["boundary 'child' is a child of several boundaries"]
+    assert lowering_problems(model) == [
+        "boundary 'child' is a child of several boundaries"
+    ]
 
 
 # -- property values and schemas --------------------------------------------
@@ -393,27 +385,27 @@ def test_values_of_the_wrong_type_are_reported() -> None:
         Process("b", "B"),
         props=FlowProps(encrypted="yes", protocol=3),  # pyright: ignore[reportArgumentType]
     )
-    found = problems(Model("m", "M", flows=[flow]))
+    found = lowering_problems(Model("m", "M", flows=[flow]))
     assert any("property 'encrypted': expected bool, got 'yes'" in p for p in found)
     assert any("property 'protocol': expected str, got 3" in p for p in found)
 
 
 def test_a_bool_is_not_an_int() -> None:
     node = TaggedProcess("t", "T", TaggedProps(count=True))
-    found = problems(Model("m", "M", elements=[node]))
+    found = lowering_problems(Model("m", "M", elements=[node]))
     assert any("expected int, got True" in p for p in found)
 
 
 def test_a_reference_to_an_element_outside_the_model_is_reported() -> None:
     node = TaggedProcess("t", "T", TaggedProps(peer=Process("lost", "Lost")))
-    found = problems(Model("m", "M", elements=[node]))
+    found = lowering_problems(Model("m", "M", elements=[node]))
     assert any("is not part of the model" in p for p in found)
 
 
 def test_properties_of_the_wrong_schema_are_reported() -> None:
     node = Process("p", "P")
     node._props = FlowProps(encrypted=True)  # pyright: ignore[reportPrivateUsage, reportAttributeAccessIssue]
-    found = problems(Model("m", "M", elements=[node]))
+    found = lowering_problems(Model("m", "M", elements=[node]))
     assert found == ["'p': properties are a FlowProps, but Process takes ProcessProps"]
 
 
@@ -426,7 +418,7 @@ class WronglyAnnotated(Process[WronglyAnnotatedProps]):
 
 
 def test_fields_must_be_annotated_with_prop() -> None:
-    found = problems(Model("m", "M", elements=[WronglyAnnotated("w", "W")]))
+    found = lowering_problems(Model("m", "M", elements=[WronglyAnnotated("w", "W")]))
     assert any("flag must be annotated Prop[T]" in p for p in found)
 
 
@@ -518,7 +510,7 @@ def test_a_rule_cannot_use_properties_of_another_element_type() -> None:
         title="t",
         when=~webshop.WebAppProps.audit_logging,
     )
-    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert found == [
         "rule 'r': property 'audit_logging' of WebAppProps is not part of"
         " ExternalEntityProps, the schema of ExternalEntity"
@@ -529,7 +521,7 @@ def test_a_rule_on_a_parent_type_cannot_use_properties_of_a_subtype() -> None:
     rule = Rule(
         id="r", target=Process, title="t", when=~webshop.WebAppProps.audit_logging
     )
-    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert len(found) == 1
     assert "not part of ProcessProps" in found[0]
 
@@ -541,7 +533,7 @@ def test_relations_are_only_available_on_their_own_element_type() -> None:
         title="t",
         when=Flow.data.any(Asset.confidentiality >= Level.HIGH),
     )
-    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert found == ["rule 'r': 'data' of Flow is not available on Process"]
 
 
@@ -552,20 +544,20 @@ def test_predicates_are_checked_against_the_related_type() -> None:
         title="t",
         when=Flow.data.any(~FlowProps.encrypted),  # a flow property on an asset
     )
-    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert len(found) == 1
     assert "property 'encrypted' of FlowProps is not part of Asset" in found[0]
 
 
 def test_a_rule_target_must_be_an_element_type() -> None:
     rule = Rule(id="r", target=int, title="t")  # pyright: ignore[reportArgumentType, reportUnknownVariableType]
-    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))  # pyright: ignore[reportUnknownArgumentType]
+    found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule])))  # pyright: ignore[reportUnknownArgumentType]
     assert "not an element type" in found[0]
 
 
 def test_derived_values_are_only_available_on_their_own_element_type() -> None:
     rule = Rule(id="r", target=Process, title="t", when=Flow.crosses_boundary)
-    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert found == ["rule 'r': 'crosses_boundary' of Flow is not available on Process"]
 
 
@@ -624,7 +616,7 @@ def test_a_literal_operand_on_the_left_is_reflected() -> None:
 
 def test_unsupported_literals_are_reported() -> None:
     rule = Rule(id="r", target=Flow, title="t", when=FlowProps.protocol == object())  # pyright: ignore[reportArgumentType]
-    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert len(found) == 1
     assert found[0].startswith("rule 'r': unsupported literal <object")
 
@@ -697,7 +689,7 @@ def test_wrong_list_items_and_enums_of_another_type_are_reported() -> None:
         "T",
         TaggedProps(names=["a", 1], color=Level.HIGH),  # pyright: ignore[reportArgumentType]
     )
-    found = problems(Model("m", "M", elements=[node]))
+    found = lowering_problems(Model("m", "M", elements=[node]))
     assert "'t' property 'color': expected Color, got <Level.HIGH: 3>" in found
     assert "'t' property 'names': expected list[str], got ['a', 1]" in found
 
@@ -705,7 +697,7 @@ def test_wrong_list_items_and_enums_of_another_type_are_reported() -> None:
 def test_asset_problems_name_the_asset() -> None:
     asset = Asset("d", "D", confidentiality="high")  # pyright: ignore[reportArgumentType]
     flow = Flow("f", "F", ExternalEntity("a", "A"), Process("b", "B"), data=[asset])
-    found = problems(Model("m", "M", flows=[flow]))
+    found = lowering_problems(Model("m", "M", flows=[flow]))
     assert found == ["asset 'd' property 'confidentiality': expected Level, got 'high'"]
 
 
@@ -722,7 +714,7 @@ def test_a_built_in_element_cannot_carry_an_extended_schema() -> None:
     # Ch. 8.2: no rule could target the additional properties. pyright can't
     # reject it (the schema type variable is inferred), so lowering must.
     node = Process("p", "P", webshop.WebAppProps(audit_logging=False))
-    found = problems(Model("m", "M", elements=[node]))
+    found = lowering_problems(Model("m", "M", elements=[node]))
     assert any("WebAppProps" in p for p in found)
 
 
@@ -746,7 +738,7 @@ def _local_schema() -> type[Process[Any]]:
 def test_two_schema_classes_with_the_same_type_id_are_an_error() -> None:
     one, two = _local_schema(), _local_schema()
     model = Model("m", "M", elements=[one("a", "A"), two("b", "B")])
-    found = problems(model)
+    found = lowering_problems(model)
     assert any("_local_schema.<locals>.LocalProps" in p for p in found)
 
 
@@ -775,7 +767,7 @@ def test_a_boundary_cycle_is_reported_once_even_without_elements() -> None:
     a = Boundary("a", "A")
     b = Boundary("b", "B", [a])
     a.children.append(b)
-    assert problems(Model("m", "M", boundaries=[a])) == [
+    assert lowering_problems(Model("m", "M", boundaries=[a])) == [
         "boundaries are nested in a cycle"
     ]
 
@@ -817,14 +809,14 @@ def test_a_flow_cannot_be_the_endpoint_of_a_flow() -> None:
     a, b = ExternalEntity("a", "A"), Process("b", "B")
     inner = Flow("inner", "Inner", a, b)
     outer = Flow("outer", "Outer", inner, b)
-    found = problems(Model("m", "M", flows=[outer]))
+    found = lowering_problems(Model("m", "M", flows=[outer]))
     assert found == ["flow 'outer': endpoint 'inner' is a flow, not a DFD element"]
 
 
 def test_an_id_that_is_not_a_string_is_a_problem_not_a_crash() -> None:
     node = Process(3, "Three")  # pyright: ignore[reportArgumentType]
     component = Component(4, "Four", elements=[Process("p", "P")])  # pyright: ignore[reportArgumentType]
-    found = problems(Model("m", "M", elements=[node], components=[component]))
+    found = lowering_problems(Model("m", "M", elements=[node], components=[component]))
     assert "Process(3) has an ID that is not a string: 3" in found
     assert "Component(4) has an ID that is not a string: 4" in found
 
@@ -834,7 +826,7 @@ def test_a_subclass_of_the_bound_schema_is_not_accepted() -> None:
         pass
 
     node = webshop.WebApp("w", "W", Narrower(audit_logging=True))
-    found = problems(Model("m", "M", elements=[node]))
+    found = lowering_problems(Model("m", "M", elements=[node]))
     assert found == ["'w': properties are a Narrower, but WebApp takes WebAppProps"]
 
 
@@ -843,7 +835,7 @@ def test_the_same_rule_object_twice_is_one_rule_but_two_objects_clash() -> None:
     ir = lower(Model("m", "M", profile=Profile("p", rules=[rule, rule])))
     assert [r["id"] for r in ir["rules"]] == ["r"]
     twin = Rule(id="r", target=Process, title="other")
-    found = problems(Model("m", "M", profile=Profile("p", rules=[rule, twin])))
+    found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule, twin])))
     assert found == ["duplicate rule ID 'r'"]
 
 
@@ -852,7 +844,7 @@ def test_a_boundary_cycle_with_elements_is_reported_once() -> None:
     a = Boundary("a", "A", [a_entity])
     b = Boundary("b", "B", [a])
     a.children.append(b)
-    found = problems(Model("m", "M", boundaries=[a, b]))
+    found = lowering_problems(Model("m", "M", boundaries=[a, b]))
     assert found == ["boundaries are nested in a cycle"]
 
 
@@ -915,7 +907,7 @@ class FloatProcess(Process[FloatProps]):
 
 def test_a_non_finite_float_names_the_property() -> None:
     node = FloatProcess("t", "T", FloatProps(ratio=float("inf")))
-    found = problems(Model("m", "M", elements=[node]))
+    found = lowering_problems(Model("m", "M", elements=[node]))
     assert found == ["'t' property 'ratio': inf is not a finite number"]
 
 
@@ -926,7 +918,7 @@ def test_a_non_finite_literal_in_a_rule_names_the_rule() -> None:
         title="t",
         when=FloatProps.ratio < float("nan"),
     )
-    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert found == ["rule 'r': nan is not a finite number"]
 
 
@@ -940,7 +932,7 @@ class OddFlow(Flow[OtherProps]):  # pyright: ignore[reportInvalidTypeArguments]
 
 def test_an_element_schema_must_derive_from_the_schema_of_its_parent_type() -> None:
     odd = OddFlow("f", "F", Process("a", "A"), Process("b", "B"))
-    found = problems(Model("m", "M", flows=[odd]))
+    found = lowering_problems(Model("m", "M", flows=[odd]))
     assert found == [
         "OddFlow: its schema OtherProps doesn't derive from FlowProps,"
         " the schema of Flow"
@@ -949,7 +941,7 @@ def test_an_element_schema_must_derive_from_the_schema_of_its_parent_type() -> N
 
 def test_a_rule_on_such_a_type_is_reported_without_elements() -> None:
     rule = Rule(id="r", target=OddFlow, title="t")
-    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert len(found) == 1
     assert found[0].startswith("OddFlow: its schema OtherProps")
 
@@ -1021,14 +1013,14 @@ def test_controls_are_sorted_by_id() -> None:
 def test_two_controls_with_the_same_id_are_a_problem() -> None:
     first = Process("a", "A", controls=[Control("tls", "One")])
     second = Process("b", "B", controls=[Control("tls", "Two")])
-    assert problems(Model("m", "M", elements=[first, second])) == [
+    assert lowering_problems(Model("m", "M", elements=[first, second])) == [
         "duplicate control ID 'tls'"
     ]
 
 
 def test_something_that_is_not_a_control_is_a_problem() -> None:
     process = Process("a", "A", controls=["tls"])  # pyright: ignore[reportArgumentType]
-    assert problems(Model("m", "M", elements=[process])) == [
+    assert lowering_problems(Model("m", "M", elements=[process])) == [
         "'a': 'tls' is not a control"
     ]
 
@@ -1084,7 +1076,7 @@ class FractionProcess(Process[FractionProps]):
 
 def test_a_scale_needs_integer_weights() -> None:
     process = FractionProcess("a", "A", FractionProps(level=Fractions.HALF))
-    assert problems(Model("m", "M", elements=[process])) == [
+    assert lowering_problems(Model("m", "M", elements=[process])) == [
         "scale 'test_lowering.Fractions': the member values must be integers,"
         " they are the weights"
     ]
@@ -1095,13 +1087,13 @@ def test_a_scale_with_names_as_values_is_a_problem_too() -> None:
         level: Prop[Names] = prop()
 
     rule = Rule(id="r", target=Process, title="t", when=NamesProps.level == Names.LOW)
-    found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
+    found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert any("the member values must be integers" in problem for problem in found)
 
 
 def test_a_plain_string_for_references_is_a_problem() -> None:
     rule = Rule(id="r", target=Process, title="t", references="CWE-319")
-    assert problems(Model("m", "M", profile=Profile("p", rules=[rule]))) == [
+    assert lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule]))) == [
         "rule 'r': references must be a list of strings, got 'CWE-319'"
     ]
 
@@ -1166,7 +1158,7 @@ STRING_CASES: dict[str, tuple[Callable[[Any], Model], str]] = {
 @pytest.mark.parametrize("case", list(STRING_CASES))
 def test_a_string_instead_of_a_list_is_one_wrong_item(case: str) -> None:
     build, expected = STRING_CASES[case]
-    assert problems(build("xy")) == [expected]
+    assert lowering_problems(build("xy")) == [expected]
 
 
 def test_a_string_instead_of_a_list_of_controls_in_a_mitigation() -> None:
@@ -1176,9 +1168,9 @@ def test_a_string_instead_of_a_list_of_controls_in_a_mitigation() -> None:
     assessment.threat("r@a").rate(SimpleRating(level=RiskLevel.LOW)).treat(
         Mitigate("m", residual=SimpleRating.residual(), controls=cast("Any", "xy"))
     )
-    with pytest.raises(ModelError) as info:
-        lower(model, assessment)
-    assert info.value.problems == ["assessment entry 'r@a': 'xy' is not a control"]
+    assert lowering_problems(model, assessment) == [
+        "assessment entry 'r@a': 'xy' is not a control"
+    ]
 
 
 # -- wrong items in data, components and profiles -------------------------------
@@ -1193,7 +1185,7 @@ def test_wrong_data_items_are_problems(wrong: Any) -> None:
     flow = Flow("f", "F", a, b, data=[asset, wrong])
     store = DataStore("db", "DB", data=[wrong])
     model = Model("m", "M", flows=[flow], elements=[store])
-    assert problems(model) == [
+    assert lowering_problems(model) == [
         f"'db': {wrong!r} is not an asset",
         f"'f': {wrong!r} is not an asset",
     ]
@@ -1202,7 +1194,7 @@ def test_wrong_data_items_are_problems(wrong: Any) -> None:
 def test_a_string_as_data_is_one_wrong_item() -> None:
     store = DataStore("db", "DB", data=cast("Any", "xy"))
     flow = Flow("f", "F", Process("a", "A"), store, data=cast("Any", "uv"))
-    assert problems(Model("m", "M", flows=[flow])) == [
+    assert lowering_problems(Model("m", "M", flows=[flow])) == [
         "'f': 'uv' is not an asset",
         "'db': 'xy' is not an asset",
     ]
@@ -1211,7 +1203,7 @@ def test_a_string_as_data_is_one_wrong_item() -> None:
 def test_a_string_as_the_rules_of_a_profile_is_one_wrong_item() -> None:
     profile = Profile("p", rules=cast("Any", "xy"))
     model = Model("m", "M", elements=[Process("a", "A")], profile=profile)
-    assert problems(model) == ["profile 'p': 'xy' is not a rule"]
+    assert lowering_problems(model) == ["profile 'p': 'xy' is not a rule"]
 
 
 def test_wrong_items_of_a_component_are_reported_together() -> None:
@@ -1234,7 +1226,7 @@ def test_wrong_items_of_a_component_are_reported_together() -> None:
 def test_a_wrong_rule_in_a_profile_is_a_problem() -> None:
     profile = Profile("p", rules=cast("Any", [three_rules.spoofing, 3, "xy"]))
     model = Model("m", "M", elements=[Process("a", "A")], profile=profile)
-    assert problems(model) == [
+    assert lowering_problems(model) == [
         "profile 'p': 3 is not a rule",
         "profile 'p': 'xy' is not a rule",
     ]

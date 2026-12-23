@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 
 import three_rules
-from test_report import text_of
+from helpers import problems_of, text_of
 from threatweaver import (
     Assessment,
     Eliminate,
@@ -317,12 +317,6 @@ def test_a_residual_vector_gives_the_same_ir_as_the_fields(version: Version) -> 
     assert lower(model, assessment) == lower(model, other)
 
 
-def problems(call: Any) -> list[str]:
-    with pytest.raises(ModelError) as info:
-        call()
-    return info.value.problems
-
-
 def test_the_problems_of_a_vector_are_reported_by_the_call(version: Version) -> None:
     # Variation 12, the parts that don't depend on the version's order.
     _, rating, _ = classes(version)
@@ -330,31 +324,31 @@ def test_the_problems_of_a_vector_are_reported_by_the_call(version: Version) -> 
     parts = version.vector.split("/")
     without_last = "/".join(parts[:-1])
     last = parts[-1].split(":")[0]
-    assert problems(lambda: rating.from_vector(without_last)) == [
+    assert problems_of(lambda: rating.from_vector(without_last)) == [
         f"{prefix}: metric '{last}' is missing"
     ]
     replaced = "/".join([parts[0], "AV:Q", *parts[2:]])
-    assert problems(lambda: rating.from_vector(replaced)) == [
+    assert problems_of(lambda: rating.from_vector(replaced)) == [
         f"{prefix}: unknown value 'Q' of metric 'AV'"
     ]
     twice = f"{version.vector}/AV:N"
-    assert problems(lambda: rating.from_vector(twice)) == [
+    assert problems_of(lambda: rating.from_vector(twice)) == [
         f"{prefix}: metric 'AV' is given twice"
     ]
     unsupported = f"{version.vector}/E:A"
-    assert problems(lambda: rating.from_vector(unsupported)) == [
+    assert problems_of(lambda: rating.from_vector(unsupported)) == [
         f"{prefix}: metric 'E' isn't supported, only Base metrics are"
     ]
     assert rating.from_vector(f"{version.vector}/E:X") == rating.from_vector(
         version.vector
     )
-    assert problems(
+    assert problems_of(
         lambda: rating.from_vector(version.vector, rationales={"XX": "why"})
     ) == [f"{prefix}: rationale for 'XX', which isn't a Base metric of the vector"]
-    assert problems(lambda: rating.from_vector(f"{version.vector}/ZZ:N")) == [
+    assert problems_of(lambda: rating.from_vector(f"{version.vector}/ZZ:N")) == [
         f"{prefix}: unknown metric 'ZZ'"
     ]
-    assert problems(lambda: rating.from_vector(f"{version.vector}/AV")) == [
+    assert problems_of(lambda: rating.from_vector(f"{version.vector}/AV")) == [
         f"{prefix}: 'AV' is not a metric:value pair"
     ]
 
@@ -364,7 +358,7 @@ def test_a_vector_reports_all_its_problems_at_once(version: Version) -> None:
     prefix = f"{version.prefix} vector"
     parts = version.vector.split("/")
     broken = "/".join(["CVSS:9.9", "AV:Q", *parts[3:], "E:A"])
-    found = problems(lambda: rating.from_vector(broken))
+    found = problems_of(lambda: rating.from_vector(broken))
     assert f"{prefix}: expected the prefix '{version.prefix}', got 'CVSS:9.9'" in found
     assert f"{prefix}: unknown value 'Q' of metric 'AV'" in found
     assert f"{prefix}: metric 'E' isn't supported, only Base metrics are" in found
@@ -374,36 +368,38 @@ def test_a_vector_reports_all_its_problems_at_once(version: Version) -> None:
 
 def test_a_vector_that_is_not_a_string_is_a_problem(version: Version) -> None:
     _, rating, _ = classes(version)
-    found = problems(lambda: rating.from_vector(3))
+    found = problems_of(lambda: rating.from_vector(3))
     assert found == [f"{version.prefix} vector: the vector must be a string, got 3"]
-    found = problems(lambda: rating.from_vector(version.vector, rationales={"AV": 3}))
+    found = problems_of(
+        lambda: rating.from_vector(version.vector, rationales={"AV": 3})
+    )
     assert found == [f"{version.prefix} vector: the rationale for 'AV' isn't a string"]
 
 
 def test_the_problems_of_a_residual_vector(version: Version) -> None:
     _, rating, _ = classes(version)
     prefix = f"{version.prefix} residual vector"
-    assert problems(lambda: rating.residual_from_vector("")) == [
+    assert problems_of(lambda: rating.residual_from_vector("")) == [
         f"{prefix}: the vector has no Base metric"
     ]
-    assert problems(lambda: rating.residual_from_vector("PR:H/PR:L")) == [
+    assert problems_of(lambda: rating.residual_from_vector("PR:H/PR:L")) == [
         f"{prefix}: metric 'PR' is given twice"
     ]
-    assert problems(lambda: rating.residual_from_vector("PR:Q/E:A/ZZ:N")) == [
+    assert problems_of(lambda: rating.residual_from_vector("PR:Q/E:A/ZZ:N")) == [
         f"{prefix}: unknown value 'Q' of metric 'PR'",
         f"{prefix}: metric 'E' isn't supported, only Base metrics are",
         f"{prefix}: unknown metric 'ZZ'",
     ]
-    assert problems(
+    assert problems_of(
         lambda: rating.residual_from_vector("PR:H", rationales={"AV": "why"})
     ) == [f"{prefix}: rationale for 'AV', which isn't a Base metric of the vector"]
     assert rating.residual_from_vector("PR:H/E:X") == rating.residual_from_vector(
         "PR:H"
     )
-    assert problems(lambda: rating.residual_from_vector("E:X")) == [
+    assert problems_of(lambda: rating.residual_from_vector("E:X")) == [
         f"{prefix}: the vector has no Base metric"
     ]
-    assert problems(
+    assert problems_of(
         lambda: rating.residual_from_vector("PR:H/E:X", rationales={"E": "why"})
     ) == [f"{prefix}: rationale for 'E', which isn't a Base metric of the vector"]
 
@@ -416,7 +412,7 @@ def test_a_residual_vector_takes_any_order(version: Version) -> None:
 
 
 def problems_of_v40(vector: str) -> list[str]:
-    return problems(lambda: cvss40.Cvss40Rating.from_vector(vector))
+    return problems_of(lambda: cvss40.Cvss40Rating.from_vector(vector))
 
 
 def test_empty_parts_of_a_vector_are_problems() -> None:
@@ -593,7 +589,7 @@ def test_a_v31_vector_takes_any_order_but_only_its_own_version() -> None:
     shuffled = "CVSS:3.1/A:N/I:H/C:N/S:U/UI:N/PR:N/AC:L/AV:N"
     assert rating.from_vector(shuffled) == rating.from_vector(V31.vector)
     old = V31.vector.replace("CVSS:3.1", "CVSS:3.0")
-    assert problems(lambda: rating.from_vector(old)) == [
+    assert problems_of(lambda: rating.from_vector(old)) == [
         "CVSS:3.1 vector: expected the prefix 'CVSS:3.1', got 'CVSS:3.0'"
     ]
 
@@ -602,7 +598,7 @@ def test_v40_metrics_must_come_in_the_order_of_the_specification() -> None:
     _, rating, _ = classes(V40)
     parts = V40.vector.split("/")
     swapped = "/".join([parts[0], parts[2], parts[1], *parts[3:]])
-    assert problems(lambda: rating.from_vector(swapped)) == [
+    assert problems_of(lambda: rating.from_vector(swapped)) == [
         "CVSS:4.0 vector: the metrics must come in the order AV, AC, AT, PR, UI,"
         " VC, VI, VA, SC, SI, SA"
     ]

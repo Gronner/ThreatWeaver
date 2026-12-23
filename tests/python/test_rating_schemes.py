@@ -13,7 +13,7 @@ from typing import Any, cast
 import pytest
 
 import three_rules
-from test_report import text_of, write_template
+from helpers import analysis_problems, lowering_problems, text_of, write_template
 from threatweaver import (
     Analysis,
     Assessment,
@@ -136,14 +136,6 @@ def section_1() -> tuple[Model[Any], Assessment[Any]]:
     )
     assessment.threat(three_rules.spoofing, customer).not_applicable("No accounts.")
     return model, assessment
-
-
-def problems_of(
-    model: Model[Any], assessment: Assessment[Any] | None = None
-) -> list[str]:
-    with pytest.raises(ModelError) as info:
-        lower(model, assessment)
-    return info.value.problems
 
 
 # -- section 1 -----------------------------------------------------------------
@@ -271,7 +263,7 @@ def test_a_row_of_the_wrong_length_is_a_problem() -> None:
             Likelihood.LIKELY: (M, H, C, C),
         },
     )
-    assert problems_of(Model("m", "M", rating_scheme=scheme)) == [
+    assert lowering_problems(Model("m", "M", rating_scheme=scheme)) == [
         "rating scheme 'acme.risk-4x4': the row of Likelihood.RARE has 3 cells,"
         " Impact has 4 members"
     ]
@@ -292,7 +284,7 @@ def test_a_missing_row_and_a_foreign_row_are_problems() -> None:
             Likelihood.RARE.value: (L, L, L, L),  # pyright: ignore[reportArgumentType]
         },
     )
-    assert problems_of(Model("m", "M", rating_scheme=scheme)) == [
+    assert lowering_problems(Model("m", "M", rating_scheme=scheme)) == [
         "rating scheme 'acme.risk-4x4': the row Impact.MINOR is not a member of"
         " Likelihood",
         "rating scheme 'acme.risk-4x4': the row of Likelihood.LIKELY is missing",
@@ -313,7 +305,7 @@ def test_a_cell_that_is_not_a_level_is_a_problem() -> None:
             Likelihood.LIKELY: (M, H, C, C),
         },
     )
-    assert problems_of(Model("m", "M", rating_scheme=scheme)) == [
+    assert lowering_problems(Model("m", "M", rating_scheme=scheme)) == [
         "rating scheme 'acme.risk-4x4': the cell RiskLevel.HIGH in the row of"
         " Likelihood.RARE is not a member of AcmeLevel"
     ]
@@ -330,7 +322,7 @@ def test_a_rating_of_another_scheme_is_a_problem() -> None:
             impact=Impact.MINOR,
         )
     )
-    assert problems_of(model, assessment) == [
+    assert lowering_problems(model, assessment) == [
         f"assessment entry '{TAMPERING}': SimpleRating is not a rating of the scheme"
         " 'acme.risk-4x4'",
         f"assessment entry '{DISCLOSURE}', rating, factor 'likelihood': expected"
@@ -481,9 +473,7 @@ def test_a_factor_that_nothing_uses_is_reported_by_the_core() -> None:
             at_least={1: RiskLevel.LOW},
         ),
     )
-    with pytest.raises(ModelError) as info:
-        analyze(custom_model(scheme))
-    assert info.value.problems == [
+    assert analysis_problems(custom_model(scheme)) == [
         "rating scheme 'acme.risk-5x5': factor 'financial' is used by neither the"
         " level nor the value"
     ]
@@ -569,9 +559,7 @@ def test_a_sum_that_could_overflow_is_reported_by_the_core() -> None:
             at_least={1: RiskLevel.LOW},
         ),
     )
-    with pytest.raises(ModelError) as info:
-        analyze(Model("m", "M", rating_scheme=scheme))
-    assert info.value.problems == [
+    assert analysis_problems(Model("m", "M", rating_scheme=scheme)) == [
         "rating scheme 'acme.big', level: the sum could leave the range of a 64-bit"
         " integer"
     ]
@@ -602,7 +590,7 @@ def test_rating_and_residual_classes_are_checked() -> None:
         levels=RiskLevel,
         level="exposure",
     )
-    assert problems_of(Model("m", "M", rating_scheme=notes)) == [
+    assert lowering_problems(Model("m", "M", rating_scheme=notes)) == [
         "rating scheme 'acme.notes': the field 'note' of NotesRating is not a Factor"
         " of a Scale",
         "rating scheme 'acme.notes': the field 'exposure' of NotesResidual is not"
@@ -617,7 +605,7 @@ def test_rating_and_residual_classes_are_checked() -> None:
         levels=RiskLevel,
         level=Thresholds(risk_value, below=RiskLevel.NONE, at_least={1: RiskLevel.LOW}),
     )
-    assert problems_of(Model("m", "M", rating_scheme=wrong)) == [
+    assert lowering_problems(Model("m", "M", rating_scheme=wrong)) == [
         "rating scheme 'acme.wrong': the field 'exposure' of WrongScaleResidual is not"
         " Factor[Exposure] | None",
         "rating scheme 'acme.wrong': WrongScaleResidual has the field 'comment', which"
@@ -630,7 +618,7 @@ def test_rating_and_residual_classes_are_checked() -> None:
         levels=RiskLevel,
         level="exposure",
     )
-    assert problems_of(Model("m", "M", rating_scheme=classes)) == [
+    assert lowering_problems(Model("m", "M", rating_scheme=classes)) == [
         "rating scheme 'acme.classes': NotARating is not a Rating class",
         "rating scheme 'acme.classes': int is not a Residual class",
     ]
@@ -653,7 +641,7 @@ def test_steps_that_are_not_part_of_the_vocabulary_are_problems() -> None:
         ),
         value=cast("Any", object()),
     )
-    found = problems_of(Model("m", "M", rating_scheme=scheme))
+    found = lowering_problems(Model("m", "M", rating_scheme=scheme))
     assert "rating scheme 'acme.steps', level: 3 is not a step" in found
     assert "rating scheme 'acme.steps', level: the bound '1' is not an integer" in found
     assert (
