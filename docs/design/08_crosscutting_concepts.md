@@ -2401,10 +2401,12 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
   [risk R3](11_risks_and_technical_debt.md)).
 - The recipes live in the `justfile`. CI calls the same recipes (see 7.2).
 - Rules and the assessment are tested on three levels:
-  - The core has unit tests per module and integration tests with
-    hand-written IR: `tests/rules.rs` per operator, `tests/webshop.rs` for the
-    golden IR and validation, and `tests/assessment.rs` for the merge. The
-    merge tests start from the golden IR and edit it, one variation each.
+  - The core has unit tests per module and one binary of integration tests,
+    `tests/integration/`, whose files share the helpers in `common.rs`:
+    `rules.rs` tests every operator on a small hand-written model, `webshop.rs`
+    the golden IR and the validation of the model, `assessment_problems.rs` the
+    validation of the assessment and `assessment.rs` the merge. All but
+    `rules.rs` start from the golden IR and edit it, one variation each.
   - The front end has lowering tests, including the problems only it can find
     (object identity, plain strings for lists). `tests/data/webshop.ir.json`
     is the golden IR, rewritten with `UPDATE_GOLDEN=1 pytest`.
@@ -2415,13 +2417,13 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
     rule-specific `# pyright: ignore[...]`. An ignore that has no error to
     suppress fails the check.
 - Lints are tested on three levels:
-  - `tests/lints.rs` edits the golden IR, one variation per lint. For each lint
-    it checks the registry and the default level, what it finds and the IDs it
-    names (also in the message), that levels `allow`, `warn` and `deny` can be
-    set (and that `allow` finds nothing), the edge cases (defaults of required
-    properties, eliminations, the computed residual, `Accept`), the validation
-    problems of the configuration, that all findings are collected and sorted,
-    and that the findings don't depend on the order of the IR.
+  - `tests/integration/lints.rs` edits the golden IR, one variation per lint.
+    For each lint it checks the registry and the default level, what it finds
+    and the IDs it names (also in the message), that levels `allow`, `warn` and
+    `deny` can be set (and that `allow` finds nothing), the edge cases (defaults
+    of required properties, eliminations, the computed residual, `Accept`), the
+    validation problems of the configuration, that all findings are collected
+    and sorted, and that the findings don't depend on the order of the IR.
   - `tests/python/test_lints.py` runs a model for each lint through the public
     API: levels per layer (profile, model, call), `LintError` with all
     findings and the analysis, `raise_on_deny=False`, and the lowering of the
@@ -2431,11 +2433,11 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
   - Each lint test was checked by mutation: it fails if the lint is removed or
     its condition is broken, and the sorting, the check for `allow` and the
     layer order were checked the same way.
-- Manual threats are tested on the same levels. `tests/manual_threats.rs` edits
-  the golden IR (every validation problem, the threats they produce, the sort
-  order, the order of the IR), `tests/manual_threat_results.rs` covers the
-  merge (statuses, duplicates in both directions, orphans with their reasons,
-  eliminations) and `tests/lints.rs` the findings on them.
+- Manual threats are tested on the same levels. In `tests/integration/`,
+  `manual_threats.rs` edits the golden IR (every validation problem, the threats
+  they produce, the sort order, the order of the IR), `manual_threat_results.rs`
+  covers the merge (statuses, duplicates in both directions, orphans with their
+  reasons, eliminations) and `lints.rs` the findings on them.
   `tests/python/test_manual_threats.py` runs a small model through lowering
   and the public API (also an element inside a component and the three ways
   to name a threat), and `test_manual_threat_lints.py` the lints. The report
@@ -2444,8 +2446,8 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
 - Rating schemes are tested on the same levels, along the worked example
   ([docs/milestones/v1/rating-schemes.md](../milestones/v1/rating-schemes.md)):
   - The combination vocabulary has unit tests in the core per step (results,
-    boundaries of `Thresholds`, `Max` and `Min` over members and over
-    numbers) and per validation problem, and `tests/rating_schemes.rs` edits
+    boundaries of `Thresholds`, `Max` and `Min` over members and over numbers)
+    and per validation problem, and `tests/integration/rating_schemes.rs` edits
     the golden IR (matrix, custom scheme, CVSS kinds, eliminations, values in
     the result).
   - CVSS tests cover our integration of the `cvss` crate, not its formulas: the

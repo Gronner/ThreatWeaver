@@ -1,84 +1,23 @@
 //! Manual threats in the assessment: statuses, orphans, eliminations and
 //! duplicates, against the golden IR of the web shop.
 
-use _core::analysis::{Analysis, analyze};
+use _core::analysis::Analysis;
 use serde_json::{Value, json};
 
-const TAMPERING: &str = "STRIDE.T.flow-tampering@f-order";
-const LEVEL: &str = "threatweaver.rating.RiskLevel";
-const STORE: &str = "STRIDE.T.flow-tampering@orders/f-store";
-const DISCLOSURE: &str = "STRIDE.I.unencrypted-confidential-flow@f-order";
+use crate::common::{
+    DISCLOSURE, STORE, TAMPERING, add_entry, add_manual, bare, eliminate, eliminated, golden,
+    manual, orphans, problems, rated, run, status,
+};
+
 const SUPPLY_CHAIN: &str = "supply-chain@f-order";
-
-fn golden() -> Value {
-    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
-}
-
-fn run(ir: &Value) -> Analysis {
-    analyze(&ir.to_string()).unwrap_or_else(|problems| panic!("problems: {problems:#?}"))
-}
-
-fn problems(ir: &Value) -> Vec<String> {
-    analyze(&ir.to_string()).expect_err("the IR should be invalid")
-}
-
-fn manual(id: &str, element: &str) -> Value {
-    json!({"id": id, "element": element, "title": format!("Title of {id}"),
-           "description": "", "category": null, "references": []})
-}
-
-fn add_manual(ir: &mut Value, threat: Value) {
-    ir["manual_threats"].as_array_mut().unwrap().push(threat);
-}
-
-fn add_entry(ir: &mut Value, entry: Value) {
-    ir["assessment"].as_array_mut().unwrap().push(entry);
-}
-
-fn bare(threat: &str) -> Value {
-    json!({"threat": threat, "triage": null, "rating": null, "treatment": null,
-           "verification": null})
-}
-
-fn rating(variant: &str) -> Value {
-    json!({"factors": {"level": {"value": {"type": "enum", "id": LEVEL, "variant": variant},
-                                 "rationale": null}}})
-}
-
-fn rated(threat: &str, variant: &str) -> Value {
-    let mut entry = bare(threat);
-    entry["rating"] = rating(variant);
-    entry
-}
-
-fn eliminate() -> Value {
-    json!({"kind": "eliminate", "assumptions": [], "rationale": "Removed.",
-           "change_reference": "ADR-12", "residual": null, "references": []})
-}
-
-fn status(analysis: &Analysis, id: &str) -> String {
-    let threat = analysis
-        .threats
-        .iter()
-        .find(|threat| threat.id == id)
-        .unwrap_or_else(|| panic!("no threat {id}"));
-    serde_json::to_value(threat).unwrap()["status"]
-        .as_str()
-        .unwrap()
-        .to_owned()
-}
 
 /// The orphans besides the one the golden IR has: the entry of the store flow,
 /// whose condition is false.
-fn orphans(analysis: &Analysis) -> Vec<Value> {
-    let all: Vec<Value> = serde_json::from_str(&analysis.orphans_json()).unwrap();
-    all.into_iter()
+fn other_orphans(analysis: &Analysis) -> Vec<Value> {
+    orphans(analysis)
+        .into_iter()
         .filter(|orphan| orphan["threat_id"] != STORE)
         .collect()
-}
-
-fn eliminated(analysis: &Analysis) -> Vec<Value> {
-    serde_json::from_str(&analysis.eliminated_json()).unwrap()
 }
 
 fn with_supply_chain() -> Value {
@@ -107,7 +46,7 @@ fn a_manual_threat_is_assessed_like_any_other() {
     add_entry(&mut ir, entry);
     let analysis = run(&ir);
     assert_eq!(status(&analysis, SUPPLY_CHAIN), "verified");
-    assert!(orphans(&analysis).is_empty());
+    assert!(other_orphans(&analysis).is_empty());
 
     let mut ir = with_supply_chain();
     let mut entry = bare(SUPPLY_CHAIN);
@@ -124,7 +63,7 @@ fn a_manual_threat_may_be_a_duplicate_of_a_generated_one_and_the_other_way_round
     add_entry(&mut ir, entry);
     let analysis = run(&ir);
     assert_eq!(status(&analysis, SUPPLY_CHAIN), "triaged");
-    assert!(orphans(&analysis).is_empty());
+    assert!(other_orphans(&analysis).is_empty());
 
     let mut ir = with_supply_chain();
     ir["assessment"]
@@ -136,7 +75,7 @@ fn a_manual_threat_may_be_a_duplicate_of_a_generated_one_and_the_other_way_round
     add_entry(&mut ir, entry);
     let analysis = run(&ir);
     assert_eq!(status(&analysis, TAMPERING), "triaged");
-    assert!(orphans(&analysis).is_empty());
+    assert!(other_orphans(&analysis).is_empty());
 }
 
 #[test]
@@ -150,7 +89,7 @@ fn a_duplicate_of_a_missing_manual_threat_is_an_orphan_that_says_so() {
         .unwrap()
         .retain(|entry| entry["threat"] != TAMPERING);
     add_entry(&mut ir, entry);
-    let found = orphans(&run(&ir));
+    let found = other_orphans(&run(&ir));
     assert_eq!(found.len(), 1);
     assert_eq!(found[0]["reason"], "unknown_duplicate_target");
     assert_eq!(
@@ -194,7 +133,7 @@ fn a_removed_manual_threat_orphans_its_entry_with_suggestions() {
     // A manual threat with a nearly equal ID sits on the same element.
     add_manual(&mut ir, manual("supply-chains", "f-order"));
     add_entry(&mut ir, rated("supply-chain@f-order", "LOW"));
-    let found = orphans(&run(&ir));
+    let found = other_orphans(&run(&ir));
     let orphan = &found[0];
     assert_eq!(orphan["threat_id"], SUPPLY_CHAIN);
     assert_eq!(orphan["reason"], "unknown_rule");
@@ -213,7 +152,7 @@ fn a_renamed_element_orphans_the_entry_of_its_manual_threat_and_suggests_the_new
     let mut ir = golden();
     add_manual(&mut ir, manual("orders/supply-chain", "orders/api"));
     add_entry(&mut ir, rated("orders/supply-chain@orders/web", "LOW"));
-    let found = orphans(&run(&ir));
+    let found = other_orphans(&run(&ir));
     assert_eq!(
         found[0],
         json!({"threat_id": "orders/supply-chain@orders/web", "reason": "unknown_element",
@@ -227,7 +166,7 @@ fn a_manual_threat_on_another_element_is_no_match() {
     let mut ir = golden();
     add_manual(&mut ir, manual("orders/supply-chain", "orders/api"));
     add_entry(&mut ir, rated("orders/supply-chain@orders/db", "LOW"));
-    let found = orphans(&run(&ir));
+    let found = other_orphans(&run(&ir));
     assert_eq!(
         found[0],
         json!({"threat_id": "orders/supply-chain@orders/db", "reason": "no_match",
@@ -240,7 +179,7 @@ fn a_manual_threat_on_another_element_is_no_match() {
 fn both_ids_of_a_manual_threat_unknown_name_both() {
     let mut ir = golden();
     add_entry(&mut ir, rated("nope@nowhere", "LOW"));
-    let found = orphans(&run(&ir));
+    let found = other_orphans(&run(&ir));
     assert_eq!(
         found[0]["message"],
         "there is no element 'nowhere' and no rule or manual threat 'nope'"
@@ -253,10 +192,10 @@ fn both_ids_of_a_manual_threat_unknown_name_both() {
 fn the_entry_of_a_removed_manual_threat_may_eliminate_it() {
     let mut ir = golden();
     let mut entry = bare("supply-chain@f-order");
-    entry["treatment"] = eliminate();
+    entry["treatment"] = eliminate(Value::Null);
     add_entry(&mut ir, entry);
     let analysis = run(&ir);
-    assert!(orphans(&analysis).is_empty());
+    assert!(other_orphans(&analysis).is_empty());
     let found = eliminated(&analysis);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0]["id"], SUPPLY_CHAIN);
@@ -268,7 +207,7 @@ fn the_entry_of_a_removed_manual_threat_may_eliminate_it() {
 fn eliminating_a_manual_threat_that_is_still_there_is_a_treatment() {
     let mut ir = with_supply_chain();
     let mut entry = bare(SUPPLY_CHAIN);
-    entry["treatment"] = eliminate();
+    entry["treatment"] = eliminate(Value::Null);
     add_entry(&mut ir, entry);
     let analysis = run(&ir);
     assert_eq!(status(&analysis, SUPPLY_CHAIN), "treated");
@@ -284,7 +223,7 @@ fn the_order_of_the_ir_doesnt_change_the_results() {
     add_entry(&mut ir, rated(SUPPLY_CHAIN, "HIGH"));
     add_entry(&mut ir, rated("aa@orders/db", "LOW"));
     let mut gone = bare("gone@f-order");
-    gone["treatment"] = eliminate();
+    gone["treatment"] = eliminate(Value::Null);
     add_entry(&mut ir, gone);
     let read = |ir: &Value| {
         let analysis = run(ir);
@@ -313,7 +252,7 @@ fn a_duplicate_of_a_manual_threat_on_another_element_is_no_match_without_suggest
         .unwrap()
         .retain(|entry| entry["threat"] != TAMPERING);
     add_entry(&mut ir, entry);
-    let found = orphans(&run(&ir));
+    let found = other_orphans(&run(&ir));
     assert_eq!(
         found,
         [
@@ -335,12 +274,12 @@ fn an_entry_names_a_manual_threat_inside_a_component_by_its_prefixed_id() {
     add_entry(&mut ir, entry);
     let analysis = run(&ir);
     assert_eq!(status(&analysis, "orders/zz@orders/api"), "triaged");
-    assert!(orphans(&analysis).is_empty());
+    assert!(other_orphans(&analysis).is_empty());
     // Without the prefix the entry is an orphan that suggests the right ID.
     let mut ir = golden();
     add_manual(&mut ir, manual("orders/zz", "orders/api"));
     add_entry(&mut ir, rated("zz@orders/api", "LOW"));
-    let found = orphans(&run(&ir));
+    let found = other_orphans(&run(&ir));
     assert_eq!(found[0]["threat_id"], "zz@orders/api");
     assert_eq!(found[0]["reason"], "unknown_rule");
     assert_eq!(found[0]["suggestions"][0], "orders/zz@orders/api");

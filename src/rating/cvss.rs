@@ -342,9 +342,9 @@ pub fn render_module(version: &Version) -> String {
         "\"\"\"{title} Base metrics: scales, rating classes and scheme (chapter 8.6).\n\
          \n\
          Generated from the table of the core (`src/rating/cvss.rs`), don't edit it. The\n\
-         test `tests/cvss_modules.rs` fails if it differs from the table, and\n\
-         `UPDATE_GOLDEN=1 cargo test --test cvss_modules` writes it again. The score is\n\
-         computed by the core, with the `cvss` crate (ADR-0028).\n\
+         test `tests/integration/cvss_modules.rs` fails if it differs from the table, and\n\
+         `UPDATE_GOLDEN=1 cargo test --test integration cvss_modules` writes it again. The\n\
+         score is computed by the core, with the `cvss` crate (ADR-0028).\n\
          \"\"\"\n\
          \n\
          from __future__ import annotations\n\

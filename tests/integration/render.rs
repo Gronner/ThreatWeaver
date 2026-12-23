@@ -1,33 +1,16 @@
 //! Titles and descriptions of rules, against the golden IR of the web shop.
 
-use _core::analysis::analyze;
 use serde_json::{Value, json};
+
+use crate::common::{element, golden, problems, rule, run, threat_json};
 
 const DISCLOSURE: &str = "STRIDE.I.unencrypted-confidential-flow";
 const TAMPERING: &str = "STRIDE.T.flow-tampering";
 const REPUDIATION: &str = "STRIDE.R.no-audit-logging";
 
-fn golden() -> Value {
-    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
-}
-
-fn rule<'a>(ir: &'a mut Value, id: &str) -> &'a mut Value {
-    ir["rules"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|rule| rule["id"] == id)
-        .unwrap_or_else(|| panic!("no rule {id}"))
-}
-
 /// The title and description of a threat, in the order of the IR.
 fn texts(ir: &Value, threat: &str) -> (String, String) {
-    let analysis = analyze(&ir.to_string()).unwrap_or_else(|problems| panic!("{problems:#?}"));
-    let threats: Vec<Value> = serde_json::from_str(&analysis.threats_json()).unwrap();
-    let found = threats
-        .iter()
-        .find(|candidate| candidate["id"] == threat)
-        .unwrap_or_else(|| panic!("no threat {threat}"));
+    let found = threat_json(&run(ir), threat);
     (
         found["title"].as_str().unwrap().to_owned(),
         found["description"].as_str().unwrap().to_owned(),
@@ -38,10 +21,6 @@ fn set(ir: &mut Value, rule_id: &str, title: &str, description: &str) {
     let rule = rule(ir, rule_id);
     rule["title"] = json!(title);
     rule["description"] = json!(description);
-}
-
-fn problems(ir: &Value) -> Vec<String> {
-    analyze(&ir.to_string()).expect_err("the IR should be invalid")
 }
 
 #[test]
@@ -121,12 +100,7 @@ fn an_enum_renders_as_its_variant() {
 #[test]
 fn an_unset_property_renders_as_none_and_does_not_fail() {
     let mut ir = golden();
-    let flow = ir["elements"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|element| element["id"] == "f-order")
-        .unwrap();
+    let flow = element(&mut ir, "f-order");
     flow["props"].as_object_mut().unwrap().remove("encrypted");
     set(&mut ir, TAMPERING, "{{ target.props.encrypted }}", "");
     assert_eq!(texts(&ir, &format!("{TAMPERING}@f-order")).0, "None");
@@ -334,12 +308,7 @@ fn title_and_description_name_their_own_first_failing_element() {
 fn templates_are_not_rendered_while_the_model_has_other_problems() {
     let mut ir = golden();
     set(&mut ir, TAMPERING, "{{ target.nmae }}", "");
-    let flow = ir["elements"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|element| element["id"] == "f-order")
-        .unwrap();
+    let flow = element(&mut ir, "f-order");
     flow["flow"]["source"] = json!("nope");
     let found = problems(&ir);
     assert!(!found.is_empty());

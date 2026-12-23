@@ -4,14 +4,7 @@
 use _core::analysis::{Analysis, analyze};
 use serde_json::{Value, json};
 
-fn golden() -> Value {
-    let text = include_str!("data/webshop.ir.json");
-    serde_json::from_str(text).expect("the golden file is JSON")
-}
-
-fn run(ir: &Value) -> Result<Analysis, Vec<String>> {
-    analyze(&ir.to_string())
-}
+use crate::common::{element, golden, item, problems, push, rule, run};
 
 fn ids(analysis: &Analysis) -> Vec<&str> {
     analysis
@@ -21,19 +14,6 @@ fn ids(analysis: &Analysis) -> Vec<&str> {
         .collect()
 }
 
-fn element<'a>(ir: &'a mut Value, id: &str) -> &'a mut Value {
-    ir["elements"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|element| element["id"] == id)
-        .unwrap_or_else(|| panic!("no element {id}"))
-}
-
-fn problems(ir: &Value) -> Vec<String> {
-    run(ir).expect_err("the IR should be invalid")
-}
-
 const TAMPERING: &str = "STRIDE.T.flow-tampering";
 const DISCLOSURE: &str = "STRIDE.I.unencrypted-confidential-flow";
 const SPOOFING: &str = "STRIDE.S.external-entity";
@@ -41,7 +21,7 @@ const REPUDIATION: &str = "STRIDE.R.no-audit-logging";
 
 #[test]
 fn the_example_yields_exactly_the_four_expected_threats() {
-    let analysis = run(&golden()).unwrap();
+    let analysis = run(&golden());
     assert_eq!(
         ids(&analysis),
         [
@@ -56,7 +36,7 @@ fn the_example_yields_exactly_the_four_expected_threats() {
 
 #[test]
 fn threats_carry_their_rule_data_and_affected_assets() {
-    let analysis = run(&golden()).unwrap();
+    let analysis = run(&golden());
     let threat = &analysis.threats[1];
     assert_eq!(threat.rule_id, DISCLOSURE);
     assert_eq!(threat.element_id, "f-order");
@@ -69,21 +49,21 @@ fn threats_carry_their_rule_data_and_affected_assets() {
 
 #[test]
 fn the_order_does_not_depend_on_the_order_of_the_input() {
-    let expected = ids(&run(&golden()).unwrap())
+    let expected = ids(&run(&golden()))
         .into_iter()
         .map(str::to_owned)
         .collect::<Vec<_>>();
     let mut ir = golden();
     ir["elements"].as_array_mut().unwrap().reverse();
     ir["rules"].as_array_mut().unwrap().reverse();
-    assert_eq!(ids(&run(&ir).unwrap()), expected);
+    assert_eq!(ids(&run(&ir)), expected);
 }
 
 #[test]
 fn the_same_input_gives_the_same_json_every_time() {
-    let first = run(&golden()).unwrap().threats_json();
+    let first = run(&golden()).threats_json();
     for _ in 0..20 {
-        assert_eq!(run(&golden()).unwrap().threats_json(), first);
+        assert_eq!(run(&golden()).threats_json(), first);
     }
 }
 
@@ -91,7 +71,7 @@ fn the_same_input_gives_the_same_json_every_time() {
 fn a_flow_inside_a_boundary_is_not_tampered_with() {
     // orders/f-store is unencrypted but stays in `cloud`. It only carries
     // MEDIUM data.
-    let analysis = run(&golden()).unwrap();
+    let analysis = run(&golden());
     assert!(
         !ids(&analysis)
             .iter()
@@ -108,7 +88,7 @@ fn an_unset_value_does_not_hide_a_threat() {
         .as_object_mut()
         .unwrap()
         .remove("encrypted");
-    let analysis = run(&ir).unwrap();
+    let analysis = run(&ir);
     let tampering = analysis
         .threats
         .iter()
@@ -126,7 +106,7 @@ fn unset_audit_logging_still_produces_the_threat() {
         .as_object_mut()
         .unwrap()
         .remove("audit_logging");
-    let analysis = run(&ir).unwrap();
+    let analysis = run(&ir);
     let threat = analysis
         .threats
         .iter()
@@ -141,7 +121,7 @@ fn a_set_value_decides() {
     element(&mut ir, "orders/api")["props"]["audit_logging"] =
         json!({"type": "bool", "value": true});
     element(&mut ir, "f-order")["props"]["encrypted"] = json!({"type": "bool", "value": true});
-    let analysis = run(&ir).unwrap();
+    let analysis = run(&ir);
     assert_eq!(ids(&analysis), [format!("{SPOOFING}@customer")]);
 }
 
@@ -158,7 +138,7 @@ fn a_default_is_used_when_nothing_is_set() {
         .as_object_mut()
         .unwrap()
         .clear();
-    let analysis = run(&ir).unwrap();
+    let analysis = run(&ir);
     assert!(
         !analysis
             .threats
@@ -173,18 +153,13 @@ fn is_set_is_decided_even_when_the_value_is_missing() {
     let is_set = json!({"op": "is_set", "args": [
         {"op": "prop", "schema": "webshop.WebAppProps", "name": "audit_logging"}
     ]});
-    let rule = ir["rules"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|rule| rule["id"] == REPUDIATION)
-        .unwrap();
+    let rule = rule(&mut ir, REPUDIATION);
     rule["when"] = json!({"op": "and", "args": [rule["when"].clone(), is_set]});
     element(&mut ir, "orders/api")["props"]
         .as_object_mut()
         .unwrap()
         .remove("audit_logging");
-    let analysis = run(&ir).unwrap();
+    let analysis = run(&ir);
     assert!(
         !analysis
             .threats
@@ -199,13 +174,17 @@ fn nested_boundaries_count_as_crossings() {
     // Both ends in `cloud`: no crossing.
     let mut ir = golden();
     element(&mut ir, "customer")["boundary"] = json!("cloud");
-    assert!(!ids(&run(&ir).unwrap()).contains(&tampering.as_str()));
+    assert!(!ids(&run(&ir)).contains(&tampering.as_str()));
     // The customer in a boundary inside `cloud`: the flow enters it.
-    ir["boundaries"].as_array_mut().unwrap().push(json!(
-        {"id": "dmz", "name": "DMZ", "description": "", "parent": "cloud"}
-    ));
+    push(
+        &mut ir,
+        "boundaries",
+        json!(
+            {"id": "dmz", "name": "DMZ", "description": "", "parent": "cloud"}
+        ),
+    );
     element(&mut ir, "customer")["boundary"] = json!("dmz");
-    assert!(ids(&run(&ir).unwrap()).contains(&tampering.as_str()));
+    assert!(ids(&run(&ir)).contains(&tampering.as_str()));
 }
 
 // -- validation -------------------------------------------------------------
@@ -256,11 +235,11 @@ fn problems_are_collected_not_stopped_at_the_first() {
 fn duplicate_ids_are_reported_per_kind() {
     let mut ir = golden();
     let customer = element(&mut ir, "customer").clone();
-    ir["elements"].as_array_mut().unwrap().push(customer);
+    push(&mut ir, "elements", customer);
     let rule = ir["rules"][0].clone();
-    ir["rules"].as_array_mut().unwrap().push(rule);
+    push(&mut ir, "rules", rule);
     let asset = ir["assets"][0].clone();
-    ir["assets"].as_array_mut().unwrap().push(asset);
+    push(&mut ir, "assets", asset);
     assert_eq!(
         problems(&ir),
         [
@@ -277,10 +256,10 @@ fn duplicate_ids_are_reported_per_kind() {
 fn three_duplicate_ids_and_a_dangling_reference_are_reported_in_one_run() {
     let mut ir = golden();
     let customer = element(&mut ir, "customer").clone();
-    ir["elements"].as_array_mut().unwrap().push(customer);
+    push(&mut ir, "elements", customer);
     for list in ["assets", "rules"] {
         let first = ir[list][0].clone();
-        ir[list].as_array_mut().unwrap().push(first);
+        push(&mut ir, list, first);
     }
     element(&mut ir, "f-order")["flow"]["source"] = json!("nobody");
     assert_eq!(
@@ -481,18 +460,13 @@ fn a_port_may_expose_an_element_of_a_nested_component() {
             element["component"] = json!("shop/orders");
         }
     }
-    assert!(run(&ir).is_ok(), "{:?}", run(&ir).err());
+    run(&ir);
 }
 
 #[test]
 fn schemas_and_enums_are_validated() {
     let mut ir = golden();
-    let level = ir["enums"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|definition| definition["id"] == "threatweaver.props.Level")
-        .unwrap();
+    let level = item(&mut ir, "enums", "threatweaver.props.Level");
     level["variants"]
         .as_array_mut()
         .unwrap()
@@ -524,7 +498,7 @@ fn duplicate_schemas_enums_components_and_boundaries_are_reported() {
     let mut ir = golden();
     for kind in ["schemas", "enums", "components", "boundaries"] {
         let first = ir[kind][0].clone();
-        ir[kind].as_array_mut().unwrap().push(first);
+        push(&mut ir, kind, first);
     }
     assert_eq!(
         problems(&ir),
@@ -603,7 +577,7 @@ fn reference_values_must_point_to_the_declared_type() {
     ));
     let props = &mut element(&mut ir, "orders/api")["props"];
     props["db"] = json!({"type": "ref", "kind": "element", "value": "orders/db"});
-    assert!(run(&ir).is_ok());
+    run(&ir);
     element(&mut ir, "orders/api")["props"]["db"] =
         json!({"type": "ref", "kind": "element", "value": "customer"});
     assert_eq!(
@@ -690,7 +664,7 @@ fn renaming_an_element_changes_its_threat_ids() {
     // A variation of tests/data/webshop.md.
     let text = golden().to_string().replace("orders/api", "orders/web");
     let ir: Value = serde_json::from_str(&text).unwrap();
-    let analysis = run(&ir).unwrap();
+    let analysis = run(&ir);
     assert!(ids(&analysis).contains(&format!("{REPUDIATION}@orders/web").as_str()));
     assert!(!ids(&analysis).iter().any(|id| id.contains("orders/api")));
 }
@@ -703,20 +677,15 @@ fn an_element_and_an_asset_may_share_an_id_and_a_reference_says_which() {
     // An asset `customer`, next to the element `customer`.
     let mut asset = ir["assets"][0].clone();
     asset["id"] = json!("customer");
-    ir["assets"].as_array_mut().unwrap().push(asset);
-    let web_app = ir["schemas"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|schema| schema["id"] == "webshop.WebAppProps")
-        .unwrap();
+    push(&mut ir, "assets", asset);
+    let web_app = item(&mut ir, "schemas", "webshop.WebAppProps");
     web_app["fields"].as_array_mut().unwrap().push(json!(
         {"name": "data", "type": {"type": "ref", "target": "threatweaver.model.Asset"},
          "required": false}
     ));
     element(&mut ir, "orders/api")["props"]["data"] =
         json!({"type": "ref", "kind": "asset", "value": "customer"});
-    assert!(run(&ir).is_ok(), "{:?}", run(&ir).err());
+    run(&ir);
     element(&mut ir, "orders/api")["props"]["data"] =
         json!({"type": "ref", "kind": "element", "value": "customer"});
     assert_eq!(
@@ -728,9 +697,13 @@ fn an_element_and_an_asset_may_share_an_id_and_a_reference_says_which() {
 #[test]
 fn the_mro_of_a_schema_starts_with_the_schema() {
     let mut ir = golden();
-    ir["schemas"].as_array_mut().unwrap().push(json!(
-        {"id": "t.Odd", "mro": ["threatweaver.props.Props"], "fields": []}
-    ));
+    push(
+        &mut ir,
+        "schemas",
+        json!(
+            {"id": "t.Odd", "mro": ["threatweaver.props.Props"], "fields": []}
+        ),
+    );
     assert_eq!(
         problems(&ir),
         ["schema 't.Odd': the MRO must start with the schema itself"]

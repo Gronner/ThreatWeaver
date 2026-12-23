@@ -1,9 +1,9 @@
 """CVSS v4.0 Base metrics: scales, rating classes and scheme (chapter 8.6).
 
 Generated from the table of the core (`src/rating/cvss.rs`), don't edit it. The
-test `tests/cvss_modules.rs` fails if it differs from the table, and
-`UPDATE_GOLDEN=1 cargo test --test cvss_modules` writes it again. The score is
-computed by the core, with the `cvss` crate (ADR-0028).
+test `tests/integration/cvss_modules.rs` fails if it differs from the table, and
+`UPDATE_GOLDEN=1 cargo test --test integration cvss_modules` writes it again. The
+score is computed by the core, with the `cvss` crate (ADR-0028).
 """
 
 from __future__ import annotations

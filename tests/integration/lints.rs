@@ -1,21 +1,17 @@
 //! The lints against the golden IR of the web shop. Each test edits the IR
 //! to trigger one lint, and checks the level and the IDs the findings name.
 
-use _core::analysis::{Analysis, analyze};
+use _core::analysis::Analysis;
 use _core::lint::{Finding, Level};
 use serde_json::{Value, json};
 
-const DISCLOSURE: &str = "STRIDE.I.unencrypted-confidential-flow@f-order";
-const TAMPERING: &str = "STRIDE.T.flow-tampering@f-order";
-const REPUDIATION: &str = "STRIDE.R.no-audit-logging@orders/api";
-const STORE: &str = "STRIDE.T.flow-tampering@orders/f-store";
+use crate::common::{
+    DISCLOSURE, REPUDIATION, RISK_LEVEL, STORE, TAMPERING, add_assumption, add_entry, add_manual,
+    assumption, bare, element, entry, golden, item, manual, problems, push, rating, run,
+};
+
 const GONE: &str = "STRIDE.T.flow-tampering@f-gone";
 const REMOVED: &str = "STRIDE.T.flow-tampering@f-removed";
-const LEVEL: &str = "threatweaver.rating.RiskLevel";
-
-fn golden() -> Value {
-    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
-}
 
 /// The golden IR has an assessment entry for a threat the rules don't
 /// generate (`STORE`), on purpose. This is the model without it.
@@ -26,14 +22,6 @@ fn without_orphan() -> Value {
         .unwrap()
         .retain(|entry| entry["threat"] != STORE);
     ir
-}
-
-fn run(ir: &Value) -> Analysis {
-    analyze(&ir.to_string()).unwrap_or_else(|problems| panic!("problems: {problems:#?}"))
-}
-
-fn problems(ir: &Value) -> Vec<String> {
-    analyze(&ir.to_string()).expect_err("the IR should be invalid")
 }
 
 fn found<'a>(analysis: &'a Analysis, lint: &str) -> Vec<&'a Finding> {
@@ -49,59 +37,18 @@ fn lint_ids(analysis: &Analysis) -> Vec<&str> {
     analysis.lints.iter().map(|finding| finding.lint).collect()
 }
 
-fn element<'a>(ir: &'a mut Value, id: &str) -> &'a mut Value {
-    ir["elements"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|element| element["id"] == id)
-        .unwrap_or_else(|| panic!("no element {id}"))
-}
-
-fn entry<'a>(ir: &'a mut Value, threat: &str) -> &'a mut Value {
-    ir["assessment"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|entry| entry["threat"] == threat)
-        .unwrap_or_else(|| panic!("no entry {threat}"))
-}
-
-fn add_entry(ir: &mut Value, entry: Value) {
-    ir["assessment"].as_array_mut().unwrap().push(entry);
-}
-
-fn bare(threat: &str) -> Value {
-    json!({"threat": threat, "triage": null, "rating": null, "treatment": null,
-           "verification": null})
-}
-
-fn level(variant: &str, rationale: Option<&str>) -> Value {
-    json!({"value": {"type": "enum", "id": LEVEL, "variant": variant},
-           "rationale": rationale})
-}
-
-fn rating(variant: &str, rationale: Option<&str>) -> Value {
-    json!({"factors": {"level": level(variant, rationale)}})
-}
-
 fn set_level(ir: &mut Value, lint: &str, name: &str) {
     ir["lints"]["levels"][lint] = json!(name);
 }
 
 fn threshold(ir: &mut Value, variant: &str) {
     ir["lints"]["untreated_risk_above"] =
-        json!({"id": LEVEL, "variant": variant, "layer": "model"});
+        json!({"id": RISK_LEVEL, "variant": variant, "layer": "model"});
 }
 
 /// The first field with this name, made required.
 fn require<'a>(ir: &'a mut Value, schema: &str, field: &str) -> &'a mut Value {
-    let schema = ir["schemas"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|candidate| candidate["id"] == schema)
-        .unwrap();
+    let schema = item(ir, "schemas", schema);
     let field = schema["fields"]
         .as_array_mut()
         .unwrap()
@@ -113,12 +60,7 @@ fn require<'a>(ir: &'a mut Value, schema: &str, field: &str) -> &'a mut Value {
 }
 
 fn remove_prop(ir: &mut Value, collection: &str, id: &str, name: &str) {
-    ir[collection]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|item| item["id"] == id)
-        .unwrap()["props"]
+    item(ir, collection, id)["props"]
         .as_object_mut()
         .unwrap()
         .remove(name);
@@ -128,7 +70,7 @@ fn add_lonely_element(ir: &mut Value) {
     let mut lonely = element(ir, "customer").clone();
     lonely["id"] = json!("lonely");
     lonely["name"] = json!("Lonely");
-    ir["elements"].as_array_mut().unwrap().push(lonely);
+    push(ir, "elements", lonely);
 }
 
 /// Every finding names its IDs in the message too.
@@ -168,19 +110,6 @@ fn expect_assumptions(threats: &[&str], elements: &[&str], assumptions: &[&str])
         Vec::new(),
         owned(assumptions),
     )
-}
-
-fn assumption(id: &str, status: &str) -> Value {
-    json!({"id": id, "name": id.to_uppercase(), "description": "", "status": status,
-           "elements": [], "boundaries": [], "assets": [], "controls": [],
-           "evidence": []})
-}
-
-fn add_assumption(ir: &mut Value, id: &str, status: &str) {
-    ir["assumptions"]
-        .as_array_mut()
-        .unwrap()
-        .push(assumption(id, status));
 }
 
 /// An `Eliminate` entry for `REMOVED`, whose threat isn't generated.
@@ -317,10 +246,10 @@ fn cases() -> Vec<Case> {
             lint: "unvalidated-assumption",
             default: Level::Warn,
             trigger: |ir| {
-                add_assumption(ir, "vpn", "unvalidated");
-                add_assumption(ir, "pki", "validated");
-                add_assumption(ir, "dns", "invalid");
-                add_assumption(ir, "cdn", "unvalidated");
+                add_assumption(ir, assumption("vpn", "unvalidated"));
+                add_assumption(ir, assumption("pki", "validated"));
+                add_assumption(ir, assumption("dns", "invalid"));
+                add_assumption(ir, assumption("cdn", "unvalidated"));
             },
             expected: vec![
                 expect_assumptions(&[], &[], &["cdn"]),
@@ -331,10 +260,10 @@ fn cases() -> Vec<Case> {
             lint: "treatment-relies-on-invalid-assumption",
             default: Level::Deny,
             trigger: |ir| {
-                add_assumption(ir, "ca", "invalid");
-                add_assumption(ir, "hsm", "invalid");
-                add_assumption(ir, "ntp", "validated");
-                add_assumption(ir, "waf", "unvalidated");
+                add_assumption(ir, assumption("ca", "invalid"));
+                add_assumption(ir, assumption("hsm", "invalid"));
+                add_assumption(ir, assumption("ntp", "validated"));
+                add_assumption(ir, assumption("waf", "unvalidated"));
                 entry(ir, TAMPERING)["treatment"]["assumptions"] =
                     json!(["ca", "hsm", "ntp", "waf"]);
                 add_entry(ir, elimination(&["hsm"]));
@@ -585,7 +514,7 @@ fn flows_are_no_disconnected_elements_and_ports_count() {
     flow["id"] = json!("f-lonely");
     flow["flow"]["source"] = json!("lonely");
     flow["flow"]["pair"] = Value::Null;
-    ir["elements"].as_array_mut().unwrap().push(flow);
+    push(&mut ir, "elements", flow);
     assert!(found(&run(&ir), "disconnected-element").is_empty());
 }
 
@@ -792,7 +721,8 @@ fn untreated_risk_above_needs_a_risk_level_once_it_is_on() {
 #[test]
 fn the_risk_level_must_belong_to_the_scheme() {
     let mut ir = golden();
-    ir["lints"]["untreated_risk_above"] = json!({"id": LEVEL, "variant": "HUGE", "layer": "model"});
+    ir["lints"]["untreated_risk_above"] =
+        json!({"id": RISK_LEVEL, "variant": "HUGE", "layer": "model"});
     assert_eq!(
         problems(&ir),
         ["lint 'untreated-risk-above': unknown variant 'HUGE' of 'threatweaver.rating.RiskLevel'"]
@@ -820,11 +750,11 @@ fn everything() -> Value {
     // Several findings of one lint, so that the order matters.
     let mut alone = element(&mut ir, "lonely").clone();
     alone["id"] = json!("alone");
-    ir["elements"].as_array_mut().unwrap().push(alone);
+    push(&mut ir, "elements", alone);
     let mut empty = element(&mut ir, "f-confirm").clone();
     empty["id"] = json!("f-empty");
     empty["flow"]["pair"] = Value::Null;
-    ir["elements"].as_array_mut().unwrap().push(empty);
+    push(&mut ir, "elements", empty);
     ir
 }
 
@@ -924,9 +854,9 @@ fn the_findings_are_json() {
 #[test]
 fn the_assumption_lints_name_the_ids_in_their_messages() {
     let mut ir = golden();
-    add_assumption(&mut ir, "vpn", "unvalidated");
-    add_assumption(&mut ir, "pki", "invalid");
-    add_assumption(&mut ir, "dns", "invalid");
+    add_assumption(&mut ir, assumption("vpn", "unvalidated"));
+    add_assumption(&mut ir, assumption("pki", "invalid"));
+    add_assumption(&mut ir, assumption("dns", "invalid"));
     entry(&mut ir, TAMPERING)["treatment"]["assumptions"] = json!(["pki"]);
     add_entry(&mut ir, elimination(&["dns", "pki"]));
     let analysis = run(&ir);
@@ -958,8 +888,8 @@ fn the_assumption_lints_name_the_ids_in_their_messages() {
 #[test]
 fn a_treatment_on_valid_or_unvalidated_assumptions_is_not_reported() {
     let mut ir = golden();
-    add_assumption(&mut ir, "pki", "validated");
-    add_assumption(&mut ir, "vpn", "unvalidated");
+    add_assumption(&mut ir, assumption("pki", "validated"));
+    add_assumption(&mut ir, assumption("vpn", "unvalidated"));
     entry(&mut ir, TAMPERING)["treatment"]["assumptions"] = json!(["pki", "vpn"]);
     add_entry(&mut ir, elimination(&["pki"]));
     let analysis = run(&ir);
@@ -970,7 +900,7 @@ fn a_treatment_on_valid_or_unvalidated_assumptions_is_not_reported() {
 #[test]
 fn an_orphaned_entry_on_an_invalid_assumption_is_not_reported() {
     let mut ir = golden();
-    add_assumption(&mut ir, "pki", "invalid");
+    add_assumption(&mut ir, assumption("pki", "invalid"));
     entry(&mut ir, STORE)["treatment"] = json!({"kind": "accept", "rationale": "Fine.",
         "references": [], "assumptions": ["pki"]});
     entry(&mut ir, STORE)["rating"] = rating("LOW", Some("Low."));
@@ -982,8 +912,8 @@ fn an_orphaned_entry_on_an_invalid_assumption_is_not_reported() {
 #[test]
 fn an_invalid_assumption_no_treatment_relies_on_is_not_reported() {
     let mut ir = golden();
-    add_assumption(&mut ir, "pki", "invalid");
-    add_assumption(&mut ir, "dns", "validated");
+    add_assumption(&mut ir, assumption("pki", "invalid"));
+    add_assumption(&mut ir, assumption("dns", "validated"));
     let analysis = run(&ir);
     assert!(found(&analysis, "treatment-relies-on-invalid-assumption").is_empty());
     assert!(found(&analysis, "unvalidated-assumption").is_empty());
@@ -993,7 +923,7 @@ fn an_invalid_assumption_no_treatment_relies_on_is_not_reported() {
 fn assumption_findings_do_not_depend_on_the_order_of_the_ir() {
     let mut forward = golden();
     for (id, status) in [("a", "unvalidated"), ("b", "invalid"), ("c", "unvalidated")] {
-        add_assumption(&mut forward, id, status);
+        add_assumption(&mut forward, assumption(id, status));
     }
     entry(&mut forward, TAMPERING)["treatment"]["assumptions"] = json!(["b"]);
     add_entry(&mut forward, elimination(&["b"]));
@@ -1021,16 +951,10 @@ fn rated(threat: &str, variant: &str) -> Value {
     entry
 }
 
-fn add_manual(ir: &mut Value, id: &str, element: &str) {
-    ir["manual_threats"].as_array_mut().unwrap().push(json!({
-        "id": id, "element": element, "title": "A manual threat", "description": "",
-        "category": null, "references": []}));
-}
-
 #[test]
 fn an_unassessed_manual_threat_is_reported_like_any_other() {
     let mut ir = golden();
-    add_manual(&mut ir, "supply-chain", "f-order");
+    add_manual(&mut ir, manual("supply-chain", "f-order"));
     let analysis = run(&ir);
     let findings = found(&analysis, "unassessed-threat");
     assert_eq!(findings.len(), 2);
@@ -1046,7 +970,7 @@ fn an_unassessed_manual_threat_is_reported_like_any_other() {
 #[test]
 fn an_assessed_manual_threat_is_not_unassessed() {
     let mut ir = golden();
-    add_manual(&mut ir, "supply-chain", "f-order");
+    add_manual(&mut ir, manual("supply-chain", "f-order"));
     let mut triaged = bare(SUPPLY_CHAIN);
     triaged["triage"] = json!({"kind": "not_applicable", "justification": "No dependencies."});
     add_entry(&mut ir, triaged);
@@ -1073,7 +997,7 @@ fn the_entry_of_a_removed_manual_threat_is_an_orphan_finding_naming_the_threat_o
 #[test]
 fn eliminating_a_manual_threat_that_is_still_there_is_reported() {
     let mut ir = without_orphan();
-    add_manual(&mut ir, "supply-chain", "f-order");
+    add_manual(&mut ir, manual("supply-chain", "f-order"));
     let mut elimination = bare(SUPPLY_CHAIN);
     elimination["treatment"] = json!({"kind": "eliminate", "assumptions": [],
         "rationale": "Vendored.", "change_reference": "ADR-12", "residual": null,
@@ -1089,8 +1013,8 @@ fn eliminating_a_manual_threat_that_is_still_there_is_reported() {
 #[test]
 fn a_manual_threat_whose_treatment_relies_on_an_invalid_assumption_is_denied() {
     let mut ir = golden();
-    add_assumption(&mut ir, "pki", "invalid");
-    add_manual(&mut ir, "supply-chain", "f-order");
+    add_assumption(&mut ir, assumption("pki", "invalid"));
+    add_manual(&mut ir, manual("supply-chain", "f-order"));
     let mut accepted = rated(SUPPLY_CHAIN, "LOW");
     accepted["treatment"] = json!({"kind": "accept", "assumptions": ["pki"],
         "rationale": "Fine.", "references": []});
@@ -1107,8 +1031,8 @@ fn a_manual_threat_whose_treatment_relies_on_an_invalid_assumption_is_denied() {
 #[test]
 fn findings_on_manual_threats_do_not_depend_on_the_order_of_the_ir() {
     let mut forward = golden();
-    add_manual(&mut forward, "supply-chain", "f-order");
-    add_manual(&mut forward, "aa", "customer");
+    add_manual(&mut forward, manual("supply-chain", "f-order"));
+    add_manual(&mut forward, manual("aa", "customer"));
     add_entry(&mut forward, rated("gone@f-order", "LOW"));
     let mut backward = forward.clone();
     for key in ["manual_threats", "assessment"] {

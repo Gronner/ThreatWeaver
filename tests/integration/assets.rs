@@ -4,8 +4,12 @@
 //! carries both, `f-confirm` and `orders/f-store` carry `order-data`, and the
 //! data store `orders/db` holds `order-data`.
 
-use _core::analysis::{Analysis, analyze};
+use _core::analysis::Analysis;
 use serde_json::{Value, json};
+
+use crate::common::{
+    decided, element, golden, problems, push, run, threatened, undecided, with_rule,
+};
 
 const ELEMENT: &str = "threatweaver.model.Element";
 const FLOW: &str = "threatweaver.model.Flow";
@@ -13,19 +17,6 @@ const ASSET: &str = "threatweaver.model.Asset";
 const LEVEL: &str = "threatweaver.props.Level";
 const PROPS: &str = "threatweaver.props.Props";
 const SAFETY: &str = "test.SafetyAsset";
-
-fn golden() -> Value {
-    let text = include_str!("data/webshop.ir.json");
-    serde_json::from_str(text).expect("the golden file is JSON")
-}
-
-fn run(ir: &Value) -> Result<Analysis, Vec<String>> {
-    analyze(&ir.to_string())
-}
-
-fn problems(ir: &Value) -> Vec<String> {
-    run(ir).expect_err("the IR should be invalid")
-}
 
 fn relation(name: &str) -> Value {
     json!({"op": "rel", "owner": ELEMENT, "name": name})
@@ -56,85 +47,62 @@ fn severe() -> Value {
 }
 
 /// The golden IR with one rule `r` on every element.
-fn with_rule(when: Value) -> Value {
-    with_titled_rule(when, "")
-}
-
-fn with_titled_rule(when: Value, title: &str) -> Value {
-    let mut ir = golden();
-    ir["rules"] = json!([{
-        "id": "r", "category": null, "target": ELEMENT, "schema": PROPS,
-        "when": when, "title": title, "description": "", "references": []
-    }]);
-    ir
+fn on_elements(when: Value) -> Value {
+    with_rule(golden(), ELEMENT, PROPS, when)
 }
 
 /// Name the assets `assets` on the element `id`.
 fn name_assets(ir: &mut Value, id: &str, assets: &[&str]) {
-    let element = ir["elements"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|element| element["id"] == id)
-        .unwrap_or_else(|| panic!("no element {id}"));
+    let element = element(ir, id);
     element["assets"] = json!(assets);
 }
 
 /// A safety asset `injury` with the given severity (or none), and its schema.
 fn add_safety_asset(ir: &mut Value, severity: Option<i64>) {
-    ir["schemas"].as_array_mut().unwrap().push(json!({
-        "id": SAFETY,
-        "mro": [SAFETY, ASSET],
-        "fields": [{"name": "severity", "type": {"type": "int"}, "required": false}]
-    }));
+    push(
+        ir,
+        "schemas",
+        json!({
+            "id": SAFETY,
+            "mro": [SAFETY, ASSET],
+            "fields": [{"name": "severity", "type": {"type": "int"}, "required": false}]
+        }),
+    );
     let props = match severity {
         Some(value) => json!({"severity": {"type": "int", "value": value}}),
         None => json!({}),
     };
-    ir["assets"].as_array_mut().unwrap().push(json!({
-        "id": "injury", "name": "Injury", "description": "",
-        "types": [ASSET, SAFETY], "schema": SAFETY, "props": props
-    }));
-}
-
-fn threats(ir: &Value) -> Vec<(String, bool)> {
-    run(ir)
-        .unwrap_or_else(|found| panic!("unexpected problems: {found:?}"))
-        .threats
-        .iter()
-        .map(|threat| (threat.element_id.clone(), threat.undecided))
-        .collect()
-}
-
-fn decided(id: &str) -> (String, bool) {
-    (id.to_owned(), false)
-}
-
-fn undecided(id: &str) -> (String, bool) {
-    (id.to_owned(), true)
+    push(
+        ir,
+        "assets",
+        json!({
+            "id": "injury", "name": "Injury", "description": "",
+            "types": [ASSET, SAFETY], "schema": SAFETY, "props": props
+        }),
+    );
 }
 
 // -- the relations ------------------------------------------------------------
 
 #[test]
 fn element_assets_holds_the_named_assets_only() {
-    let mut ir = with_rule(any(relation("assets"), high()));
+    let mut ir = on_elements(any(relation("assets"), high()));
     name_assets(&mut ir, "orders/api", &["card-data"]);
     name_assets(&mut ir, "customer", &["order-data"]);
     // f-order carries card-data, which `assets` doesn't see. customer names a
     // medium asset.
-    assert_eq!(threats(&ir), [decided("orders/api")]);
+    assert_eq!(threatened(&ir), [decided("orders/api")]);
 }
 
 #[test]
 fn element_affected_assets_holds_carried_stored_and_named_assets() {
-    let mut ir = with_rule(any(relation("affected_assets"), high()));
+    let mut ir = on_elements(any(relation("affected_assets"), high()));
     name_assets(&mut ir, "orders/api", &["card-data"]);
-    assert_eq!(threats(&ir), [decided("f-order"), decided("orders/api")]);
+    assert_eq!(threatened(&ir), [decided("f-order"), decided("orders/api")]);
     // The data store holds a medium asset, until it names a high one too.
     name_assets(&mut ir, "orders/db", &["card-data"]);
     assert_eq!(
-        threats(&ir),
+        threatened(&ir),
         [
             decided("f-order"),
             decided("orders/api"),
@@ -145,23 +113,23 @@ fn element_affected_assets_holds_carried_stored_and_named_assets() {
 
 #[test]
 fn an_element_without_assets_has_no_match_for_any_and_a_match_for_all() {
-    let ir = with_rule(any(relation("assets"), high()));
-    assert_eq!(threats(&ir), []);
-    let ir = with_rule(all(relation("assets"), high()));
+    let ir = on_elements(any(relation("assets"), high()));
+    assert_eq!(threatened(&ir), []);
+    let ir = on_elements(all(relation("assets"), high()));
     assert_eq!(
-        threats(&ir).len(),
+        threatened(&ir).len(),
         golden()["elements"].as_array().unwrap().len()
     );
 }
 
 #[test]
 fn the_threat_lists_carried_stored_and_named_assets_once_and_sorted() {
-    let mut ir = with_rule(json!({"op": "lit", "value": {"type": "bool", "value": true}}));
+    let mut ir = on_elements(json!({"op": "lit", "value": {"type": "bool", "value": true}}));
     add_safety_asset(&mut ir, Some(4));
     name_assets(&mut ir, "f-order", &["order-data", "injury"]);
     name_assets(&mut ir, "orders/db", &["injury"]);
     name_assets(&mut ir, "customer", &["card-data"]);
-    let analysis = run(&ir).unwrap();
+    let analysis = run(&ir);
     let assets = |id: &str| {
         analysis
             .threats
@@ -179,15 +147,15 @@ fn the_threat_lists_carried_stored_and_named_assets_once_and_sorted() {
 
 #[test]
 fn a_template_lists_the_affected_assets_sorted_by_id() {
-    let mut ir = with_titled_rule(
-        json!({"op": "lit", "value": {"type": "bool", "value": true}}),
+    let mut ir = on_elements(json!({"op": "lit", "value": {"type": "bool", "value": true}}));
+    ir["rules"][0]["title"] = json!(
         "{% for asset in affected_assets %}{{ asset.id }};{% endfor %}\
-         |{% for asset in target.affected_assets %}{{ asset.id }};{% endfor %}",
+         |{% for asset in target.affected_assets %}{{ asset.id }};{% endfor %}"
     );
     add_safety_asset(&mut ir, Some(4));
     name_assets(&mut ir, "f-order", &["injury"]);
     name_assets(&mut ir, "customer", &["card-data"]);
-    let analysis = run(&ir).unwrap();
+    let analysis = run(&ir);
     let title = |id: &str| {
         analysis
             .threats
@@ -207,12 +175,12 @@ fn a_template_lists_the_affected_assets_sorted_by_id() {
 
 #[test]
 fn the_order_of_the_named_assets_in_the_ir_does_not_matter() {
-    let mut forward = with_rule(any(relation("affected_assets"), high()));
+    let mut forward = on_elements(any(relation("affected_assets"), high()));
     name_assets(&mut forward, "f-order", &["card-data", "order-data"]);
     let mut backward = forward.clone();
     name_assets(&mut backward, "f-order", &["order-data", "card-data"]);
-    let first = run(&forward).unwrap();
-    let second = run(&backward).unwrap();
+    let first = run(&forward);
+    let second = run(&backward);
     let summary = |analysis: &Analysis| {
         analysis
             .threats
@@ -227,36 +195,36 @@ fn the_order_of_the_named_assets_in_the_ir_does_not_matter() {
 
 #[test]
 fn of_type_keeps_the_assets_of_the_class_and_skips_the_others() {
-    let mut ir = with_rule(any(of_type(relation("affected_assets"), SAFETY), severe()));
+    let mut ir = on_elements(any(of_type(relation("affected_assets"), SAFETY), severe()));
     add_safety_asset(&mut ir, Some(4));
     name_assets(&mut ir, "f-order", &["injury"]);
     name_assets(&mut ir, "customer", &["card-data"]);
     // customer names a plain asset, which of_type skips.
-    assert_eq!(threats(&ir), [decided("f-order")]);
+    assert_eq!(threatened(&ir), [decided("f-order")]);
 }
 
 #[test]
 fn a_safety_asset_below_the_bound_does_not_match() {
-    let mut ir = with_rule(any(of_type(relation("assets"), SAFETY), severe()));
+    let mut ir = on_elements(any(of_type(relation("assets"), SAFETY), severe()));
     add_safety_asset(&mut ir, Some(2));
     name_assets(&mut ir, "f-order", &["injury"]);
-    assert_eq!(threats(&ir), []);
+    assert_eq!(threatened(&ir), []);
 }
 
 #[test]
 fn an_unset_property_of_a_matching_asset_is_unknown() {
-    let mut ir = with_rule(any(of_type(relation("assets"), SAFETY), severe()));
+    let mut ir = on_elements(any(of_type(relation("assets"), SAFETY), severe()));
     add_safety_asset(&mut ir, None);
     name_assets(&mut ir, "f-order", &["injury"]);
-    assert_eq!(threats(&ir), [undecided("f-order")]);
+    assert_eq!(threatened(&ir), [undecided("f-order")]);
 }
 
 #[test]
 fn all_over_of_type_is_true_without_matching_assets() {
-    let mut ir = with_rule(all(of_type(relation("assets"), SAFETY), severe()));
+    let mut ir = on_elements(all(of_type(relation("assets"), SAFETY), severe()));
     add_safety_asset(&mut ir, Some(1));
     name_assets(&mut ir, "f-order", &["injury"]);
-    let found = threats(&ir);
+    let found = threatened(&ir);
     assert!(!found.contains(&decided("f-order")), "{found:?}");
     assert!(found.contains(&decided("customer")), "{found:?}");
 }
@@ -264,17 +232,17 @@ fn all_over_of_type_is_true_without_matching_assets() {
 #[test]
 fn of_type_nests() {
     let inner = of_type(relation("assets"), ASSET);
-    let mut ir = with_rule(any(of_type(inner, SAFETY), severe()));
+    let mut ir = on_elements(any(of_type(inner, SAFETY), severe()));
     add_safety_asset(&mut ir, Some(4));
     name_assets(&mut ir, "f-order", &["injury"]);
-    assert_eq!(threats(&ir), [decided("f-order")]);
+    assert_eq!(threatened(&ir), [decided("f-order")]);
 }
 
 #[test]
 fn the_predicate_after_of_type_uses_the_properties_of_the_class() {
     let flow_property = json!({
         "op": "prop", "schema": "threatweaver.props.FlowProps", "name": "encrypted"});
-    let mut ir = with_rule(any(of_type(relation("assets"), SAFETY), flow_property));
+    let mut ir = on_elements(any(of_type(relation("assets"), SAFETY), flow_property));
     add_safety_asset(&mut ir, Some(4));
     assert_eq!(
         problems(&ir),
@@ -287,7 +255,7 @@ fn the_predicate_after_of_type_uses_the_properties_of_the_class() {
 
 #[test]
 fn a_property_of_a_subclass_needs_of_type() {
-    let mut ir = with_rule(any(relation("assets"), severe()));
+    let mut ir = on_elements(any(relation("assets"), severe()));
     add_safety_asset(&mut ir, Some(4));
     assert_eq!(
         problems(&ir),
@@ -299,7 +267,7 @@ fn a_property_of_a_subclass_needs_of_type() {
 
 #[test]
 fn of_type_needs_an_asset_schema() {
-    let ir = with_rule(any(
+    let ir = on_elements(any(
         of_type(relation("assets"), "threatweaver.props.FlowProps"),
         high(),
     ));
@@ -308,7 +276,7 @@ fn of_type_needs_an_asset_schema() {
         found[0],
         "rule 'r': of_type: 'threatweaver.props.FlowProps' is not an asset schema"
     );
-    let ir = with_rule(any(of_type(relation("assets"), "nowhere.Asset"), high()));
+    let ir = on_elements(any(of_type(relation("assets"), "nowhere.Asset"), high()));
     assert_eq!(
         problems(&ir)[0],
         "rule 'r': of_type: unknown schema 'nowhere.Asset'"
@@ -317,7 +285,7 @@ fn of_type_needs_an_asset_schema() {
 
 #[test]
 fn of_type_needs_a_relation() {
-    let ir = with_rule(any(
+    let ir = on_elements(any(
         of_type(
             json!({"op": "lit", "value": {"type": "bool", "value": true}}),
             ASSET,
@@ -329,7 +297,7 @@ fn of_type_needs_a_relation() {
 
 #[test]
 fn of_type_is_not_a_condition_on_its_own() {
-    let ir = with_rule(of_type(relation("assets"), ASSET));
+    let ir = on_elements(of_type(relation("assets"), ASSET));
     let found = problems(&ir);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].starts_with("rule 'r': "), "{found:?}");
@@ -351,7 +319,7 @@ fn an_element_naming_an_unknown_asset_is_a_problem() {
 #[test]
 fn the_relations_belong_to_element() {
     let flow_only = json!({"op": "rel", "owner": FLOW, "name": "assets"});
-    let mut ir = with_rule(any(flow_only, high()));
+    let mut ir = on_elements(any(flow_only, high()));
     ir["rules"][0]["target"] = json!(FLOW);
     ir["rules"][0]["schema"] = json!("threatweaver.props.FlowProps");
     assert_eq!(
@@ -363,7 +331,7 @@ fn the_relations_belong_to_element() {
 #[test]
 fn of_type_keeps_the_owner_of_its_relation_checked_against_the_target() {
     let carried = json!({"op": "rel", "owner": FLOW, "name": "data"});
-    let mut ir = with_rule(any(of_type(of_type(carried, ASSET), ASSET), high()));
+    let mut ir = on_elements(any(of_type(of_type(carried, ASSET), ASSET), high()));
     ir["rules"][0]["target"] = json!("threatweaver.model.ExternalEntity");
     ir["rules"][0]["schema"] = json!("threatweaver.props.ExternalEntityProps");
     assert_eq!(
