@@ -287,17 +287,13 @@ class Schemas(Collecting):
     def _kinds(self, kinds: Any, where: str) -> list[IR]:
         """Enum values, sorted and without repeats. Other items are problems."""
         found: dict[tuple[str, str], IR] = {}
-        reported: set[str] = set()
         items = try_items(kinds)
         for item in [kinds] if items is None else items:
             if isinstance(item, Enum):
                 literal = self._literal(item, where)
                 found[(literal["id"], literal["variant"])] = literal
                 continue
-            problem = f"{where}: {item!r} is not an enum member"
-            if problem not in reported:
-                reported.add(problem)
-                self.problems.append(problem)
+            self._report_once(f"{where}: {item!r} is not an enum member")
         return [found[key] for key in sorted(found)]
 
     def _strings(self, value: Any, where: str, name: str) -> list[str]:

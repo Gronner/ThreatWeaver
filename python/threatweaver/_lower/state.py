@@ -74,8 +74,6 @@ class State:
         self.assessment = assessment
         self.lint_config = lints
         self.problems: list[str] = []
-        self.scheme_reported = False
-        self.profile_scheme_reported = False
         self.collected = Collected()
         # object id -> full ID
         self.element_ids: dict[int, str] = {}
@@ -89,16 +87,23 @@ class State:
         self.enums: dict[type[Enum], IR] = {}
         self._hints: dict[type[Any], dict[str, Any]] = {}
         self._type_ids: dict[str, type[Any]] = {}
-        self._clashes: set[str] = set()
         self._chain_checked: set[type[Any]] = set()
+
+    def _report_once(self, problem: str) -> None:
+        """Add a problem, unless the same message is there already.
+
+        For mistakes that several passes or repeated items run into. Comparing
+        the messages means that the `__eq__` of a wrong item never runs.
+        """
+        if problem not in self.problems:
+            self.problems.append(problem)
 
     def _type_id_of(self, cls: type[Any]) -> str:
         """`type_id`, and a problem if another class has the same ID."""
         identifier = type_id(cls)
         other = self._type_ids.setdefault(identifier, cls)
-        if other is not cls and identifier not in self._clashes:
-            self._clashes.add(identifier)
-            self.problems.append(
+        if other is not cls:
+            self._report_once(
                 f"two different classes have the type ID '{identifier}'."
                 " Define classes at"
                 " module level, with distinct names."

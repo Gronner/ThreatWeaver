@@ -92,7 +92,7 @@ class Rules(Schemas):
             self.problems.append(f"{subject}: {element!r} is not an element")
         elif object_id(element) not in self.element_ids:
             self.problems.append(
-                f"{subject}: element '{self._element_path_id(element)}'"
+                f"{subject}: element '{self._full_id(element)}'"
                 " is not part of the model"
             )
         else:
