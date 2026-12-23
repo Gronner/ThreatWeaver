@@ -51,7 +51,7 @@ class Objects(Schemas):
                         flow_id = self.element_ids[object_id(flow)]
                         end_id = self.element_ids.get(object_id(endpoint), endpoint.id)
                         component_id = self.component_ids[object_id(component)]
-                        self.problems.append(
+                        self._report_once(
                             f"flow '{flow_id}': endpoint '{end_id}' is not exposed"
                             f" as a port of component '{component_id}'"
                         )
@@ -70,7 +70,7 @@ class Objects(Schemas):
                 if isinstance(child, Boundary):
                     child_key = object_id(child)
                     if parent.get(child_key) not in (None, object_id(boundary)):
-                        self.problems.append(
+                        self._report_once(
                             f"boundary '{child.id}' is a child of several boundaries"
                         )
                     parent[child_key] = object_id(boundary)
@@ -79,7 +79,7 @@ class Objects(Schemas):
                 if isinstance(child, Component):
                     members = child.all_elements()
                 elif isinstance(child, Flow):
-                    self.problems.append(
+                    self._report_once(
                         f"boundary '{boundary.id}': flow '{child.id}' can't be a child"
                         " (flows cross boundaries, they aren't inside)"
                     )
@@ -222,7 +222,7 @@ class Objects(Schemas):
 
     def _endpoint(self, endpoint: Element[Any], flow_id: str) -> str:
         if isinstance(endpoint, Flow):
-            self.problems.append(
+            self._report_once(
                 f"flow '{flow_id}': endpoint '{endpoint.id}' is a flow,"
                 " not a DFD element"
             )
