@@ -1334,3 +1334,82 @@ def test_a_wrong_item_of_a_component_listed_twice_is_reported_once() -> None:
         "component 'c': 'x' is not an element",
         "'a' already belongs to component 'first' and can't also belong to 'c'",
     ]
+
+
+class ListProps(ProcessProps):
+    calls: Prop[list[Process]] = prop()
+    loads: Prop[list[float]] = prop()
+
+
+class Listing(Process[ListProps]):
+    pass
+
+
+def two_ends(endpoint: Any, **lists: Any) -> Model:
+    return Model("m", "M", flows=[Flow("both", "Both", endpoint, endpoint)], **lists)
+
+
+FLOW = Flow("f", "F", Process("a", "A"), Process("b", "B"))
+INNER = Process("inner", "Inner")
+CHILD = Boundary("child", "Child", [])
+NAN = float("nan")
+
+
+@pytest.mark.parametrize(
+    ("model", "problem"),
+    [
+        (
+            shop_with(flows=[FLOW], boundaries=[Boundary("z", "Z", [FLOW, FLOW])]),
+            "boundary 'z': flow 'f' can't be a child"
+            " (flows cross boundaries, they aren't inside)",
+        ),
+        (
+            shop_with(boundaries=[Boundary(name, "B", [CHILD]) for name in "xyz"]),
+            "boundary 'child' is a child of several boundaries",
+        ),
+        (two_ends(FLOW), "flow 'both': endpoint 'f' is a flow, not a DFD element"),
+        (
+            two_ends(INNER, components=[Component("c", "C", elements=[INNER])]),
+            "flow 'both': endpoint 'c/inner' is not exposed as a port of component 'c'",
+        ),
+        (
+            Model(
+                "m", "M", elements=[Listing("n", "N", ListProps(calls=[STRAY, STRAY]))]
+            ),
+            "'n' property 'calls': Process('stray') is not part of the model",
+        ),
+        (
+            Model("m", "M", elements=[Listing("n", "N", ListProps(loads=[NAN, NAN]))]),
+            "'n' property 'loads': nan is not a finite number",
+        ),
+    ],
+    ids=[
+        "flow-in-boundary",
+        "parents",
+        "flow-endpoint",
+        "port",
+        "references",
+        "floats",
+    ],
+)
+def test_an_object_or_value_that_is_wrong_in_two_places_is_reported_once(
+    model: Model, problem: str
+) -> None:
+    assert lowering_problems(model) == [problem]
+
+
+@pytest.mark.parametrize(
+    ("value", "problem"),
+    [
+        (NAN, "nan is not a finite number"),
+        (b"x", "unsupported literal b'x'"),
+    ],
+)
+def test_a_wrong_value_twice_in_the_list_of_a_condition_is_reported_once(
+    value: Any, problem: str
+) -> None:
+    rule = Rule(
+        id="r", target=Listing, title="t", when=ListProps.loads == [value, value]
+    )
+    model = shop_with(profile=Profile("q", rules=[rule]))
+    assert lowering_problems(model) == [f"rule 'r': {problem}"]

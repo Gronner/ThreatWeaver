@@ -201,7 +201,7 @@ class Schemas(Collecting):
         if declared_type is float:
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 if not math.isfinite(value):
-                    self.problems.append(f"{where}: {value!r} is not a finite number")
+                    self._report_once(f"{where}: {value!r} is not a finite number")
                     return True, {"type": "invalid"}
                 return True, {"type": "float", "value": float(value)}
             return invalid
@@ -244,7 +244,7 @@ class Schemas(Collecting):
                 self.element_ids if isinstance(value, Element) else self.asset_ids
             )
             if object_id(value) not in known_ids:
-                self.problems.append(f"{where}: {value!r} is not part of the model")
+                self._report_once(f"{where}: {value!r} is not part of the model")
                 return True, {"type": "invalid"}
             kind = "element" if isinstance(value, Element) else "asset"
             return True, {
@@ -264,7 +264,7 @@ class Schemas(Collecting):
             return {"type": "int", "value": value}
         if isinstance(value, float):
             if not math.isfinite(value):
-                self.problems.append(f"{where}: {value!r} is not a finite number")
+                self._report_once(f"{where}: {value!r} is not a finite number")
                 return {"type": "invalid"}
             return {"type": "float", "value": value}
         if isinstance(value, str):
@@ -281,7 +281,7 @@ class Schemas(Collecting):
                 "type": "list",
                 "items": [self._literal(item, where) for item in value],
             }
-        self.problems.append(f"{where}: unsupported literal {value!r}")
+        self._report_once(f"{where}: unsupported literal {value!r}")
         return {"type": "invalid"}
 
     def _kinds(self, kinds: Any, where: str) -> list[IR]:
