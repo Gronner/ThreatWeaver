@@ -257,9 +257,11 @@ Required properties are not checked here. That is the lint
   `is_set` over the `rel` `Flow.pair`.
 - `and` and `or` have two arguments, so a chain (`a & b & c`) is nested once per
   operator. If a condition is nested too deeply for the core, lowering writes
-  each chain of one operator as a balanced tree with the operands in the same
-  order. A chain can therefore have any length. A condition that isn't too deep
-  keeps the tree that Python built.
+  each chain of one operator as the flattest tree that keeps the order of the
+  operands. A deeply nested operand stays near the top. The length of a chain is
+  therefore no limit in practice: it adds a level of operators each time it
+  doubles. A condition is only too deep if it doesn't fit with any grouping of
+  its chains. One that isn't too deep keeps the tree that Python built.
 - The core derives `Flow.crosses_boundary` from the innermost boundaries of the
   flow's endpoints: a flow crosses if they differ. A flow between a boundary and
   a boundary nested in it crosses, too. Evaluation of `any` and `all` over

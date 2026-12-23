@@ -30,6 +30,9 @@ _DEEPEST_LEVEL = 127
 _CONDITION_LEVEL = 4
 """The level of a condition, inside the document, the rules and its rule."""
 
+_LEVELS_PER_OPERATOR = 2
+"""An operator is an object with a list of its operands."""
+
 
 @dataclass(frozen=True)
 class _Scope:
@@ -80,7 +83,7 @@ class Rules(Schemas):
         category = rule.category
         when = None if rule.when is None else condition(rule.when)
         if when is not None and not _fits(when):
-            when = _balanced(when)
+            when, _ = _balanced(when)
         return {
             "id": rule_id,
             "category": None if category is None else self._literal(category, where),
@@ -240,7 +243,9 @@ def _levels_to_arguments(node: Node) -> int:
 
     The arguments of most operations are in a list, which is a level of its own.
     """
-    return 1 if node.op in ("lit", "pair", "of_type", "any", "all") else 2
+    if node.op in ("lit", "pair", "of_type", "any", "all"):
+        return 1
+    return _LEVELS_PER_OPERATOR
 
 
 def _fits(condition: Node) -> bool:
@@ -266,38 +271,51 @@ def _fits(condition: Node) -> bool:
 
 def _literal_fits(value: Any, level: int) -> bool:
     """Whether the core can read a value that is nested this deep, with its items."""
-    pending = [(value, level)]
-    while pending:
-        value, level = pending.pop()
-        is_list = isinstance(value, (list, tuple))
-        # The items are in an array, which is a level of its own.
-        if level + is_list > _DEEPEST_LEVEL:
-            return False
-        if is_list:
-            pending.extend((item, level + 2) for item in value)
-    return True
+    return level + _literal_height(value) <= _DEEPEST_LEVEL
 
 
-def _balanced(node: Node, depth: int = 0) -> Node:
-    """The condition with each chain of `&` or of `|` as a balanced tree.
+def _literal_height(value: Any) -> int:
+    """How many levels the items of a value add to its own.
 
+    Stops at a height that never fits, since a list can contain itself.
+    """
+    highest = 0
+    pending = [(value, 0)]
+    while pending and highest <= _DEEPEST_LEVEL:
+        value, height = pending.pop()
+        if isinstance(value, (list, tuple)):
+            # The items are in an array, which is a level of its own.
+            highest = max(highest, height + 1)
+            pending.extend((item, height + 2) for item in value)
+        else:
+            highest = max(highest, height)
+    return highest
+
+
+def _balanced(node: Node, depth: int = 0) -> tuple[Node, int]:
+    """The condition with each chain of `&` or of `|` as a tree of least height.
+
+    Returns the height, too: how many levels of the JSON are below the node.
     `a & b & c & d` is nested once per operator, `(a & b) & (c & d)` only as deep
-    as the logarithm of the length. The operands keep their order, so the left
-    ones are still evaluated first. Nesting without chains can stay too deep. Below
+    as the logarithm of the length. Nesting without chains can stay too deep. Below
     the deepest level nothing is changed, since lowering stops there.
     """
     if depth > _DEEPEST_LEVEL:
-        return node
+        return node, 0
     if node.op in ("and", "or"):
         operands = [_balanced(operand, depth + 1) for operand in _operands(node)]
         return _tree(node.op, operands)
-    return Node(
-        node.op,
-        tuple(
-            _balanced(argument, depth + 1) if isinstance(argument, Node) else argument
-            for argument in node.args
-        ),
-    )
+    levels = _levels_to_arguments(node)
+    if node.op == "lit":
+        return node, levels + _literal_height(node.args[0])
+    arguments: list[Any] = []
+    height = 0
+    for argument in node.args:
+        if isinstance(argument, Node):
+            argument, argument_height = _balanced(argument, depth + 1)
+            height = max(height, levels + argument_height)
+        arguments.append(argument)
+    return Node(node.op, tuple(arguments)), height
 
 
 def _operands(chain: Node) -> list[Node]:
@@ -313,12 +331,36 @@ def _operands(chain: Node) -> list[Node]:
     return found
 
 
-def _tree(operation: str, operands: list[Node]) -> Node:
-    if len(operands) == 1:
-        return operands[0]
-    middle = (len(operands) + 1) // 2
-    left, right = operands[:middle], operands[middle:]
-    return Node(operation, (_tree(operation, left), _tree(operation, right)))
+def _tree(operation: str, operands: list[tuple[Node, int]]) -> tuple[Node, int]:
+    """The operands, given with their heights, as a tree of least height.
+
+    They keep their order, so the left ones are still evaluated first. A high
+    operand stays near the top, and the low ones share the levels below.
+    """
+    height = max(operand_height for _, operand_height in operands)
+    while True:
+        remaining = operands[::-1]
+        tree = _filled_tree(operation, remaining, height)
+        if not remaining:
+            return tree, height
+        height += 1
+
+
+def _filled_tree(
+    operation: str, remaining: list[tuple[Node, int]], height: int
+) -> Node:
+    """A tree of at most this height with as many operands as fit.
+
+    Takes them from the end of `remaining`, where the leftmost one is. That one
+    must fit.
+    """
+    inner_height = height - _LEVELS_PER_OPERATOR
+    if remaining[-1][1] > inner_height:
+        return remaining.pop()[0]
+    left = _filled_tree(operation, remaining, inner_height)
+    if not remaining or remaining[-1][1] > inner_height:
+        return left
+    return Node(operation, (left, _filled_tree(operation, remaining, inner_height)))
 
 
 def _is_asset_class(cls: object) -> bool:
