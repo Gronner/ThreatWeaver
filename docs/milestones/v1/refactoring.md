@@ -1,7 +1,7 @@
 # Work package 7: refactoring
 
-**Status: assessment, nothing is decided.** The maintainer picks the findings to
-apply. No code has changed yet.
+**Status: decided on 2026-12-23, not started.** All findings except C5 are
+applied, in the five sessions [below](#sessions).
 
 The baseline is `wp7`, measured on 2026-12-22 at revision `73ac37f2` on the
 [reference desktop](../../design/10_quality_requirements.md#measuring-p1).
@@ -113,7 +113,7 @@ schema object on purpose become problems.
 | D1 | **Shared helpers for the Rust tests.** `golden`, `problems` and `run` are copied into 13 to 16 files, `entry`, `rating`, `bare` and others into 3 to 6. Make the 16 files in `tests/` modules of one test binary with a common module | An IR change touches one place. One binary to link instead of 16. (A common module in separate binaries would warn about unused helpers) | M | no |
 | D2 | **One minimal IR document.** `schema.rs` (twice), `rating/steps.rs` and `tests/rules.rs` each write one by hand, with the version | A new required key is added once | S | no |
 | D3 | **Files named after their history**: `assumption_results.rs`, `manual_threat_results.rs`, `test_report_wp2.py`, `test_rating_scheme_gaps.py`. Merge them into the file of their topic | Tests are found where one looks for them | M, moved | no |
-| D4 | **Shared helpers for pytest** (`problems_of`, `lowering_problems`, `text_of`, copied into 4 to 5 files) | As D1, smaller | S | no |
+| D4 | **Shared helpers for pytest** (the one that collects the problems of a model exists nine times, the one that reads the text of a PDF three times) | As D1, smaller | S | no |
 | D5 | **Tests refer to work packages and variation numbers** ("variations 23 to 26", "review findings"). Describe the behavior instead | A test explains itself. Needed before F2, which removes the documents behind the numbers | S | no |
 
 ### E. Public Python API
@@ -158,7 +158,7 @@ The ADRs in detail:
 | 0002 | Add the form of the boundary: one versioned JSON document, internal, no compatibility between versions |
 | 0004 | State the choice of pyright and its reasons here, instead of pointing to "decision 5 of the v1 milestone" |
 | 0013 | Add that no tables of ISO/SAE 21434 or IEC 62443 are reproduced. No ADR or design chapter says so |
-| 0014 | Keep the results of the spike that led to the decision, and drop the link if the spike document goes |
+| 0014 | Keep the results of the spike that led to the decision, and add the learnings of the spike document, which is deleted |
 | 0029 | State the rule IDs and drop the renaming from M0 |
 | 0026 to 0029 | Implemented, but still *Proposed*. The maintainer accepts them |
 
@@ -183,47 +183,48 @@ stability policy.
 - **The other design chapters, the glossary and `tests/data/webshop.md`**: they
   describe the current state, apart from F1.
 
-## Recommendation
+## Decisions
 
-Do A1 to A4, B1 to B5, C1 to C4, C6, C7, D1 to D3, D5, E1 to E7 and F1 to F8.
-Leave C5 and D4 for when these files are touched anyway. D3 is included because
-the goal is a consolidated 1.0: the file names record the order of work, too.
+Decided by the maintainer on 2026-12-23:
 
-If that is too much, the ones that matter most are A1 and A4 (required), B2 (a
-defect), B1 (half of P1 for a small change), E1 and E2 (not possible after 1.0),
-C1 (the largest obstacle to further work), F1 (wrong today) and F3 (not possible
-after 1.0).
+1. All findings are applied except C5 (long functions): no defect is behind
+   them, and C1 to C3 rework some of the longest code anyway.
+2. **A1**: the message suggests the nearest declared property (`did you mean
+   'encrypted'?`), with `difflib`. pyright catches a misspelled property in the
+   constructor and in an assignment, but not through `setattr` or `**values`.
+3. **A4**: the P1 target is set from the measurement after the refactoring, with
+   the rule in [benchmarks.md](benchmarks.md#decisions).
+4. **E1**: `Category` goes away. The member is the only way to read a category.
+5. **E4**: `Profile.extended` goes away.
+6. **F2**: the finished documents are deleted, not archived. No decision that is
+   still relevant may get lost: a list says for every decision in them where it
+   went, or why it is no longer relevant. The maintainer checks the list before
+   the deletion is merged.
+7. **F2**: the Typst spike is deleted, too. ADR-0014 gets its learnings: the
+   measurements, the size limit and its cause, and the comparison with
+   graphviz-pure. The links in the roadmap, chapters 8 and 11 and `Cargo.toml`
+   then point there.
+8. **F8**: `AGENTS.md` is shortened now and stays untracked until the user
+   documentation (work package 8).
 
-Order, one finding per change and every change green:
+## Sessions
 
-1. F1. Then D1 to D3, D5 and C7: the tests, while the code under them is
-   unchanged.
-2. C1 with C4 and A3, then C2 and C3: moves, before anything edits these files.
-3. A1, A2, then E1 to E7: behavior and API, with chapters 8.1, 8.4 and 8.11.
-4. B2, B4, B1, B3, B5, then C6.
-5. `just bench --baseline wp7`, then A4.
-6. F3, then F7, F2 and F4 to F6, and F8 last: the documents describe the final
-   code, and nothing is deleted before its decisions have moved.
+Each session starts from the reviewed result of the one before, has its own
+bookmark and ends with a green `just lint` and `just test`. It has one change
+per finding, and updates the design chapters its findings affect.
 
-Moves and performance changes must leave the golden files and the PDF bytes of
-both examples identical. For B1 and B3 to B5, the threats and findings of all
-benchmark sizes must be identical, too.
+| # | Findings, in order | Done when |
+|---|---|---|
+| 1 | F1, D1, D2, D3, D4, D5, C7 | No test is lost: the numbers of Rust and Python tests are compared before and after, and every difference is explained |
+| 2 | C1 with C4 and A3, C2, C3 | Golden files and PDF bytes of both examples are identical |
+| 3 | A1, A2, E1 to E7 | Chapters 8.1, 8.4, 8.5, 8.7, 8.8 and 8.11 describe the new behavior, and U1 is done in the trace |
+| 4 | B2, B4, B1, B3, B5, C6, then the benchmark and A4 | Threats and findings of all benchmark sizes and the PDF bytes of both examples are identical. `just bench --baseline wp7` ran on an idle machine, after asking the maintainer. The P1 target is in chapter 10 |
+| 5 | F3, F7, F2, F4, F5, F6, F8 | The list of decision 6 is checked, no link is broken, and the design describes the final code |
 
-## Questions for the maintainer
+F1 changes the report's wording ("data assets"), so its golden files change on
+purpose. Take the reference PDFs for sessions 2 and 4 at the start of each.
+Session 5 also deletes this document, once its decisions have moved.
 
-1. Which findings are applied?
-2. **P1 target.** The rule in [benchmarks.md](benchmarks.md#decisions) (the
-   median plus 50%, rounded up) gives 1 s for today's 0.585 s. After B1 it may
-   allow 0.5 s. Set it from the measurement at the end, as planned?
-3. **A1**: should the message suggest the nearest declared property (`did you
-   mean 'encrypted'?`), as orphaned entries do? Recommended: yes.
-4. **E1**: does `Category` go away, or stay next to the member? Recommended: it
-   goes away.
-5. **E4**: remove `Profile.extended`? Recommended: yes.
-6. **F2**: delete the finished documents, or move them to an archive directory?
-   Recommended: delete, since the version history keeps them. Links to them from
-   outside the repository would break.
-7. **F2**: does the Typst spike (`docs/spikes/`) go, too? Recommended: keep it.
-   It is the evidence for ADR-0014, and graphviz-pure on the roadmap needs it.
-8. **F8**: `AGENTS.md` isn't tracked. Should it be, once it is short?
-   Recommended: yes, since contributors with coding agents need it, too.
+| Session | Status |
+|---|---|
+| 1 to 5 | Open |
