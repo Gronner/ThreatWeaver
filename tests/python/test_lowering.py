@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import functools
+import gc
 import importlib.machinery
 import json
 import sys
 import types
+import weakref
 from collections.abc import Callable
 from enum import Enum
 from typing import Any, cast
@@ -502,6 +504,19 @@ def test_element_types_that_compare_equal_are_still_two_types() -> None:
     types = {id: e["types"][-1] for id, e in by_id(lower(model)["elements"]).items()}
     assert types == {"day": type_id(Day.Worker), "night": type_id(Night.Worker)}
     assert [threat.id for threat in analyze(model).threats] == ["r@night"]
+
+
+def test_a_lowered_model_is_released_without_the_garbage_collector() -> None:
+    model = Model("m", "M", elements=[Process("p", "P")])
+    reference = weakref.ref(model)
+    gc.collect()
+    gc.disable()
+    try:
+        lower(model)
+        del model
+        assert reference() is None
+    finally:
+        gc.enable()
 
 
 class GrowingProps(ProcessProps):

@@ -69,6 +69,8 @@ class PerClass[T]:
 
     Classes are told apart by identity, since a metaclass can make two of them
     equal. Each class is kept with its value, so its identity stays taken.
+    `make` must not be a method of the state, which would be a reference cycle
+    that keeps the model alive until the garbage collector runs.
     """
 
     def __init__(self, make: Callable[[type[Any]], T]) -> None:
@@ -117,7 +119,7 @@ class State:
         # What is known about a class, so that it isn't worked out again for each
         # of its objects. Only for this lowering: a class can change before the
         # next one, e.g. get another property.
-        self._type_ids = PerClass(self._new_type_id)
+        self._type_ids = PerClass(type_id)
         self._fields = PerClass(_sorted_fields)
         self._element_schemas = PerClass(element_schema)
         # The types of the properties a class declares, by name.
@@ -134,10 +136,7 @@ class State:
 
     def _type_id_of(self, cls: type[Any]) -> str:
         """`type_id`, and a problem if another class has the same ID."""
-        return self._type_ids[cls]
-
-    def _new_type_id(self, cls: type[Any]) -> str:
-        identifier = type_id(cls)
+        identifier = self._type_ids[cls]
         other = self._types_by_id.setdefault(identifier, cls)
         if other is not cls:
             self._report_once(
