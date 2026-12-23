@@ -230,7 +230,7 @@ Session 5 also deletes this document, once its decisions have moved.
 | 1 | Done. The [numbers of tests](#tests-before-and-after-session-1) differ by one |
 | 2 | Done. The [numbers of tests](#tests-before-and-after-session-2) differ by 20 |
 | 3 | Done. The [numbers of tests](#tests-before-and-after-session-3) differ by 65 |
-| 4 | B1 to B5 and C6 are done, the benchmark and A4 are open. The [numbers of tests](#tests-before-and-after-session-4) differ by 21 |
+| 4 | B1 to B5 and C6 are done, the benchmark and A4 are open. The [numbers of tests](#tests-before-and-after-session-4) differ by 23 |
 | 5 | Open |
 
 ### Tests before and after session 1
@@ -296,7 +296,7 @@ Session 5 also deletes this document, once its decisions have moved.
 | | Before | After | Difference |
 |---|---:|---:|---|
 | Rust | 517 | 525 | Eight new tests: the size of a result whose threats share an assumption (B2), the elements of a type and a type that is repeated in a chain (B4), the order of the problems, plain text and one that is too long (B1), and all combinations of `&` and `|` and the side that isn't evaluated (B3) |
-| Python | 1,110 | 1,123 | Thirteen new cases: three for the shared view of an assumption (B2), four for a class that gets another property later, for schemas with the same name, for element types that compare equal and for a copy of a rule (B5), one for a model that is released after lowering (B5), and five for views that are read-only and built once (C6) |
+| Python | 1,110 | 1,125 | Fifteen new cases: three for the shared view of an assumption (B2), four for a class that gets another property later, for schemas with the same name, for element types that compare equal and for a copy of a rule (B5), one for a model that is released after lowering (B5), two for the schemas of element types that compare equal, and five for views that are read-only and built once (C6) |
 
 - No test was renamed or moved, and no golden file changed. After every change,
   the PDFs of both examples, of a model whose treatments share assumptions and

@@ -1186,6 +1186,24 @@ def test_an_element_schema_must_derive_from_the_schema_of_its_parent_type() -> N
     ]
 
 
+class Misfit:
+    class Worker(ExternalEntity[OtherProps], metaclass=ComparedByName):  # pyright: ignore[reportInvalidTypeArguments]
+        pass
+
+
+@pytest.mark.parametrize("wrong_first", [True, False])
+def test_the_schema_of_each_of_two_types_that_compare_equal_is_checked(
+    wrong_first: bool,
+) -> None:
+    elements = [Misfit.Worker("m", "M"), Day.Worker("d", "D")]
+    if not wrong_first:
+        elements.reverse()
+    assert lowering_problems(Model("m", "M", elements=elements)) == [
+        "Worker: its schema OtherProps doesn't derive from ExternalEntityProps,"
+        " the schema of ExternalEntity"
+    ]
+
+
 def test_a_rule_on_such_a_type_is_reported_without_elements() -> None:
     rule = Rule(id="r", target=OddFlow, title="t")
     found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule])))

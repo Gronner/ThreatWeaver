@@ -115,7 +115,7 @@ class State:
         self.enums: dict[type[Enum], IR] = {}
         self._hints: dict[type[Any], dict[str, Any]] = {}
         self._types_by_id: dict[str, type[Any]] = {}
-        self._chain_checked: set[type[Any]] = set()
+        self._chain_checked: dict[int, type[Any]] = {}
         # What is known about a class, so that it isn't worked out again for each
         # of its objects. Only for this lowering: a class can change before the
         # next one, e.g. get another property.

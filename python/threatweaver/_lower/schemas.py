@@ -42,9 +42,9 @@ class Schemas(Collecting):
         elements of the subtype. pyright checks this with the bound of the type
         variable, but Python doesn't.
         """
-        if cls in self._chain_checked:
+        if object_id(cls) in self._chain_checked:
             return
-        self._chain_checked.add(cls)
+        self._chain_checked[object_id(cls)] = cls
         schema = self._element_schemas[cls]
         for parent in cls.__mro__[1:]:
             if not (issubclass(parent, Element) and parent is not Element):
