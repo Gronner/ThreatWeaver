@@ -45,6 +45,7 @@ from threatweaver import (
     Stride,
     Transfer,
     Verification,
+    analyze,
     prop,
     request_response,
 )
@@ -472,6 +473,35 @@ def test_schemas_with_the_same_names_keep_their_own_properties() -> None:
         "other": {"size": {"type": "str", "value": "M"}},
         "tiny": {"size": {"type": "int", "value": 1}},
     }
+
+
+class ComparedByName(type):
+    """A metaclass whose classes are equal if they have the same name."""
+
+    def __eq__(cls, other: object) -> bool:
+        return isinstance(other, type) and cls.__name__ == other.__name__
+
+    def __hash__(cls) -> int:
+        return hash(cls.__name__)
+
+
+class Day:
+    class Worker(Process, metaclass=ComparedByName):
+        pass
+
+
+class Night:
+    class Worker(Process, metaclass=ComparedByName):
+        pass
+
+
+def test_element_types_that_compare_equal_are_still_two_types() -> None:
+    rule = Rule(id="r", target=Night.Worker, title="t")
+    elements = [Day.Worker("day", "D"), Night.Worker("night", "N")]
+    model = Model("m", "M", profile=Profile("p", rules=[rule]), elements=elements)
+    types = {id: e["types"][-1] for id, e in by_id(lower(model)["elements"]).items()}
+    assert types == {"day": type_id(Day.Worker), "night": type_id(Night.Worker)}
+    assert [threat.id for threat in analyze(model).threats] == ["r@night"]
 
 
 class GrowingProps(ProcessProps):
