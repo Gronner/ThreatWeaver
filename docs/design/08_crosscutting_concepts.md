@@ -1433,9 +1433,8 @@ Assessment(model).threat(...)                    # Entry[R] with rate(rating: R)
 
 A profile bundles element types, property schemas, asset types, rules, a rating
 scheme, lint defaults and report templates
-([ADR-0013](../adr/0013-profiles-on-a-standard-agnostic-core.md)). The
-worked examples are in
-[the work package 3 document](../milestones/v1/profiles.md).
+([ADR-0013](../adr/0013-profiles-on-a-standard-agnostic-core.md)). The examples
+in `examples/` use `generic`, one of them with a profile derived from it.
 
 - The core is standard-agnostic. Two built-in profiles share the same STRIDE
   rules: `generic` (`threatweaver.profiles.generic`) rates with CVSS v4.0, and
@@ -1636,15 +1635,12 @@ names the threat and its element as usual. No lint is specific to them.
   'threatweaver.rating.RiskLevel' of the scheme 'threatweaver.rating.simple'`).
   If `untreated-risk-above` is `allow`, nothing would run anyway, and there is
   no finding. The built-in profiles set it to `warn`, so a custom scale on a
-  built-in profile gets the finding until the model sets a threshold. The
-  model or the call can set a threshold that fits.
-  A threshold of the wrong scale set by the model or the call is a problem, as
-  before, since it was written for this model. So is a profile whose threshold
-  doesn't fit its own scheme: lowering reports it, since it knows both (`profile
-  'acme': untreated_risk_above RiskLevel.HIGH is not on the level scale
-  AcmeLevel of its scheme 'acme.risk-4x4'`). The scheme, profile and scales are
-  those of the [worked example](../milestones/v1/rating-schemes.md) (variations
-  15 and 26).
+  built-in profile gets the finding until the model sets a threshold. The model
+  or the call can set a threshold that fits. A threshold of the wrong scale set
+  by the model or the call is a problem, since it was written for this model. So
+  is a profile whose threshold doesn't fit its own scheme: lowering reports it,
+  since it knows both (`profile 'acme': untreated_risk_above RiskLevel.HIGH is
+  not on the level scale AcmeLevel of its scheme 'acme.risk-4x4'`).
 - The front end merges the layers (a dictionary merge, no analysis) and lowers
   the result into the key `lints` of the IR (8.10), with the layer that set
   `untreated_risk_above`. The core finds unknown lint IDs, unknown levels, and a
@@ -1784,14 +1780,15 @@ analysis.report(
   `fail-on: "error"`, so a failed layout fails the report instead of drawing a
   broken diagram. Boundaries without elements are left out, since Graphviz
   can't draw an empty cluster.
-- The overview diagram is limited to 100 elements (everything but flows) or
-  200 flows, whichever is reached first. Layout in WebAssembly is slow and runs
-  out of memory for larger graphs, which are hard to read anyway. Above the
-  limit, the `diagram` of the data has `status` `too_large` and no DOT, and the
-  report shows a notice naming both counts (see the
-  [spike](../spikes/typst-report.md)). A model without elements has the
-  status `empty`. The key holds the counts and the limit, the DOT, and the
-  texts for the diagram (`node_labels`, `cluster_labels`, `edge_labels`).
+- The overview diagram is limited to 100 elements (everything but flows) or 200
+  flows, whichever is reached first. Layout in WebAssembly is slow and runs out
+  of memory for larger graphs, which are hard to read anyway. Above the limit,
+  the `diagram` of the data has `status` `too_large` and no DOT, and the report
+  shows a notice naming both counts
+  ([ADR-0014](../adr/0014-pdf-reports-with-embedded-typst.md) has the
+  measurements). A model without elements has the status `empty`. The key holds
+  the counts and the limit, the DOT, and the texts for the diagram
+  (`node_labels`, `cluster_labels`, `edge_labels`).
 - User text (names, rendered titles and descriptions) reaches Typst only as
   JSON data, so it's never parsed as markup and needs no escaping. The DOT
   holds only generated text: element IDs (validated in the core), flow IDs as
@@ -2001,7 +1998,7 @@ anything. To use another package, e.g. lilaq for plots, copy it and every
 package it imports into the template directory, and change their `@preview/...`
 imports to paths in that directory (`/vendor/zero/src/zero.typ`). WebAssembly
 modules inside a package work the same way. No plotting package is bundled
-(decision 7 of the [v1 milestone](../milestones/v1/README.md#decisions)).
+([ADR-0030](../adr/0030-report-templates-from-facts-and-blocks.md)).
 
 ## 8.10 Python/Rust Boundary
 
@@ -2511,8 +2508,7 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
   a threat), and `test_manual_threat_lints.py` the lints. The report tests build
   the report with and without manual threats, since Typst only reports errors in
   the branches that run. Each test was checked by mutation.
-- Rating schemes are tested on the same levels, along the worked example
-  ([docs/milestones/v1/rating-schemes.md](../milestones/v1/rating-schemes.md)):
+- Rating schemes are tested on the same levels, as follows:
   - The combination vocabulary has unit tests in the core per step (results,
     boundaries of `Thresholds`, `Max` and `Min` over members and over numbers)
     and per validation problem, and `tests/integration/rating_schemes.rs` edits
@@ -2527,10 +2523,10 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
     score comes from a vector) and value and vector in the views and the report.
     One or two examples per version from FIRST's examples page check the whole
     path.
-  - `tests/python/test_rating.py` runs the variations of the worked example
-    through the public API, `test_typing.py` the static checks of 8.6, and the
-    report tests the scheme block, the matrix, values, vectors and the marked
-    factor changes (scenarios E2 and A1).
+  - `tests/python/test_rating.py` runs models with each scheme through the
+    public API, `test_typing.py` the static checks of 8.6, and the report tests
+    the scheme block, the matrix, values, vectors and the marked factor changes
+    (scenarios E2 and A1).
 - Reports are tested on four levels:
   - The report data model and the DOT are unit tests of the core against the
     golden IR (`src/report/data.rs`, `src/report/dot.rs`). The DOT is compared as

@@ -168,7 +168,7 @@ ENCRYPTED_FLOWS = [
 ]
 LOW_AVAILABILITY_FLOWS = [*ENCRYPTED_FLOWS, "sync-berlin-response", "orders/f-store"]
 
-# (element, rule) pairs that must not give a threat: the table of profiles.md.
+# (element, rule) pairs that must not give a threat.
 NON_MATCHES = [
     *(("orders/db", rule) for rule in ("STRIDE.I.data-store", "STRIDE.D.data-store")),
     ("orders/db", "STRIDE.R.data-store"),  # the rule is removed

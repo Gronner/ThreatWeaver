@@ -109,6 +109,41 @@ report has the notice instead.
 The workloads have no assumptions and no manual threats, and the effect of the
 number of rules isn't measured.
 
+## Results
+
+Medians of ten samples on the
+[reference machine](../docs/design/10_quality_requirements.md#measuring-p1),
+with 24 threads unless noted. "Before" is revision `73ac37f2` (December 22,
+2026) and "after" `56ab0ab8` (December 23, 2026), before and after the work on
+performance in the refactoring.
+
+| Operation | Before | After |
+|---|---:|---:|
+| Public call, 25 services | 0.085 s | 0.046 s |
+| Public call, 50 services | 0.156 s | 0.087 s |
+| Public call, 100 services | 0.279 s | 0.159 s |
+| **Public call, 200 services (P1)** | **0.585 s** | **0.302 s** |
+| Public call, 200 services, 1 thread | 0.800 s | 0.623 s |
+| Public call, 400 services | 1.108 s | 0.626 s |
+| Python: lower | 68.3 ms | 44.4 ms |
+| Python: encode as JSON | 10.6 ms | 10.7 ms |
+| Core: parse | 17.9 ms | 19.1 ms |
+| Core: validate | 389.5 ms | 165.4 ms |
+| Core: evaluate the rules | 61.9 ms | 51.8 ms |
+| Core: evaluate the rules, 1 thread | 329.7 ms | 251.8 ms |
+| Core: merge | 0.85 ms | 0.87 ms |
+| Core: lint | 1.25 ms | 1.28 ms |
+| Core: complete analysis | 493.9 ms | 236.5 ms |
+
+| Report | 100 nodes, before | After | 2,000 nodes, before | After |
+|---|---:|---:|---:|---:|
+| `Analysis.report()` | 0.845 s | 0.844 s | 5.233 s | 5.227 s |
+| Prepare data and world | 2.3 ms | 2.3 ms | 157.2 ms | 171.3 ms |
+| Typst layout | 0.775 s | 0.768 s | 3.967 s | 3.910 s |
+| PDF export | 43.4 ms | 43.8 ms | 0.805 s | 0.830 s |
+
+The report has 50 and 820 pages. Its peak memory was 177 and 1,527 MiB before.
+
 ## Flamegraphs
 
 ```text

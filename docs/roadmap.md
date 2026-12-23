@@ -48,13 +48,11 @@ A proposed order of implementation (to be refined):
 
 1. **Early spikes** for the riskiest assumptions. All are done. Embedded Typst
    with vendored diagraph works, with a size limit for the overview diagram; the
-   result is in [ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md), the
-   risks R1, R2 and R4 and
-   [docs/spikes/typst-report.md](spikes/typst-report.md). The typing of property
-   descriptors and expressions works with pyright
-   ([ADR-0004](adr/0004-typed-extensible-property-schemas.md)). mypy and pyrefly
-   are best effort (decision 5 of the v1 milestone). The PyO3/maturin abi3 build
-   is covered by the project skeleton.
+   result is in [ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md) and the
+   risks R1, R2 and R4. The typing of property descriptors and expressions works
+   with pyright ([ADR-0004](adr/0004-typed-extensible-property-schemas.md)).
+   mypy and pyrefly are best effort. The PyO3/maturin abi3 build is covered by
+   the project skeleton.
 2. Front end data model, lowering to the IR, validation.
 3. Rule expressions and engine, threat IDs, `generic` profile.
 4. Assessment merge, status, ratings and residual risk. Done for the simple
@@ -78,18 +76,16 @@ A proposed order of implementation (to be refined):
 The rest of v1, in the order of the
 [v1 milestone](milestones/v1/README.md):
 
-8. Rating schemes: the likelihood × impact matrix, custom schemes and CVSS
-   v3.1 and v4.0, designed in chapter 8.6 and the
-   [worked example](milestones/v1/rating-schemes.md).
+8. Rating schemes: the likelihood × impact matrix, custom schemes and CVSS v3.1
+   and v4.0, designed in chapter 8.6.
 9. Model and rule features: assets outside the diagram (one `Asset` class),
    control kinds and `addressed_by`, component namespaces for controls and
-   assets, and the request/response pair helper, navigation and lint.
-   Designed in chapters 8.1 to 8.4, 8.8 to 8.10 and the
-   [worked example](milestones/v1/model-features.md). Done: the report shows
-   the pairs, relevant controls and affected assets, too.
+   assets, and the request/response pair helper, navigation and lint. Designed
+   in chapters 8.1 to 8.4, and 8.8 to 8.10. Done: the report shows the pairs,
+   relevant controls and affected assets, too.
 10. The `generic` profile with STRIDE per element, and a v1 example model.
-11. [Benchmarks](milestones/v1/benchmarks.md) for scenario P1 and the report.
-    Done: `just bench` and the first results. The target follows in item 13.
+11. [Benchmarks](../benchmarks/README.md) for scenario P1 and the report. Done:
+    `just bench` and the first results. The target follows in item 13.
 12. Acceptance tests for the gaps the milestone lists, and the missing design
     sections 5.3 and 8.11. Done.
 13. Refactoring as a quality step, before the user documentation. Done: the
@@ -103,9 +99,9 @@ The rest of v1, in the order of the
 17. Colors and charts in the default report
     ([chapter 8.9](design/08_crosscutting_concepts.md#colors-and-charts)). It
     comes before the refactoring (item 13). Done.
-18. [Building blocks](milestones/v1/report-blocks.md) for report templates: one
-    function for each part of the report. It comes before the refactoring
-    (item 13). Done.
+18. [Building blocks](design/08_crosscutting_concepts.md#building-blocks) for
+    report templates: one function for each part of the report. It comes before
+    the refactoring (item 13). Done.
 
 ### M0: vertical slice
 
@@ -193,7 +189,7 @@ M0 is done when:
 | Structured result export | JSON export of the analysis result | SR-RPT-07. Uses the report data model. |
 | DOT export | The DOT text of the overview diagram, to render with a system Graphviz in any format and without the size limit | The core generates the DOT for the report anyway. |
 | Diagram-only export | The overview diagram as a PDF (and perhaps SVG) of its own, for use outside the report | Compiles a document with only the diagram. SVG needs the `typst-svg` crate, whose size isn't measured. |
-| Layout with graphviz-pure | Replace diagraph by graphviz-pure, a port of Graphviz to Rust, once it has matured | 20 to 30 times faster with the same layouts, no memory limit. Young project, and it links EPL-2.0 code into the native module ([spike](spikes/typst-report.md)). |
+| Layout with graphviz-pure | Replace diagraph by graphviz-pure, a port of Graphviz to Rust, once it has matured | 20 to 30 times faster with the same layouts, no memory limit. Young project, and it links EPL-2.0 code into the native module ([ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md)). |
 | Hierarchical diagrams | One diagram per top-level boundary or component, linked from an overview, for models above the size limit of the single overview diagram | Layout in WebAssembly is slow and fails for large graphs, and large diagrams are hard to read ([ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md), risk R2). |
 
 ## Postponed features
@@ -211,9 +207,9 @@ M0 is done when:
 | Rename detection for eliminations | Report why an `Eliminate` entry's threat is gone (unknown element, unknown rule, rule doesn't match) and suggest current threat IDs, as for orphans. After a rename, the old entry silently becomes *eliminated* while the renamed element's threat is *identified*. | Left out of the v1 design. Until then, the `unassessed-threat` lint and review are expected to catch it. |
 | Automatic element IDs | Revisit user-provided element IDs, e.g. generated or derived IDs, or assisted renaming that re-keys assessment entries. | User-provided IDs for now ([ADR-0006](adr/0006-user-provided-element-ids-with-component-namespaces.md)). |
 | Additional report formats | Formats other than PDF (e.g. HTML). | PDF only for now ([ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md)). |
-| Bundled plotting package | Vendor lilaq, so that custom templates can plot without copying packages. | Left out of v1: six packages, pre-1.0, and the default report draws its own charts (decision 7 of the [v1 milestone](milestones/v1/README.md)). Until then, template authors copy it into their template directory ([chapter 8.9](design/08_crosscutting_concepts.md#other-typst-packages)). To be reconsidered if they ask for it. |
+| Bundled plotting package | Vendor lilaq, so that custom templates can plot without copying packages. | Left out of v1: six packages, pre-1.0, and the default report draws its own charts ([ADR-0030](adr/0030-report-templates-from-facts-and-blocks.md)). Until then, template authors copy it into their template directory ([chapter 8.9](design/08_crosscutting_concepts.md#other-typst-packages)). To be reconsidered if they ask for it. |
 | Free-threaded Python wheels | Separate wheels for free-threaded CPython builds (3.13t and newer), which can't use abi3 wheels. | [ADR-0015](adr/0015-python-3-12-and-abi3-wheels.md). |
-| pyrefly as type checker | Test the typing with pyrefly instead of, or next to, pyright. It is fast, and the typing prototype of the rating classes passes it with the same errors as pyright. | pyright is the checker we test with; mypy and pyrefly are best effort (chapter 8.6, decision 5 of the [v1 milestone](milestones/v1/README.md)). |
+| pyrefly as type checker | Test the typing with pyrefly instead of, or next to, pyright. It is fast, and the typing prototype of the rating classes passes it with the same errors as pyright. | pyright is the checker we test with; mypy and pyrefly are best effort ([ADR-0004](adr/0004-typed-extensible-property-schemas.md)). |
 | Licensing review | Reconsider copyleft (e.g. AGPL) or dual licensing to protect against proprietary integration without contribution. Dual licensing would require contributor agreements, ideally introduced before significant outside contributions. | Apache-2.0 for now ([ADR-0016](adr/0016-apache-2-0-license.md)). |
 
 ## Far future

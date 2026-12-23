@@ -193,7 +193,7 @@ Decided by the maintainer on 2026-12-23:
    'encrypted'?`), with `difflib`. pyright catches a misspelled property in the
    constructor and in an assignment, but not through `setattr` or `**values`.
 3. **A4**: the P1 target is set from the measurement after the refactoring, with
-   the rule in [benchmarks.md](benchmarks.md#decisions).
+   the rule in ADR-0031.
 4. **E1**: `Category` goes away. The member is the only way to read a category.
 5. **E4**: `Profile.extended` goes away.
 6. **F2**: the finished documents are deleted, not archived. No decision that is
