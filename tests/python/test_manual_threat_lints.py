@@ -12,10 +12,19 @@ from threatweaver import (
     LintError,
     LintLevel,
     ManualThreat,
+    Model,
     RiskLevel,
     SimpleRating,
     analyze,
 )
+
+
+def started(model: Model) -> Assessment:
+    """An assessment with an entry for another threat. Without any entry, the lint
+    only counts the threats."""
+    assessment = Assessment(model)
+    assessment.threat("STRIDE.S.external-entity@customer").not_applicable("Known.")
+    return assessment
 
 
 def test_an_unassessed_manual_threat_is_a_lint_finding_naming_threat_and_element() -> (
@@ -23,7 +32,7 @@ def test_an_unassessed_manual_threat_is_a_lint_finding_naming_threat_and_element
 ):
     plain = shop()
     plain.model.threats.append(supply_chain(plain))
-    analysis = analyze(plain.model)
+    analysis = analyze(plain.model, started(plain.model))
     (finding,) = (
         finding
         for finding in analysis.lints
@@ -40,7 +49,7 @@ def test_an_unassessed_manual_threat_fails_the_analysis_at_level_deny() -> None:
     plain.model.threats.append(ManualThreat("x", "X", element=plain.api))
     config = LintConfig({Lint.UNASSESSED_THREAT: LintLevel.DENY})
     with pytest.raises(LintError) as info:
-        analyze(plain.model, lints=config)
+        analyze(plain.model, started(plain.model), lints=config)
     assert "x@api" in {
         threat for finding in info.value.findings for threat in finding.threats
     }

@@ -1558,7 +1558,7 @@ a level: `allow`, `warn` or `deny`
 | Lint ID (initial set) | Default | Finds |
 |-----------------------|---------|-------|
 | `missing-required-property` | deny | Required properties without a value (neither set nor a default), on elements and assets, including the properties of asset subclasses |
-| `unassessed-threat` | warn | Threats in status *identified* |
+| `unassessed-threat` | warn | Threats in status *identified*, one finding per threat. Without an assessment, or with one that has no entry, a single finding with their number (below) |
 | `orphaned-assessment` | warn | Assessment entries without a threat (except eliminations), and duplicates whose original isn't a threat |
 | `eliminated-threat-still-present` | warn | `Eliminate` entries whose threat is still generated |
 | `unvalidated-assumption` | warn | Assumptions with status *unvalidated* |
@@ -1640,6 +1640,15 @@ names the threat and its element as usual. No lint is specific to them.
   Findings about threats name the threat and its element. The element of an
   orphaned entry and of an eliminated threat that isn't generated can be gone
   from the model, so these findings name the threat only.
+- `unassessed-threat` has one finding per threat once the assessment has an
+  entry, also an orphaned one: `threat 'X' is identified: the assessment has no
+  valid entry for it`. On a first run nothing is assessed yet, and a finding for
+  each threat would hide the ones that say something about the model. `analyze`
+  without an assessment, or with an `Assessment` without entries, therefore
+  gives a single finding: `37 threats are identified: there is no assessment
+  yet`. It names no IDs, since it concerns every threat of `Analysis.threats`.
+  At level `deny` it fails like any other finding. A model without threats has
+  none.
 - `unvalidated-assumption` has one finding per assumption, which names only
   the assumption: `assumption 'vpn-only' is unvalidated`.
   `treatment-relies-on-invalid-assumption` has one finding per treatment, which

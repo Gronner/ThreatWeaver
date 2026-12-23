@@ -112,10 +112,14 @@ def test_the_locker_shop_without_an_assessment() -> None:
     assert {threat.status for threat in analysis.threats} == {Status.IDENTIFIED}
     assert sorted(t.id for t in analysis.threats if t.undecided) == UNDECIDED
     assert Counter(finding.lint for finding in analysis.lints) == {
-        "unassessed-threat": 37,
+        "unassessed-threat": 1,
         "unvalidated-assumption": 1,
         "lint-config-not-applicable": 1,
     }
+    (unassessed,) = findings(analysis, "unassessed-threat")
+    assert unassessed.message == (
+        "37 threats are identified: there is no assessment yet"
+    )
     (not_applicable,) = findings(analysis, "lint-config-not-applicable")
     assert not_applicable.message == LINT_NOT_APPLICABLE
     (assumption,) = findings(analysis, "unvalidated-assumption")
@@ -237,7 +241,7 @@ def test_the_locker_shop_reports(assessed: bool) -> None:
         "2 of them only because a value is missing"
     ) in text
     assert "1 assumption: 1 unvalidated, 0 validated, 0 invalid" in text
-    assert ("34 findings" if assessed else "39 findings") in text
+    assert ("34 findings" if assessed else "3 findings") in text
     assert "Trust in the shop's brand" in text
     if assessed:  # SR-RPT-04
         assert "Treated, not verified 2 Verified 1 4.2 Threats by treatment" in text

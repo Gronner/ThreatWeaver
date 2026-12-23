@@ -479,6 +479,37 @@ def test_the_order_of_the_model_does_not_change_the_findings() -> None:
     ]
 
 
+@pytest.mark.parametrize("assessment", [None, fresh()], ids=["none", "empty"])
+def test_a_first_run_has_one_finding_for_all_threats(
+    assessment: Assessment | None,
+) -> None:
+    analysis = analyze(web_shop, assessment)
+    [finding] = findings_of(analysis, Lint.UNASSESSED_THREAT)
+    assert str(finding) == (
+        "warn unassessed-threat: 4 threats are identified: there is no assessment yet"
+    )
+    assert finding.threats == finding.elements == ()
+    with pytest.raises(LintError) as raised:
+        analyze(
+            web_shop,
+            assessment,
+            lints=LintConfig({Lint.UNASSESSED_THREAT: LintLevel.DENY}),
+        )
+    assert [f.message for f in raised.value.findings] == [finding.message]
+    assert len(raised.value.analysis.threats) == 4
+
+
+def test_the_first_entry_brings_back_a_finding_per_threat() -> None:
+    assessment = fresh()
+    assessment.threat(REPUDIATION).not_applicable("Logged elsewhere.")
+    analysis = analyze(web_shop, assessment)
+    assert [f.threats for f in findings_of(analysis, Lint.UNASSESSED_THREAT)] == [
+        (threat.id,)
+        for threat in sorted(analysis.threats, key=lambda threat: threat.id)
+        if threat.id != REPUDIATION
+    ]
+
+
 def test_an_unassessed_threat_with_an_orphaned_entry_does_not_claim_no_entry() -> None:
     assessment = fresh()
     assessment.threat(REPUDIATION).duplicate_of(

@@ -23,7 +23,7 @@ LIKELY MEDIUM HIGH CRITICAL CRITICAL
 1.2 Assumptions
 ID Assumption Status Relates to Relied on by
 brand-trust Customers trust the shop unvalidated reputation –
-Pickup shop 1 / 19
+Pickup shop 1 / 17
 === page 2 ===
 2 System overview
 Store order
@@ -41,7 +41,7 @@ Field
 Internet
 Boxes are external entities, ellipses processes, cylinders data stores, hexagons other element types. Dashed frames are trust boundaries. 
 Arrows are data flows, labeled with the name of the flow.
-Pickup shop 2 / 19
+Pickup shop 2 / 17
 === page 3 ===
 3 Elements and assets
 3.1 Trust boundaries
@@ -148,7 +148,7 @@ yes
 ID Name Carried, held or named by Properties
 card-data Card data Place order confidentiality: HIGH, 
 integrity: HIGH
-Pickup shop 3 / 19
+Pickup shop 3 / 17
 === page 4 ===
 ID Name Carried, held or named by Properties
 locker-berlin/command Unlock command Unlock door availability: HIGH, 
@@ -176,7 +176,7 @@ integrity: HIGH
 reputation Trust in the shop's 
 brand
 – –
-Pickup shop 4 / 19
+Pickup shop 4 / 17
 === page 5 ===
 4 Mitigation status
 0 of 37 threats (0 %) are settled. 0 are complete: verified, or accepted (an acceptance can’t be verified). 0 are closed 
@@ -205,7 +205,7 @@ A threat without a treatment keeps its rating. Threats that are not rated are no
 section, a full bar stands for the number of all threats (37).
 4.4 Threats in the risk matrix
 No threat is rated yet.
-Pickup shop 5 / 19
+Pickup shop 5 / 17
 === page 6 ===
 5 Threats per element
 5.1 Customer customer
@@ -249,7 +249,7 @@ STRIDE.I.process Locker controller can disclose information Identified –
 STRIDE.R.process Actions of Locker controller can be denied Identified –
 STRIDE.S.process Locker controller can be spoofed Identified –
 STRIDE.T.process Locker controller can be tampered with Identified –
-Pickup shop 6 / 19
+Pickup shop 6 / 17
 === page 7 ===
 5.7 Unlock door locker-paris/f-unlock
 Rule or threat Threat Status Risk
@@ -284,7 +284,7 @@ Locker sync (response) is unencrypted, but its counterpart
 Locker sync (request) is encrypted
 Identified –
 STRIDE.T.flow Data on Locker sync (response) can be tampered with Identified –
-Pickup shop 7 / 19
+Pickup shop 7 / 17
 === page 8 ===
 6 Threat details
 6.1 Customer can deny its actions
@@ -334,7 +334,7 @@ ID: STRIDE.D.process@locker-berlin/controller
 Element: Locker controller locker-berlin/controller
 Category: Denial of service
 Status: Identified
-Pickup shop 8 / 19
+Pickup shop 8 / 17
 === page 9 ===
 Description: An attacker may keep Locker controller from serving requests, for example by exhausting its resources.
 6.8 Locker controller can be made to do more than intended
@@ -383,7 +383,7 @@ Element: Door lock locker-berlin/lock
 Category: Repudiation
 Status: Identified
 Description: Door lock may deny having sent or done something, and nothing in the system proves otherwise.
-Pickup shop 9 / 19
+Pickup shop 9 / 17
 === page 10 ===
 6.15 Door lock can be spoofed
 ID: STRIDE.S.external-entity@locker-berlin/lock
@@ -433,7 +433,7 @@ ID: STRIDE.T.process@locker-paris/controller
 Element: Locker controller locker-paris/controller
 Category: Tampering
 Status: Identified
-Pickup shop 10 / 19
+Pickup shop 10 / 17
 === page 11 ===
 Description: An attacker may change the code, the configuration or the memory of Locker controller.
 6.23 Unlock door accepts commands from anyone
@@ -482,7 +482,7 @@ Element: Orders API orders/api
 Category: Elevation of privilege
 Status: Identified
 Description: An attacker may make Orders API do something that its caller isn't allowed to do.
-Pickup shop 11 / 19
+Pickup shop 11 / 17
 === page 12 ===
 6.30 Orders API can disclose information
 ID: STRIDE.I.process@orders/api
@@ -532,12 +532,12 @@ Affected assets: Order data
 6.37 Data on Locker sync (response) can be tampered with
 ID: STRIDE.T.flow@sync-berlin-response
 Element: Locker sync (response) sync-berlin-response
-Pickup shop 12 / 19
+Pickup shop 12 / 17
 === page 13 ===
 Category: Tampering
 Status: Identified
 Affected assets: Order data
-Pickup shop 13 / 19
+Pickup shop 13 / 17
 === page 14 ===
 7 Controls
 ID Name Kinds EvidenceState Attached 
@@ -578,10 +578,10 @@ orders
 Integrity – Implemented Place 
 order
 –
-Pickup shop 14 / 19
+Pickup shop 14 / 17
 === page 15 ===
 8 Lint summary
-39 findings: 0 at level deny, 39 at level warn.
+3 findings: 0 at level deny, 3 at level warn.
 8.1 Lints
 Lint Level Findings
 disconnected-element warn 0
@@ -595,7 +595,7 @@ orphaned-assessment warn 0
 paired-flows-not-opposite warn 0
 residual-above-rating warn 0
 treatment-relies-on-invalid-assumption deny 0
-unassessed-threat warn 37
+unassessed-threat warn 1
 untreated-risk-above warn 0
 unvalidated-assumption warn 1
 unverified-treatment allow not evaluated
@@ -610,236 +610,21 @@ the profile 'pickup' isn't on the level scale
 'locker_shop.AcmeLevel' of the scheme 
 'acme.risk-4x4'
 –
-warn unassessed-threat threat 'SAFETY.unauthenticated-safety-
-flow@locker-paris/f-unlock' is identified: 
-the assessment has no valid entry for it
-SAFETY.unauthenticated-
-safety-flow@locker-paris/
-f-unlock, locker-paris/f-
-unlock
-warn unassessed-threat threat 'SHOP.flow-weaker-than-
-counterpart@f-order' is identified: the 
-assessment has no valid entry for it
-SHOP.flow-weaker-than-
-counterpart@f-order, f-
-order
-warn unassessed-threat threat 'SHOP.flow-weaker-than-
-counterpart@sync-berlin-response' is 
-identified: the assessment has no valid 
-entry for it
-SHOP.flow-weaker-than-
-counterpart@sync-berlin-
-response, sync-berlin-
-response
-warn unassessed-threat threat 'SHOP.no-audit-logging@orders/
-api' is identified: the assessment has no 
-valid entry for it
-SHOP.no-audit-
-logging@orders/api, orders/
-api
-warn unassessed-threat threat 'STRIDE.D.flow@f-order' is 
-identified: the assessment has no valid 
-entry for it
-STRIDE.D.flow@f-order, f-
-order
-warn unassessed-threat threat 'STRIDE.D.flow@locker-berlin/f-
-unlock' is identified: the assessment has 
-no valid entry for it
-STRIDE.D.flow@locker-
-berlin/f-unlock, locker-
-berlin/f-unlock
-Pickup shop 15 / 19
-=== page 16 ===
-Level Lint Finding Concerns
-warn unassessed-threat threat 'STRIDE.D.flow@locker-paris/f-
-unlock' is identified: the assessment has 
-no valid entry for it
-STRIDE.D.flow@locker-
-paris/f-unlock, locker-
-paris/f-unlock
-warn unassessed-threat threat 'STRIDE.D.process@locker-berlin/
-controller' is identified: the assessment 
-has no valid entry for it
-STRIDE.D.process@locker-
-berlin/controller, locker-
-berlin/controller
-warn unassessed-threat threat 'STRIDE.D.process@locker-paris/
-controller' is identified: the assessment 
-has no valid entry for it
-STRIDE.D.process@locker-
-paris/controller, locker-
-paris/controller
-warn unassessed-threat threat 'STRIDE.D.process@orders/api' is 
-identified: the assessment has no valid 
-entry for it
-STRIDE.D.process@orders/
-api, orders/api
-warn unassessed-threat threat 'STRIDE.E.process@locker-berlin/
-controller' is identified: the assessment 
-has no valid entry for it
-STRIDE.E.process@locker-
-berlin/controller, locker-
-berlin/controller
-warn unassessed-threat threat 'STRIDE.E.process@locker-paris/
-controller' is identified: the assessment 
-has no valid entry for it
-STRIDE.E.process@locker-
-paris/controller, locker-
-paris/controller
-warn unassessed-threat threat 'STRIDE.E.process@orders/api' is 
-identified: the assessment has no valid 
-entry for it
-STRIDE.E.process@orders/
-api, orders/api
-warn unassessed-threat threat 'STRIDE.I.flow@f-order' is 
-identified: the assessment has no valid 
-entry for it
-STRIDE.I.flow@f-order, f-
-order
-warn unassessed-threat threat 'STRIDE.I.process@locker-berlin/
-controller' is identified: the assessment 
-has no valid entry for it
-STRIDE.I.process@locker-
-berlin/controller, locker-
-berlin/controller
-warn unassessed-threat threat 'STRIDE.I.process@locker-paris/
-controller' is identified: the assessment 
-has no valid entry for it
-STRIDE.I.process@locker-
-paris/controller, locker-
-paris/controller
-warn unassessed-threat threat 'STRIDE.I.process@orders/api' is 
-identified: the assessment has no valid 
-entry for it
-STRIDE.I.process@orders/
-api, orders/api
-warn unassessed-threat threat 'STRIDE.R.external-
-entity@customer' is identified: the 
-assessment has no valid entry for it
-STRIDE.R.external-
-entity@customer, customer
-warn unassessed-threat threat 'STRIDE.R.external-entity@locker-
-berlin/lock' is identified: the assessment 
-has no valid entry for it
-STRIDE.R.external-
-entity@locker-berlin/lock, 
-locker-berlin/lock
-warn unassessed-threat threat 'STRIDE.R.external-entity@locker-
-paris/lock' is identified: the assessment 
-has no valid entry for it
-STRIDE.R.external-
-entity@locker-paris/lock, 
-locker-paris/lock
-warn unassessed-threat threat 'STRIDE.R.process@locker-berlin/
-controller' is identified: the assessment 
-has no valid entry for it
-STRIDE.R.process@locker-
-berlin/controller, locker-
-berlin/controller
-warn unassessed-threat threat 'STRIDE.R.process@locker-paris/
-controller' is identified: the assessment 
-has no valid entry for it
-STRIDE.R.process@locker-
-paris/controller, locker-
-paris/controller
-warn unassessed-threat threat 'STRIDE.R.process@orders/api' is 
-identified: the assessment has no valid 
-entry for it
-STRIDE.R.process@orders/
-api, orders/api
-Pickup shop 16 / 19
-=== page 17 ===
-Level Lint Finding Concerns
-warn unassessed-threat threat 'STRIDE.S.external-
-entity@customer' is identified: the 
-assessment has no valid entry for it
-STRIDE.S.external-
-entity@customer, customer
-warn unassessed-threat threat 'STRIDE.S.external-entity@locker-
-berlin/lock' is identified: the assessment 
-has no valid entry for it
-STRIDE.S.external-
-entity@locker-berlin/lock, 
-locker-berlin/lock
-warn unassessed-threat threat 'STRIDE.S.external-entity@locker-
-paris/lock' is identified: the assessment 
-has no valid entry for it
-STRIDE.S.external-
-entity@locker-paris/lock, 
-locker-paris/lock
-warn unassessed-threat threat 'STRIDE.S.process@locker-berlin/
-controller' is identified: the assessment 
-has no valid entry for it
-STRIDE.S.process@locker-
-berlin/controller, locker-
-berlin/controller
-warn unassessed-threat threat 'STRIDE.S.process@locker-paris/
-controller' is identified: the assessment 
-has no valid entry for it
-STRIDE.S.process@locker-
-paris/controller, locker-
-paris/controller
-warn unassessed-threat threat 'STRIDE.S.process@orders/api' is 
-identified: the assessment has no valid 
-entry for it
-STRIDE.S.process@orders/
-api, orders/api
-warn unassessed-threat threat 'STRIDE.T.data-store@orders/db' is 
-identified: the assessment has no valid 
-entry for it
-STRIDE.T.data-
-store@orders/db, orders/db
-warn unassessed-threat threat 'STRIDE.T.flow@f-order' is 
-identified: the assessment has no valid 
-entry for it
-STRIDE.T.flow@f-order, f-
-order
-warn unassessed-threat threat 'STRIDE.T.flow@orders/f-store' is 
-identified: the assessment has no valid 
-entry for it
-STRIDE.T.flow@orders/f-
-store, orders/f-store
-warn unassessed-threat threat 'STRIDE.T.flow@sync-berlin-
-response' is identified: the assessment 
-has no valid entry for it
-STRIDE.T.flow@sync-berlin-
-response, sync-berlin-
-response
-warn unassessed-threat threat 'STRIDE.T.process@locker-berlin/
-controller' is identified: the assessment 
-has no valid entry for it
-STRIDE.T.process@locker-
-berlin/controller, locker-
-berlin/controller
-warn unassessed-threat threat 'STRIDE.T.process@locker-paris/
-controller' is identified: the assessment 
-has no valid entry for it
-STRIDE.T.process@locker-
-paris/controller, locker-
-paris/controller
-warn unassessed-threat threat 'STRIDE.T.process@orders/api' is 
-identified: the assessment has no valid 
-entry for it
-STRIDE.T.process@orders/
-api, orders/api
-warn unassessed-threat threat 'locker-berlin/door-forced@locker-
-berlin/lock' is identified: the assessment 
-has no valid entry for it
-locker-berlin/door-
-forced@locker-berlin/lock, 
-locker-berlin/lock
+warn unassessed-threat 37 threats are identified: there is no 
+assessment yet
+–
 warn unvalidated-
 assumption
 assumption 'brand-trust' is unvalidated brand-trust
-Pickup shop 17 / 19
-=== page 18 ===
+Pickup shop 15 / 17
+=== page 16 ===
 9 Eliminated threats
 9.1 Eliminated
 No threat was eliminated.
 9.2 Assessment entries without a threat
 Every assessment entry names a threat.
-Pickup shop 18 / 19
-=== page 19 ===
+Pickup shop 16 / 17
+=== page 17 ===
 10 Rules used
 Rule Category Target Threats References
 SAFETY.unauthenticated-safety-
@@ -863,4 +648,4 @@ STRIDE.S.process Spoofing Process 3 –
 STRIDE.T.data-store Tampering DataStore 1 –
 STRIDE.T.flow Tampering Flow 3 –
 STRIDE.T.process Tampering Process 3 –
-Pickup shop 19 / 19
+Pickup shop 17 / 17

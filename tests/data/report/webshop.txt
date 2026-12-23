@@ -141,7 +141,7 @@ Implemented Place order –
 Web shop 7 / 10
 === page 8 ===
 8 Lint summary
-4 findings: 0 at level deny, 4 at level warn.
+1 finding: 0 at level deny, 1 at level warn.
 8.1 Lints
 Lint Level Findings
 disconnected-element warn 0
@@ -155,34 +155,15 @@ orphaned-assessment warn 0
 paired-flows-not-opposite warn 0
 residual-above-rating warn 0
 treatment-relies-on-invalid-assumption deny 0
-unassessed-threat warn 4
+unassessed-threat warn 1
 untreated-risk-above allow not evaluated
 unvalidated-assumption warn 0
 unverified-treatment allow not evaluated
 8.2 Findings
 Level Lint Finding Concerns
-warn unassessed-threat threat 'STRIDE.I.unencrypted-
-confidential-flow@f-order' is identified: 
-the assessment has no valid entry for it
-STRIDE.I.unencrypted-
-confidential-flow@f-order, 
-f-order
-warn unassessed-threat threat 'STRIDE.R.no-audit-
-logging@orders/api' is identified: the 
-assessment has no valid entry for it
-STRIDE.R.no-audit-
-logging@orders/api, orders/
-api
-warn unassessed-threat threat 'STRIDE.S.external-
-entity@customer' is identified: the 
-assessment has no valid entry for it
-STRIDE.S.external-
-entity@customer, customer
-warn unassessed-threat threat 'STRIDE.T.flow-tampering@f-order' 
-is identified: the assessment has no valid 
-entry for it
-STRIDE.T.flow-tampering@f-
-order, f-order
+warn unassessed-threat 4 threats are identified: there is no 
+assessment yet
+–
 Web shop 8 / 10
 === page 9 ===
 9 Eliminated threats
