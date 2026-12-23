@@ -104,6 +104,7 @@ schema object on purpose become problems.
 | C4 | **Repeated small logic in lowering.** The full ID of an object is built in six places, "report once" is written out six times | Two helpers. Fixes A3 on the way | S | no |
 | C5 | **Long functions**: `Component.__init__` (about 125 lines), `Profile.derive` (119), `Scheme::resolve` (124), `merge` (87) | Easier to read. No defect behind it | M | no |
 | C6 | **Leftovers**: stale comments (`Threat::affected_assets`, `Schemas::is_schema`), five hand-written caches in `Analysis` that `cached_property` replaces, a stale gap in the trace of SR-USE-02.1 | Small | S | no |
+| C7 | **The core accepts IR that the front end never writes.** `kinds`, `evidence` and `addressed_by` may be missing, only so that hand-written IR in tests can leave them out. Require them once D2 gives the tests one document | One strict format instead of two | S | no |
 
 ### D. Tests
 
@@ -113,6 +114,7 @@ schema object on purpose become problems.
 | D2 | **One minimal IR document.** `schema.rs` (twice), `rating/steps.rs` and `tests/rules.rs` each write one by hand, with the version | A new required key is added once | S | no |
 | D3 | **Files named after their history**: `assumption_results.rs`, `manual_threat_results.rs`, `test_report_wp2.py`, `test_rating_scheme_gaps.py`. Merge them into the file of their topic | Tests are found where one looks for them | M, moved | no |
 | D4 | **Shared helpers for pytest** (`problems_of`, `lowering_problems`, `text_of`, copied into 4 to 5 files) | As D1, smaller | S | no |
+| D5 | **Tests refer to work packages and variation numbers** ("variations 23 to 26", "review findings"). Describe the behavior instead | A test explains itself. Needed before F2, which removes the documents behind the numbers | S | no |
 
 ### E. Public Python API
 
@@ -125,6 +127,43 @@ After 1.0 each of these would break users.
 | E3 | **`request_response` has no `assets`**, though `Flow` has | Pairs can name assets without building both flows by hand | S | no |
 | E4 | **`Profile.extended` is `derive(add=...)`**. Remove it | One way to do it. Only tests and one document use it | S | no |
 | E5 | **Names that don't fit**: `Element.explicit_props` is public but only for lowering. `PairExpr` and `Treatment` aren't exported, `Expr`, `ListExpr` and all four treatments are | The reference (work package 8) shows only what users need | S | no |
+| E6 | **The README shows no code.** Add a model of about 20 lines with its output, run as a test | The first thing a user looks for on PyPI. Work package 8 can start from it | S | no |
+| E7 | **A first run is a wall of warnings.** Without an assessment, `unassessed-threat` reports every threat (13 for three elements and two flows). Report one finding with the count if `analyze` gets no assessment | The findings that say something about the model stay visible. `deny` still fails | S | lint findings |
+
+### F. Documentation
+
+The six documents of this milestone (without this one) have about 22,000 words,
+nearly as many as chapter 8 with 25,000. They hold decisions, designs that
+chapter 8 repeats, and finished plans. The aim is one place for each kind of
+fact: the design documents say what is, the ADRs why, the roadmap what comes
+next, and the version history what was.
+
+| ID | Finding | Benefit | Size |
+|---|---|---|---|
+| F1 | **Wrong statements.** The README says that further rating schemes aren't implemented. Chapter 11.2 says "Nothing is implemented so far". Risks R3 and R9 describe prototypes and M0. SR-MOD-07 and the report still say "data assets", though there is one `Asset` | Readers can trust the documents. The change in the report changes its golden files | S |
+| F2 | **Retire the documents of finished work packages**: `rating-schemes.md`, `model-features.md`, `profiles.md`, `report-blocks.md`, and the finished packages in the milestone's README. First move what is still valid (F3). `benchmarks.md` becomes a short how-to in `benchmarks/`. The examples in `examples/` replace the worked examples | About 15,000 words less to keep correct | L, mostly deleted |
+| F3 | **Complete the ADRs** (table below) | From 1.0 on they can't be amended, so this is the last chance to clean them up | M |
+| F4 | **Shorten the roadmap** to the rest of v1, the deadlines, the plans after v1 and the postponed features. The implementation order and M0 are history | About half of its 221 lines | S |
+| F5 | **Split chapter 8** (2,600 lines) into one file per section, with the same numbers. Drop the history of IR versions 2 to 7. Replace the long tables of messages in 8.5 by the rules for messages and a few examples, since the tests hold the exact texts. In 8.12, keep the strategy and drop the list of test files | A section can be read and changed on its own, and a new message no longer needs an edit in the design | L, mostly moved |
+| F6 | **One ADR index.** `docs/adr/README.md` and chapter 9 hold the same table of 29 rows. Chapter 9 links to it | One edit per ADR | S |
+| F7 | **Keep the requirement trace, as a living document** next to the requirements, with a test that every test it names exists (today all do) | The one part of the milestone with lasting value, protected against the renames of D1 and D3 | M |
+| F8 | **Shorten `AGENTS.md`** (526 lines). More than half is a log of work packages. Keep commands, conventions, invariants and pitfalls, and link to the design | Less to read in every session, and nothing that contradicts the design | M |
+
+The ADRs in detail:
+
+| ADR | Change |
+|---|---|
+| New: report templates | The core gives facts and the template draws them. Blocks and sections are the public interface. Colors by rank, without green. No bundled plotting package. Today only in this milestone and in 8.9 |
+| New: performance target | P1 is measured by hand on a reference machine and never in CI. Today only in `benchmarks.md` and chapter 10 |
+| 0002 | Add the form of the boundary: one versioned JSON document, internal, no compatibility between versions |
+| 0004 | State the choice of pyright and its reasons here, instead of pointing to "decision 5 of the v1 milestone" |
+| 0013 | Add that no tables of ISO/SAE 21434 or IEC 62443 are reproduced. No ADR or design chapter says so |
+| 0014 | Keep the results of the spike that led to the decision, and drop the link if the spike document goes |
+| 0029 | State the rule IDs and drop the renaming from M0 |
+| 0026 to 0029 | Implemented, but still *Proposed*. The maintainer accepts them |
+
+Work packages 8 and 9 already plan the ADRs for the documentation tools and the
+stability policy.
 
 ### Looked at and left alone
 
@@ -138,23 +177,33 @@ After 1.0 each of these would break users.
 - **The three overloads of `Model` and `Profile`**, 14 parameters each: the
   typing of the rating class needs them.
 - **The template package**: work package 12 has just restructured it.
+- **Rust and Python tests of the same feature** (512 and 767 test functions):
+  the core tests edit the IR, the Python tests go through the public API. Which
+  ones are redundant isn't measured, so none are proposed for removal.
+- **The other design chapters, the glossary and `tests/data/webshop.md`**: they
+  describe the current state, apart from F1.
 
 ## Recommendation
 
-Do A1 to A4, B1 to B5, C1 to C4, C6, D1, D2, and E1 to E5. Leave C5 and D3 for
-when these files are touched anyway, and D4 as well.
+Do A1 to A4, B1 to B5, C1 to C4, C6, C7, D1 to D3, D5, E1 to E7 and F1 to F8.
+Leave C5 and D4 for when these files are touched anyway. D3 is included because
+the goal is a consolidated 1.0: the file names record the order of work, too.
 
 If that is too much, the ones that matter most are A1 and A4 (required), B2 (a
 defect), B1 (half of P1 for a small change), E1 and E2 (not possible after 1.0),
-and C1 (the largest obstacle to further work).
+C1 (the largest obstacle to further work), F1 (wrong today) and F3 (not possible
+after 1.0).
 
 Order, one finding per change and every change green:
 
-1. D1, D2: the tests first, while the code under them is unchanged.
+1. F1. Then D1 to D3, D5 and C7: the tests, while the code under them is
+   unchanged.
 2. C1 with C4 and A3, then C2 and C3: moves, before anything edits these files.
-3. A1, A2, then E1 to E5: behavior and API, with chapters 8.1, 8.4 and 8.11.
+3. A1, A2, then E1 to E7: behavior and API, with chapters 8.1, 8.4 and 8.11.
 4. B2, B4, B1, B3, B5, then C6.
 5. `just bench --baseline wp7`, then A4.
+6. F3, then F7, F2 and F4 to F6, and F8 last: the documents describe the final
+   code, and nothing is deleted before its decisions have moved.
 
 Moves and performance changes must leave the golden files and the PDF bytes of
 both examples identical. For B1 and B3 to B5, the threats and findings of all
@@ -171,3 +220,10 @@ benchmark sizes must be identical, too.
 4. **E1**: does `Category` go away, or stay next to the member? Recommended: it
    goes away.
 5. **E4**: remove `Profile.extended`? Recommended: yes.
+6. **F2**: delete the finished documents, or move them to an archive directory?
+   Recommended: delete, since the version history keeps them. Links to them from
+   outside the repository would break.
+7. **F2**: does the Typst spike (`docs/spikes/`) go, too? Recommended: keep it.
+   It is the evidence for ADR-0014, and graphviz-pure on the roadmap needs it.
+8. **F8**: `AGENTS.md` isn't tracked. Should it be, once it is short?
+   Recommended: yes, since contributors with coding agents need it, too.
