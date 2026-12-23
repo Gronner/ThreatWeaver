@@ -6,11 +6,11 @@ from collections.abc import Sequence
 from enum import Enum
 from typing import Any
 
-from threatweaver._expr import Expr, ListExpr
+from threatweaver._expr import Expr, ListExpr, PairExpr
 from threatweaver._fields import as_items
 from threatweaver.model import Element
 
-__all__ = ["Expr", "ListExpr", "ManualThreat", "Rule", "Stride"]
+__all__ = ["Expr", "ListExpr", "ManualThreat", "PairExpr", "Rule", "Stride"]
 
 
 class Stride(Enum):

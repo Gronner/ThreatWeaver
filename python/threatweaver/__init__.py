@@ -1,7 +1,7 @@
 """ThreatWeaver: threat modeling as code."""
 
 from threatweaver._core import version
-from threatweaver._expr import Expr, ListExpr
+from threatweaver._expr import Expr, ListExpr, PairExpr
 from threatweaver._fields import Prop, prop
 from threatweaver.analysis import (
     Analysis,
@@ -28,6 +28,7 @@ from threatweaver.assessment import (
     Entry,
     Mitigate,
     Transfer,
+    Treatment,
     Verification,
 )
 from threatweaver.errors import (
@@ -107,6 +108,7 @@ __all__ = [
     "ModelError",
     "Orphan",
     "OrphanReason",
+    "PairExpr",
     "Process",
     "ProcessProps",
     "Profile",
@@ -125,6 +127,7 @@ __all__ = [
     "Threat",
     "ThreatWeaverError",
     "Transfer",
+    "Treatment",
     "TreatmentView",
     "TriageView",
     "Verification",

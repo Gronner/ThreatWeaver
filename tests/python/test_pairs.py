@@ -24,6 +24,7 @@ from threatweaver import (
     LintLevel,
     Model,
     ModelError,
+    PairExpr,
     Process,
     Profile,
     Prop,
@@ -33,7 +34,6 @@ from threatweaver import (
     prop,
     request_response,
 )
-from threatweaver._expr import PairExpr
 from threatweaver._lower import IR_VERSION, lower
 
 

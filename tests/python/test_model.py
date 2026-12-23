@@ -8,12 +8,14 @@ from threatweaver import (
     ExternalEntity,
     Flow,
     FlowProps,
+    Model,
     ModelError,
     Process,
     ProcessProps,
     Prop,
     prop,
 )
+from threatweaver._lower import lower
 from threatweaver.model import element_schema
 
 
@@ -198,3 +200,15 @@ def test_controls_are_attached_to_elements() -> None:
         "HMAC",
     )
     assert repr(signing) == "Control('order-signing')"
+
+
+def test_an_element_has_no_public_method_for_lowering() -> None:
+    assert not hasattr(Process, "explicit_props")
+
+
+def test_lowering_leaves_unread_properties_alone() -> None:
+    # Reading `props` creates them, so lowering must not do that.
+    process = Process("api", "API")
+    before = dict(vars(process))
+    lower(Model("m", "M", elements=[process]))
+    assert vars(process) == before

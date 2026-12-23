@@ -42,6 +42,7 @@ from threatweaver import (
     Model,
     Orphan,
     OrphanReason,
+    PairExpr,
     Process,
     ProcessProps,
     Profile,
@@ -57,12 +58,12 @@ from threatweaver import (
     Stride,
     Threat,
     Transfer,
+    Treatment,
     Verification,
     analyze,
     prop,
     request_response,
 )
-from threatweaver._expr import PairExpr
 from threatweaver.profiles import KEEP, generic, simple
 from threatweaver.rating import (
     Factor,
@@ -323,6 +324,27 @@ def check_views(analysis: Analysis) -> None:
     assert_type(threat.relies_on_invalid_assumption, bool)
     if threat.treatment is not None:
         assert_type(threat.treatment.assumptions, tuple[AssumptionView, ...])
+
+
+def relation_has_secrets(data: ListExpr[Asset]) -> Expr[bool]:
+    return data.any(Asset.confidentiality >= Level.HIGH)
+
+
+def treatment_for(level: RiskLevel) -> Treatment[SimpleRating]:
+    if level is RiskLevel.LOW:
+        return Accept("The risk is low.")
+    return Transfer("The supplier takes the risk.")
+
+
+def check_annotations_of_helpers() -> None:
+    assert_type(relation_has_secrets(Flow.data), Expr[bool])
+    assert_type(relation_has_secrets(DataStore.data), Expr[bool])
+    pair: PairExpr = Flow.pair
+    assert_type(pair.is_set(), Expr[bool])
+    entry = Assessment(Model("m", "M")).threat("r@e")
+    assert_type(entry.treat(treatment_for(RiskLevel.LOW)), Entry[SimpleRating])
+    treatments: list[Treatment] = [Accept("fine"), Transfer("insured")]
+    entry.treat(treatments[0])
 
 
 def check_report(analysis: Analysis) -> None:

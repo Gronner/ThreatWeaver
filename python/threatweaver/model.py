@@ -231,10 +231,6 @@ class Element(Generic[PropsT]):
             self._props = cast("PropsT", element_schema(type(self))())
         return self._props
 
-    def explicit_props(self) -> PropsT | None:
-        """The properties if any were given or read, without creating them."""
-        return self._props
-
     @property
     def component(self) -> Component | None:
         """The component this element belongs to."""

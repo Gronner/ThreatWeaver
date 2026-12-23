@@ -548,7 +548,9 @@ are sorted as before, by element ID and then by that ID.
 ### Expression syntax
 
 An expression has the type `Expr[T]`, where `T` is the type of the value it
-yields. Rules combine them like this:
+yields. A relation (`Flow.data`) is a `ListExpr[T]` of its objects, and
+`Flow.pair` a `PairExpr`. The three are exported from `threatweaver`, to annotate
+functions that build conditions. Rules combine expressions like this:
 
 ```python
 ~FlowProps.encrypted & Flow.data.any(Asset.confidentiality >= Level.HIGH)
@@ -669,6 +671,8 @@ and return the entry, so calls can be chained:
   modification of the original rating (8.6), so they need a rating as well.
   An elimination can be recorded without a rating, because the threat may be
   gone before anyone rated it. Without a rating, it can't state a residual.
+  All four derive from `Treatment`, which is exported to annotate functions and
+  lists that hold any of them (`list[Treatment]`).
   All treatments take optional `references` (ticket or requirement IDs as
   plain strings). `controls` are `Control` objects attached to elements of the
   model, and the list may be empty. A control
