@@ -52,6 +52,10 @@ component instances, and reports as `ModelError` (all problems at once):
 - texts that aren't strings: names, titles, descriptions, justifications,
   rationales, change references and who verified a treatment (`'orders/api':
   the name must be a string, got 5`);
+- a rule condition that is nested too deeply for the JSON parser of the core,
+  which takes 127 levels: about 60 operators inside each other, not counting the
+  length of a chain (`rule 'X': the condition is nested too deeply, simplify it
+  or split the rule`);
 - a rule condition, or the predicate of `any`, `all` or `where`, that isn't an
   expression (`rule 'X': expected a rule expression, got True`), and something
   else than a list in `in_`, also a string (`rule 'X': in_ takes a list of
@@ -251,6 +255,11 @@ Required properties are not checked here. That is the lint
   ID of the asset class). `pair` has the `owner` `Flow` and a `predicate`
   that is evaluated on the counterpart. `Flow.pair.is_set()` is the existing
   `is_set` over the `rel` `Flow.pair`.
+- `and` and `or` have two arguments, so a chain (`a & b & c`) is nested once per
+  operator. If a condition is nested too deeply for the core, lowering writes
+  each chain of one operator as a balanced tree with the operands in the same
+  order. A chain can therefore have any length. A condition that isn't too deep
+  keeps the tree that Python built.
 - The core derives `Flow.crosses_boundary` from the innermost boundaries of the
   flow's endpoints: a flow crosses if they differ. A flow between a boundary and
   a boundary nested in it crosses, too. Evaluation of `any` and `all` over

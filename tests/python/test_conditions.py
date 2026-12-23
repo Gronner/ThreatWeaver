@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import functools
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import pytest
 
-from helpers import analysis_problems
+from helpers import analysis_problems, lowering_problems
 from threatweaver import (
     Asset,
     Expr,
     Flow,
     FlowProps,
+    Level,
     Model,
     Process,
     ProcessProps,
@@ -23,6 +25,7 @@ from threatweaver import (
     prop,
     request_response,
 )
+from threatweaver._lower import lower
 
 
 class ValueProps(ProcessProps):
@@ -252,3 +255,172 @@ def test_the_items_of_a_list_literal_are_checked_in_any_order(
     assert analysis_problems(
         model_with(ValueProps.counts.in_(literal), counts=value)
     ) == ["rule 'r': can't look for list of int in a list of list of str"]
+
+
+# -- long chains and deep nesting --------------------------------------------------
+
+TOO_DEEP = "rule 'r': the condition is nested too deeply, simplify it or split the rule"
+
+
+def both(left: Any, right: Any) -> Any:
+    return left & right
+
+
+def either(left: Any, right: Any) -> Any:
+    return left | right
+
+
+def chain(
+    connect: Callable[[Any, Any], Any], operands: Sequence[Expr[bool]]
+) -> Expr[bool]:
+    """The operands connected from left to right, as `a & b & c` does it."""
+    return functools.reduce(connect, operands)
+
+
+def alternating(leaf: Expr[bool], depth: int) -> Expr[bool]:
+    """`((leaf | leaf) & leaf) | ...`, which has no chain to balance."""
+    when = leaf
+    for index in range(depth):
+        when = when & leaf if index % 2 else when | leaf
+    return when
+
+
+def lowered(when: Expr[bool]) -> dict[str, Any]:
+    return lower(model_with(when))["rules"][0]["when"]
+
+
+def counts_in(ir: dict[str, Any], op: str) -> list[int]:
+    """The numbers that a chain of `count == number` compares, in its order."""
+    if ir["op"] != op:
+        return [ir["args"][1]["value"]["value"]]
+    return [number for side in ir["args"] for number in counts_in(side, op)]
+
+
+def depth_of(ir: dict[str, Any], op: str) -> int:
+    if ir["op"] != op:
+        return 0
+    return 1 + max(depth_of(side, op) for side in ir["args"])
+
+
+@pytest.mark.parametrize("length", [61, 62, 63, 200, 3000])
+def test_a_chain_can_have_any_length(length: int) -> None:
+    others = [ValueProps.count != number for number in range(1, length)]
+    match = ValueProps.count == 0
+    # The last operand decides, so none may get lost.
+    assert outcome(chain(both, [*others, match]), count=0) is True
+    assert outcome(chain(both, [*others, ~match]), count=0) is False
+    assert (
+        outcome(chain(either, [*(~other for other in others), match]), count=0) is True
+    )
+    assert (
+        outcome(chain(either, [*(~other for other in others), ~match]), count=0)
+        is False
+    )
+    assert outcome(chain(both, [*others, match])) is None
+
+
+@pytest.mark.parametrize(("connect", "op"), [(both, "and"), (either, "or")])
+def test_a_long_chain_is_a_balanced_tree_in_the_same_order(
+    connect: Callable[[Any, Any], Any], op: str
+) -> None:
+    operands = [ValueProps.count == number for number in range(1000)]
+    from_the_left = chain(connect, operands)
+    from_the_right = functools.reduce(
+        lambda right, left: connect(left, right), reversed(operands)
+    )
+    halves = connect(chain(connect, operands[:300]), chain(connect, operands[300:]))
+    for when in (from_the_left, from_the_right, halves):
+        ir = lowered(when)
+        assert counts_in(ir, op) == list(range(1000))
+        assert depth_of(ir, op) == 10
+
+
+def test_a_chain_that_fits_keeps_its_tree() -> None:
+    operands = [ValueProps.count == number for number in range(61)]
+    ir = lowered(chain(both, operands))
+    assert depth_of(ir, "and") == 60
+    assert counts_in(ir, "and") == list(range(61))
+
+
+def test_long_chains_below_other_operators_are_balanced() -> None:
+    numbers = [ValueProps.count != number for number in range(1, 100)]
+    assert outcome(~chain(both, numbers), count=0) is False
+    assert outcome(~chain(either, [~number for number in numbers]), count=0) is True
+    level = Asset.confidentiality
+    predicate = chain(both, [level != Level.HIGH, *[level.is_set()] * 100])
+    data = [Asset("d", "D", confidentiality=Level.LOW)]
+    ends = Process("a", "A"), Process("b", "B")
+    pair = request_response("f", "F", *ends, response_data=data)
+    for when, flow in [
+        (Flow.data.any(predicate), pair.response),
+        (Flow.pair.where(Flow.data.any(predicate)), pair.request),
+    ]:
+        rule = Rule(id="r", target=Flow, title="T", when=when)
+        profile = Profile("q", rules=[rule])
+        analysis = analyze(Model("m", "M", flows=[*pair], profile=profile))
+        assert [threat.element_id for threat in analysis.threats] == [flow.id]
+
+
+def test_a_deep_operand_of_a_chain_that_fits_is_not_moved_down() -> None:
+    # Balancing would put the last operand of the chain below four operators.
+    deep = alternating(ValueProps.other, 60)
+    when = chain(both, [ValueProps.other] * 16) & deep
+    assert outcome(when, other=True) is True
+
+
+NEAREST_LEAVES: dict[str, tuple[Expr[bool], int]] = {
+    "property": (ValueProps.other, 61),
+    "comparison": (ValueProps.count == 1, 60),
+    "list": (ValueProps.count.in_([1]), 59),
+    "empty list": (ValueProps.count.in_([]), 59),
+}
+"""Leaves, and how many alternating operators fit above each."""
+
+
+@pytest.mark.parametrize("leaf", NEAREST_LEAVES)
+def test_nesting_that_is_too_deep_names_the_rule(leaf: str) -> None:
+    condition, limit = NEAREST_LEAVES[leaf]
+    analyze(model_with(alternating(condition, limit), count=1, other=True))
+    for depth in (limit + 1, 3000):
+        model = model_with(alternating(condition, depth), count=1, other=True)
+        assert lowering_problems(model) == [TOO_DEEP]
+
+
+def test_a_deeply_nested_list_literal_names_the_rule() -> None:
+    nested: Any = []
+    for _ in range(3000):
+        nested = [nested]
+    endless: list[Any] = []
+    endless.append(endless)
+    for literal in (nested, endless):
+        model = model_with(ValueProps.counts == literal)
+        assert lowering_problems(model) == [TOO_DEEP]
+
+
+@pytest.mark.parametrize("position", [0, 50, 99])
+def test_the_wrong_operands_of_a_long_chain_are_all_reported_in_order(
+    position: int,
+) -> None:
+    operands: list[Any] = [ValueProps.other] * 100
+    operands[position] = ValueProps.count == b"first"
+    operands.append(ValueProps.count == b"second")
+    assert lowering_problems(model_with(chain(both, operands))) == [
+        "rule 'r': unsupported literal b'first'",
+        "rule 'r': unsupported literal b'second'",
+    ]
+    # The same for the problems that the core finds.
+    operands[position] = ValueProps.count
+    operands[100] = ValueProps.ratio
+    assert analysis_problems(model_with(chain(either, operands))) == [
+        "rule 'r': 'or' needs a bool, got int",
+        "rule 'r': 'or' needs a bool, got float",
+    ]
+
+
+def test_problems_above_nesting_that_is_too_deep_are_reported_with_it() -> None:
+    wrong: Any = b"x"
+    when = alternating(ValueProps.other, 100) & (ValueProps.count == wrong)
+    assert lowering_problems(model_with(when)) == [
+        TOO_DEEP,
+        "rule 'r': unsupported literal b'x'",
+    ]
