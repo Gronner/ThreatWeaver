@@ -9,10 +9,12 @@
 
 use std::collections::BTreeMap;
 
+use rayon::prelude::*;
+
 use crate::ids::{is_full_id, is_local_id, is_rule_id};
 use crate::ir::{ElementDefinition, FieldType, Ir, RefKind, RuleDefinition, Value};
 use crate::model::{AssumptionStatus, DATA_STORE, FLOW, Model};
-use crate::render::{ElementContext, Part};
+use crate::render::{ElementContext, Part, is_plain_text};
 use crate::schema::kind;
 
 mod assessment;
@@ -581,39 +583,48 @@ impl Checker<'_> {
     }
 
     /// Render the title and the description of every rule for every element it
-    /// targets, so rendering a threat can't fail. Each problem is reported once
-    /// per part, with the first element that has it. Syntax errors are
-    /// reported when the model is indexed.
+    /// targets, so rendering a threat can't fail. Plain text is rendered for one
+    /// element only. Each problem is reported once per part, with the first
+    /// element that has it. Syntax errors are reported when the model is indexed.
+    ///
+    /// Rules are independent, so they are checked in parallel. The problems keep
+    /// the order of the rules.
     fn templates(&mut self) {
         let model = self.model;
         let contexts: Vec<ElementContext> = model
             .ir
             .elements
-            .iter()
+            .par_iter()
             .map(|element| ElementContext::new(model, element))
             .collect();
-        for (rule_index, rule) in model.ir.rules.iter().enumerate() {
-            for part in [Part::Title, Part::Description] {
-                let failure = model
-                    .positions_of(&rule.target)
-                    .iter()
-                    .find_map(|&position| {
-                        model
-                            .templates
-                            .render_part(model, rule_index, part, &contexts[position])
-                            .err()
-                            .map(|error| (&model.ir.elements[position], error))
-                    });
-                if let Some((element, error)) = failure {
-                    self.problems.push(format!(
-                        "rule '{}': {}: {error} (on '{}')",
-                        rule.id,
-                        part.name(),
-                        element.id
-                    ));
-                }
+        let check = |rule_index: usize, part: Part| {
+            let rule = &model.ir.rules[rule_index];
+            let mut positions = model.positions_of(&rule.target);
+            if is_plain_text(part.template(rule)) {
+                positions = &positions[..positions.len().min(1)];
             }
-        }
+            positions.iter().find_map(|&position| {
+                let error = model
+                    .templates
+                    .render_part(model, rule_index, part, &contexts[position])
+                    .err()?;
+                Some(format!(
+                    "rule '{}': {}: {error} (on '{}')",
+                    rule.id,
+                    part.name(),
+                    model.ir.elements[position].id
+                ))
+            })
+        };
+        let problems: Vec<String> = (0..model.ir.rules.len())
+            .into_par_iter()
+            .flat_map_iter(|rule_index| {
+                [Part::Title, Part::Description]
+                    .into_iter()
+                    .filter_map(move |part| check(rule_index, part))
+            })
+            .collect();
+        self.problems.extend(problems);
     }
 
     /// Check the rule against the elements it applies to, so evaluation can't

@@ -305,6 +305,54 @@ fn title_and_description_name_their_own_first_failing_element() {
 }
 
 #[test]
+fn problems_keep_the_order_of_the_rules_and_name_the_first_element() {
+    let mut ir = golden();
+    let template = rule(&mut ir, TAMPERING).clone();
+    let flows: Vec<String> = ir["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|element| !element["flow"].is_null())
+        .map(|element| element["id"].as_str().unwrap().to_owned())
+        .collect();
+    let last = flows.last().unwrap();
+    assert!(flows.len() > 1);
+    let mut rules = Vec::new();
+    let mut expected = Vec::new();
+    // Many rules, so that threads that finish early would mix up the order.
+    for index in (0..200).rev() {
+        let id = format!("r-{index}");
+        let mut rule = template.clone();
+        rule["id"] = json!(id);
+        rule["title"] = json!("{{ nope }}");
+        rule["description"] = json!(format!(
+            "{{% if target.id == '{last}' %}}{{{{ nope }}}}{{% endif %}}"
+        ));
+        rules.push(rule);
+        expected.push(format!(
+            "rule '{id}': title: undefined value (on '{}')",
+            flows[0]
+        ));
+        expected.push(format!(
+            "rule '{id}': description: undefined value (on '{last}')"
+        ));
+    }
+    ir["rules"] = json!(rules);
+    ir["assessment"] = json!([]);
+    assert_eq!(problems(&ir), expected);
+}
+
+#[test]
+fn plain_text_that_is_too_long_to_render_is_a_problem() {
+    let mut ir = golden();
+    set(&mut ir, TAMPERING, "", &"x".repeat(7_000_000));
+    let found = problems(&ir);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(found[0].contains("description: ") && found[0].contains("ran out of fuel"));
+    assert!(found[0].ends_with("(on 'f-confirm')"));
+}
+
+#[test]
 fn templates_are_not_rendered_while_the_model_has_other_problems() {
     let mut ir = golden();
     set(&mut ir, TAMPERING, "{{ target.nmae }}", "");

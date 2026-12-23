@@ -177,13 +177,14 @@ Analysis
 | `analysis::Analysis` | The `Model`, the contents of `Merged`, the lint settings and the findings. The handle that Python holds wraps it. |
 
 - **Validation makes the later stages safe.** It checks the types of rule
-  conditions, renders every rule template for every element the rule targets,
-  and checks the rating scheme and the assessment entries. Evaluation and merge
-  therefore don't expect to fail.
-- **Rule evaluation is the parallel stage.** The engine evaluates each pair of a
-  rule and a matching element independently, with rayon, and sorts the threats
-  afterwards. The result depends neither on the number of threads nor on the
-  order of the IR. The other stages run on one thread.
+  conditions, renders every rule template for every element the rule targets
+  (plain text only for one, 8.4), and checks the rating scheme and the
+  assessment entries. Evaluation and merge therefore don't expect to fail.
+- **Work on pairs of a rule and an element is parallel**, with rayon. The engine
+  evaluates each pair independently and sorts the threats afterwards. Validation
+  checks the templates of each rule independently and keeps the problems in the
+  order of the rules. The result depends neither on the number of threads nor,
+  for the threats, on the order of the IR. Everything else runs on one thread.
 - `lint` takes part twice: validation calls it to check the configured levels,
   and `analyze` calls it to run the lints on the merged result.
 
