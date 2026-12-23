@@ -16,6 +16,7 @@ from collections.abc import Container
 from enum import Enum
 from typing import Any, ClassVar, Final
 
+from threatweaver._expr import Expr
 from threatweaver._fields import (
     Prop,
     Schema,
@@ -104,7 +105,23 @@ class Schemas(Collecting):
         """
         wrong = self._wrong_declarations[cls]
         attributes = vars(cls)
-        for name, annotation in own_annotations(cls).items():
+        annotated = own_annotations(cls)
+        for name, prop in own_fields(cls).items():
+            # A `Prop` only knows the last name it was given.
+            if prop.owner is not None and (prop.owner, prop.name) != (cls, name):
+                self._report_shared(cls, name, prop.owner, prop.name)
+        for name, value in attributes.items():
+            # `blocked = Base.flagged` is the expression of the property.
+            if isinstance(value, Expr) and value.node.op == "prop":
+                owner, original = value.node.args
+                if (
+                    name != original
+                    and not name.startswith("_")
+                    and name not in annotated
+                    and owner in cls.__mro__
+                ):
+                    self._report_shared(cls, name, owner, original)
+        for name, annotation in annotated.items():
             value = attributes.get(name)
             if name.startswith("_") or isinstance(value, Prop):
                 continue
@@ -119,6 +136,8 @@ class Schemas(Collecting):
                 continue
             if typing.get_origin(hint) is not Prop:
                 self._report_annotation(cls, name)
+            elif isinstance(value, Expr) and value.node.op == "prop":
+                self._report_shared(cls, name, *value.node.args)
             elif name in attributes:
                 self._report_once(
                     f"{self._type_id_of(cls)}.{name} must be declared with prop(),"
@@ -131,6 +150,7 @@ class Schemas(Collecting):
                 )
                 wrong.add(name)
         for name, owner, hiding in hidden_fields(cls):
+            # A hidden property is reported once, by what is wrong with the other.
             if name in self._wrong_declarations[hiding]:
                 continue
             self._report_once(
@@ -138,6 +158,21 @@ class Schemas(Collecting):
                 f" {self._type_id_of(owner)}. To change it, it must be annotated"
                 " Prop[T] and declared with prop()"
             )
+
+    def _report_shared(
+        self, cls: type[Any], name: str, other: type[Any], other_name: str
+    ) -> None:
+        """Report that two names stand for one `Prop`, which has one value."""
+        self._report_once(
+            f"{self._type_id_of(cls)}.{name} and {self._type_id_of(other)}.{other_name}"
+            " share one property. Declare each with a prop() of its own"
+        )
+        self._wrong_declarations[cls].add(name)
+        self._wrong_declarations[other].add(other_name)
+
+    def _is_wrongly_declared(self, cls: type[Any], name: str) -> bool:
+        """Whether a problem of the declaration of `name` is reported already."""
+        return any(name in self._wrong_declarations[klass] for klass in cls.__mro__)
 
     def _schema(self, cls: type[Any]) -> None:
         if cls in self.schemas:
@@ -156,6 +191,8 @@ class Schemas(Collecting):
         self._check_declarations(cls)
         fields: list[IR] = []
         for name, prop in own_fields(cls).items():
+            if name in self._wrong_declarations[cls]:
+                continue
             declared = self._field_type(cls, name)
             if declared is None:
                 continue
@@ -236,8 +273,8 @@ class Schemas(Collecting):
         cls = type(obj)
         fields = self._fields[cls]
         for name in undeclared_names(obj, fields, attributes):
-            if any(name in self._wrong_declarations[klass] for klass in cls.__mro__):
-                continue  # Its declaration is reported.
+            if self._is_wrongly_declared(cls, name):
+                continue
             nearest = difflib.get_close_matches(name, fields, n=1)
             hint = f" (did you mean '{nearest[0]}'?)" if nearest else ""
             self._report_once(f"{where}: {cls.__name__} has no property '{name}'{hint}")
@@ -247,6 +284,8 @@ class Schemas(Collecting):
         result: IR = {}
         for name, prop in self._fields[type(obj)].items():
             if name not in obj.__dict__ or prop.owner is None:
+                continue
+            if self._is_wrongly_declared(type(obj), name):
                 continue
             declared = self._field_type(prop.owner, name)
             if declared is None:
