@@ -15,6 +15,7 @@ import three_rules
 import webshop
 from helpers import ROOT, check_golden, lowering_problems, problems_of
 from threatweaver import (
+    Accept,
     Assessment,
     Asset,
     Assumption,
@@ -22,10 +23,13 @@ from threatweaver import (
     Component,
     Control,
     DataStore,
+    Eliminate,
+    Entry,
     ExternalEntity,
     Flow,
     FlowProps,
     Level,
+    ManualThreat,
     Mitigate,
     Model,
     ModelError,
@@ -37,7 +41,10 @@ from threatweaver import (
     RiskLevel,
     Rule,
     SimpleRating,
+    Transfer,
+    Verification,
     prop,
+    request_response,
 )
 from threatweaver._lower import IR_VERSION, lower, lower_with_scales, type_id
 from threatweaver.rating import Scale
@@ -1502,3 +1509,258 @@ def test_a_wrong_value_twice_in_the_list_of_a_condition_is_reported_once(
     )
     model = shop_with(profile=Profile("q", rules=[rule]))
     assert lowering_problems(model) == [f"rule 'r': {problem}"]
+
+
+# -- wrong texts, conditions and endpoints -----------------------------------------
+
+# Without a type checker, any value can get here. Each mistake is a problem that
+# names the object, whatever else is wrong.
+WRONG: Any = 5
+
+
+def with_control(control: Control) -> Model:
+    return Model("m", "M", elements=[Process("p", "P", controls=[control, control])])
+
+
+def with_threat(**values: Any) -> Model:
+    process = Process("p", "P")
+    given: dict[str, Any] = {"id": "x", "title": "T", "element": process, **values}
+    threat = ManualThreat(**given)
+    return Model("m", "M", elements=[process], threats=[threat, threat])
+
+
+def with_rule(**values: Any) -> Model:
+    given: dict[str, Any] = {"id": "x", "target": Flow, "title": "T", **values}
+    rule = Rule[Any](**given)
+    return shop_with(profile=Profile("q", rules=[rule, rule]))
+
+
+def named_flow(id: str, name: str, description: str) -> Flow:
+    return Flow(id, name, STRAY, STRAY, description=description)
+
+
+# How to make the object with a name and a description, how to name it in a
+# problem, and how to put it into a model.
+NAMED: dict[str, tuple[Callable[..., Any], str, Callable[[Any], Model]]] = {
+    "model": (Model, "model 'x'", lambda model: model),
+    "element": (Process, "'x'", lambda x: Model("m", "M", elements=[x, x])),
+    "store": (DataStore, "'x'", lambda x: Model("m", "M", elements=[x, x])),
+    "flow": (named_flow, "'x'", lambda x: Model("m", "M", flows=[x, x])),
+    "asset": (Asset, "asset 'x'", lambda x: Model("m", "M", assets=[x, x])),
+    "control": (Control, "control 'x'", with_control),
+    "component": (
+        Component,
+        "component 'x'",
+        lambda x: Model("m", "M", components=[x, x]),
+    ),
+    "boundary": (
+        Boundary,
+        "boundary 'x'",
+        lambda x: Model("m", "M", boundaries=[x, x]),
+    ),
+    "assumption": (
+        Assumption,
+        "assumption 'x'",
+        lambda x: Model("m", "M", assumptions=[x, x]),
+    ),
+}
+
+
+@pytest.mark.parametrize("kind", list(NAMED))
+def test_a_name_and_a_description_are_strings(kind: str) -> None:
+    make, subject, put = NAMED[kind]
+    assert lowering_problems(put(make("x", WRONG, description=WRONG))) == [
+        f"{subject}: the name must be a string, got 5",
+        f"{subject}: the description must be a string, got 5",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("model", "problem"),
+    [
+        (Model(WRONG, "M"), "model: the ID must be a string, got 5"),
+        (
+            shop_with(profile=Profile(WRONG)),
+            "profile: the ID must be a string, got 5",
+        ),
+        (with_rule(id=WRONG), "Rule(5) has an ID that is not a string: 5"),
+        (with_rule(id=[1]), "Rule([1]) has an ID that is not a string: [1]"),
+        (with_rule(title=WRONG), "rule 'x': the title must be a string, got 5"),
+        (
+            with_rule(description=WRONG),
+            "rule 'x': the description must be a string, got 5",
+        ),
+        (
+            with_threat(title=WRONG),
+            "manual threat 'x': the title must be a string, got 5",
+        ),
+        (
+            with_threat(description=None),
+            "manual threat 'x': the description must be a string, got None",
+        ),
+    ],
+    ids=[
+        "model-id",
+        "profile-id",
+        "rule-id",
+        "rule-id-unhashable",
+        "rule-title",
+        "rule-description",
+        "manual-title",
+        "manual-description",
+    ],
+)
+def test_the_other_texts_of_the_model_are_strings(model: Model, problem: str) -> None:
+    assert lowering_problems(model) == [problem]
+
+
+def test_the_texts_of_request_and_response_are_strings() -> None:
+    a, b = Process("a", "A"), Process("b", "B")
+    assert lowering_problems(
+        Model("m", "M", flows=request_response("x", WRONG, a, b))
+    ) == [
+        "'x-response': the name must be a string, got 5",
+        "'x-request': the name must be a string, got 5",
+    ]
+    flows = request_response(WRONG, "X", a, b)
+    assert lowering_problems(Model("m", "M", flows=flows)) == [
+        "Flow(5) has an ID that is not a string: 5"
+    ]
+
+
+RATED = SimpleRating(level=RiskLevel.HIGH)
+RESIDUAL = SimpleRating.residual(level=RiskLevel.LOW)
+
+
+type Record = Callable[[Entry[SimpleRating]], object]
+
+ENTRY_TEXTS: dict[str, tuple[Record, str]] = {
+    "triage": (lambda entry: entry.not_applicable(WRONG), "the justification"),
+    "duplicate": (
+        lambda entry: entry.duplicate_of("r@q", WRONG),
+        "the justification",
+    ),
+    "accept": (lambda entry: entry.treat(Accept(WRONG)), "the rationale"),
+    "mitigate": (
+        lambda entry: entry.treat(Mitigate(WRONG, residual=RESIDUAL)),
+        "the rationale",
+    ),
+    "transfer": (lambda entry: entry.treat(Transfer(WRONG)), "the rationale"),
+    "eliminate": (
+        lambda entry: entry.treat(Eliminate("x", change_reference=WRONG)),
+        "the change reference",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", list(ENTRY_TEXTS))
+def test_the_texts_of_an_entry_are_strings(case: str) -> None:
+    record, text = ENTRY_TEXTS[case]
+    model = shop_with()
+    assessment = Assessment(model)
+    record(assessment.threat("r@p"))
+    assert lowering_problems(model, assessment) == [
+        f"assessment entry 'r@p': {text} must be a string, got 5"
+    ]
+
+
+def test_who_verified_a_treatment_is_a_string() -> None:
+    model = shop_with()
+    assessment = Assessment(model)
+    assessment.threat("r@p").rate(RATED).treat(Transfer("x")).verify(
+        Verification(evidence=["T-1"], by=WRONG)
+    )
+    assert lowering_problems(model, assessment) == [
+        "assessment entry 'r@p', verification: 'by' must be a string, got 5"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("when", "problem"),
+    [
+        (lambda: True, "expected a rule expression, got True"),
+        (lambda: "encrypted", "expected a rule expression, got 'encrypted'"),
+        (lambda: Flow.data.any(WRONG), "expected a rule expression, got 5"),
+        (lambda: Flow.data.all(WRONG), "expected a rule expression, got 5"),
+        (lambda: Flow.pair.where(WRONG), "expected a rule expression, got 5"),
+        (
+            lambda: ~Flow.data.any(WRONG) | Flow.pair.where(WRONG),
+            "expected a rule expression, got 5",
+        ),
+        (lambda: FlowProps.protocol.in_(WRONG), "in_ takes a list of values, got 5"),
+    ],
+    ids=["bool", "str", "any", "all", "where", "twice", "in"],
+)
+def test_a_condition_that_is_no_expression_names_the_rule(
+    when: Callable[[], Any], problem: str
+) -> None:
+    # Built in the test: building it must not raise either.
+    assert lowering_problems(with_rule(when=when())) == [f"rule 'x': {problem}"]
+
+
+OTHER = Component("other", "Other", elements=[Process("inner", "Inner")])
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "problem"),
+    [
+        (5, "endpoint 5 is not a DFD element"),
+        ("a", "endpoint 'a' is not a DFD element"),
+        (None, "endpoint None is not a DFD element"),
+        (Asset("z", "Z"), "endpoint Asset('z') is not a DFD element"),
+        (Boundary("z", "Z"), "endpoint Boundary('z') is not a DFD element"),
+        (
+            OTHER,
+            "endpoint 'other' is a component, not a DFD element"
+            " (connect the flow to one of its ports)",
+        ),
+    ],
+    ids=["int", "str", "none", "asset", "boundary", "component"],
+)
+def test_a_wrong_endpoint_names_the_flow(endpoint: Any, problem: str) -> None:
+    # At both ends, so the mistake is made twice.
+    flow = Flow("x", "X", endpoint, endpoint)
+    assert lowering_problems(Model("m", "M", flows=[flow])) == [f"flow 'x': {problem}"]
+    # The constructor of the component meets the endpoints as well.
+    flow = Flow("x", "X", endpoint, Process("a", "A"))
+    component = Component("c", "C", flows=[flow])
+    assert [element.id for element in component.elements] == ["a"]
+    assert lowering_problems(Model("m", "M", components=[component])) == [
+        f"flow 'c/x': {problem}"
+    ]
+
+
+def test_a_component_as_an_endpoint_is_no_part_of_the_model() -> None:
+    # Its own mistakes would only distract from the wrong endpoint.
+    broken = Component("k", "K", elements=[Process("p", WRONG)])
+    flow = Flow("x", "X", cast("Any", broken), Process("a", "A"))
+    assert len(lowering_problems(Model("m", "M", flows=[flow]))) == 1
+
+
+@pytest.mark.parametrize("wrong", [5, Process("p", "P")], ids=["int", "process"])
+def test_a_flow_can_only_be_paired_with_a_flow(wrong: Any) -> None:
+    a, b = Process("a", "A"), Process("b", "B")
+    problem = [f"flow 'x': the pair {wrong!r} is not a flow"]
+    assert problems_of(lambda: Flow("x", "X", a, b, pair=wrong)) == problem
+    assert problems_of(lambda: Flow("x", "X", a, b).pair_with(wrong)) == problem
+
+
+def test_wrong_ports_are_reported_with_the_other_problems_of_a_component() -> None:
+    process = Process("p", "P")
+    ports: Any = {"x": 5, 3: process, "y": Asset("z", "Z")}
+    assert problems_of(
+        lambda: Component("c", "C", elements=[process, WRONG], ports=ports)
+    ) == [
+        "component 'c': 5 is not an element",
+        "component 'c': the port 'x' exposes 5, which is not an element",
+        "component 'c': the name of a port must be a string, got 3",
+        "component 'c': the port 'y' exposes Asset('z'), which is not an element",
+    ]
+
+
+def test_deriving_a_profile_accepts_a_wrong_rule_id_for_lowering_to_report() -> None:
+    wrong = Rule(id=cast("Any", [1]), target=Process, title="t")
+    profile = Profile("p", rules=[wrong]).derive("q", add=[three_rules.spoofing])
+    assert lowering_problems(shop_with(profile=profile)) == [
+        "Rule([1]) has an ID that is not a string: [1]"
+    ]

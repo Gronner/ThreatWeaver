@@ -57,7 +57,13 @@ class Collecting(State):
                     if isinstance(asset, Asset):
                         collected.assets[object_id(asset)] = asset
                 if isinstance(obj, Flow):
-                    pending.extend((obj.source, obj.destination))
+                    # A wrong endpoint is reported with the flow, and isn't part
+                    # of the model.
+                    pending.extend(
+                        endpoint
+                        for endpoint in (obj.source, obj.destination)
+                        if isinstance(endpoint, Element)
+                    )
                     if obj.pair is not None:
                         pending.append(obj.pair)
             else:
@@ -107,6 +113,23 @@ class Collecting(State):
             return str(obj.id)
         return obj.id
 
+    def _text(self, value: Any, where: str, what: str) -> str:
+        """A text of the user. Anything but a string is a problem.
+
+        `where` names the object, `what` its text (`the name`).
+        """
+        if isinstance(value, str):
+            return value
+        self._report_once(f"{where}: {what} must be a string, got {value!r}")
+        return ""
+
+    def _names(self, obj: Any, where: str) -> dict[str, str]:
+        """The name and the description of an object, as in the IR."""
+        return {
+            "name": self._text(obj.name, where, "the name"),
+            "description": self._text(obj.description, where, "the description"),
+        }
+
     def _full_id(self, obj: Component | Element[Any] | Control | Asset) -> str:
         """The path of the owning component, then the ID of `obj`.
 
@@ -130,7 +153,8 @@ class Collecting(State):
         def register(kind: str, full_id: str, obj: Any, target: dict[int, str]) -> None:
             target[object_id(obj)] = full_id
             other = seen.setdefault((kind, full_id), obj)
-            if other is not obj:
+            # An ID that isn't a string has been reported already.
+            if other is not obj and isinstance(obj.id, str):
                 self.problems.append(f"duplicate {kind} ID '{full_id}'")
 
         for component in self.collected.components.values():

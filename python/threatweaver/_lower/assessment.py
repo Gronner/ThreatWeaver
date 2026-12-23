@@ -126,7 +126,9 @@ class Assessments(Schemes):
         if triage.kind == "duplicate":
             assert triage.of is not None
             result["of"] = self._threat_id(triage.of, f"{subject}, duplicate target")
-        result["justification"] = triage.justification
+        result["justification"] = self._text(
+            triage.justification, subject, "the justification"
+        )
         return result
 
     def _rating(self, value: Any, subject: str, role: str) -> IR | None:
@@ -182,13 +184,18 @@ class Assessments(Schemes):
         if not isinstance(treatment, (Accept, Mitigate, Transfer, Eliminate)):
             self.problems.append(f"{subject}: {treatment!r} is not a treatment")
             return None
-        result: IR = {"kind": treatment.kind, "rationale": treatment.rationale}
+        result: IR = {
+            "kind": treatment.kind,
+            "rationale": self._text(treatment.rationale, subject, "the rationale"),
+        }
         if isinstance(treatment, Mitigate):
             result["residual"] = self._rating(treatment.residual, subject, "residual")
             result["controls"] = self._controls(treatment.controls, subject)
         elif isinstance(treatment, (Transfer, Eliminate)):
             if isinstance(treatment, Eliminate):
-                result["change_reference"] = treatment.change_reference
+                result["change_reference"] = self._text(
+                    treatment.change_reference, subject, "the change reference"
+                )
             result["residual"] = (
                 None
                 if treatment.residual is None
@@ -252,5 +259,7 @@ class Assessments(Schemes):
         return {
             "evidence": self._strings(verification.evidence, where, "evidence"),
             "date": date,
-            "by": verification.by,
+            "by": None
+            if verification.by is None
+            else self._text(verification.by, where, "'by'"),
         }

@@ -309,6 +309,8 @@ class Flow(Element[FlowPropsT]):
 
     def pair_with(self, other: Flow[Any]) -> None:
         """Link this flow and `other` as request and response."""
+        if not isinstance(cast("object", other), Flow):
+            raise ModelError([f"flow '{self.id}': the pair {other!r} is not a flow"])
         if other is self:
             raise ModelError([f"flow '{self.id}' can't be paired with itself"])
         for flow, counterpart in ((self, other), (other, self)):
@@ -325,6 +327,11 @@ class RequestResponse(NamedTuple):
 
     request: Flow[Any]
     response: Flow[Any]
+
+
+def _with_suffix(text: str, suffix: str) -> str:
+    """The text with a suffix. Anything but a string stays, for lowering to report."""
+    return text + suffix if isinstance(cast("object", text), str) else text
 
 
 def request_response(
@@ -351,8 +358,8 @@ def request_response(
     keep their own IDs, properties and threats (ADR-0019).
     """
     request = Flow(
-        f"{id}-request",
-        f"{name} (request)",
+        _with_suffix(id, "-request"),
+        _with_suffix(name, " (request)"),
         source,
         destination,
         data=data,
@@ -361,8 +368,8 @@ def request_response(
         controls=controls,
     )
     response = Flow(
-        f"{id}-response",
-        f"{name} (response)",
+        _with_suffix(id, "-response"),
+        _with_suffix(name, " (response)"),
         destination,
         source,
         data=response_data,
@@ -504,7 +511,10 @@ class Component:
                 claim(element, explicit=True)
         for flow in own_flows:
             for endpoint in (flow.source, flow.destination):
-                if not isinstance(endpoint, Flow):
+                # Lowering reports an endpoint that isn't an element.
+                if isinstance(cast("object", endpoint), Element) and not isinstance(
+                    endpoint, Flow
+                ):
                     claim(endpoint, explicit=False)
         for component in components:
             if component._parent is not None:
@@ -521,7 +531,17 @@ class Component:
             for element in component.all_elements()
         }
         for port_name, port in self._ports.items():
-            if object_id(port) not in members and object_id(port) not in nested:
+            if not isinstance(cast("object", port_name), str):
+                problems.append(
+                    f"component '{id}': the name of a port must be a string,"
+                    f" got {port_name!r}"
+                )
+            if not isinstance(cast("object", port), Element):
+                problems.append(
+                    f"component '{id}': the port '{port_name}' exposes {port!r},"
+                    " which is not an element"
+                )
+            elif object_id(port) not in members and object_id(port) not in nested:
                 problems.append(
                     f"port '{port_name}' of component '{id}' exposes '{port.id}',"
                     " which isn't part of the component"
