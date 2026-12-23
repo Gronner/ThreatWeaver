@@ -14,19 +14,21 @@ import types
 import typing
 from collections.abc import Container
 from enum import Enum
-from typing import Any
+from typing import Any, ClassVar, Final
 
 from threatweaver._fields import (
     Prop,
     Schema,
+    hidden_fields,
     object_id,
+    own_annotations,
     own_fields,
     try_items,
     undeclared_names,
 )
 from threatweaver._lower.collect import Collecting
 from threatweaver._lower.state import IR
-from threatweaver.model import Asset, AssetBase, Element
+from threatweaver.model import ASSET_ATTRIBUTES, Asset, AssetBase, Element
 from threatweaver.rating import Scale
 
 
@@ -78,12 +80,64 @@ class Schemas(Collecting):
             declared = known[name] = typing.get_args(hint)[0]
             return declared
         # Not remembered, so each object that sets the property gets here.
-        if name in self._field_types(owner):
-            self._report_once(
-                f"{self._type_id_of(owner)}.{name} must be annotated Prop[T],"
-                f" not {hint!r}"
-            )
+        self._report_annotation(owner, name)
         return None
+
+    def _report_annotation(self, owner: type[Any], name: str) -> None:
+        """Report that the annotation of `name` in `owner` isn't `Prop[T]`."""
+        hints = self._field_types(owner)
+        problem = f"{self._type_id_of(owner)}.{name} must be annotated Prop[T]"
+        if name in hints:
+            self._report_once(f"{problem}, not {hints[name]!r}")
+        elif name not in own_annotations(owner):
+            self._report_once(problem)
+        # Else the annotations can't be resolved, which is reported.
+        self._wrong_declarations[owner].add(name)
+
+    def _check_declarations(self, cls: type[Any]) -> None:
+        """Report what looks like a property of `cls` but isn't one.
+
+        Such a declaration has no effect: rules don't see it. A schema class may
+        also hold private names, methods and other descriptors, constants
+        (`ClassVar`, `Final` or without an annotation) and nested classes, as
+        long as they don't hide a property.
+        """
+        wrong = self._wrong_declarations[cls]
+        attributes = vars(cls)
+        for name, annotation in own_annotations(cls).items():
+            value = attributes.get(name)
+            if name.startswith("_") or isinstance(value, Prop):
+                continue
+            if issubclass(cls, Asset) and name in ASSET_ATTRIBUTES:
+                continue
+            if hasattr(type(value), "__get__"):
+                continue  # A method, a property or the like.
+            if _is_constant(annotation):
+                continue  # Not resolved: its type doesn't matter.
+            hint = self._field_types(cls).get(name)
+            if hint is None:
+                continue
+            if typing.get_origin(hint) is not Prop:
+                self._report_annotation(cls, name)
+            elif name in attributes:
+                self._report_once(
+                    f"{self._type_id_of(cls)}.{name} must be declared with prop(),"
+                    f" not {value!r}"
+                )
+                wrong.add(name)
+            elif name not in self._fields[cls]:
+                self._report_once(
+                    f"{self._type_id_of(cls)}.{name} must be declared with prop()"
+                )
+                wrong.add(name)
+        for name, owner, hiding in hidden_fields(cls):
+            if name in self._wrong_declarations[hiding]:
+                continue
+            self._report_once(
+                f"{self._type_id_of(hiding)}.{name} hides the property '{name}' of"
+                f" {self._type_id_of(owner)}. To change it, it must be annotated"
+                " Prop[T] and declared with prop()"
+            )
 
     def _schema(self, cls: type[Any]) -> None:
         if cls in self.schemas:
@@ -99,6 +153,7 @@ class Schemas(Collecting):
         ]
         for base in mro[1:]:
             self._schema(base)
+        self._check_declarations(cls)
         fields: list[IR] = []
         for name, prop in own_fields(cls).items():
             declared = self._field_type(cls, name)
@@ -181,6 +236,8 @@ class Schemas(Collecting):
         cls = type(obj)
         fields = self._fields[cls]
         for name in undeclared_names(obj, fields, attributes):
+            if any(name in self._wrong_declarations[klass] for klass in cls.__mro__):
+                continue  # Its declaration is reported.
             nearest = difflib.get_close_matches(name, fields, n=1)
             hint = f" (did you mean '{nearest[0]}'?)" if nearest else ""
             self._report_once(f"{where}: {cls.__name__} has no property '{name}'{hint}")
@@ -333,6 +390,19 @@ class Schemas(Collecting):
             )
             return []
         return items
+
+
+def _is_constant(annotation: Any) -> bool:
+    """Whether an annotation, also an unresolved one, stands for a constant."""
+    if isinstance(annotation, typing.ForwardRef):
+        annotation = annotation.__forward_arg__
+    if isinstance(annotation, str):
+        name = annotation.partition("[")[0].rpartition(".")[2].strip()
+        return name in ("ClassVar", "Final")
+    return any(
+        annotation is constant or typing.get_origin(annotation) is constant
+        for constant in (ClassVar, Final)
+    )
 
 
 def _describe(declared_type: Any) -> str:

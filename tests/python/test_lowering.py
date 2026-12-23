@@ -876,7 +876,6 @@ class NotedProps(ProcessProps):
 
     note: Prop[str] = prop(default="none")
     tags: Prop[list[str]] = prop(default=[])
-    forgotten: bool = False
 
     def __init__(self, **values: Any) -> None:
         super().__init__(**values)
@@ -905,13 +904,6 @@ def test_a_cached_property_given_to_the_constructor_is_no_property() -> None:
     assert lowering_problems(
         Model("m", "M", elements=[NotedProcess("n", "N", props)])
     ) == ["'n': NotedProps has no property 'length'"]
-
-
-def test_a_field_that_is_not_annotated_with_prop_is_no_property() -> None:
-    node = NotedProcess("n", "N", NotedProps(forgotten=True))
-    assert lowering_problems(Model("m", "M", elements=[node])) == [
-        "'n': NotedProps has no property 'forgotten'"
-    ]
 
 
 def test_an_optional_with_a_value_encodes_the_value() -> None:

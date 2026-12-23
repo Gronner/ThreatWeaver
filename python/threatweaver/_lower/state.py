@@ -124,6 +124,8 @@ class State:
         self._element_schemas = PerClass(element_schema)
         # The types of the properties a class declares, by name.
         self._declared_types = PerClass[dict[str, Any]](lambda _: {})
+        # The names a class declares in a wrong way, which are reported already.
+        self._wrong_declarations = PerClass[set[str]](lambda _: set())
 
     def _report_once(self, problem: str) -> None:
         """Add a problem, unless the same message is there already.

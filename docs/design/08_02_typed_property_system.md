@@ -33,11 +33,20 @@ class KeyStore(DataStore[KeyStoreProps]):
   that has it and the nearest declared property: `'f-order': FlowProps has no
   property 'encryptd' (did you mean 'encrypted'?)`. The property it was meant to
   be stays unset. Lowering compares the public attributes of the object with
-  its declared fields, so attributes that aren't properties, also a field
-  annotated `T` instead of `Prop[T]`, are problems. Private attributes
-  (`_name`) and a `cached_property` of a subclass are fine, but not as arguments
-  of the constructor. A schema object that belongs to no element isn't checked,
-  and one that two elements share is reported for both.
+  its declared fields, so attributes that aren't properties are problems.
+  Private attributes (`_name`) and a `cached_property` of a subclass are fine,
+  but not as arguments of the constructor. A schema object that belongs to no
+  element isn't checked, and one that two elements share is reported for both.
+- A declaration that would have no effect is a problem of the schema class, also
+  if no object uses it: a property without the annotation `Prop[T]`, a field
+  annotated with something else (`secure: bool = True`) or without `prop()`, and
+  an attribute, method or mixin that hides an inherited property. `on = False`
+  over `on: Prop[bool]` would change what the object says, but not what the
+  rules see. To change the default, a subclass declares the property again with
+  `prop(default=...)`.
+- Besides properties, a schema class may hold private names, methods, properties
+  of Python and other descriptors, nested classes, and constants. A constant is
+  annotated `ClassVar` or `Final`, or not at all.
 - Reading an unset property on an instance raises `AttributeError`. A schema
   instance tells with `is_set(name)` whether a property has a value or a
   default.

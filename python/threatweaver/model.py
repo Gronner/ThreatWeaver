@@ -131,6 +131,10 @@ class Asset(AssetBase):
     availability: Prop[Level] = prop()
 
 
+ASSET_ATTRIBUTES = ("id", "name", "description")
+"""What every asset has besides its properties."""
+
+
 # --------------------------------------------------------------------------
 # Controls
 # --------------------------------------------------------------------------

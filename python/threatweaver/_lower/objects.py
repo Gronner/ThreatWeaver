@@ -11,6 +11,7 @@ from threatweaver._fields import object_id
 from threatweaver._lower.schemas import Schemas
 from threatweaver._lower.state import IR
 from threatweaver.model import (
+    ASSET_ATTRIBUTES,
     Asset,
     Assumption,
     AssumptionStatus,
@@ -264,7 +265,7 @@ class Objects(Schemas):
         asset_id = self.asset_ids[object_id(asset)]
         subject = f"asset '{asset_id}'"
         self._schema(type(asset))
-        self._check_names(asset, subject, ("id", "name", "description"))
+        self._check_names(asset, subject, ASSET_ATTRIBUTES)
         return {
             "id": asset_id,
             **self._names(asset, subject),

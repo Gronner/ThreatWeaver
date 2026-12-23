@@ -1,0 +1,349 @@
+# pyright: reportAssignmentType=false, reportIncompatibleVariableOverride=false
+# pyright: reportIncompatibleMethodOverride=false, reportUnknownVariableType=false
+# pyright: reportUnknownMemberType=false
+"""What a schema class may declare, and what is a problem (chapter 8.2).
+
+A declaration that has no effect is never ignored.
+"""
+
+from __future__ import annotations
+
+import functools
+from enum import Enum
+from typing import TYPE_CHECKING, Any, ClassVar, Final
+
+import pytest
+
+from helpers import analysis_problems, lowering_problems
+from threatweaver import (
+    Asset,
+    Model,
+    Process,
+    ProcessProps,
+    Profile,
+    Prop,
+    Rule,
+    analyze,
+    prop,
+)
+from threatweaver._lower import lower
+
+
+def only(element: Process[Any]) -> Model[Any]:
+    return Model("m", "M", elements=[element])
+
+
+# -- declarations that aren't properties ------------------------------------------
+
+
+class UnannotatedProps(ProcessProps):
+    plain = prop()
+
+
+class Unannotated(Process[UnannotatedProps]):
+    pass
+
+
+UNANNOTATED = f"{__name__}.UnannotatedProps.plain must be annotated Prop[T]"
+
+
+@pytest.mark.parametrize("values", [{}, {"plain": 3}], ids=["unset", "set"])
+def test_a_property_without_an_annotation_is_a_problem(values: dict[str, Any]) -> None:
+    model = only(Unannotated("p", "P", UnannotatedProps(**values)))
+    assert lowering_problems(model) == [UNANNOTATED]
+
+
+def test_a_rule_on_a_property_without_an_annotation_gives_the_same_problem() -> None:
+    rule = Rule(
+        id="r", target=Unannotated, title="t", when=UnannotatedProps.plain.is_set()
+    )
+    model = Model("m", "M", profile=Profile("p", rules=[rule]))
+    assert analysis_problems(model) == [UNANNOTATED]
+
+
+class PlainValueProps(ProcessProps):
+    secure: bool = True
+
+
+class PlainValue(Process[PlainValueProps]):
+    pass
+
+
+class OnlyAnnotatedProps(ProcessProps):
+    secure: bool
+
+
+class OnlyAnnotated(Process[OnlyAnnotatedProps]):
+    pass
+
+
+@pytest.mark.parametrize("values", [{}, {"secure": False}], ids=["unset", "set"])
+@pytest.mark.parametrize(
+    ("element", "schema"),
+    [(PlainValue, PlainValueProps), (OnlyAnnotated, OnlyAnnotatedProps)],
+)
+def test_a_field_with_the_annotation_of_its_value_is_a_problem(
+    element: type[Process[Any]], schema: type[ProcessProps], values: dict[str, Any]
+) -> None:
+    # One problem, also if a value is given to it.
+    assert lowering_problems(only(element("p", "P", schema(**values)))) == [
+        f"{__name__}.{schema.__name__}.secure must be annotated Prop[T],"
+        " not <class 'bool'>"
+    ]
+
+
+class WithoutPropProps(ProcessProps):
+    given: Prop[bool] = True
+    missing: Prop[bool]
+
+
+class WithoutProp(Process[WithoutPropProps]):
+    pass
+
+
+def test_a_field_that_is_not_declared_with_prop_is_a_problem() -> None:
+    values: dict[str, Any] = {"given": False, "missing": False}
+    where = f"{__name__}.WithoutPropProps"
+    assert lowering_problems(
+        only(WithoutProp("p", "P", WithoutPropProps(**values)))
+    ) == [
+        f"{where}.given must be declared with prop(), not True",
+        f"{where}.missing must be declared with prop()",
+    ]
+
+
+class PlainAsset(Asset):
+    colour: str = "red"
+
+
+def test_the_declarations_of_an_asset_are_checked() -> None:
+    model = Model("m", "M", assets=[PlainAsset("a", "A")])
+    assert lowering_problems(model) == [
+        f"{__name__}.PlainAsset.colour must be annotated Prop[T], not <class 'str'>"
+    ]
+
+
+# -- attributes that hide a property ----------------------------------------------
+
+
+class SwitchProps(ProcessProps):
+    on: Prop[bool] = prop(default=True)
+
+
+class Switch(Process[SwitchProps]):
+    pass
+
+
+class HiddenByValueProps(SwitchProps):
+    on = False
+
+
+class HiddenByValue(Switch, Process[HiddenByValueProps]):
+    pass
+
+
+class HiddenByConstantProps(SwitchProps):
+    on: ClassVar[bool] = False
+
+
+class HiddenByConstant(Switch, Process[HiddenByConstantProps]):
+    pass
+
+
+class HiddenByPropertyProps(SwitchProps):
+    @property
+    def on(self) -> bool:
+        return False
+
+
+class HiddenByProperty(Switch, Process[HiddenByPropertyProps]):
+    pass
+
+
+class HiddenByMethodProps(SwitchProps):
+    def on(self) -> bool:
+        return False
+
+
+class HiddenByMethod(Switch, Process[HiddenByMethodProps]):
+    pass
+
+
+@pytest.mark.parametrize("values", [{}, {"on": False}], ids=["unset", "set"])
+@pytest.mark.parametrize(
+    ("element", "schema"),
+    [
+        (HiddenByValue, HiddenByValueProps),
+        (HiddenByConstant, HiddenByConstantProps),
+        (HiddenByProperty, HiddenByPropertyProps),
+        (HiddenByMethod, HiddenByMethodProps),
+    ],
+)
+def test_an_attribute_that_hides_a_property_is_a_problem(
+    element: type[Process[Any]], schema: type[SwitchProps], values: dict[str, Any]
+) -> None:
+    # The object says `False`, and a rule would see the default `True`.
+    rule = Rule(id="r", target=Switch, title="t", when=SwitchProps.on)
+    model = Model(
+        "m",
+        "M",
+        elements=[element("p", "P", schema(**values))],
+        profile=Profile("p", rules=[rule]),
+    )
+    assert lowering_problems(model) == [
+        f"{__name__}.{schema.__name__}.on hides the property 'on' of"
+        f" {__name__}.SwitchProps. To change it, it must be annotated Prop[T] and"
+        " declared with prop()"
+    ]
+
+
+class SwitchedOff:
+    on = False
+
+
+class MixedProps(SwitchedOff, SwitchProps):
+    pass
+
+
+class MixedChildProps(MixedProps):
+    pass
+
+
+class MixedChild(Process[MixedChildProps]):
+    pass
+
+
+def test_a_mixin_that_hides_a_property_is_reported_once() -> None:
+    found = lowering_problems(only(MixedChild("p", "P")))
+    assert len(found) == 1, found
+    assert found[0].startswith(
+        f"{__name__}.SwitchedOff.on hides the property 'on' of {__name__}.SwitchProps"
+    )
+
+
+class PlainOverrideProps(SwitchProps):
+    on: bool = False
+
+
+class PlainOverride(Process[PlainOverrideProps]):
+    pass
+
+
+def test_a_wrong_annotation_that_hides_a_property_is_one_problem() -> None:
+    assert lowering_problems(only(PlainOverride("p", "P"))) == [
+        f"{__name__}.PlainOverrideProps.on must be annotated Prop[T],"
+        " not <class 'bool'>"
+    ]
+
+
+# -- what stays allowed -----------------------------------------------------------
+
+
+def _helper(value: int) -> int:
+    return value
+
+
+class RichProps(SwitchProps):
+    """A schema with everything that isn't a property."""
+
+    # The same type again, without a new default.
+    on: Prop[bool]  # pyright: ignore[reportGeneralTypeIssues]
+    size: Prop[int] = prop(default=2)
+
+    LIMIT = 5
+    MAXIMUM: ClassVar[int] = 7
+    BARE: ClassVar = 8
+    MINIMUM: Final = 1
+    _cache: dict[str, int] = {}  # noqa: RUF012
+    _note: str
+    is_large = SwitchProps.on == True  # noqa: E712
+    helper = staticmethod(_helper)
+
+    class Unit(Enum):
+        METER = 1
+
+    def __init__(self, **values: Any) -> None:
+        super().__init__(**values)
+        self._seen = 0
+
+    @property
+    def doubled(self) -> int:
+        return self.size * 2
+
+    @functools.cached_property
+    def tripled(self) -> int:
+        return self.size * 3
+
+    @classmethod
+    def small(cls) -> RichProps:
+        return cls(size=1)
+
+    @staticmethod
+    def unit() -> str:
+        return "m"
+
+    def grow(self) -> None:
+        self.size += 1
+
+
+class Rich(Process[RichProps]):
+    pass
+
+
+class LimitedProps(ProcessProps):
+    """The type of the constant is only known to type checkers."""
+
+    if TYPE_CHECKING:
+        from collections import OrderedDict
+
+    LIMITS: ClassVar[OrderedDict[str, int]]
+
+
+class Limited(Process[LimitedProps]):
+    pass
+
+
+def test_the_type_of_a_constant_is_not_resolved() -> None:
+    analyze(only(Limited("p", "P")))
+
+
+class RichAsset(Asset):
+    description: str = ""
+    weight: Prop[int] = prop()
+
+
+def test_a_schema_may_hold_everything_that_is_not_a_property() -> None:
+    props = RichProps.small()
+    props.grow()
+    assert (props.doubled, props.tripled) == (4, 6)
+    rule = Rule(id="r", target=Rich, title="t", when=RichProps.is_large)
+    model = Model(
+        "m",
+        "M",
+        elements=[Rich("p", "P", props)],
+        assets=[RichAsset("a", "A", weight=1)],
+        profile=Profile("p", rules=[rule]),
+    )
+    ir = lower(model)
+    schema = next(item for item in ir["schemas"] if item["id"].endswith(".RichProps"))
+    assert [field["name"] for field in schema["fields"]] == ["size"]
+    assert [threat.id for threat in analyze(model).threats] == ["r@p"]
+
+
+class RenewedProps(SwitchProps):
+    on: Prop[bool] = prop(default=False)
+
+
+class Renewed(Switch, Process[RenewedProps]):
+    pass
+
+
+def test_a_subclass_may_give_a_property_another_default() -> None:
+    rule = Rule(id="r", target=Switch, title="t", when=SwitchProps.on)
+    model = Model(
+        "m",
+        "M",
+        elements=[Switch("a", "A"), Renewed("b", "B")],
+        profile=Profile("p", rules=[rule]),
+    )
+    assert [threat.id for threat in analyze(model).threats] == ["r@a"]
