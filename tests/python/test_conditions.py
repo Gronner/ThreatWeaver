@@ -211,6 +211,8 @@ MISUSES: dict[str, Callable[[Any], object]] = {
     "== []": lambda related: related == [],
     "None ==": lambda related: None == related,  # noqa: E711, SIM300
     "in": lambda related: related in [None],
+    "expression ==": lambda related: FlowProps.encrypted == related,
+    "expression !=": lambda related: FlowProps.encrypted != related,
 }
 
 
