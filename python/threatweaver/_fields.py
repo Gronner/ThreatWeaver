@@ -12,6 +12,7 @@ import copy
 import functools
 import inspect
 import os
+import sys
 from collections.abc import Container, Iterable, Mapping, Sequence
 from typing import Any, cast, overload
 
@@ -66,7 +67,9 @@ class Schema:
         """
         for name, value in values.items():
             if _is_declared(type(self), name):
-                setattr(self, name, value)
+                # Not with `setattr`: a subclass can hide the property behind an
+                # attribute that can't be set. Lowering reports that.
+                self.__dict__[name] = value
             elif name.startswith("_") or _is_cached_property(type(self), name):
                 # Only noted: it could be an attribute the object needs itself, or
                 # replace the value that a cached property computes.
@@ -246,6 +249,37 @@ def all_fields(cls: type[Any]) -> dict[str, Prop[Any]]:
     for klass in reversed(cls.__mro__):
         fields.update(own_fields(klass))
     return fields
+
+
+def own_annotations(cls: type[Any]) -> dict[str, Any]:
+    """What `cls` itself annotates, unresolved: strings and types.
+
+    `typing.get_type_hints` resolves them.
+    """
+    if sys.version_info >= (3, 14):
+        import annotationlib
+
+        # Names that can't be resolved don't raise.
+        return annotationlib.get_annotations(
+            cls, format=annotationlib.Format.FORWARDREF
+        )
+    return inspect.get_annotations(cls)
+
+
+def hidden_fields(cls: type[Any]) -> list[tuple[str, type[Any], type[Any]]]:
+    """The properties of `cls` that another attribute hides, sorted by name.
+
+    Each with the class that declares the property and the one that hides it.
+    """
+    hidden: list[tuple[str, type[Any], type[Any]]] = []
+    for name in sorted(all_fields(cls)):
+        owners = [klass for klass in cls.__mro__ if name in vars(klass)]
+        if not isinstance(vars(owners[0])[name], Prop):
+            declaring = next(
+                klass for klass in owners if isinstance(vars(klass)[name], Prop)
+            )
+            hidden.append((name, declaring, owners[0]))
+    return hidden
 
 
 def _is_declared(cls: type[Any], name: str) -> bool:
