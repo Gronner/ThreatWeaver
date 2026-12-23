@@ -6,8 +6,11 @@ from typing import Any
 
 import pytest
 
+from helpers import analysis_problems
 from threatweaver import (
+    Asset,
     Expr,
+    Flow,
     Model,
     Process,
     ProcessProps,
@@ -16,6 +19,7 @@ from threatweaver import (
     Rule,
     analyze,
     prop,
+    request_response,
 )
 
 
@@ -24,6 +28,8 @@ class ValueProps(ProcessProps):
     count: Prop[int] = prop()
     ratios: Prop[list[float]] = prop()
     counts: Prop[list[int]] = prop()
+    flag: Prop[bool | None] = prop()
+    other: Prop[bool] = prop()
 
 
 class ValueProcess(Process[ValueProps]):
@@ -98,3 +104,88 @@ def test_an_integer_given_to_a_float_property_is_not_rounded() -> None:
     assert outcome(ValueProps.ratio > LIMIT, ratio=LIMIT + 1) is True
     assert outcome(ValueProps.ratio == LIMIT + 1, ratio=LIMIT + 1) is True
     assert outcome(ValueProps.ratios == integers, ratios=[LIMIT + 1]) is False
+
+
+# -- an optional bool that is None ----------------------------------------------
+
+FLAG: Expr[Any] = ValueProps.flag
+"""pyright doesn't take an `Expr[bool | None]` for a condition."""
+
+
+@pytest.mark.parametrize(
+    ("when", "expected"),
+    [
+        (FLAG, None),
+        (~FLAG, None),
+        (FLAG & ValueProps.other, None),
+        (ValueProps.other & FLAG, None),
+        (FLAG & ~ValueProps.other, False),
+        (~ValueProps.other & FLAG, False),
+        (FLAG | ValueProps.other, True),
+        (ValueProps.other | FLAG, True),
+        (FLAG | ~ValueProps.other, None),
+        (~ValueProps.other | FLAG, None),
+        (FLAG == None, True),  # noqa: E711
+        (FLAG != None, False),  # noqa: E711
+        (FLAG == True, False),  # noqa: E712
+        (FLAG == False, False),  # noqa: E712
+        (FLAG.is_set(), True),
+    ],
+)
+def test_a_flag_that_is_none_is_unknown_as_a_condition(
+    when: Expr[bool], expected: bool | None
+) -> None:
+    assert outcome(when, flag=None, other=True) is expected
+
+
+class Reviewed(Asset):
+    approved: Prop[bool | None] = prop()
+
+
+@pytest.mark.parametrize(
+    ("approvals", "expected_any", "expected_all"),
+    [
+        ([None], None, None),
+        ([None, True], True, None),
+        ([None, False], None, False),
+    ],
+)
+def test_a_flag_that_is_none_is_unknown_in_a_predicate(
+    approvals: list[bool | None], expected_any: bool | None, expected_all: bool | None
+) -> None:
+    approved: Expr[Any] = Reviewed.approved
+    reviewed = Flow.data.of_type(Reviewed)
+    request, response = request_response(
+        "f",
+        "F",
+        Process("a", "A"),
+        Process("b", "B"),
+        response_data=[
+            Reviewed(f"d{index}", "D", approved=value)
+            for index, value in enumerate(approvals)
+        ],
+    )
+    for predicate, expected in [
+        (reviewed.any(approved), expected_any),
+        (reviewed.all(approved), expected_all),
+    ]:
+        # On the flow itself, and on the counterpart of its pair.
+        for when, flow in [
+            (predicate, response),
+            (Flow.pair.where(predicate), request),
+        ]:
+            rule = Rule(id="r", target=Flow, title="T", when=when)
+            profile = Profile("q", rules=[rule])
+            threats = analyze(Model("m", "M", flows=[request], profile=profile)).threats
+            found = {threat.element_id: threat.undecided for threat in threats}
+            if expected is False:
+                assert flow.id not in found
+            else:
+                assert found[flow.id] is (expected is None)
+
+
+def test_a_literal_none_is_a_mistake_in_a_condition() -> None:
+    nothing: Any = None
+    assert analysis_problems(model_with(ValueProps.other | nothing)) == [
+        "rule 'r': 'or' needs a bool, got none"
+    ]

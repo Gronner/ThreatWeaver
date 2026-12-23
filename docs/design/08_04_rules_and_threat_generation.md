@@ -230,6 +230,9 @@ functions that build conditions. Rules combine expressions like this:
   unknown. A rule produces a threat unless its condition is false (see 8.2).
   `~FlowProps.encrypted` therefore matches a flow whose `encrypted` is unset.
   `.is_set()` is the explicit test.
+- An optional bool that is `None` is unknown as a condition, like an unset one,
+  but `== None` and `.is_set()` are true for it. A literal `None` in place of a
+  condition (`expr | None`) is a problem.
 - The type checker doesn't know which schema an expression belongs to. A
   property of another element type in a rule is found when the rule is lowered
   ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md)),
