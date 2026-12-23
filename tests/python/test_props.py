@@ -45,9 +45,13 @@ def test_is_set_covers_values_and_defaults() -> None:
         props.is_set("nope")
 
 
-def test_unknown_property_is_rejected() -> None:
-    with pytest.raises(TypeError, match="no property typo"):
-        SampleProps(typo=1)  # pyright: ignore[reportCallIssue]
+def test_an_undeclared_property_is_not_set() -> None:
+    # Creating the object doesn't raise: lowering reports the name with the
+    # element that has the properties.
+    props = SampleProps(lable="x")  # pyright: ignore[reportCallIssue]
+    assert not props.is_set("label")
+    with pytest.raises(AttributeError, match="no property lable"):
+        props.is_set("lable")
 
 
 def test_class_access_gives_an_expression() -> None:

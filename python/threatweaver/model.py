@@ -25,7 +25,6 @@ from threatweaver._fields import (
     Prop,
     Rel,
     Schema,
-    all_fields,
     as_items,
     object_id,
     prop,
@@ -91,18 +90,11 @@ class AssetBase(Schema):
     def __init__(
         self, id: str, name: str, *, description: str = "", **values: Any
     ) -> None:
-        fields = all_fields(type(self))
-        unknown = sorted(values.keys() - fields.keys())
-        if unknown:
-            raise TypeError(
-                f"{type(self).__name__} has no property {', '.join(unknown)}"
-            )
         self.id = id
         self.name = name
         self.description = description
         self._component: Component | None = None
-        for field_name, value in values.items():
-            setattr(self, field_name, value)
+        self._store(values)
 
     @property
     def component(self) -> Component | None:

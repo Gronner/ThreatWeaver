@@ -8,9 +8,11 @@ when something first uses it.
 from __future__ import annotations
 
 import contextlib
+import difflib
 import math
 import types
 import typing
+from collections.abc import Iterable
 from enum import Enum
 from typing import Any
 
@@ -21,6 +23,7 @@ from threatweaver._fields import (
     object_id,
     own_fields,
     try_items,
+    undeclared_names,
 )
 from threatweaver._lower.collect import Collecting
 from threatweaver._lower.state import IR
@@ -162,6 +165,19 @@ class Schemas(Collecting):
         self.enums[cls] = {"id": self._type_id_of(cls), "variants": variants}
 
     # --------------------------------------------------------------- values
+
+    def _check_names(
+        self, obj: Schema, where: str, attributes: Iterable[str] = ()
+    ) -> None:
+        """Report what is set on a schema object but isn't declared by its class.
+
+        `attributes` are the public attributes of the class besides properties.
+        """
+        cls = type(obj)
+        for name in undeclared_names(obj, attributes):
+            nearest = difflib.get_close_matches(name, all_fields(cls), n=1)
+            hint = f" (did you mean '{nearest[0]}'?)" if nearest else ""
+            self._report_once(f"{where}: {cls.__name__} has no property '{name}'{hint}")
 
     def _values(self, obj: Any, where: str) -> IR:
         """The values that are set on a schema instance, by property name."""

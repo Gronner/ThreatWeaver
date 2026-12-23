@@ -340,6 +340,9 @@ def check_misuse_is_rejected() -> None:
     FlowProps(encrypted="yes")  # pyright: ignore[reportArgumentType]
     FlowProps(typo=True)  # pyright: ignore[reportCallIssue]
     props.audit_logging = "no"  # pyright: ignore[reportAttributeAccessIssue]
+    props.audit_loging = True  # pyright: ignore[reportAttributeAccessIssue]
+    asset = SafetyAsset("i", "I")
+    asset.severty = Severity.SEVERE  # pyright: ignore[reportAttributeAccessIssue]
     print(props.nonexistent)  # pyright: ignore[reportAttributeAccessIssue, reportUnknownArgumentType, reportUnknownMemberType]
 
     entity = ExternalEntity("user", "User")

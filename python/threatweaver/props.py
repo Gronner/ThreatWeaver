@@ -26,17 +26,13 @@ class Props(Schema):
             audit_logging: Prop[bool] = prop()
 
         WebAppProps(audit_logging=False)
+
+    Setting a property the schema doesn't declare raises nothing, neither here
+    nor in an assignment. `analyze` reports it with the ID of the element.
     """
 
     def __init__(self, **values: Any) -> None:
-        fields = all_fields(type(self))
-        unknown = sorted(values.keys() - fields.keys())
-        if unknown:
-            raise TypeError(
-                f"{type(self).__name__} has no property {', '.join(unknown)}"
-            )
-        for name, value in values.items():
-            setattr(self, name, value)
+        self._store(values)
 
     def is_set(self, name: str) -> bool:
         """Whether the property has a value or a default."""

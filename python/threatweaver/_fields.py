@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import builtins
 import copy
+import functools
+import inspect
 import os
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, cast, overload
 
 from threatweaver._expr import Expr, ListExpr, Node, PairExpr
@@ -54,6 +56,23 @@ class Schema:
     Property schemas (`Props`) and assets derive from it. Its subclasses become
     schemas in the IR.
     """
+
+    def _store(self, values: Mapping[str, Any]) -> None:
+        """Set the properties given to the constructor.
+
+        A name that isn't a property raises nothing here. Lowering reports it,
+        since it knows the element (`undeclared_names`). It is stored without
+        `setattr`, which would run into attributes such as `Asset.component`.
+        """
+        fields = all_fields(type(self))
+        for name, value in values.items():
+            if name in fields:
+                setattr(self, name, value)
+            elif name.startswith("_"):
+                # Only noted: it could be an attribute the object needs itself.
+                self.__dict__.setdefault("_undeclared", []).append(name)
+            else:
+                self.__dict__[name] = value
 
 
 class Prop[T]:
@@ -227,3 +246,23 @@ def all_fields(cls: type[Any]) -> dict[str, Prop[Any]]:
     for klass in reversed(cls.__mro__):
         fields.update(own_fields(klass))
     return fields
+
+
+def undeclared_names(obj: Schema, attributes: Iterable[str] = ()) -> list[str]:
+    """The names set on a schema object that aren't properties, sorted.
+
+    `attributes` are the public attributes its class has besides properties.
+    Private attributes and the values of a `cached_property` belong to a
+    subclass of the user and don't count, unless a private name was given to the
+    constructor as a property.
+    """
+    cls = type(obj)
+    declared = {*all_fields(cls), *attributes}
+    names: set[str] = set(obj.__dict__.get("_undeclared", ()))
+    for name in obj.__dict__:
+        if name in declared or name.startswith("_"):
+            continue
+        attribute = inspect.getattr_static(cls, name, None)
+        if not isinstance(attribute, functools.cached_property):
+            names.add(name)
+    return sorted(names)
