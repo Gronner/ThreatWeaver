@@ -6,6 +6,7 @@ tree is lowered to the IR (`threatweaver._lower`) and evaluated in the core.
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Never
@@ -90,10 +91,12 @@ class Expr[T]:
         return Expr(Node("eq", (self.node, _operand(value))))
 
     def in_(self, values: Sequence[T]) -> Expr[bool]:
-        try:
-            items: object = tuple(values)
-        except TypeError:
-            items = values  # not iterable, lowering reports it with the rule
+        # Lowering reports anything but a tuple with the rule. A string would
+        # give its characters, although it is a `Sequence[str]` for pyright.
+        items: object = values
+        if not isinstance(values, str):
+            with contextlib.suppress(TypeError):
+                items = tuple(values)
         return Expr(Node("in", (self.node, lit(items))))
 
     def is_set(self) -> Expr[bool]:

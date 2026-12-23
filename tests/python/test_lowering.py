@@ -768,6 +768,14 @@ def test_what_a_schema_keeps_for_itself_is_no_misspelled_property() -> None:
     assert set(by_id(ir["elements"])["n"]["props"]) == {"note", "tags"}
 
 
+def test_a_cached_property_given_to_the_constructor_is_no_property() -> None:
+    props = NotedProps(note="abc", length=5)
+    assert props.length == 3  # still computed
+    assert lowering_problems(
+        Model("m", "M", elements=[NotedProcess("n", "N", props)])
+    ) == ["'n': NotedProps has no property 'length'"]
+
+
 def test_a_field_that_is_not_annotated_with_prop_is_no_property() -> None:
     node = NotedProcess("n", "N", NotedProps(forgotten=True))
     assert lowering_problems(Model("m", "M", elements=[node])) == [
@@ -1700,8 +1708,13 @@ def test_who_verified_a_treatment_is_a_string() -> None:
             "expected a rule expression, got 5",
         ),
         (lambda: FlowProps.protocol.in_(WRONG), "in_ takes a list of values, got 5"),
+        # A string is a sequence of its characters, so pyright accepts it.
+        (
+            lambda: FlowProps.protocol.in_("https"),
+            "in_ takes a list of values, got 'https'",
+        ),
     ],
-    ids=["bool", "str", "any", "all", "where", "twice", "in"],
+    ids=["bool", "str", "any", "all", "where", "twice", "in", "in-str"],
 )
 def test_a_condition_that_is_no_expression_names_the_rule(
     when: Callable[[], Any], problem: str
