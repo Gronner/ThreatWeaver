@@ -22,6 +22,7 @@ from threatweaver import (
     Boundary,
     Component,
     Control,
+    ControlKind,
     DataStore,
     Eliminate,
     Entry,
@@ -41,12 +42,13 @@ from threatweaver import (
     RiskLevel,
     Rule,
     SimpleRating,
+    Stride,
     Transfer,
     Verification,
     prop,
     request_response,
 )
-from threatweaver._lower import IR_VERSION, lower, lower_with_scales, type_id
+from threatweaver._lower import IR_VERSION, lower, lower_with_enums, type_id
 from threatweaver.rating import Scale
 
 GOLDEN = ROOT / "tests" / "data" / "webshop.ir.json"
@@ -1158,9 +1160,19 @@ def test_the_rating_scheme_of_the_profile_is_lowered() -> None:
     ]
 
 
-def test_scales_are_found_again_by_enum_id() -> None:
-    _ir, scales = lower_with_scales(Model("m", "M", profile=three_rules.profile))
-    assert scales == {"threatweaver.rating.RiskLevel": RiskLevel}
+def test_every_enum_of_the_ir_is_found_again_by_its_id() -> None:
+    control = Control("c", "C", kinds=[Backwards.LOW])
+    process = Process("p", "P", controls=[control])
+    model = Model("m", "M", profile=three_rules.profile, elements=[process])
+    ir, enums = lower_with_enums(model)
+    assert enums == {
+        "test_lowering.Backwards": Backwards,
+        "threatweaver.model.ControlKind": ControlKind,
+        "threatweaver.props.Level": Level,
+        "threatweaver.rating.RiskLevel": RiskLevel,
+        "threatweaver.rules.Stride": Stride,
+    }
+    assert sorted(enums) == [enum["id"] for enum in ir["enums"]]
 
 
 class Fractions(Scale):

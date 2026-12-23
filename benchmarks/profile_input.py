@@ -6,7 +6,7 @@ from pathlib import Path
 
 import workload
 
-from threatweaver._lower import lower_with_scales
+from threatweaver._lower import lower_with_enums
 
 # Services and whether the workload has the report rules.
 CASES = {
@@ -18,7 +18,7 @@ CASES = {
 
 def text(case: str) -> str:
     size, report = CASES[case]
-    ir, _ = lower_with_scales(*workload.build(size, report=report))
+    ir, _ = lower_with_enums(*workload.build(size, report=report))
     return json.dumps(ir, allow_nan=False)
 
 

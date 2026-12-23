@@ -52,8 +52,7 @@ def test_a_threat_has_its_rule_data() -> None:
     assert threat.rule_id == STRIDE_I
     assert threat.element_id == "f-order"
     assert threat.affected_assets == ("card-data", "order-data")
-    assert threat.category is not None
-    assert str(threat.category) == "Stride.INFORMATION_DISCLOSURE"
+    assert threat.category is Stride.INFORMATION_DISCLOSURE
     with pytest.raises(KeyError):
         analyze(web_shop).threat("nope")
 

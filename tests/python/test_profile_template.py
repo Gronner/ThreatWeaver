@@ -13,7 +13,7 @@ import pytest
 
 from helpers import text_of, write_template
 from threatweaver import ExternalEntity, Model, ReportError, analyze
-from threatweaver._lower import lower_with_scales
+from threatweaver._lower import lower_with_enums
 from threatweaver.profiles import Profile, generic
 
 DATE = datetime.date(2027, 1, 15)
@@ -75,8 +75,8 @@ def test_a_profile_template_changes_neither_the_ir_nor_a_report_of_a_call(
     )
     with_template = generic.profile.derive("same", template=template)
     without = generic.profile.derive("same")
-    ir_with, _ = lower_with_scales(model_with(with_template))
-    ir_without, _ = lower_with_scales(model_with(without))
+    ir_with, _ = lower_with_enums(model_with(with_template))
+    ir_without, _ = lower_with_enums(model_with(without))
     assert ir_with == ir_without
     reports = [
         analyze(model_with(profile)).report(template=other, creation_date=DATE)

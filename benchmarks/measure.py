@@ -4,14 +4,14 @@ import json
 import sys
 from collections import Counter
 from datetime import date
+from enum import Enum
 from io import BytesIO
 from pathlib import Path
 
 import workload
 
 from threatweaver import Analysis, Assessment, Model, RiskLevel, SimpleRating, analyze
-from threatweaver._lower import IR, lower_with_scales
-from threatweaver.rating import Scale
+from threatweaver._lower import IR, lower_with_enums
 
 type Inputs = tuple[Model[SimpleRating], Assessment[SimpleRating]]
 
@@ -31,13 +31,13 @@ class Case:
         self.size = size
         self.report = report
         self.inputs = self.construct()
-        self.ir, _ = lower_with_scales(*self.inputs)
+        self.ir, _ = lower_with_enums(*self.inputs)
 
     def construct(self) -> Inputs:
         return workload.build(self.size, report=self.report)
 
-    def lower(self) -> tuple[IR, dict[str, type[Scale]]]:
-        return lower_with_scales(*self.inputs)
+    def lower(self) -> tuple[IR, dict[str, type[Enum]]]:
+        return lower_with_enums(*self.inputs)
 
     def encode(self) -> str:
         return json.dumps(self.ir, allow_nan=False)

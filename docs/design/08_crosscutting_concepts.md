@@ -508,7 +508,8 @@ confidentiality.
 
 A control is *relevant* to a threat if the control is attached to the target
 element and one of its kinds is in the `addressed_by` of the rule. Kinds match
-by enum class and member. A manual threat has the same two sources: an optional
+by enum class and member. In the result, categories and kinds are the members
+the user passed (8.5). A manual threat has the same two sources: an optional
 `addressed_by` and, without it, the default from its category. `addressed_by` of
 a rule or manual threat is:
 
@@ -817,7 +818,7 @@ never re-keys entries itself.
 
 The views on the `Analysis` handle are read-only Python objects. They only
 look up and format what the core computed: enum IDs become members of the
-scales that were lowered, and date strings become `datetime.date`. They are
+enums that were lowered, and date strings become `datetime.date`. They are
 frozen dataclasses in `threatweaver.analysis`: `Threat`, `EliminatedThreat`,
 `Orphan`, `ControlView`, `AssumptionView`, `TriageView`, `RatingView` (with
 `FactorView`), `TreatmentView`, `VerificationView` and `LintFinding`, and the
@@ -829,9 +830,11 @@ results over as JSON (`threats_json`, `eliminated_json`, `orphans_json`,
 
 - `analysis.threats`: each `Threat` adds `manual` (`True` for a manual threat,
   whose `rule_id` is the ID of the manual threat; users rarely need it),
+  `category` (the member the rule or manual threat was given, so
+  `threat.category is Stride.TAMPERING` works, also for an enum of the user),
   `status` (a `Status` enum), `controls` (the controls on its element, each
-  with its ID, name, `kinds`, `evidence` and state, *planned* or
-  *implemented*), `relevant_controls` (a tuple of the same views: the ones
+  with its ID, name, `kinds` (members, like the category), `evidence` and state,
+  *planned* or *implemented*), `relevant_controls` (a tuple of the same views: the ones
   among them that address its rule or manual threat, 8.4), `affected_assets`
   (the IDs of the carried, stored and named assets, sorted),
   `relies_on_invalid_assumption`, `triage`, `rating`, `treatment`, `residual`
@@ -2261,7 +2264,8 @@ Required properties are not checked here. That is the lint
   value, `null` without one) and the `vector` (the CVSS vector string, otherwise
   `null`). A string keeps the value exact and its decimals (`"7.0"`); the front
   end turns it into a `decimal.Decimal`. The front end turns enum IDs back into
-  the Python scale members it lowered, which is a lookup, not analysis logic.
+  the Python members it lowered (of scales, categories and control kinds), which
+  is a lookup, not analysis logic.
 - An eliminated threat has `id`, `rule_id`, `element_id`, `rating`,
   `treatment`, `residual`, `verification` and
   `relies_on_invalid_assumption`. An orphan has `threat_id`,
