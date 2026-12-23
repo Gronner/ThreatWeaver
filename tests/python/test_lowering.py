@@ -432,6 +432,77 @@ def test_fields_must_be_annotated_with_prop() -> None:
     assert any("flag must be annotated Prop[T]" in p for p in found)
 
 
+class Small:
+    class Settings(ProcessProps):
+        size: Prop[int] = prop()
+
+
+class Large:
+    class Base(ProcessProps):
+        size: Prop[str] = prop()
+        _unit: Prop[str] = prop()
+
+    class Settings(Base):
+        pass
+
+
+class SmallProcess(Process[Small.Settings]):
+    pass
+
+
+class LargeProcess(Process[Large.Settings]):
+    pass
+
+
+def test_schemas_with_the_same_names_keep_their_own_properties() -> None:
+    large = cast("Any", Large.Settings)(size="XL", _unit="EU")
+    elements = [
+        SmallProcess("small", "S", Small.Settings(size=3)),
+        LargeProcess("large", "L", large),
+        LargeProcess("other", "O", Large.Settings(size="M")),
+        SmallProcess("tiny", "T", Small.Settings(size=1)),
+    ]
+    lowered = by_id(lower(Model("m", "M", elements=elements))["elements"])
+    assert {id: element["props"] for id, element in lowered.items()} == {
+        "small": {"size": {"type": "int", "value": 3}},
+        "large": {
+            "size": {"type": "str", "value": "XL"},
+            "_unit": {"type": "str", "value": "EU"},
+        },
+        "other": {"size": {"type": "str", "value": "M"}},
+        "tiny": {"size": {"type": "int", "value": 1}},
+    }
+
+
+class GrowingProps(ProcessProps):
+    old: Prop[bool] = prop()
+
+
+class Growing(Process[GrowingProps]):
+    pass
+
+
+def test_a_property_that_a_class_gets_later_is_in_the_next_lowering(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    props = GrowingProps(old=True)
+    model = Model("m", "M", elements=[Growing("g", "G", props)])
+    cast("Any", props).new = 3
+    assert lowering_problems(model) == ["'g': GrowingProps has no property 'new'"]
+
+    later: Prop[int] = prop()
+    later.__set_name__(GrowingProps, "new")
+    monkeypatch.setattr(GrowingProps, "new", later, raising=False)
+    monkeypatch.setitem(GrowingProps.__annotations__, "new", Prop[int])
+    ir = lower(model)
+    assert by_id(ir["elements"])["g"]["props"] == {
+        "new": {"type": "int", "value": 3},
+        "old": {"type": "bool", "value": True},
+    }
+    fields = by_id(ir["schemas"])[type_id(GrowingProps)]["fields"]
+    assert [field["name"] for field in fields] == ["old", "new"]
+
+
 # -- rules ------------------------------------------------------------------
 
 
@@ -953,6 +1024,21 @@ def test_the_same_rule_object_twice_is_one_rule_but_two_objects_clash() -> None:
     twin = Rule(id="r", target=Process, title="other")
     found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule, twin])))
     assert found == ["duplicate rule ID 'r'"]
+    # Repeating the first object adds nothing, the other one clashes each time.
+    rules = [rule, twin, rule, twin]
+    found = lowering_problems(Model("m", "M", profile=Profile("p", rules=rules)))
+    assert found == ["duplicate rule ID 'r'"] * 2
+
+
+def test_an_entry_for_a_copy_of_a_rule_of_the_profile() -> None:
+    rule, copy = (Rule(id="r", target=Process, title="t") for _ in range(2))
+    api = Process("api", "API")
+    model = Model("m", "M", profile=Profile("p", rules=[rule]), elements=[api])
+    assessment = Assessment(model)
+    assessment.threat(copy, api).not_applicable("No.")
+    assert lowering_problems(model, assessment) == [
+        "assessment entry 'r@api': rule 'r' is not in the profile 'p'"
+    ]
 
 
 def test_a_boundary_cycle_with_elements_is_reported_once() -> None:

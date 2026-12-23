@@ -10,7 +10,7 @@ from threatweaver._expr import Node, condition
 from threatweaver._fields import Rel, object_id
 from threatweaver._lower.schemas import Schemas
 from threatweaver._lower.state import IR
-from threatweaver.model import Asset, ControlKind, Element, Flow, element_schema
+from threatweaver.model import Asset, ControlKind, Element, Flow
 from threatweaver.props import FlowProps
 from threatweaver.rules import ManualThreat, Rule, Stride
 
@@ -50,12 +50,13 @@ class Rules(Schemas):
                 self._report_once(f"profile '{profile.id}': {rule!r} is not a rule")
                 continue
             rule_id = self._local_id(rule)
-            other = seen.setdefault(rule_id, rule)
-            if other is not rule:
-                if isinstance(rule.id, str):
-                    self.problems.append(f"duplicate rule ID '{rule_id}'")
-            elif any(entry["id"] == rule_id for entry in lowered):
+            other = seen.get(rule_id)
+            if other is rule:
                 continue  # the same rule object listed twice
+            if other is None:
+                seen[rule_id] = rule
+            elif isinstance(rule.id, str):
+                self.problems.append(f"duplicate rule ID '{rule_id}'")
             lowered.append(self._rule(rule, rule_id))
         return sorted(lowered, key=lambda entry: entry["id"])
 
@@ -68,7 +69,7 @@ class Rules(Schemas):
             )
             return {"id": rule_id}
         self._check_schema_chain(target)
-        schema = element_schema(target)
+        schema = self._element_schema(target)
         self._schema(schema)
         category = rule.category
         return {

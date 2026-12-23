@@ -93,7 +93,10 @@ core only sees IDs.
 `lower_with_enums` is what `analyze` calls. It returns the IR and the `Enum`
 classes the IR refers to, by enum ID, so that the views can turn the enum values
 of a result back into Python members. `lower` returns the IR only. Each call
-works on a fresh internal state and leaves the model unchanged.
+works on a fresh internal state and leaves the model unchanged. What lowering
+works out about a class (its properties, their types, its type ID, the schema of
+an element type) is kept in this state for the other objects of the class, and
+not beyond the call, since a class can get another property later.
 
 The passes run in this order. Later ones look up what earlier ones found:
 

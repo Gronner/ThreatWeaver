@@ -12,7 +12,7 @@ import difflib
 import math
 import types
 import typing
-from collections.abc import Iterable
+from collections.abc import Container
 from enum import Enum
 from typing import Any
 
@@ -28,6 +28,7 @@ from threatweaver._fields import (
 from threatweaver._lower.collect import Collecting
 from threatweaver._lower.state import IR
 from threatweaver.model import Asset, AssetBase, Element, element_schema
+from threatweaver.props import Props
 from threatweaver.rating import Scale
 
 
@@ -35,6 +36,20 @@ class Schemas(Collecting):
     """Lowers schemas and encodes values, checked against the declared types."""
 
     # -------------------------------------------------------------- schemas
+
+    def _fields_of(self, cls: type[Any]) -> dict[str, Prop[Any]]:
+        """The properties of a class with the inherited ones, sorted by name."""
+        fields = self._fields.get(cls)
+        if fields is None:
+            fields = self._fields[cls] = dict(sorted(all_fields(cls).items()))
+        return fields
+
+    def _element_schema(self, cls: type[Any]) -> type[Props]:
+        """The property schema of an element type."""
+        schema = self._element_schemas.get(cls)
+        if schema is None:
+            schema = self._element_schemas[cls] = element_schema(cls)
+        return schema
 
     def _check_schema_chain(self, cls: type[Any]) -> None:
         """The schema of an element type must derive from its parent's schema.
@@ -46,11 +61,11 @@ class Schemas(Collecting):
         if cls in self._chain_checked:
             return
         self._chain_checked.add(cls)
-        schema = element_schema(cls)
+        schema = self._element_schema(cls)
         for parent in cls.__mro__[1:]:
             if not (issubclass(parent, Element) and parent is not Element):
                 continue
-            parent_schema = element_schema(parent)
+            parent_schema = self._element_schema(parent)
             if not issubclass(schema, parent_schema):
                 self.problems.append(
                     f"{cls.__name__}: its schema {schema.__name__} doesn't derive"
@@ -70,9 +85,14 @@ class Schemas(Collecting):
 
     def _field_type(self, owner: type[Any], name: str) -> Any:
         """`T` of the field `name: Prop[T]` declared in `owner`."""
+        declared = self._declared_types.get((owner, name))
+        if declared is not None:
+            return declared
         hint = self._field_types(owner).get(name)
         if typing.get_origin(hint) is Prop:
-            return typing.get_args(hint)[0]
+            declared = self._declared_types[owner, name] = typing.get_args(hint)[0]
+            return declared
+        # Not remembered, so a wrong annotation is a problem for each object.
         if name in self._field_types(owner):
             self.problems.append(
                 f"{self._type_id_of(owner)}.{name} must be annotated Prop[T],"
@@ -167,22 +187,23 @@ class Schemas(Collecting):
     # --------------------------------------------------------------- values
 
     def _check_names(
-        self, obj: Schema, where: str, attributes: Iterable[str] = ()
+        self, obj: Schema, where: str, attributes: Container[str] = ()
     ) -> None:
         """Report what is set on a schema object but isn't declared by its class.
 
         `attributes` are the public attributes of the class besides properties.
         """
         cls = type(obj)
-        for name in undeclared_names(obj, attributes):
-            nearest = difflib.get_close_matches(name, all_fields(cls), n=1)
+        fields = self._fields_of(cls)
+        for name in undeclared_names(obj, fields, attributes):
+            nearest = difflib.get_close_matches(name, fields, n=1)
             hint = f" (did you mean '{nearest[0]}'?)" if nearest else ""
             self._report_once(f"{where}: {cls.__name__} has no property '{name}'{hint}")
 
     def _values(self, obj: Any, where: str) -> IR:
         """The values that are set on a schema instance, by property name."""
         result: IR = {}
-        for name, prop in sorted(all_fields(type(obj)).items()):
+        for name, prop in self._fields_of(type(obj)).items():
             if name not in obj.__dict__ or prop.owner is None:
                 continue
             declared = self._field_type(prop.owner, name)
