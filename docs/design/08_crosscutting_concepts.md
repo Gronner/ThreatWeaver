@@ -275,9 +275,9 @@ class KeyStore(DataStore[KeyStoreProps]):
   be stays unset. Lowering compares the public attributes of the object with
   its declared fields, so attributes that aren't properties, also a field
   annotated `T` instead of `Prop[T]`, are problems. Private attributes
-  (`_name`) and a `cached_property` of a subclass are fine. A schema object that
-  belongs to no element isn't checked, and one that two elements share is
-  reported for both.
+  (`_name`) and a `cached_property` of a subclass are fine, but not as arguments
+  of the constructor. A schema object that belongs to no element isn't checked,
+  and one that two elements share is reported for both.
 - Reading an unset property on an instance raises `AttributeError`. A schema
   instance tells with `is_set(name)` whether a property has a value or a
   default.
@@ -2034,7 +2034,8 @@ component instances, and reports as `ModelError` (all problems at once):
   the name must be a string, got 5`);
 - a rule condition, or the predicate of `any`, `all` or `where`, that isn't an
   expression (`rule 'X': expected a rule expression, got True`), and something
-  else than a list in `in_`;
+  else than a list in `in_`, also a string (`rule 'X': in_ takes a list of
+  values, got 'https'`);
 - an element in boundaries that don't contain each other, flows or boundaries
   in the wrong place, a boundary with two parents;
 - an element whose properties aren't exactly of the schema bound to its type

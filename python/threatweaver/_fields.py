@@ -68,8 +68,9 @@ class Schema:
         for name, value in values.items():
             if name in fields:
                 setattr(self, name, value)
-            elif name.startswith("_"):
-                # Only noted: it could be an attribute the object needs itself.
+            elif name.startswith("_") or _is_cached_property(type(self), name):
+                # Only noted: it could be an attribute the object needs itself, or
+                # replace the value that a cached property computes.
                 self.__dict__.setdefault("_undeclared", []).append(name)
             else:
                 self.__dict__[name] = value
@@ -248,13 +249,18 @@ def all_fields(cls: type[Any]) -> dict[str, Prop[Any]]:
     return fields
 
 
+def _is_cached_property(cls: type[Any], name: str) -> bool:
+    attribute = inspect.getattr_static(cls, name, None)
+    return isinstance(attribute, functools.cached_property)
+
+
 def undeclared_names(obj: Schema, attributes: Iterable[str] = ()) -> list[str]:
     """The names set on a schema object that aren't properties, sorted.
 
     `attributes` are the public attributes its class has besides properties.
     Private attributes and the values of a `cached_property` belong to a
-    subclass of the user and don't count, unless a private name was given to the
-    constructor as a property.
+    subclass of the user and don't count, unless the constructor was given one of
+    these names as a property.
     """
     cls = type(obj)
     declared = {*all_fields(cls), *attributes}
@@ -262,7 +268,6 @@ def undeclared_names(obj: Schema, attributes: Iterable[str] = ()) -> list[str]:
     for name in obj.__dict__:
         if name in declared or name.startswith("_"):
             continue
-        attribute = inspect.getattr_static(cls, name, None)
-        if not isinstance(attribute, functools.cached_property):
+        if not _is_cached_property(cls, name):
             names.add(name)
     return sorted(names)

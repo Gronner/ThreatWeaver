@@ -229,7 +229,7 @@ Session 5 also deletes this document, once its decisions have moved.
 |---|---|
 | 1 | Done. The [numbers of tests](#tests-before-and-after-session-1) differ by one |
 | 2 | Done. The [numbers of tests](#tests-before-and-after-session-2) differ by 20 |
-| 3 | Done. The [numbers of tests](#tests-before-and-after-session-3) differ by 63 |
+| 3 | Done. The [numbers of tests](#tests-before-and-after-session-3) differ by 65 |
 | 4 and 5 | Open |
 
 ### Tests before and after session 1
@@ -271,7 +271,7 @@ Session 5 also deletes this document, once its decisions have moved.
 | | Before | After | Difference |
 |---|---:|---:|---|
 | Rust | 514 | 517 | Three new tests: `unassessed-threat` without an assessment, its singular and a model without threats, and with a first entry (E7) |
-| Python | 1,048 | 1,108 | 60 new cases: 7 for misspelled properties (A1), 43 for wrong texts, conditions, endpoints, pairs and ports (A2), 4 for the common base class (E2), 2 for `explicit_props` and for lowering that leaves the properties alone (E5), the example of the README (E6), and 3 for the finding of a first run (E7) |
+| Python | 1,048 | 1,110 | 62 new cases: 8 for misspelled properties (A1), 44 for wrong texts, conditions, endpoints, pairs and ports (A2), 4 for the common base class (E2), 2 for `explicit_props` and for lowering that leaves the properties alone (E5), the example of the README (E6), and 3 for the finding of a first run (E7) |
 
 - Six Python tests have new names, since what they check has changed: two that
   expected a `TypeError` for an undeclared property (A1), the one that found the
