@@ -44,13 +44,13 @@ the IR doesn't depend on the form.
 - **By manual threat**: `a.threat(supply_chain)`. The ID is built from the
   ID of the manual threat and its element. The manual threat must be part of
   the model.
-- **By ID string**: `a.threat("STRIDE.T.flow@orders/f-store")`. It's
-  needed where no suitable Python object is at hand: elements inside a
-  component that aren't exposed as ports, ports (`Component.port()` returns
-  `Element[Any]`, which doesn't match a rule's target type), and threats of
-  elements that were removed. Only the syntax of the string is checked. A
-  string that names no threat is reported as an orphan, with suggestions (see
-  below).
+- **By ID string**: `a.threat("STRIDE.T.flow@orders/f-store")`. It's needed
+  where no suitable Python object is at hand: elements inside a component that
+  aren't exposed as ports, ports (`Component.port()` returns `Element[Any]`,
+  which doesn't match a rule's target type), and threats of elements that were
+  removed. Only the syntax of the string is checked. A string that names no
+  threat is reported as an orphan with suggestions, or as eliminated if its
+  treatment is `Eliminate` (see below).
 
 Neither form can check that the rule actually produces the threat. That's only
 known after evaluation, and it's what orphan detection reports.
@@ -315,8 +315,8 @@ together as `ModelError` (8.10).
 
 A threat referenced by rule and element can't go stale through a rename, because
 the objects carry their current IDs. A rule or element object that doesn't
-resolve is therefore always a mistake, while the same threat written as a string
-is an orphan.
+resolve is therefore always a mistake. The same threat written as a string is an
+orphan, or an eliminated threat if its treatment is `Eliminate`.
 
 Lowering reports the problems that need the Python objects:
 
@@ -343,8 +343,8 @@ The core reports the rest before the rules are evaluated:
   evidence or of `Accept`;
 - an empty text: a rationale, justification, change reference or evidence entry;
 - a date that isn't one;
-- factors that don't fit the scheme: unknown or missing ones, and values of
-  another scale;
+- factors that don't fit the scheme: unknown or missing ones, and unknown
+  variants or values of another scale;
 - an unknown control or assumption, and an assumption that one treatment lists
   twice.
 
@@ -359,15 +359,16 @@ the analysis there, so this check only runs if nothing was found before.
 
 ### Messages
 
-The tests hold the exact texts. A message follows these rules (8.11 has the ones
-for all problems):
+The tests hold the exact texts. These are the usual conventions, and a message
+may differ where another form reads better (8.11 has what holds for all
+problems):
 
 - It starts with the entry it is about, by its threat ID: `assessment entry 'X':
   ...`. The part of the entry follows, if there is one: `, rating`, `, residual`
   or `, verification`, and then `, factor 'level'`.
 - It names what was given, and what was expected if that isn't obvious.
-- If the user wrote a Python object that is wrong, it shows the object as Python
-  does.
+- It shows a wrong Python object as Python does. For a rating of another scheme,
+  the name of its class is enough.
 - It says why, if the reason isn't obvious.
 
 | Problem | Message |
