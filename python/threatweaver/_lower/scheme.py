@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, cast
 
 from threatweaver._fields import as_items, try_items
@@ -18,6 +18,7 @@ from threatweaver.rating import (
     Scale,
     Sum,
     Thresholds,
+    member_name,
     simple,
 )
 
@@ -85,9 +86,11 @@ class Schemes(Schemas):
             if scheme.level is None:
                 self.problems.append(f"{where}: a composed scheme needs a level step")
             else:
-                level = self._step(scheme.level, where, "level")
+                level = self._step(scheme.level, where, "level", dict(named))[0]
         value = (
-            None if scheme.value is None else self._step(scheme.value, where, "value")
+            None
+            if scheme.value is None
+            else self._step(scheme.value, where, "value", dict(named))[0]
         )
         levels = scheme.levels
         return {
@@ -103,62 +106,93 @@ class Schemes(Schemas):
 
     # ---------------------------------------------------------------- steps
 
-    def _step(self, step: Any, where: str, place: str) -> IR:
-        """A combination step of a scheme."""
+    def _step(
+        self, step: Any, where: str, place: str, factors: Mapping[str, Any]
+    ) -> tuple[IR, type[Scale] | None]:
+        """A combination step of a scheme, and the scale of the members it gives.
+
+        `None` for a step that gives a number, or that the core rejects. The IR
+        has only the names of the keys of a table, so their scale is checked here.
+        """
         here = f"{where}, {place}"
         if isinstance(step, str):
-            return {"op": "factor", "name": step}
+            return {"op": "factor", "name": step}, _as_scale(factors.get(step))
         if isinstance(step, (Sum, Max, Min)):
+            arguments = [
+                self._step(argument, where, place, factors)
+                for argument in as_items(step.args)
+            ]
+            scales = [scale for _, scale in arguments]
             return {
                 "op": type(step).__name__.lower(),
-                "args": [self._step(arg, where, place) for arg in as_items(step.args)],
-            }
+                "args": [argument for argument, _ in arguments],
+            }, None if isinstance(step, Sum) else _common(scales)
         if isinstance(step, Lookup):
+            argument, scale = self._step(step.step, where, place, factors)
+            table = self._members(step.table, here, "key", scale)
             return {
                 "op": "lookup",
-                "arg": self._step(step.step, where, place),
+                "arg": argument,
                 "table": [
                     {"variant": member.name, "result": self._result(result, here)}
-                    for member, result in self._members(step.table, here)
+                    for member, result in table
                 ],
-            }
+            }, _scale_of(result for _, result in table)
         if isinstance(step, Matrix):
+            row, row_scale = self._step(step.row, where, place, factors)
+            column, _ = self._step(step.column, where, place, factors)
+            rows = [
+                (member, self._row(member, results, here))
+                for member, results in self._members(step.cells, here, "row", row_scale)
+            ]
             return {
                 "op": "matrix",
-                "row": self._step(step.row, where, place),
-                "column": self._step(step.column, where, place),
+                "row": row,
+                "column": column,
                 "cells": [
                     {
                         "variant": member.name,
-                        "results": [
-                            self._result(result, here)
-                            for result in self._row(member, results, here)
-                        ],
+                        "results": [self._result(result, here) for result in results],
                     }
-                    for member, results in self._members(step.cells, here)
+                    for member, results in rows
                 ],
-            }
+            }, _scale_of(result for _, results in rows for result in results)
         if isinstance(step, Thresholds):
+            argument, _ = self._step(step.step, where, place, factors)
+            bounds = self._bounds(step.at_least, here)
             return {
                 "op": "thresholds",
-                "arg": self._step(step.step, where, place),
+                "arg": argument,
                 "below": self._result(step.below, here),
-                "bounds": self._bounds(step.at_least, here),
-            }
+                "bounds": [
+                    {"at_least": bound, "result": self._result(result, here)}
+                    for bound, result in bounds
+                ],
+            }, _scale_of([step.below, *(result for _, result in bounds)])
         self.problems.append(f"{here}: {step!r} is not a step")
-        return {"op": "invalid"}
+        return {"op": "invalid"}, None
 
-    def _members(self, table: Any, here: str) -> list[tuple[Scale, Any]]:
-        """The entries of a table whose keys are scale members, by name."""
+    def _members(
+        self, table: Any, here: str, kind: str, scale: type[Scale] | None
+    ) -> list[tuple[Scale, Any]]:
+        """The entries of a table whose keys are members of `scale`, by name.
+
+        Without a scale, the members of any. `kind` is what a key stands for.
+        """
         if not isinstance(table, Mapping):
             self.problems.append(f"{here}: {table!r} is not a mapping")
             return []
         entries: list[tuple[Scale, Any]] = []
         for key, result in cast("Mapping[Any, Any]", table).items():
-            if isinstance(key, Scale):
-                entries.append((key, result))
-            else:
+            if not isinstance(key, Scale):
                 self.problems.append(f"{here}: {key!r} is not a member of a scale")
+            elif scale is not None and not isinstance(key, scale):
+                self.problems.append(
+                    f"{here}: the {kind} {member_name(key)} is not a member of"
+                    f" {scale.__name__}, the scale of the step"
+                )
+            else:
+                entries.append((key, result))
         return sorted(entries, key=lambda entry: entry[0].name)
 
     def _row(self, member: Scale, results: Any, here: str) -> list[Any]:
@@ -166,13 +200,17 @@ class Schemes(Schemas):
         items = None if isinstance(results, str) else try_items(results)
         if items is None:
             self.problems.append(
-                f"{here}: the row of {type(member).__name__}.{member.name}"
+                f"{here}: the row of {member_name(member)}"
                 f" {results!r} is not a sequence"
             )
             return []
         return items
 
-    def _bounds(self, at_least: Any, here: str) -> list[IR]:
+    def _bounds(self, at_least: Any, here: str) -> list[tuple[int, Any]]:
+        """The bounds with their results, in the order given.
+
+        The core reports bounds that aren't increasing.
+        """
         if not isinstance(at_least, Mapping):
             self.problems.append(f"{here}: {at_least!r} is not a mapping")
             return []
@@ -182,11 +220,7 @@ class Schemes(Schemas):
                 bounds.append((bound, result))
             else:
                 self.problems.append(f"{here}: the bound {bound!r} is not an integer")
-        # In the order given: the core reports bounds that aren't increasing.
-        return [
-            {"at_least": bound, "result": self._result(result, here)}
-            for bound, result in bounds
-        ]
+        return bounds
 
     def _result(self, result: Any, here: str) -> IR:
         """A number or a scale member in a table or a bound."""
@@ -197,3 +231,20 @@ class Schemes(Schemas):
         # The same value can be in many cells.
         self._report_once(f"{here}: {result!r} is not a number or a scale member")
         return {"type": "invalid"}
+
+
+def _as_scale(value: Any) -> type[Scale] | None:
+    return value if isinstance(value, type) and issubclass(value, Scale) else None
+
+
+def _common(scales: Sequence[type[Scale] | None]) -> type[Scale] | None:
+    """The scale, if all are the same one."""
+    first = scales[0] if scales else None
+    return first if all(scale is first for scale in scales) else None
+
+
+def _scale_of(results: Iterable[Any]) -> type[Scale] | None:
+    """The scale of the results of a table, if all are members of one."""
+    return _common(
+        [type(result) if isinstance(result, Scale) else None for result in results]
+    )

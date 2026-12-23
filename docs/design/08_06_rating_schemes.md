@@ -273,13 +273,17 @@ The steps, evaluated in the core with integers only, so nothing is rounded:
 - `Thresholds` always needs `below`, even where no value can fall under the
   first bound, as in the example above, whose risk values are 1 to 5. The
   core doesn't report an unreachable `below`.
+- The keys of a table are members of the scale that its step gives. The IR holds
+  only their names, so lowering reports the member of another scale, also if the
+  names are the same (`rating scheme 'acme.risk-5x5', value: the row Harm.GRAVE
+  is not a member of Exposure, the scale of the step`).
 - `level` must give a member of the level scale. `value` must give a number;
   it is the risk value. Without `value`, the scheme has no risk value.
 - Every factor of the rating class must be used by `level` or `value`.
 - The core validates the tree before evaluation and reports, with the scheme
   ID: unknown factor names, unused factors, a step without arguments (or a
   `Thresholds` without bounds), a `Lookup` or `Matrix` that misses a member or
-  has one of another scale, cells
+  has an unknown one, cells
   or values that mix numbers and members or members of different scales, an
   argument of the wrong kind (a number where a member is needed), bounds that
   aren't strictly increasing or map to different scales, a `level` that

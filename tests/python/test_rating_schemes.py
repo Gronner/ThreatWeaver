@@ -281,9 +281,9 @@ def test_a_missing_row_and_a_foreign_row_are_problems() -> None:
         },
     )
     assert lowering_problems(Model("m", "M", rating_scheme=scheme)) == [
-        "rating scheme 'acme.risk-4x4': the row Impact.MINOR is not a member of"
-        " Likelihood",
         "rating scheme 'acme.risk-4x4': the row of Likelihood.LIKELY is missing",
+        "rating scheme 'acme.risk-4x4', level: the row Impact.MINOR is not a member"
+        " of Likelihood, the scale of the step",
         "rating scheme 'acme.risk-4x4', level: 1 is not a member of a scale",
     ]
 

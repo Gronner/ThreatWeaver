@@ -9,7 +9,7 @@ from typing import Any, cast
 import pytest
 
 import three_rules
-from helpers import lowering_problems
+from helpers import analysis_problems, lowering_problems
 from test_cvss import V31, V40
 from threatweaver import (
     Assessment,
@@ -25,11 +25,14 @@ from threatweaver.rating import (
     Factor,
     Lookup,
     Matrix,
+    Max,
+    Min,
     Rated,
     Rating,
     Residual,
     Scale,
     SimpleResidual,
+    Step,
     Sum,
     Thresholds,
     composed_scheme,
@@ -218,6 +221,120 @@ def test_a_repeated_wrong_lookup_value_is_reported_once() -> None:
     )
     found = lowering_problems(Model("m", "M", rating_scheme=scheme))
     assert len(found) == 1, found
+
+
+class Twin(Scale):
+    """The names and weights of `Pair`, but another scale."""
+
+    FIRST = 1
+    SECOND = 2
+
+
+class PairRating(Rating):
+    pair: Factor[Pair]
+    other: Factor[Pair]
+
+
+class PairResidual(Residual[PairRating]):
+    pair: Factor[Pair] | None = None
+    other: Factor[Pair] | None = None
+
+
+LOW, HIGH = RiskLevel.LOW, RiskLevel.HIGH
+RIGHT_TABLE: dict[Scale, Scale] = {Pair.FIRST: LOW, Pair.SECOND: HIGH}
+WRONG_TABLE: dict[Scale, Scale] = {Twin.FIRST: LOW, Twin.SECOND: HIGH}
+TO_TWIN: dict[Scale, Scale] = {Pair.FIRST: Twin.FIRST, Pair.SECOND: Twin.SECOND}
+
+
+def pair_model(level: Step) -> Model[Any]:
+    # The value uses every factor, so `level` can be any step.
+    scheme = composed_scheme(
+        "x",
+        rating=PairRating,
+        residual=PairResidual,
+        levels=RiskLevel,
+        level=level,
+        value=Sum("pair", "other"),
+    )
+    return Model("m", "M", rating_scheme=scheme)
+
+
+def foreign(kind: str, *names: str, scale: str = "Pair", twin: str = "Twin") -> object:
+    return [
+        f"rating scheme 'x', level: the {kind} {twin}.{name} is not a member of"
+        f" {scale}, the scale of the step"
+        for name in names
+    ]
+
+
+@pytest.mark.parametrize(
+    ("level", "expected"),
+    [
+        (Lookup("pair", WRONG_TABLE), foreign("key", "FIRST", "SECOND")),
+        (
+            Lookup("pair", {Twin.FIRST: LOW, Pair.SECOND: HIGH}),
+            foreign("key", "FIRST"),
+        ),
+        (
+            Lookup("pair", {Twin.FIRST: LOW, **RIGHT_TABLE}),
+            foreign("key", "FIRST"),
+        ),
+        (
+            Matrix("pair", "other", {Twin.FIRST: (LOW, LOW), Pair.SECOND: (LOW, HIGH)}),
+            foreign("row", "FIRST"),
+        ),
+        (Lookup(Max("pair", "other"), WRONG_TABLE), foreign("key", "FIRST", "SECOND")),
+        (
+            Lookup(Lookup("pair", TO_TWIN), RIGHT_TABLE),
+            foreign("key", "FIRST", "SECOND", scale="Twin", twin="Pair"),
+        ),
+        (
+            Lookup(
+                Matrix(
+                    "pair",
+                    "other",
+                    {
+                        Pair.FIRST: (Twin.FIRST, Twin.FIRST),
+                        Pair.SECOND: (Twin.FIRST, Twin.SECOND),
+                    },
+                ),
+                RIGHT_TABLE,
+            ),
+            foreign("key", "FIRST", "SECOND", scale="Twin", twin="Pair"),
+        ),
+        (
+            Lookup(
+                Thresholds("pair", below=Twin.FIRST, at_least={2: Twin.SECOND}),
+                RIGHT_TABLE,
+            ),
+            foreign("key", "FIRST", "SECOND", scale="Twin", twin="Pair"),
+        ),
+    ],
+)
+def test_the_keys_of_a_table_are_members_of_the_scale_of_its_step(
+    level: Step, expected: object
+) -> None:
+    assert lowering_problems(pair_model(level)) == expected
+
+
+@pytest.mark.parametrize(
+    "level",
+    [
+        Lookup("pair", RIGHT_TABLE),
+        Lookup(Min("pair", "other"), RIGHT_TABLE),
+        Lookup(Lookup("pair", TO_TWIN), WRONG_TABLE),
+        Matrix("pair", "other", {Pair.FIRST: (LOW, LOW), Pair.SECOND: (LOW, HIGH)}),
+    ],
+)
+def test_a_table_with_the_right_keys_is_accepted(level: Step) -> None:
+    analyze(pair_model(level))
+
+
+def test_a_table_over_a_number_is_left_to_the_core() -> None:
+    assert analysis_problems(pair_model(Lookup(Sum("pair"), WRONG_TABLE))) == [
+        "rating scheme 'x', level: 'lookup' needs a member as its argument, got a"
+        " number"
+    ]
 
 
 class NumberScale(int, Scale):
