@@ -239,3 +239,16 @@ def test_a_pair_and_a_relation_say_what_they_are() -> None:
     rule = Rule(id="r", target=Flow, title="T", when=FlowProps.encrypted & operand)
     model = Model("m", "M", profile=Profile("q", rules=[rule]))
     assert analysis_problems(model) == [f"rule 'r': unsupported literal {Flow.data!r}"]
+
+
+# -- list literals ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("literal", [[["x"], []], [[], ["x"]]])
+@pytest.mark.parametrize("value", [[], [1]])
+def test_the_items_of_a_list_literal_are_checked_in_any_order(
+    literal: Any, value: list[int]
+) -> None:
+    assert analysis_problems(
+        model_with(ValueProps.counts.in_(literal), counts=value)
+    ) == ["rule 'r': can't look for list of int in a list of list of str"]
