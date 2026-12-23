@@ -34,6 +34,31 @@ Each work package is a task of its own that starts with a plan.
 - A docs build in CI, and versioned docs on GitHub Pages (decision 6).
 - `AGENTS.md` stays untracked until this package is done. Then decide whether it
   becomes part of the repository.
+- Findings of the review before this package that only concern documentation. A
+  fix that changes behavior updates the documentation it affects itself.
+  - README: absolute links, since it's also the page on PyPI, where relative
+    ones lead nowhere. Tell the instructions for the published version from
+    those for the repository, as long as the example needs a newer version than
+    the published one. A threat ID is `<rule-id>@<element-id>` (or the ID of a
+    manual threat in front), as in the glossary. Tell the profile package
+    (element types, schemas) from its `Profile` object (rules, rating scheme,
+    lint configuration, template), also in chapter 8.7. The pre-release wording
+    and `pip install --pre` go with the release of 1.0 (work package 9).
+  - The how-to for lints shows the whole way: set `untreated_risk_above`, turn
+    on the lint (the threshold alone doesn't), make it fail CI, and replace an
+    inherited rating scheme.
+  - Docstrings: `Analysis.report` raises `ReportError` for the report and
+    `OSError` for writing the file. The ID of a manual threat contains the
+    component path (`ManualThreat`, `Threat.id`).
+  - SR-PROP-02 and chapter 1 promise custom properties for all model elements,
+    but only DFD elements and assets have them. Correct the wording.
+  - Stale statements, to be checked first: `Model("m")` without a name (8.6),
+    the JSON result as an existing output (chapters 3 and 7), parallel
+    evaluation as a possibility and the short signature of `analyze` (8.10),
+    missing keys in the table of the report data (8.9), the glossary entries
+    "Lint finding" and "Reminder", *done* rows of the requirement trace without
+    a test, `cargo-about` in the tool lists (7.2), the reference to `AGENTS.md`
+    in `deny.toml`, and the repository layout (5.4).
 
 ### 9. Release 1.0
 
