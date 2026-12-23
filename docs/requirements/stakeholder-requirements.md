@@ -12,6 +12,8 @@ architecture documentation in [`docs/design`](../design/README.md) and the
   are not listed here. Postponed features are tracked in the
   [roadmap](../roadmap.md).
 - Priorities follow MoSCoW: **Must**, **Should**, **Could**.
+- The [requirement trace](requirement-trace.md) says for each requirement what
+  meets it, which tests show that and what is missing.
 - Domain and technical terms are defined in the
   [glossary](../design/12_glossary.md).
 - "The library" means the ThreatWeaver Python package including its native core.

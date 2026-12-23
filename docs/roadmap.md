@@ -40,8 +40,9 @@ the Should and Could requirements the
 - A refactoring before 1.0 as a quality step
 - Faster CI pipelines
 
-[The v1 milestone](milestones/v1/README.md) traces every requirement to the
-code and plans the work that is left in work packages.
+The [requirement trace](requirements/requirement-trace.md) says which
+requirements are done. [The v1 milestone](milestones/v1/README.md) plans the
+work that is left in work packages.
 
 A proposed order of implementation (to be refined):
 
