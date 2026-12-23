@@ -6,6 +6,7 @@
 //! threat unless its condition is *false*, so a missing value never hides a
 //! threat.
 
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use rayon::prelude::*;
@@ -357,7 +358,7 @@ impl Evaluator<'_> {
         &self,
         args: &[Expr],
         object: Object<'_>,
-        test: impl Fn(std::cmp::Ordering) -> bool,
+        test: impl Fn(Ordering) -> bool,
     ) -> EvalResult<RuntimeValue> {
         let (left, right) = self.value_pair(args, object)?;
         Ok(match compare(&left, &right)? {
@@ -511,13 +512,35 @@ fn truth_value(truth: Truth) -> RuntimeValue {
     }
 }
 
-fn number(value: &RuntimeValue) -> Option<f64> {
-    match value {
-        #[allow(clippy::cast_precision_loss)]
-        RuntimeValue::Int(integer) => Some(*integer as f64),
-        RuntimeValue::Float(float) => Some(*float),
+/// The order of two numbers, by their exact values. `None` if one of them isn't
+/// a number.
+fn compare_numbers(left: &RuntimeValue, right: &RuntimeValue) -> Option<Ordering> {
+    match (left, right) {
+        (RuntimeValue::Int(left), RuntimeValue::Int(right)) => Some(left.cmp(right)),
+        (RuntimeValue::Float(left), RuntimeValue::Float(right)) => left.partial_cmp(right),
+        (RuntimeValue::Int(left), RuntimeValue::Float(right)) => {
+            compare_integer_with_float(*left, *right)
+        }
+        (RuntimeValue::Float(left), RuntimeValue::Int(right)) => {
+            compare_integer_with_float(*right, *left).map(Ordering::reverse)
+        }
         _ => None,
     }
+}
+
+/// The integer isn't converted to a float, since that rounds it above 2^53.
+fn compare_integer_with_float(integer: i64, float: f64) -> Option<Ordering> {
+    // -2^63, the smallest i64. Its negation is the first float above the largest.
+    const MINIMUM: f64 = i64::MIN as f64;
+    if float >= -MINIMUM {
+        return Some(Ordering::Less);
+    }
+    if float < MINIMUM {
+        return Some(Ordering::Greater);
+    }
+    let whole = float.trunc();
+    let by_fraction = 0.0.partial_cmp(&(float - whole))?;
+    Some(integer.cmp(&(whole as i64)).then(by_fraction))
 }
 
 /// Equality. `none` is equal to `none` only.
@@ -527,7 +550,6 @@ fn equals(left: &RuntimeValue, right: &RuntimeValue) -> EvalResult<Truth> {
         (RuntimeValue::None, RuntimeValue::None) => Truth::True,
         (RuntimeValue::None, _) | (_, RuntimeValue::None) => Truth::False,
         (RuntimeValue::Bool(left), RuntimeValue::Bool(right)) => (left == right).into(),
-        (RuntimeValue::Int(left), RuntimeValue::Int(right)) => (left == right).into(),
         (RuntimeValue::Str(left), RuntimeValue::Str(right)) => (left == right).into(),
         (RuntimeValue::Ref(left_kind, left_id), RuntimeValue::Ref(right_kind, right_id)) => {
             (left_kind == right_kind && left_id == right_id).into()
@@ -546,9 +568,9 @@ fn equals(left: &RuntimeValue, right: &RuntimeValue) -> EvalResult<Truth> {
             }
             result
         }
-        (left, right) => match (number(left), number(right)) {
-            (Some(left), Some(right)) => (left == right).into(),
-            _ => {
+        (left, right) => match compare_numbers(left, right) {
+            Some(ordering) => ordering.is_eq().into(),
+            None => {
                 return Err(format!(
                     "can't compare {} with {}",
                     left.kind(),
@@ -560,19 +582,18 @@ fn equals(left: &RuntimeValue, right: &RuntimeValue) -> EvalResult<Truth> {
 }
 
 /// Ordering. `None` if a side is unknown or `none`.
-fn compare(left: &RuntimeValue, right: &RuntimeValue) -> EvalResult<Option<std::cmp::Ordering>> {
+fn compare(left: &RuntimeValue, right: &RuntimeValue) -> EvalResult<Option<Ordering>> {
     Ok(match (left, right) {
         (RuntimeValue::Unknown | RuntimeValue::None, _)
         | (_, RuntimeValue::Unknown | RuntimeValue::None) => None,
-        (RuntimeValue::Int(left), RuntimeValue::Int(right)) => Some(left.cmp(right)),
         (RuntimeValue::Str(left), RuntimeValue::Str(right)) => Some(left.cmp(right)),
         (
             RuntimeValue::Enum(left_enum, left_number),
             RuntimeValue::Enum(right_enum, right_number),
         ) if left_enum == right_enum => Some(left_number.cmp(right_number)),
-        (left, right) => match (number(left), number(right)) {
-            (Some(left), Some(right)) => left.partial_cmp(&right),
-            _ => return Err(format!("can't order {} and {}", left.kind(), right.kind())),
+        (left, right) => match compare_numbers(left, right) {
+            Some(ordering) => Some(ordering),
+            None => return Err(format!("can't order {} and {}", left.kind(), right.kind())),
         },
     })
 }
@@ -597,6 +618,50 @@ mod tests {
         assert_eq!(False.or(Unknown), Unknown);
         assert_eq!(!Unknown, Unknown);
         assert_eq!(Unknown.or(Unknown), Unknown);
+    }
+
+    #[test]
+    fn integers_and_floats_compare_exactly() {
+        use Ordering::{Equal, Greater, Less};
+        const LIMIT: i64 = 1 << 53;
+        const TWO_TO_63: f64 = 9_223_372_036_854_775_808.0;
+        for (integer, float, expected) in [
+            (1, 1.0, Equal),
+            (0, -0.0, Equal),
+            (2, 2.5, Less),
+            (3, 2.5, Greater),
+            (-2, -2.5, Greater),
+            (-3, -2.5, Less),
+            (0, 5e-324, Less),
+            (0, -5e-324, Greater),
+            // Above 2^53, an f64 doesn't have every integer.
+            (LIMIT, LIMIT as f64, Equal),
+            (LIMIT + 1, LIMIT as f64, Greater),
+            (LIMIT + 1, (LIMIT + 2) as f64, Less),
+            (-LIMIT - 1, -LIMIT as f64, Less),
+            (-LIMIT - 1, (-LIMIT - 2) as f64, Greater),
+            // The edges of i64. The largest one rounds up to 2^63.
+            (i64::MAX, TWO_TO_63, Less),
+            (i64::MAX, TWO_TO_63.next_down(), Greater),
+            (i64::MIN, -TWO_TO_63, Equal),
+            (i64::MIN + 1, -TWO_TO_63, Greater),
+            (i64::MIN, (-TWO_TO_63).next_down(), Greater),
+            // Beyond i64.
+            (i64::MAX, 1e300, Less),
+            (i64::MIN, -1e300, Greater),
+        ] {
+            let sides = [RuntimeValue::Int(integer), RuntimeValue::Float(float)];
+            let [left, right] = &sides;
+            let case = format!("{integer} and {float:?}");
+            assert_eq!(compare(left, right), Ok(Some(expected)), "{case}");
+            assert_eq!(compare(right, left), Ok(Some(expected.reverse())), "{case}");
+            let equal = Truth::from(expected == Equal);
+            assert_eq!(equals(left, right), Ok(equal), "{case}");
+            assert_eq!(equals(right, left), Ok(equal), "{case}");
+            // Lists are compared item by item.
+            let lists = sides.map(|side| RuntimeValue::List(vec![side]));
+            assert_eq!(equals(&lists[0], &lists[1]), Ok(equal), "{case} in lists");
+        }
     }
 
     /// Evaluate `left & right` and `left | right` on an empty process.
@@ -783,7 +848,7 @@ mod tests {
                 &RuntimeValue::Enum("e".into(), 2)
             )
             .unwrap(),
-            Some(std::cmp::Ordering::Greater)
+            Some(Ordering::Greater)
         );
         assert_eq!(
             compare(&RuntimeValue::Unknown, &RuntimeValue::Int(1)).unwrap(),

@@ -221,7 +221,11 @@ Required properties are not checked here. That is the lint
   `enum` with an `id`, `list` and `optional` with an `item`, or `ref` with a
   `target` type ID.
 - A float is written with the digits that Python needs to read it back
-  unchanged, and the core reads the same number.
+  unchanged, and the core reads the same number. An integer given to a `float`
+  property is written as a float, or as an `int` if a float would round it.
+- Integers and floats are compared by their exact values, in `==`, `>=` and `in`
+  alike. The core doesn't convert an integer to a float, which would round it
+  above 2^53.
 - Scales are lowered into `enums` like any other enum. Their member values are
   the weights.
 - In an assessment entry, `triage`, `rating`, `treatment` and `verification` are
