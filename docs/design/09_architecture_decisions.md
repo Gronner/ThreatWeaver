@@ -34,9 +34,9 @@ themselves are authoritative.
 | [0023](../adr/0023-rules-target-the-type-declaring-their-properties.md) | Rules target the type declaring their properties | Accepted |
 | [0024](../adr/0024-rating-scales-as-python-enums-with-rationale.md) | Rating scales as Python enums with rationale | Accepted |
 | [0025](../adr/0025-wheel-platform-matrix.md) | Wheel platform matrix | Accepted |
-| [0026](../adr/0026-wheel-builds-from-just-recipes.md) | Wheel builds and tests from just recipes | Proposed |
-| [0027](../adr/0027-releases-on-pypi-with-trusted-publishing.md) | Releases on PyPI with trusted publishing | Proposed |
-| [0028](../adr/0028-cvss-scores-from-the-cvss-crate.md) | CVSS scores from the cvss crate | Proposed |
-| [0029](../adr/0029-derived-profiles-and-the-generic-rule-set.md) | Derived profiles and the generic rule set | Proposed |
+| [0026](../adr/0026-wheel-builds-from-just-recipes.md) | Wheel builds and tests from just recipes | Accepted |
+| [0027](../adr/0027-releases-on-pypi-with-trusted-publishing.md) | Releases on PyPI with trusted publishing | Accepted |
+| [0028](../adr/0028-cvss-scores-from-the-cvss-crate.md) | CVSS scores from the cvss crate | Accepted |
+| [0029](../adr/0029-derived-profiles-and-the-generic-rule-set.md) | Derived profiles and the generic rule set | Accepted |
 | [0030](../adr/0030-report-templates-from-facts-and-blocks.md) | Report templates from facts and blocks | Proposed |
 | [0031](../adr/0031-performance-target-checked-by-hand.md) | A performance target that is checked by hand | Proposed |
