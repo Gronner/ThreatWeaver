@@ -46,6 +46,8 @@ from threatweaver import (
 )
 from threatweaver.rating import (
     Lookup,
+    Matrix,
+    Max,
     Scale,
     SimpleResidual,
     Step,
@@ -720,3 +722,63 @@ def test_the_texts_of_a_rating_scheme_are_checked() -> None:
 
 def test_other_characters_outside_the_basic_plane_are_accepted() -> None:
     assert analyze(Model("m", "M \U0001f512", elements=[P])).threats == ()
+
+
+# -- steps nested too deeply ----------------------------------------------------------
+
+
+def nested(wrap: Callable[[Step], Step], count: int, inner: Step = "level") -> Step:
+    for _ in range(count):
+        inner = wrap(inner)
+    return inner
+
+
+SAME: dict[Scale, Scale] = {member: member for member in RiskLevel}
+ROWS: dict[Scale, list[Scale]] = {member: list(RiskLevel) for member in RiskLevel}
+
+
+def max_of(step: Step) -> Step:
+    return Max(step)
+
+
+def max_of_twice(step: Step) -> Step:
+    return Max(step, step)
+
+
+def lookup_of(step: Step) -> Step:
+    return Lookup(step, SAME)
+
+
+def matrix_of(step: Step) -> Step:
+    return Matrix("level", step, ROWS)
+
+
+def thresholds_of(step: Step) -> Step:
+    return Thresholds(step, RiskLevel.NONE, {1: RiskLevel.LOW})
+
+
+@pytest.mark.parametrize(
+    ("wrap", "inner", "deepest"),
+    [
+        (max_of, "level", 62),
+        (max_of, Lookup("level", SAME), 60),
+        (lookup_of, "level", 122),
+        (matrix_of, "level", 121),
+        (thresholds_of, "level", 122),
+    ],
+)
+def test_steps_that_are_nested_too_deeply_name_the_scheme(
+    wrap: Callable[[Step], Step], inner: Step, deepest: int
+) -> None:
+    analyze(schemed(nested(wrap, deepest, inner)))
+    for count in (deepest + 1, 2000):
+        assert analysis_problems(schemed(nested(wrap, count, inner))) == [
+            "rating scheme 's', level: the steps are nested too deeply, simplify them"
+        ]
+
+
+def test_a_step_used_twice_at_each_level_is_reported_at_once() -> None:
+    steps = nested(max_of_twice, 2000)
+    assert analysis_problems(schemed("level", steps)) == [
+        "rating scheme 's', value: the steps are nested too deeply, simplify them"
+    ]

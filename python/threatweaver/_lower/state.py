@@ -27,6 +27,9 @@ from threatweaver.rules import ManualThreat
 
 IR = dict[str, Any]
 
+DEEPEST_LEVEL = 127
+"""How deep the JSON parser of the core lets objects and arrays be nested."""
+
 
 def module_name(cls: type[Any]) -> str:
     """The module of a class, the same whether it runs as a script or is imported.

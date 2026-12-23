@@ -51,10 +51,12 @@ mistake. The numbers are those of the consolidated review; 28 is in work package
   enum members everywhere, but comparing one with a `Prop[str]` still works.
 - 21: Custom rating schemes accept table keys of another scale (8.6).
 - 22: Custom rating schemes accept a residual of another rating class (8.6).
-- 25: Wrong input that gives a raw error or a bare `invalid IR`, e.g. a profile
-  module instead of the profile, a `str` for a `Verification`, swapped arguments
-  of `analyze`, and integers beyond 64 bits. A generator passed to a treatment
-  is used up by the first analysis.
+- 25: Wrong input that gives a raw error, a bare `invalid IR` or "the IR is not
+  valid JSON": something else than a list, a profile module instead of the
+  profile, a `str` for a `Verification`, swapped arguments of `analyze`,
+  integers beyond 64 bits, texts that aren't valid Unicode, and rating schemes
+  that are nested too deeply. A large integer given to a `float` property is
+  rounded. A generator passed to a treatment is used up by the first analysis.
 - 26: An orphaned duplicate suggests its own threat.
 - 36: The message for a model that was built twice names the same ID as two
   different ones, and problems of the assessment are announced as "in the

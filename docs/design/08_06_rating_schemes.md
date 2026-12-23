@@ -279,6 +279,9 @@ The steps, evaluated in the core with integers only, so nothing is rounded:
   only their names, so lowering reports the member of another scale, also if the
   names are the same (`rating scheme 'acme.risk-5x5', value: the row Harm.GRAVE
   is not a member of Exposure, the scale of the step`).
+- Steps that are nested too deeply for the JSON parser of the core (127 levels,
+  about 60 `Max` or 120 `Lookup` inside each other) are a problem that names the
+  scheme.
 - `level` must give a member of the level scale. `value` must give a number;
   it is the risk value. Without `value`, the scheme has no risk value.
 - Every factor of the rating class must be used by `level` or `value`.

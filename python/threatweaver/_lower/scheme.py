@@ -8,7 +8,7 @@ from typing import Any, cast
 
 from threatweaver._fields import as_items, try_items
 from threatweaver._lower.schemas import Schemas
-from threatweaver._lower.state import IR
+from threatweaver._lower.state import DEEPEST_LEVEL, IR
 from threatweaver.rating import (
     Lookup,
     Matrix,
@@ -21,6 +21,19 @@ from threatweaver.rating import (
     member_name,
     simple,
 )
+
+_STEP_LEVEL = 3
+"""The level of the first step, inside the document and the rating scheme."""
+
+_LEVELS_OF_A_TABLE: dict[type[Any], int] = {
+    Sum: 1,
+    Max: 1,
+    Min: 1,
+    Lookup: 3,
+    Matrix: 4,
+    Thresholds: 3,
+}
+"""How deep the lists of a step are nested in it, without its other steps."""
 
 
 class Schemes(Schemas):
@@ -89,11 +102,13 @@ class Schemes(Schemas):
             if scheme.level is None:
                 self.problems.append(f"{where}: a composed scheme needs a level step")
             else:
-                level = self._step(scheme.level, where, "level", dict(named))[0]
+                level = self._step(
+                    scheme.level, where, "level", dict(named), _STEP_LEVEL
+                )[0]
         value = (
             None
             if scheme.value is None
-            else self._step(scheme.value, where, "value", dict(named))[0]
+            else self._step(scheme.value, where, "value", dict(named), _STEP_LEVEL)[0]
         )
         levels = scheme.levels
         return {
@@ -110,20 +125,33 @@ class Schemes(Schemas):
     # ---------------------------------------------------------------- steps
 
     def _step(
-        self, step: Any, where: str, place: str, factors: Mapping[str, Any]
+        self,
+        step: Any,
+        where: str,
+        place: str,
+        factors: Mapping[str, Any],
+        level: int,
     ) -> tuple[IR, type[Scale] | None]:
         """A combination step of a scheme, and the scale of the members it gives.
 
         `None` for a step that gives a number, or that the core rejects. The IR
         has only the names of the keys of a table, so their scale is checked here.
+        `level` is how deep the step is nested in the JSON of the IR.
         """
         here = f"{where}, {place}"
+        too_deep = f"{here}: the steps are nested too deeply, simplify them"
+        if too_deep in self.problems:
+            # A step that is used many times would be looked at each time.
+            return {"op": "invalid"}, None
+        if level + _LEVELS_OF_A_TABLE.get(cast("Any", type(step)), 0) > DEEPEST_LEVEL:
+            self.problems.append(too_deep)
+            return {"op": "invalid"}, None
         if isinstance(step, str):
             name = self._readable(step, here, "the name of a factor")
             return {"op": "factor", "name": name}, _as_scale(factors.get(step))
         if isinstance(step, (Sum, Max, Min)):
             arguments = [
-                self._step(argument, where, place, factors)
+                self._step(argument, where, place, factors, level + 2)
                 for argument in as_items(step.args)
             ]
             scales = [scale for _, scale in arguments]
@@ -132,7 +160,7 @@ class Schemes(Schemas):
                 "args": [argument for argument, _ in arguments],
             }, None if isinstance(step, Sum) else _common(scales)
         if isinstance(step, Lookup):
-            argument, scale = self._step(step.step, where, place, factors)
+            argument, scale = self._step(step.step, where, place, factors, level + 1)
             table = self._members(step.table, here, "key", scale)
             return {
                 "op": "lookup",
@@ -143,8 +171,8 @@ class Schemes(Schemas):
                 ],
             }, _scale_of(result for _, result in table)
         if isinstance(step, Matrix):
-            row, row_scale = self._step(step.row, where, place, factors)
-            column, _ = self._step(step.column, where, place, factors)
+            row, row_scale = self._step(step.row, where, place, factors, level + 1)
+            column, _ = self._step(step.column, where, place, factors, level + 1)
             rows = [
                 (member, self._row(member, results, here))
                 for member, results in self._members(step.cells, here, "row", row_scale)
@@ -162,7 +190,7 @@ class Schemes(Schemas):
                 ],
             }, _scale_of(result for _, results in rows for result in results)
         if isinstance(step, Thresholds):
-            argument, _ = self._step(step.step, where, place, factors)
+            argument, _ = self._step(step.step, where, place, factors, level + 1)
             bounds = self._bounds(step.at_least, here)
             return {
                 "op": "thresholds",
