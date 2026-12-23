@@ -293,6 +293,11 @@ class Schemas(Collecting):
                 f"scale '{self._type_id_of(cls)}': the member values must be"
                 " integers, they are the weights"
             )
+        if by_value:
+            for member in members:
+                self._integer(
+                    member.value, f"enum '{self._type_id_of(cls)}', {member.name}"
+                )
         variants: list[IR] = [
             {"name": member.name, "value": member.value if by_value else index}
             for index, member in enumerate(members)
@@ -338,7 +343,7 @@ class Schemas(Collecting):
         valid, encoded = self._encode(value, declared_type, where)
         if not valid:
             self.problems.append(
-                f"{where}: expected {_describe(declared_type)}, got {value!r}"
+                f"{where}: expected {_describe(declared_type)}, got {_shown(value)}"
             )
         return encoded
 
@@ -352,24 +357,22 @@ class Schemas(Collecting):
             )
         if declared_type is int:
             if isinstance(value, int) and not isinstance(value, bool):
-                return True, {"type": "int", "value": value}
+                return True, self._integer(value, where)
             return invalid
         if declared_type is float:
-            if isinstance(value, (int, float)) and not isinstance(value, bool):
-                if not math.isfinite(value):
-                    self._report_once(f"{where}: {value!r} is not a finite number")
-                    return True, {"type": "invalid"}
-                if float(value) != value and -(2**63) <= value < 2**63:
-                    # A float would round the integer. The core takes both.
-                    return True, {"type": "int", "value": value}
-                return True, {"type": "float", "value": float(value)}
+            if isinstance(value, int) and not isinstance(value, bool):
+                if _is_exact(value):
+                    return True, {"type": "float", "value": float(value)}
+                # A float would round the integer. The core takes both.
+                return True, self._number(value, where)
+            if isinstance(value, float):
+                return True, self._float(value, where)
             return invalid
         if declared_type is str:
-            return (
-                (True, {"type": "str", "value": value})
-                if isinstance(value, str)
-                else invalid
-            )
+            if isinstance(value, str):
+                text = self._readable(value, where, "the text")
+                return True, {"type": "str", "value": text}
+            return invalid
         if isinstance(declared_type, type) and issubclass(declared_type, Enum):
             if isinstance(value, declared_type):
                 self._enum(declared_type)
@@ -413,6 +416,33 @@ class Schemas(Collecting):
             }
         return invalid
 
+    def _integer(self, value: int, where: str) -> IR:
+        """Encode an integer. The core has 64 bits for it."""
+        if _fits_into_64_bits(value):
+            return {"type": "int", "value": value}
+        self._report_once(
+            f"{where}: the integer {_digits(value)} doesn't fit into 64 bits"
+        )
+        return {"type": "invalid"}
+
+    def _number(self, value: int, where: str) -> IR:
+        """Encode an integer that may also be a float, if that is the same number."""
+        if _fits_into_64_bits(value):
+            return {"type": "int", "value": value}
+        if _is_exact(value):
+            return {"type": "float", "value": float(value)}
+        self._report_once(
+            f"{where}: the integer {_digits(value)} doesn't fit into 64 bits, and a"
+            " float can't hold it exactly"
+        )
+        return {"type": "invalid"}
+
+    def _float(self, value: float, where: str) -> IR:
+        if math.isfinite(value):
+            return {"type": "float", "value": float(value)}
+        self._report_once(f"{where}: {value!r} is not a finite number")
+        return {"type": "invalid"}
+
     def _literal(self, value: Any, where: str, compared_with: Any = None) -> IR:
         """Encode a literal in an expression by its own type.
 
@@ -434,14 +464,12 @@ class Schemas(Collecting):
         if isinstance(value, bool):
             return {"type": "bool", "value": value}
         if isinstance(value, int):
-            return {"type": "int", "value": value}
+            return self._number(value, where)
         if isinstance(value, float):
-            if not math.isfinite(value):
-                self._report_once(f"{where}: {value!r} is not a finite number")
-                return {"type": "invalid"}
-            return {"type": "float", "value": value}
+            return self._float(value, where)
         if isinstance(value, str):
-            return {"type": "str", "value": value}
+            text = self._readable(value, where, "a text of the condition")
+            return {"type": "str", "value": text}
         if isinstance(value, (list, tuple)):
             item_type = _item_type(compared_with)
             return {
@@ -474,7 +502,33 @@ class Schemas(Collecting):
                 f"{where}: {name} must be a list of strings, got {value!r}"
             )
             return []
-        return items
+        return [self._readable(item, where, name) for item in items]
+
+
+def _fits_into_64_bits(value: int) -> bool:
+    return -(2**63) <= value < 2**63
+
+
+def _is_exact(value: int) -> bool:
+    """Whether a float can hold the integer without rounding it."""
+    try:
+        return float(value) == value
+    except OverflowError:
+        return False
+
+
+def _digits(value: int) -> str:
+    """An integer for a message. Python refuses to print a very long one."""
+    bits = value.bit_length()
+    return str(value) if bits <= 256 else f"with {bits} bits"
+
+
+def _shown(value: object) -> str:
+    """A wrong value for a message, also if it can't be printed."""
+    try:
+        return repr(value)
+    except Exception:
+        return f"a value of the type {type(value).__name__} that can't be printed"
 
 
 def _without_none(declared_type: Any) -> Any:

@@ -143,6 +143,22 @@ class State:
         if problem not in self.problems:
             self.problems.append(problem)
 
+    def _readable(self, text: str, where: str, what: str) -> str:
+        """The text, checked that it can be written as UTF-8 for the core.
+
+        A `str` can hold half of a surrogate pair, e.g. from a file name that
+        isn't UTF-8. The result has it as an escape, so that it can be printed.
+        """
+        try:
+            text.encode()
+        except UnicodeEncodeError as error:
+            self._report_once(
+                f"{where}: {what} contains {text[error.start]!r}, which is no"
+                " character but half of a surrogate pair"
+            )
+            return text.encode(errors="backslashreplace").decode()
+        return text
+
     def _type_id_of(self, cls: type[Any]) -> str:
         """`type_id`, and a problem if another class has the same ID."""
         identifier = self._type_ids[cls]

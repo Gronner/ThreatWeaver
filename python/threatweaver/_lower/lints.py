@@ -44,7 +44,8 @@ class Lints(Schemes):
                     f"lint '{lint}': expected a LintLevel, got {level!r}"
                 )
                 continue
-            levels[str(lint)] = level.value
+            name = self._readable(str(lint), f"lint {str(lint)!r}", "the ID")
+            levels[name] = level.value
         if profile is not None and isinstance(profile.lints, LintConfig):
             self._check_profile_threshold(profile)
         threshold: IR | None = None

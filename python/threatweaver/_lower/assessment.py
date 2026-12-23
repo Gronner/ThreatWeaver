@@ -95,7 +95,8 @@ class Assessments(Schemes):
     def _threat_id(self, reference: ThreatReference, subject: str) -> str:
         """The threat ID of a reference. `subject` starts the problem messages."""
         if reference.id is not None:
-            return reference.id
+            where = subject or f"assessment entry {reference.id!r}"
+            return self._readable(reference.id, where, "the threat ID")
         if reference.manual is not None:
             return self._manual_threat_id(reference.manual, subject)
         rule, element = reference.rule, reference.element
@@ -181,6 +182,9 @@ class Assessments(Schemes):
                         f" a string, got {rationale!r}"
                     )
                     rationale = None
+                if rationale is not None:
+                    where = f"{subject}, {role}, factor '{name}'"
+                    rationale = self._readable(rationale, where, "the rationale")
             scale = scheme.factors.get(name)
             if scale is None:
                 valid = isinstance(member, Scale)
@@ -271,9 +275,11 @@ class Assessments(Schemes):
         where = f"{subject}, verification"
         given = verification.date
         date: str | None
-        if given is None or isinstance(given, str):
+        if given is None:
+            date = None
+        elif isinstance(given, str):
             # A string is left to the core, which checks the format.
-            date = given
+            date = self._readable(given, where, "the date")
         elif isinstance(given, datetime.date):
             date = datetime.date.isoformat(given)
         else:
