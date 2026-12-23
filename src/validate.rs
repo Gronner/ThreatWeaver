@@ -586,23 +586,23 @@ impl Checker<'_> {
     /// reported when the model is indexed.
     fn templates(&mut self) {
         let model = self.model;
-        let contexts: Vec<(&ElementDefinition, ElementContext)> = model
+        let contexts: Vec<ElementContext> = model
             .ir
             .elements
             .iter()
-            .map(|element| (element, ElementContext::new(model, element)))
+            .map(|element| ElementContext::new(model, element))
             .collect();
         for (rule_index, rule) in model.ir.rules.iter().enumerate() {
             for part in [Part::Title, Part::Description] {
-                let failure = contexts
+                let failure = model
+                    .positions_of(&rule.target)
                     .iter()
-                    .filter(|(element, _)| element.types.contains(&rule.target))
-                    .find_map(|(element, context)| {
+                    .find_map(|&position| {
                         model
                             .templates
-                            .render_part(model, rule_index, part, context)
+                            .render_part(model, rule_index, part, &contexts[position])
                             .err()
-                            .map(|error| (element, error))
+                            .map(|error| (&model.ir.elements[position], error))
                     });
                 if let Some((element, error)) = failure {
                     self.problems.push(format!(
@@ -621,12 +621,7 @@ impl Checker<'_> {
     /// element that has it.
     fn rule_on_elements(&mut self, subject: &str, rule: &RuleDefinition) {
         let model = self.model;
-        let matching: Vec<&ElementDefinition> = model
-            .ir
-            .elements
-            .iter()
-            .filter(|element| element.types.contains(&rule.target))
-            .collect();
+        let matching: Vec<&ElementDefinition> = model.elements_of(&rule.target).collect();
         // An unknown schema of the rule is reported already.
         let wrong_schema: Vec<&&ElementDefinition> = matching
             .iter()

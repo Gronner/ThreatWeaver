@@ -63,7 +63,7 @@ Important interfaces:
 | `bindings` | PyO3 entry points. Converts the lowered IR into Rust types and exposes results to Python. Releases the Python interpreter lock during analysis. |
 | `ir` | The intermediate representation: elements with type chains, typed property values, flows, boundaries, assets, controls, assumptions, rules, rating scheme, assessment. Parsing and the version check. |
 | `schema` | Property schemas and enums: resolved fields in method resolution order, defaults, value checks against types. |
-| `model` | The indexed IR: elements, assets, components, boundaries. Relations and derived values the core resolves (`Flow.data`, `Flow.crosses_boundary`). |
+| `model` | The indexed IR: elements (by ID and by type), assets, components, boundaries. Relations and derived values the core resolves (`Flow.data`, `Flow.crosses_boundary`). |
 | `validate` | Model validation: ID syntax, unique IDs, references, boundary nesting, flow endpoints, values against schemas, the rules. `validate::condition` checks the types of rule conditions, `validate::assessment` the rating scheme and the assessment entries. |
 | `engine` | Rule expression evaluation over elements (parallel, three-valued), threat instantiation, manual threats. |
 | `render` | The titles and descriptions of rules: minijinja templates, compiled when the IR is indexed, checked by validation and rendered for each threat. |
