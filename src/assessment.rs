@@ -10,10 +10,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::Serialize;
 
-use crate::ids::parse_threat_id;
+use crate::ids::{parse_threat_id, sorted_ids};
 use crate::ir::{
     ElementDefinition, EntryDefinition, ManualThreatDefinition, RuleDefinition,
-    TreatmentDefinition, TriageDefinition, Value, VerificationDefinition,
+    TreatmentDefinition, TreatmentKind, TriageDefinition, Value, VerificationDefinition,
 };
 use crate::model::{AssumptionStatus, Model, is_relevant};
 use crate::rating::{RatingResult, Scheme};
@@ -83,8 +83,7 @@ pub enum TriageResult {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TreatmentResult {
-    /// `accept`, `mitigate`, `transfer` or `eliminate`.
-    pub kind: &'static str,
+    pub kind: TreatmentKind,
     pub rationale: String,
     pub references: Vec<String>,
     /// The controls a `Mitigate` references, wherever they are attached.
@@ -350,22 +349,16 @@ fn assumption_views<'a>(
                 .unwrap_or_default();
             threats.sort_by_key(|id| threat_order(id));
             threats.dedup();
-            let sorted = |ids: &[String]| {
-                let mut ids = ids.to_vec();
-                ids.sort();
-                ids.dedup();
-                ids
-            };
             let view = AssumptionView {
                 id: assumption.id.clone(),
                 name: assumption.name.clone(),
                 description: assumption.description.clone(),
                 status: AssumptionStatus::parse(&assumption.status)
                     .expect("validation checked the status"),
-                elements: sorted(&assumption.elements),
-                boundaries: sorted(&assumption.boundaries),
-                assets: sorted(&assumption.assets),
-                controls: sorted(&assumption.controls),
+                elements: sorted_ids(assumption.elements.clone()),
+                boundaries: sorted_ids(assumption.boundaries.clone()),
+                assets: sorted_ids(assumption.assets.clone()),
+                controls: sorted_ids(assumption.controls.clone()),
                 evidence: assumption.evidence.clone(),
                 threats: threats.into_iter().map(str::to_owned).collect(),
             };
@@ -411,10 +404,8 @@ fn element_controls(
     let Some(element) = model.element(element_id) else {
         return Vec::new();
     };
-    let mut ids: Vec<&String> = element.controls.iter().collect();
-    ids.sort();
-    ids.dedup();
-    ids.into_iter()
+    sorted_ids(&element.controls)
+        .into_iter()
         .filter_map(|id| control_view(model, id, states))
         .collect()
 }
@@ -498,10 +489,7 @@ fn treatment_result(
             references,
             ..
         } => {
-            let mut ids: Vec<&String> = controls.iter().collect();
-            ids.sort();
-            ids.dedup();
-            let views = ids
+            let views = sorted_ids(controls)
                 .into_iter()
                 .filter_map(|id| control_view(model, id, states))
                 .collect();
@@ -524,14 +512,10 @@ fn treatment_result(
         rationale: rationale.clone(),
         references: references.clone(),
         controls,
-        assumptions: {
-            let mut ids: Vec<&String> = treatment.assumptions().iter().collect();
-            ids.sort();
-            ids.dedup();
-            ids.into_iter()
-                .filter_map(|id| derived.assumptions.get(id).cloned())
-                .collect()
-        },
+        assumptions: sorted_ids(treatment.assumptions())
+            .into_iter()
+            .filter_map(|id| derived.assumptions.get(id).cloned())
+            .collect(),
         change_reference,
     }
 }
@@ -562,20 +546,10 @@ fn unevaluated(model: &Model) -> Vec<String> {
             ));
             continue;
         };
-        let residual = match &entry.treatment {
-            Some(
-                TreatmentDefinition::Mitigate { residual, .. }
-                | TreatmentDefinition::Transfer {
-                    residual: Some(residual),
-                    ..
-                }
-                | TreatmentDefinition::Eliminate {
-                    residual: Some(residual),
-                    ..
-                },
-            ) => Some(residual),
-            _ => None,
-        };
+        let residual = entry
+            .treatment
+            .as_ref()
+            .and_then(TreatmentDefinition::residual);
         if let Some(residual) = residual
             && scheme.residual(&model.schemas, &rating, residual).is_none()
         {
@@ -597,26 +571,15 @@ fn residual(
 ) -> Option<RatingResult> {
     let scheme = scheme?;
     let schemas = &model.schemas;
-    match (treatment, rating) {
-        (TreatmentDefinition::Accept { .. }, rating) => rating.cloned(),
-        (TreatmentDefinition::Mitigate { residual, .. }, Some(rating))
-        | (
-            TreatmentDefinition::Transfer {
-                residual: Some(residual),
-                ..
-            },
-            Some(rating),
-        )
-        | (
-            TreatmentDefinition::Eliminate {
-                residual: Some(residual),
-                ..
-            },
-            Some(rating),
-        ) => scheme.residual(schemas, rating, residual),
-        (TreatmentDefinition::Transfer { residual: None, .. }, rating) => rating.cloned(),
-        (TreatmentDefinition::Eliminate { residual: None, .. }, _) => scheme.eliminated(schemas),
-        _ => None,
+    if let Some(changed) = treatment.residual() {
+        return scheme.residual(schemas, rating?, changed);
+    }
+    match treatment.kind() {
+        // The risk stays as rated. A `Mitigate` always gives a residual.
+        TreatmentKind::Accept | TreatmentKind::Transfer | TreatmentKind::Mitigate => {
+            rating.cloned()
+        }
+        TreatmentKind::Eliminate => scheme.eliminated(schemas),
     }
 }
 

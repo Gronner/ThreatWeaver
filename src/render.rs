@@ -36,6 +36,7 @@ use minijinja::value::{Serde, Value as TemplateValue};
 use minijinja::{AutoEscape, Environment, UndefinedBehavior, context};
 use serde_json::{Map, Value as Json, json};
 
+use crate::ids::sorted_ids;
 use crate::ir::{AssetDefinition, ControlDefinition, ElementDefinition, RuleDefinition, Value};
 use crate::model::{Model, affected_assets, is_relevant};
 
@@ -68,7 +69,7 @@ pub struct ElementContext<'model> {
 
 impl<'model> ElementContext<'model> {
     pub fn new(model: &'model Model, element: &ElementDefinition) -> Self {
-        let controls: Vec<(&ControlDefinition, Json)> = sorted(&element.controls)
+        let controls: Vec<(&ControlDefinition, Json)> = sorted_ids(&element.controls)
             .iter()
             .filter_map(|id| model.control(id))
             .map(|control| (control, control_value(control)))
@@ -243,7 +244,7 @@ fn shared_variables(model: &Model, element: &ElementDefinition, controls: Vec<Js
         (None, None) => None,
     };
     if let Some(ids) = data {
-        let assets: Vec<Json> = sorted(ids)
+        let assets: Vec<Json> = sorted_ids(ids)
             .iter()
             .filter_map(|id| model.asset(id))
             .map(|asset| asset_value(model, asset))
@@ -343,11 +344,4 @@ fn plain(value: &Value) -> Json {
         Value::Enum { variant, .. } => json!(variant),
         Value::List { items } => Json::Array(items.iter().map(plain).collect()),
     }
-}
-
-fn sorted(ids: &[String]) -> Vec<&String> {
-    let mut ids: Vec<&String> = ids.iter().collect();
-    ids.sort();
-    ids.dedup();
-    ids
 }

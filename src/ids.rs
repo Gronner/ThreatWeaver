@@ -51,6 +51,14 @@ pub fn is_rule_id(id: &str) -> bool {
         })
 }
 
+/// IDs in order, each once, so a result doesn't depend on the order of the IR.
+pub(crate) fn sorted_ids<T: Ord>(ids: impl IntoIterator<Item = T>) -> Vec<T> {
+    let mut ids: Vec<T> = ids.into_iter().collect();
+    ids.sort();
+    ids.dedup();
+    ids
+}
+
 /// Map IDs to positions. The first item with an ID wins, later ones are
 /// reported as duplicates.
 pub(crate) fn index_by<'a, T>(

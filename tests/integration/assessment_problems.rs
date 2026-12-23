@@ -95,6 +95,19 @@ fn a_treatment_other_than_elimination_needs_a_rating() {
 }
 
 #[test]
+fn an_unknown_kind_of_treatment_is_rejected_with_the_known_ones() {
+    let mut ir = golden();
+    entry(&mut ir, TAMPERING)["treatment"]["kind"] = json!("ignore");
+    assert_eq!(
+        problems(&ir),
+        [
+            "invalid IR: unknown variant `ignore`, expected one of `accept`, `mitigate`, \
+          `transfer`, `eliminate`"
+        ]
+    );
+}
+
+#[test]
 fn an_elimination_may_come_without_a_rating_but_not_with_a_residual() {
     let eliminate = |residual: Value| {
         json!({"kind": "eliminate", "assumptions": [], "rationale": "r", "change_reference": "ADR-12",
