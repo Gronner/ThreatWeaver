@@ -47,7 +47,7 @@ class Rules(Schemas):
         lowered: list[IR] = []
         for rule in profile.rules:
             if not isinstance(rule, Rule):
-                self.problems.append(f"profile '{profile.id}': {rule!r} is not a rule")
+                self._report_once(f"profile '{profile.id}': {rule!r} is not a rule")
                 continue
             other = seen.setdefault(rule.id, rule)
             if other is not rule:

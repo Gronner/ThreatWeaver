@@ -535,7 +535,8 @@ class Component:
                     " which isn't part of the component"
                 )
         if problems:
-            raise ModelError(problems)
+            # Each once, also if a wrong item is listed twice.
+            raise ModelError(list(dict.fromkeys(problems)))
 
         # Second pass: assign.
         for element in claimed:

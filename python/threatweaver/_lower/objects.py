@@ -320,10 +320,10 @@ class Objects(Schemas):
             if isinstance(obj, cls):
                 if object_id(obj) in ids:
                     return key, ids[object_id(obj)]
-                self.problems.append(
+                self._report_once(
                     f"{subject}: {kind} '{getattr(obj, 'id', obj)}' is not part"
                     " of the model"
                 )
                 return None
-        self.problems.append(f"{subject}: {obj!r} is not a model element")
+        self._report_once(f"{subject}: {obj!r} is not a model element")
         return None

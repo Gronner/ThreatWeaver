@@ -2319,6 +2319,8 @@ rule, or two entries for one threat. This is accepted: a later run shows them.
 Lowering meets some mistakes several times, since several passes or repeated
 items lead to them. It reports these once: an ID of a component that isn't a
 string is one problem, not another one for each element whose path contains it.
+A wrong item that is listed twice is one problem, too, also in the constructor
+of `Component`.
 
 ### Mistakes that raise at once
 

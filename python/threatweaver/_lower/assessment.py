@@ -225,9 +225,9 @@ class Assessments(Schemes):
         found: list[str] = []
         for control in as_items(controls):
             if not isinstance(control, Control):
-                self.problems.append(f"{subject}: {control!r} is not a control")
+                self._report_once(f"{subject}: {control!r} is not a control")
             elif object_id(control) not in self.control_ids:
-                self.problems.append(
+                self._report_once(
                     f"{subject}: control '{control.id}' is not attached to any"
                     " element of the model"
                 )
