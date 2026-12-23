@@ -215,6 +215,10 @@ functions that build conditions. Rules combine expressions like this:
   silently drop the expression otherwise. pyright rejects `if expr:`, but not
   `and` and `or`. mypy and pyrefly are best effort (8.6); mypy treats the code
   after `if expr:` as unreachable instead of reporting it.
+- `Flow.pair` and relations such as `Flow.data` have no value of their own. They
+  raise a `TypeError` in `and`, `or`, `not` and `if`, too, and also in `==` and
+  `!=`, which would be plain `False` and `True` otherwise. The message names the
+  methods to use: `is_set()` and `where()`, or `any()` and `all()`.
 - Comparisons (`>=`, `<`, ...), `.is_()`, `.in_()` and `.is_set()` check their
   operand against `T`. `==` and `!=` build expressions as well and are the
   natural spelling, but static checkers don't check their operand, so

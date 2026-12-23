@@ -76,7 +76,8 @@ that call in the same way, except `Flow.pair_with`, which stops at the first:
 | `Profile(template=...)` with something that isn't a path, `Profile.derive` with rules that don't fit | `ModelError` |
 | `from_vector` and `residual_from_vector` of the CVSS ratings | `ModelError` |
 | A `Prop` declared on a class that is neither a property schema nor an asset | `TypeError` when the class is defined |
-| A rule expression used as a truth value (`and`, `not`, `if`) | `TypeError` |
+| A rule expression used as a truth value (`and`, `not`, `if`), also `Flow.pair` or a relation such as `Flow.data` | `TypeError` |
+| `Flow.pair` or a relation compared with `==` or `!=` | `TypeError` |
 | `Assessment.threat` with anything but a threat ID string, a manual threat, or a rule and an element, and `Entry.duplicate_of` with anything else before the justification. Whether the threat exists isn't checked here (8.5). | `TypeError` |
 | Reading a property that is unset and has no default, or a value only the core derives (`flow.crosses_boundary`) | `AttributeError` |
 | Setting `affected_assets` or `pair` | `AttributeError` |

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -11,6 +12,7 @@ from threatweaver import (
     Asset,
     Expr,
     Flow,
+    FlowProps,
     Model,
     Process,
     ProcessProps,
@@ -189,3 +191,51 @@ def test_a_literal_none_is_a_mistake_in_a_condition() -> None:
     assert analysis_problems(model_with(ValueProps.other | nothing)) == [
         "rule 'r': 'or' needs a bool, got none"
     ]
+
+
+# -- a pair or a relation that isn't asked anything -----------------------------
+
+# Python would drop the left side of `and`, and `==` would be plain `False`.
+PAIR_MISUSE = "a pair has no value of its own, use is_set() or where()"
+RELATION_MISUSE = "a relation has no value of its own, use any() or all()"
+MISUSES: dict[str, Callable[[Any], object]] = {
+    "and": lambda related: related and FlowProps.encrypted,
+    "or": lambda related: related or FlowProps.encrypted,
+    "not": lambda related: not related,
+    "if": lambda related: 1 if related else 2,
+    "== None": lambda related: related == None,  # noqa: E711
+    "!= None": lambda related: related != None,  # noqa: E711
+    "== []": lambda related: related == [],
+    "None ==": lambda related: None == related,  # noqa: E711, SIM300
+    "in": lambda related: related in [None],
+}
+
+
+@pytest.mark.parametrize("misuse", MISUSES)
+@pytest.mark.parametrize(
+    ("related", "message"),
+    [
+        (Flow.pair, PAIR_MISUSE),
+        (Flow.data, RELATION_MISUSE),
+        (Flow.affected_assets, RELATION_MISUSE),
+        (Flow.data.of_type(Reviewed), RELATION_MISUSE),
+    ],
+    ids=["pair", "data", "affected_assets", "of_type"],
+)
+def test_a_pair_or_a_relation_is_no_value(
+    related: Any, message: str, misuse: str
+) -> None:
+    with pytest.raises(TypeError) as raised:
+        MISUSES[misuse](related)
+    assert str(raised.value) == message
+
+
+def test_a_pair_and_a_relation_say_what_they_are() -> None:
+    owner = repr(Flow)
+    assert repr(Flow.pair) == f"PairExpr(rel, ({owner}, 'pair'))"
+    assert repr(Flow.data) == f"ListExpr(rel, ({owner}, 'data'))"
+    # Also in the message for a relation as an operand.
+    operand: Any = Flow.data
+    rule = Rule(id="r", target=Flow, title="T", when=FlowProps.encrypted & operand)
+    model = Model("m", "M", profile=Profile("q", rules=[rule]))
+    assert analysis_problems(model) == [f"rule 'r': unsupported literal {Flow.data!r}"]
