@@ -37,6 +37,9 @@ Record = dict[str, Any]
 Enums = dict[str, type[Enum]]
 """The enums of a lowered model by enum ID: scales, categories, control kinds."""
 
+Assumptions = dict[str, "AssumptionView"]
+"""The assumptions of a result by ID. All treatments share these views."""
+
 __all__ = [
     "Analysis",
     "AssumptionView",
@@ -246,7 +249,9 @@ def _rating(record: Record | None, enums: Enums) -> RatingView | None:
     )
 
 
-def _treatment(record: Record | None, enums: Enums) -> TreatmentView | None:
+def _treatment(
+    record: Record | None, enums: Enums, assumptions: Assumptions
+) -> TreatmentView | None:
     if record is None:
         return None
     return TreatmentView(
@@ -254,7 +259,7 @@ def _treatment(record: Record | None, enums: Enums) -> TreatmentView | None:
         rationale=record["rationale"],
         references=tuple(record["references"]),
         controls=tuple(_control(control, enums) for control in record["controls"]),
-        assumptions=tuple(_assumption(item) for item in record["assumptions"]),
+        assumptions=tuple(assumptions[id] for id in record["assumptions"]),
         change_reference=record["change_reference"],
     )
 
@@ -441,6 +446,7 @@ class Analysis:
         """All threats, sorted by element ID and then by rule ID."""
         if self._threats is None:
             enums = self._enums
+            assumptions = self._assumptions_by_id()
             self._threats = tuple(
                 Threat(
                     id=record["id"],
@@ -466,7 +472,7 @@ class Analysis:
                     relies_on_invalid_assumption=record["relies_on_invalid_assumption"],
                     triage=_triage(record["triage"]),
                     rating=_rating(record["rating"], enums),
-                    treatment=_treatment(record["treatment"], enums),
+                    treatment=_treatment(record["treatment"], enums, assumptions),
                     residual=_rating(record["residual"], enums),
                     verification=_verification(record["verification"]),
                 )
@@ -479,6 +485,7 @@ class Analysis:
         """The `Eliminate` entries whose threat isn't generated, sorted like threats."""
         if self._eliminated is None:
             enums = self._enums
+            assumptions = self._assumptions_by_id()
             self._eliminated = tuple(
                 EliminatedThreat(
                     id=record["id"],
@@ -486,7 +493,8 @@ class Analysis:
                     element_id=record["element_id"],
                     rating=_rating(record["rating"], enums),
                     treatment=cast(
-                        "TreatmentView", _treatment(record["treatment"], enums)
+                        "TreatmentView",
+                        _treatment(record["treatment"], enums, assumptions),
                     ),
                     residual=_rating(record["residual"], enums),
                     verification=_verification(record["verification"]),
@@ -520,6 +528,9 @@ class Analysis:
                 for record in json.loads(self._handle.assumptions_json())
             )
         return self._assumptions
+
+    def _assumptions_by_id(self) -> Assumptions:
+        return {view.id: view for view in self.assumptions}
 
     @property
     def lints(self) -> tuple[LintFinding, ...]:

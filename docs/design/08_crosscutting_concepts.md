@@ -859,7 +859,9 @@ results over as JSON (`threats_json`, `eliminated_json`, `orphans_json`,
   it relates to (`elements` with components, `boundaries`, `assets`,
   `controls`), `evidence`, and the `threats` whose treatment relies on it:
   threats and eliminated threats whose entry survives the merge, sorted like
-  threats. A treatment view holds the same `AssumptionView`s.
+  threats. All treatment views share these `AssumptionView`s. The core hands
+  over only the IDs with a treatment, so the size of the result grows linearly
+  with the threats, even if all of them rely on one assumption.
 - `analysis.orphans`: each `Orphan` has the threat ID, its reason (an
   `OrphanReason` enum), the message and the suggestions.
 - `analysis.lints`: the lint findings (8.8), sorted. Each `LintFinding` has the
@@ -1722,7 +1724,7 @@ analysis.report(
   it holds facts and no presentation, with one exception (the diagram below).
   Every list is sorted by ID, and threats, eliminated threats and orphans keep
   the order of the analysis, so the data doesn't depend on the order of the IR.
-  The shape (`src/report/data.rs`, `format_version` 8):
+  The shape (`src/report/data.rs`, `format_version` 9):
 
   | Key | Content |
   |-----|---------|
@@ -1731,7 +1733,7 @@ analysis.report(
   | `elements` | Elements and flows: `kind` (`external_entity`, `process`, `data_store`, `flow` or `other`), `types`, `props` (all properties of the schema, `null` if unset), `component`, `boundary`, `controls`, the IDs of its named `assets`, the IDs of its `threats`, and `highest_level`, the highest risk level of its rated threats after treatment (`null` if none is rated). Flows add `flow` (`source`, `destination`, `data`, `pair`, `crosses_boundary`), data stores their `store` assets |
   | `controls` | `id`, `name`, `description`, `kinds`, `evidence`, `component`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` |
   | `assumptions` | As in 8.10: `id`, `name`, `description`, `status`, the related `elements`, `boundaries`, `assets` and `controls`, `evidence` and the `threats` whose treatment relies on it |
-  | `threats` | The threats as in 8.10 (rule, `manual`, rendered title and description, status, controls, `relevant_controls`, `affected_assets`, `relies_on_invalid_assumption`, triage, rating, treatment with its assumptions, residual, verification; a rating or residual has its factors with `changed`, the level, `value` and `vector`) plus `open` (neither `complete` nor `closed_by_triage`, as `statistics` counts them), `element_name` and `element_kind` |
+  | `threats` | The threats as in 8.10 (rule, `manual`, rendered title and description, status, controls, `relevant_controls`, `affected_assets`, `relies_on_invalid_assumption`, triage, rating, treatment with the IDs of its `assumptions`, residual, verification; a rating or residual has its factors with `changed`, the level, `value` and `vector`) plus `open` (neither `complete` nor `closed_by_triage`, as `statistics` counts them), `element_name` and `element_kind` |
   | `eliminated`, `orphans` | As in 8.10 |
   | `lints` | The lint summary, facts only: `counts` (`deny`, `warn` and `total` findings), `by_lint` (every lint of the core sorted by ID, with `level`, `default` and the number of `findings`; a lint at `allow` wasn't evaluated and has none) and the `findings` as in 8.10 (`lint`, `level`, `message`, `elements`, `assets`, `assumptions`, `threats`) |
   | `statistics` | Threats by status and by treatment, how many threats are `manual`, how many are `complete` (verified, or accepted, which can't be verified), `closed_by_triage` (triaged) and `open` (the rest, so the three add up to the threats), the undecided ones, the counts of eliminated threats and orphans, for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating), and the assumptions by status (`unvalidated`, `validated`, `invalid`) |
@@ -1748,7 +1750,8 @@ analysis.report(
   and `relevant_controls` and `affected_assets` of threats, version 7 the
   `highest_level` of elements and the `colored_dot` and `edge_levels` of the
   diagram, version 8 the `open` of threats and the `level_is_factor` of
-  `rating_scheme`. The default template doesn't show `component`, since the ID
+  `rating_scheme`. Since version 9, the `assumptions` of a treatment are IDs and
+  no longer copies of the entries in `assumptions`. The default template doesn't show `component`, since the ID
   of a control or asset starts with the path of its owner, or `open`. Custom
   templates can use them.
 - The core generates the **DOT** text of the overview diagram (boundaries as
@@ -2265,7 +2268,8 @@ Required properties are not checked here. That is the lint
   `treatment`, `residual` and `verification` (8.5), and
   `relies_on_invalid_assumption`. The `treatment` has `kind`, `rationale`,
   `references`, `controls` (the ones it references, with their state),
-  `assumptions` (the ones it relies on, as in `assumptions_json`) and
+  `assumptions` (the sorted IDs of the ones it relies on, which
+  `assumptions_json` describes) and
   `change_reference`, but not the residual, which is its own field. The residual
   of an `Eliminate` without a residual of its own has no factors, the lowest
   level and no value (8.6). In the result, a rating lists its `factors` as an

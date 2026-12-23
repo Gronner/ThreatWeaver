@@ -416,6 +416,26 @@ def test_the_assumption_view_of_each_status(status: AssumptionStatus) -> None:
     assert threat.relies_on_invalid_assumption is (status is AssumptionStatus.INVALID)
 
 
+@pytest.mark.parametrize("first", ["threats", "eliminated", "assumptions"])
+def test_all_treatments_share_the_view_of_an_assumption(first: str) -> None:
+    plain, pki = relying(AssumptionStatus.VALIDATED)
+    plain.assessment.threat(SPOOFING).rate(SimpleRating(level=RiskLevel.LOW)).treat(
+        Accept("Fine.", assumptions=[pki])
+    )
+    plain.assessment.threat("STRIDE.I.unencrypted-flow@f-debug").treat(
+        Eliminate("Removed.", change_reference="ADR-12", assumptions=[pki])
+    )
+    analysis = run(plain)
+    getattr(analysis, first)
+    (view,) = analysis.assumptions
+    (eliminated,) = analysis.eliminated
+    treatments = [threat.treatment for threat in analysis.threats if threat.treatment]
+    assert len(treatments) == 2
+    for treatment in (*treatments, eliminated.treatment):
+        (shared,) = treatment.assumptions
+        assert shared is view
+
+
 def test_the_flag_does_not_change_the_status() -> None:
     plain, _ = relying(AssumptionStatus.INVALID)
     analysis = run(plain)
