@@ -335,9 +335,11 @@ class Objects(Schemas):
             if isinstance(obj, cls):
                 if object_id(obj) in ids:
                     return key, ids[object_id(obj)]
+                known: Any = obj
+                full_id = known.id if kind == "boundary" else self._full_id(known)
+                twin = self._twin("element" if kind == "component" else kind, full_id)
                 self._report_once(
-                    f"{subject}: {kind} '{getattr(obj, 'id', obj)}' is not part"
-                    " of the model"
+                    f"{subject}: {kind} '{known.id}' is not part of the model{twin}"
                 )
                 return None
         self._report_once(f"{subject}: {wrong_item(obj, 'a model element')}")

@@ -160,14 +160,12 @@ class Collecting(State):
         return f"{self._full_id(element.component)}/{local_id}"
 
     def _assign_ids(self) -> None:
-        seen: dict[tuple[str, str], Any] = {}
-
         def register(kind: str, full_id: str, obj: Any, target: dict[int, str]) -> None:
             target[object_id(obj)] = full_id
-            other = seen.setdefault((kind, full_id), obj)
+            other = self._named.setdefault((kind, full_id), obj)
             # An ID that isn't a string has been reported already.
             if other is not obj and isinstance(obj.id, str):
-                self.problems.append(f"duplicate {kind} ID '{full_id}'")
+                self.problems.append(duplicate_id(kind, full_id))
 
         for component in self.collected.components.values():
             full_id = self._full_id(component)
@@ -243,7 +241,16 @@ class Collecting(State):
             self.problems.append(
                 f"{kind} '{local}' belongs to component '{self._full_id(owner)}',"
                 " which isn't part of the model"
+                f"{self._twin('element', self._full_id(owner))}"
             )
+
+
+def duplicate_id(kind: str, identifier: str) -> str:
+    """The problem of two objects with one ID."""
+    return (
+        f"duplicate {kind} ID '{identifier}': two objects have it. Give them different"
+        " IDs, or create the object once and reuse it"
+    )
 
 
 def _element_assets(element: Element[Any]) -> list[Any]:

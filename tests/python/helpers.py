@@ -46,6 +46,18 @@ def analysis_problems(
     return problems_of(lambda: analyze(model, assessment))
 
 
+def duplicate_id(kind: str, identifier: str) -> str:
+    """The problem of two objects with one ID."""
+    return (
+        f"duplicate {kind} ID '{identifier}': two objects have it. Give them different"
+        " IDs, or create the object once and reuse it"
+    )
+
+
+TWIN = " (it has another object with this ID, use the same object in both places)"
+"""The end of a problem of an object that has a twin in the model."""
+
+
 # -- reports -------------------------------------------------------------------
 
 

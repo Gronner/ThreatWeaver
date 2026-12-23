@@ -10,7 +10,13 @@ from pathlib import Path
 from typing import Any, cast
 
 import three_rules
-from helpers import analysis_problems, lowering_problems, problems_of
+from helpers import (
+    TWIN,
+    analysis_problems,
+    duplicate_id,
+    lowering_problems,
+    problems_of,
+)
 from threatweaver import (
     Assessment,
     ExternalEntity,
@@ -145,7 +151,7 @@ def test_the_replaced_rule_object_is_not_in_the_derived_profile() -> None:
     assessment.threat(spoofing, CUSTOMER).not_applicable("No.")
     assert lowering_problems(model, assessment) == [
         "assessment entry 'STRIDE.S.external-entity@customer': "
-        "rule 'STRIDE.S.external-entity' is not in the profile 'x'"
+        f"rule 'STRIDE.S.external-entity' is not in the profile 'x'{TWIN}"
     ]
     ok = Assessment(model)
     ok.threat(OTHER_SPOOFING, CUSTOMER).not_applicable("No.")
@@ -460,5 +466,5 @@ def test_of_two_rules_with_one_id_in_the_parent_the_first_counts() -> None:
     ]
     assert broken.derive("y", remove=[spoofing]).rules == []
     assert lowering_problems(_model(broken)) == [
-        "duplicate rule ID 'STRIDE.S.external-entity'"
+        duplicate_id("rule", "STRIDE.S.external-entity")
     ]

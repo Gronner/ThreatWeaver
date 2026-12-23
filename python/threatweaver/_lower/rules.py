@@ -9,6 +9,7 @@ from typing import Any
 
 from threatweaver._expr import Node, condition
 from threatweaver._fields import Rel, object_id, wrong_item
+from threatweaver._lower.collect import duplicate_id
 from threatweaver._lower.schemas import Schemas
 from threatweaver._lower.state import DEEPEST_LEVEL, IR
 from threatweaver.model import Asset, ControlKind, Element, Flow
@@ -65,7 +66,7 @@ class Rules(Schemas):
             if other is None:
                 seen[rule_id] = rule
             elif isinstance(rule.id, str):
-                self.problems.append(f"duplicate rule ID '{rule_id}'")
+                self.problems.append(duplicate_id("rule", rule_id))
             lowered.append(self._rule(rule, rule_id))
         return sorted(lowered, key=lambda entry: entry["id"])
 
@@ -109,6 +110,7 @@ class Rules(Schemas):
             self.problems.append(
                 f"{subject}: element '{self._full_id(element)}'"
                 " is not part of the model"
+                f"{self._twin('element', self._full_id(element))}"
             )
         else:
             element_id = self.element_ids[object_id(element)]

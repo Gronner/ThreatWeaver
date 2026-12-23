@@ -8,7 +8,7 @@ from typing import Any, cast
 import pytest
 
 import three_rules
-from helpers import analysis_problems, lowering_problems
+from helpers import TWIN, analysis_problems, duplicate_id, lowering_problems
 from threatweaver import (
     Accept,
     Analysis,
@@ -188,7 +188,7 @@ def test_only_assumptions_passed_to_the_model_are_part_of_it() -> None:
 
 def test_two_assumptions_with_the_same_id() -> None:
     model = shop(Assumption("vpn", "One"), Assumption("vpn", "Two")).model
-    assert lowering_problems(model) == ["duplicate assumption ID 'vpn'"]
+    assert lowering_problems(model) == [duplicate_id("assumption", "vpn")]
 
 
 def test_the_same_assumption_object_twice_is_fine() -> None:
@@ -351,7 +351,7 @@ def test_problems_with_assumptions_are_collected_with_the_others() -> None:
         Accept("Fine.", assumptions=[Assumption("gone", "Gone")])
     )
     assert lowering_problems(plain.model, plain.assessment) == [
-        "duplicate assumption ID 'vpn'",
+        duplicate_id("assumption", "vpn"),
         "assumption 'vpn': evidence must be a list of strings, got 'NET-1'",
         f"assessment entry '{TAMPERING}': assumption 'gone' is not part of the model",
     ]
@@ -553,6 +553,7 @@ def test_a_lookalike_with_the_same_id_is_not_the_assumption_of_the_model() -> No
     )
     assert lowering_problems(plain.model, plain.assessment) == [
         f"assessment entry '{TAMPERING}': assumption 'vpn' is not part of the model"
+        f"{TWIN}"
     ]
 
 

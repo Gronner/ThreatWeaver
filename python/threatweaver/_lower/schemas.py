@@ -406,7 +406,11 @@ class Schemas(Collecting):
                 self.element_ids if isinstance(value, Element) else self.asset_ids
             )
             if object_id(value) not in known_ids:
-                self._report_once(f"{where}: {value!r} is not part of the model")
+                kind = "element" if isinstance(value, Element) else "asset"
+                self._report_once(
+                    f"{where}: {value!r} is not part of the model"
+                    f"{self._twin(kind, self._full_id(value))}"
+                )
                 return True, {"type": "invalid"}
             kind = "element" if isinstance(value, Element) else "asset"
             return True, {
