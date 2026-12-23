@@ -91,8 +91,8 @@ The rest of v1, in the order of the
     Done: `just bench` and the first results. The target follows in item 13.
 12. Acceptance tests for the gaps the milestone lists, and the missing design
     sections 5.3 and 8.11. Done.
-13. Refactoring as a quality step, before the user documentation. Set and
-    check the performance target for P1 after the refactoring.
+13. Refactoring as a quality step, before the user documentation. Done: the
+    performance target for P1, 0.5 s.
 14. User guide and generated API documentation.
 15. Release candidates and 1.0, with the stability policy.
 16. Faster CI pipelines (wheel builds and tests above all). It depends on

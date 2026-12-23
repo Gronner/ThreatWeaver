@@ -264,7 +264,9 @@ maintainer releases a version like this:
 2. Run `release.yaml` manually on `main` (dry run, or `testpypi`). Pull
    requests build only the Linux x86_64 wheel, so this is the first build of
    all eight wheels with the release profile since the last release. Fix
-   failures before tagging (it also works on a branch, to debug them).
+   failures before tagging (it also works on a branch, to debug them). Check
+   the performance target by hand at the same revision
+   ([Measuring P1](10_quality_requirements.md#measuring-p1)).
 3. Tag the merge commit with the version and push the tag (`jj tag set
    <version> -r main`, `jj git push --tag <version>`).
 4. `release.yaml` checks the tag against `Cargo.toml` and the source

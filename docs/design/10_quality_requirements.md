@@ -36,7 +36,7 @@ Quality
 | E1 | A user needs a `KeyStore` element with HSM-related properties. | The user subclasses `DataStore` and a property schema in their own code. No change to the library is needed. Existing `DataStore` rules match the new type. |
 | E2 | An organization uses its own 4×4 risk matrix and a corporate report layout. | The matrix is defined as data in Python. The layout is a custom Typst template. No change to the library is needed. |
 | A1 | An auditor asks why a threat has residual risk *low*. | The report shows the original factors with their rationales, the factor changes made by the treatment with their rationales, and the recomputed result. |
-| P1 | A developer calls `analyze(model, assessment)` on 2,000 DFD elements (800 nodes and 1,200 flows) with 500 rules. | Interactive response (a few seconds at most). Work package 7 sets the numerical target after refactoring, using the [benchmark](../milestones/v1/benchmarks.md). |
+| P1 | A developer calls `analyze(model, assessment)` on 2,000 DFD elements (800 nodes and 1,200 flows) with 500 rules. | Interactive response: the median is at most 0.5 s on the reference machine, measured as described [below](#measuring-p1). |
 | O1 | A user installs ThreatWeaver on a machine without Rust, Graphviz or TeX and without network access to anything but the package index. | Installation and report generation succeed. |
 
 ### Measuring P1
@@ -52,3 +52,15 @@ desktop (Ryzen 9 3900X, 12 cores, 24 hardware threads, 31 GiB usable RAM,
 Ubuntu 26.04.1 LTS), not a measurement of laptop performance. Record the
 software versions and workload with each comparison. The one-thread run and
 phase measurements help explain the result; they have no targets of their own.
+
+**Target.** The median of `200-24/public` in `just bench analyze` is at most
+0.5 s. It was 0.302 s after the refactoring (December 23, 2026, revision
+`56ab0ab8`). The target adds 50% for variation between runs and is rounded up to
+the next tenth of a second. It doesn't cover `Analysis.report()`, which is
+measured separately and has no target.
+
+**Check before a release.** Run `just bench analyze` by hand on the idle
+reference machine, at the revision to be released, and compare the median with
+the target. It isn't part of CI, since shared runners vary too much. If the
+median is above the target, repeat the run once. If it stays above, find the
+cause before the release. Raising the target needs a reason, recorded here.
