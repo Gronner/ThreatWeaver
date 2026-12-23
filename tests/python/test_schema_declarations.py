@@ -10,7 +10,14 @@ from __future__ import annotations
 
 import functools
 from enum import Enum
-from typing import TYPE_CHECKING, Any, ClassVar, Final
+from typing import (  # noqa: UP035
+    TYPE_CHECKING,
+    Any,
+    ClassVar,
+    Final,
+    List,
+    Optional,
+)
 
 import pytest
 
@@ -32,6 +39,10 @@ from threatweaver._lower import lower
 
 def only(element: Process[Any]) -> Model[Any]:
     return Model("m", "M", elements=[element])
+
+
+class Paint(Enum):
+    RED = 1
 
 
 # -- declarations that aren't properties ------------------------------------------
@@ -340,6 +351,131 @@ def test_the_property_object_of_a_base_class_can_not_be_used_again(
         f"{__name__}.SourceProps.flagged and {__name__}.TakenProps.blocked share one"
         " property. Declare each with a prop() of its own"
     ]
+
+
+# -- a property declared again with another type -----------------------------------
+
+
+class NumberProps(ProcessProps):
+    value: Prop[int] = prop()
+
+
+class Number(Process[NumberProps]):
+    pass
+
+
+class TextProps(NumberProps):
+    value: Prop[str] = prop()
+
+
+class Text(Number, Process[TextProps]):
+    pass
+
+
+class TextChildProps(TextProps):
+    pass
+
+
+class TextChild(Number, Process[TextChildProps]):
+    pass
+
+
+SAME_TYPE = ". A property has the same type in all classes of a schema"
+
+
+@pytest.mark.parametrize(
+    ("element", "schema"), [(Text, TextProps), (TextChild, TextChildProps)]
+)
+def test_another_type_for_an_inherited_property_is_a_problem(
+    element: type[Process[Any]], schema: type[ProcessProps]
+) -> None:
+    # The rule compares the property with a number, and the element has a text.
+    rule = Rule(id="r", target=Number, title="t", when=NumberProps.value >= 3)
+    values: dict[str, Any] = {"value": "a"}
+    model = Model(
+        "m",
+        "M",
+        elements=[element("p", "P", schema(**values))],
+        profile=Profile("p", rules=[rule]),
+    )
+    # Once, also if a class derives from the one with the mistake.
+    assert analysis_problems(model) == [
+        f"{__name__}.TextProps: the property 'value' has the type str in"
+        f" {__name__}.TextProps, but int in {__name__}.NumberProps{SAME_TYPE}"
+    ]
+
+
+class OptionalProps(ProcessProps):
+    value: Prop[int | None] = prop()
+    values: Prop[list[int]] = prop()
+
+
+class NarrowerProps(OptionalProps):
+    value: Prop[int] = prop()
+    values: Prop[list[bool]] = prop()
+
+
+class Narrower(Process[NarrowerProps]):
+    pass
+
+
+class OnlyAnnotatedAgainProps(OptionalProps):
+    value: Prop[int]  # pyright: ignore[reportGeneralTypeIssues]
+
+
+class OnlyAnnotatedAgain(Process[OnlyAnnotatedAgainProps]):
+    pass
+
+
+def test_a_narrower_type_is_another_type() -> None:
+    narrower, base = f"{__name__}.NarrowerProps", f"{__name__}.OptionalProps"
+    assert lowering_problems(only(Narrower("p", "P"))) == [
+        f"{narrower}: the property 'value' has the type int in {narrower}, but"
+        f" int | None in {base}{SAME_TYPE}",
+        f"{narrower}: the property 'values' has the type list[bool] in {narrower}, but"
+        f" list[int] in {base}{SAME_TYPE}",
+    ]
+
+
+def test_an_annotation_alone_can_not_change_the_type_either() -> None:
+    again, base = f"{__name__}.OnlyAnnotatedAgainProps", f"{__name__}.OptionalProps"
+    assert lowering_problems(only(OnlyAnnotatedAgain("p", "P"))) == [
+        f"{again}: the property 'value' has the type int in {again}, but int | None"
+        f" in {base}{SAME_TYPE}"
+    ]
+
+
+class ColorfulProps(ProcessProps):
+    value: Prop[Paint] = prop()
+
+
+class CombinedProps(NumberProps, ColorfulProps):
+    pass
+
+
+class Combined(Process[CombinedProps]):
+    pass
+
+
+def test_two_base_classes_with_different_types_are_a_problem() -> None:
+    assert lowering_problems(only(Combined("p", "P"))) == [
+        f"{__name__}.CombinedProps: the property 'value' has the type int in"
+        f" {__name__}.NumberProps, but {__name__}.Paint in"
+        f" {__name__}.ColorfulProps{SAME_TYPE}"
+    ]
+
+
+class TypingListProps(OptionalProps):
+    value: Prop[Optional[int]] = prop(default=1)  # noqa: UP045
+    values: Prop[List[int]] = prop(default=[1])  # noqa: UP006
+
+
+class TypingList(Process[TypingListProps]):
+    pass
+
+
+def test_another_spelling_of_the_same_type_is_accepted() -> None:
+    analyze(only(TypingList("p", "P")))
 
 
 # -- what stays allowed -----------------------------------------------------------

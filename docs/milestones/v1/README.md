@@ -64,8 +64,9 @@ mistake. The numbers are those of the consolidated review; 28 is in work package
   very long template expressions, an asset schema in hand-written IR that isn't
   an `Asset`, and in reports a missing space, an empty line above the CVSS
   vector and misleading messages for unknown packages and a byte order mark.
-- 38: A subclass that declares a property again with another type fails in the
-  engine. Not reproduced yet.
+- 38: A subclass that declares a property again with another type makes a rule
+  on the base class fail in the engine (`can't order str and int`). Any other
+  type is rejected when the schema is lowered, also a narrower one.
 
 **Step 3: API freeze.** Breaking changes, marked as such in the commits.
 

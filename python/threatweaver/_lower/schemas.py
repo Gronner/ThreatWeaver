@@ -95,14 +95,17 @@ class Schemas(Collecting):
         # Else the annotations can't be resolved, which is reported.
         self._wrong_declarations[owner].add(name)
 
-    def _check_declarations(self, cls: type[Any]) -> None:
+    def _check_declarations(self, cls: type[Any]) -> dict[str, IR]:
         """Report what looks like a property of `cls` but isn't one.
+
+        Returns the types of the inherited properties that `cls` annotates again.
 
         Such a declaration has no effect: rules don't see it. A schema class may
         also hold private names, methods and other descriptors, constants
         (`ClassVar`, `Final` or without an annotation) and nested classes, as
         long as they don't hide a property.
         """
+        declared: dict[str, IR] = {}
         wrong = self._wrong_declarations[cls]
         attributes = vars(cls)
         annotated = own_annotations(cls)
@@ -149,6 +152,10 @@ class Schemas(Collecting):
                     f"{self._type_id_of(cls)}.{name} must be declared with prop()"
                 )
                 wrong.add(name)
+            else:
+                # It only annotates an inherited property again.
+                where = f"{self._type_id_of(cls)}.{name}"
+                declared[name] = self._type(typing.get_args(hint)[0], where)
         for name, owner, hiding in hidden_fields(cls):
             # A hidden property is reported once, by what is wrong with the other.
             if name in self._wrong_declarations[hiding]:
@@ -158,6 +165,34 @@ class Schemas(Collecting):
                 f" {self._type_id_of(owner)}. To change it, it must be annotated"
                 " Prop[T] and declared with prop()"
             )
+        return declared
+
+    def _check_types(
+        self, cls: type[Any], bases: list[type[Any]], own: dict[str, IR]
+    ) -> None:
+        """Report properties that `cls` and its bases declare with several types.
+
+        A rule on a base class reads them with the type declared there. `own` are
+        the types that `cls` itself declares.
+        """
+        nearest = {name: (cls, declared) for name, declared in own.items()}
+        for base in bases:
+            schema = self.schemas[base]
+            for field in [] if schema is None else schema["fields"]:
+                name, declared = field["name"], field["type"]
+                first, expected = nearest.setdefault(name, (base, declared))
+                if declared == expected or any(
+                    # Reported for that class.
+                    issubclass(other, first) and issubclass(other, base)
+                    for other in bases
+                ):
+                    continue
+                self._report_once(
+                    f"{self._type_id_of(cls)}: the property '{name}' has the type"
+                    f" {_type_name(expected)} in {self._type_id_of(first)}, but"
+                    f" {_type_name(declared)} in {self._type_id_of(base)}. A property"
+                    " has the same type in all classes of a schema"
+                )
 
     def _report_shared(
         self, cls: type[Any], name: str, other: type[Any], other_name: str
@@ -188,7 +223,7 @@ class Schemas(Collecting):
         ]
         for base in mro[1:]:
             self._schema(base)
-        self._check_declarations(cls)
+        own_types = self._check_declarations(cls)
         fields: list[IR] = []
         for name, prop in own_fields(cls).items():
             if name in self._wrong_declarations[cls]:
@@ -205,6 +240,8 @@ class Schemas(Collecting):
             if prop.has_default:
                 entry["default"] = self._value(prop.default, declared, where)
             fields.append(entry)
+        own_types.update({field["name"]: field["type"] for field in fields})
+        self._check_types(cls, mro[1:], own_types)
         self.schemas[cls] = {
             "id": self._type_id_of(cls),
             "mro": [self._type_id_of(klass) for klass in mro],
@@ -459,6 +496,16 @@ def _item_type(declared_type: Any) -> Any:
     if typing.get_origin(declared_type) is not list:
         return None
     return typing.get_args(declared_type)[0]
+
+
+def _type_name(field_type: IR) -> str:
+    """A type of the IR as it is written in Python."""
+    kind = field_type["type"]
+    if kind == "list":
+        return f"list[{_type_name(field_type['item'])}]"
+    if kind == "optional":
+        return f"{_type_name(field_type['item'])} | None"
+    return field_type.get("id") or field_type.get("target") or kind
 
 
 def _is_constant(annotation: Any) -> bool:
