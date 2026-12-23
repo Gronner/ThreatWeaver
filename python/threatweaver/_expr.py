@@ -49,6 +49,13 @@ def _operand(value: object) -> Node:
     return lit(value)
 
 
+def _compared(value: object) -> Node:
+    """The right side of `==` and `!=`. A relation raises, as on the left side."""
+    if isinstance(value, _Related):
+        raise TypeError(value._misuse)  # pyright: ignore[reportPrivateUsage]
+    return _operand(value)
+
+
 class Expr[T]:
     """A typed rule expression. `T` is the type of the value it yields."""
 
@@ -67,10 +74,10 @@ class Expr[T]:
     # `==` yields an expression, so it can't keep the signature of `object`.
     # Static checkers don't check the operand of `==` (see ADR-0004).
     def __eq__(self, other: T) -> Expr[bool]:  # pyright: ignore[reportIncompatibleMethodOverride]
-        return Expr(Node("eq", (self.node, _operand(other))))
+        return Expr(Node("eq", (self.node, _compared(other))))
 
     def __ne__(self, other: T) -> Expr[bool]:  # pyright: ignore[reportIncompatibleMethodOverride]
-        return Expr(Node("ne", (self.node, _operand(other))))
+        return Expr(Node("ne", (self.node, _compared(other))))
 
     __hash__ = None  # pyright: ignore[reportAssignmentType]
 
