@@ -993,10 +993,11 @@ mod tests {
         }));
         ir["controls"].as_array_mut().unwrap().extend([
             json!({"id": "orders/audit", "name": "Audit", "description": "",
-                   "component": "orders"}),
+                   "kinds": [], "evidence": [], "component": "orders"}),
             json!({"id": "shipping/seal", "name": "Seal", "description": "",
-                   "component": "shipping"}),
-            json!({"id": "loose", "name": "Loose", "description": ""}),
+                   "kinds": [], "evidence": [], "component": "shipping"}),
+            json!({"id": "loose", "name": "Loose", "description": "",
+                   "kinds": [], "evidence": [], "component": null}),
         ]);
         ir["assets"].as_array_mut().unwrap().extend([
             json!({"id": "orders/address", "name": "Address", "description": "",
@@ -1519,7 +1520,8 @@ mod tests {
         base["controls"]
             .as_array_mut()
             .unwrap()
-            .push(json!({"id": "a-extra", "name": "Extra", "description": ""}));
+            .push(json!({"id": "a-extra", "name": "Extra", "description": "",
+                         "kinds": [], "evidence": [], "component": null}));
         base["elements"][0]["controls"] = json!(["a-extra"]);
         let expected = data_of(&base);
         assert_eq!(ids(&expected["controls"]), ["a-extra", "order-signing"]);
@@ -1834,7 +1836,7 @@ mod tests {
     fn parallel_flows() -> Value {
         let mut ir = generated(2, &[(0, 1), (0, 1)], json!([]), |_| None);
         ir["manual_threats"] = json!([{"id": "manual", "element": "f-1", "title": "Manual",
-            "description": "", "category": null, "references": []}]);
+            "description": "", "category": null, "addressed_by": [], "references": []}]);
         ir["assessment"] = json!([{"threat": "manual@f-1", "triage": null,
             "treatment": null, "verification": null,
             "rating": {"factors": {"level": {

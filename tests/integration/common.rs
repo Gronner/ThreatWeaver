@@ -80,7 +80,7 @@ pub fn add_assumption(ir: &mut Value, assumption: Value) {
 
 pub fn manual(id: &str, element: &str) -> Value {
     json!({"id": id, "element": element, "title": format!("Title of {id}"),
-           "description": "", "category": null, "references": []})
+           "description": "", "category": null, "addressed_by": [], "references": []})
 }
 
 pub fn add_manual(ir: &mut Value, threat: Value) {
@@ -90,7 +90,8 @@ pub fn add_manual(ir: &mut Value, threat: Value) {
 /// The IR with a single rule `r`, without a title and a description.
 pub fn with_rule(mut ir: Value, target: &str, schema: &str, when: Value) -> Value {
     ir["rules"] = json!([{"id": "r", "category": null, "target": target, "schema": schema,
-                          "when": when, "title": "", "description": "", "references": []}]);
+                          "when": when, "title": "", "description": "", "addressed_by": [],
+                          "references": []}]);
     ir
 }
 

@@ -51,13 +51,13 @@ pub fn with_manual_threats() -> Value {
     ir["manual_threats"] = json!([
         {"id": "orders/audit-trail", "element": "orders/db",
          "title": "Audit trail can be rewritten", "description": "",
-         "category": null, "references": []},
+         "category": null, "addressed_by": [], "references": []},
         {"id": "supply-chain", "element": "f-order",
          "title": "Compromised {{ dependency }} in the order service",
          "description": "A malicious update of {% a package ends up in the build.",
          "category": {"type": "enum", "id": "threatweaver.rules.Stride",
                       "variant": "TAMPERING"},
-         "references": ["CAPEC-538", "CWE-1357"]},
+         "addressed_by": [], "references": ["CAPEC-538", "CWE-1357"]},
     ]);
     ir["assessment"].as_array_mut().unwrap().push(json!({
         "threat": "supply-chain@f-order", "triage": null, "treatment": null,

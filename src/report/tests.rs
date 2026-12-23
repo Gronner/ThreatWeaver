@@ -394,7 +394,7 @@ fn without_manual_threats_the_scope_doesnt_mention_them() {
     ir["rules"] = json!([]);
     ir["assessment"] = json!([]);
     ir["manual_threats"] = json!([{"id": "only", "element": "f-order", "title": "Only",
-        "description": "", "category": null, "references": []}]);
+        "description": "", "category": null, "addressed_by": [], "references": []}]);
     let scope = scope_of(&ir);
     assert!(
         compact(&scope).contains("Threats:1threat:0identifiedby0rules,1addedmanually"),
@@ -568,7 +568,7 @@ fn hostile(text: &str) -> Value {
     ir["rules"][1]["title"] = json!(format!("R {text} {{{{ target.name }}}}"));
     ir["manual_threats"] = json!([{"id": "manual", "element": "customer",
         "title": format!("M {text}"), "description": format!("D {text}"),
-        "category": null, "references": [format!("X {text}")]}]);
+        "category": null, "addressed_by": [], "references": [format!("X {text}")]}]);
     ir
 }
 
@@ -1645,7 +1645,7 @@ fn a_colored_diagram_at_the_limit_lays_out() {
         .iter()
         .map(|id| {
             json!({"id": format!("m-{id}"), "element": id, "title": "Manual",
-                   "description": "", "category": null, "references": []})
+                   "description": "", "category": null, "addressed_by": [], "references": []})
         })
         .collect();
     ir["assessment"] = ids
