@@ -2304,8 +2304,9 @@ and what the analysis found out, which is part of its result:
 | `ReportError` | `Analysis.report` | `problems`, a list of strings |
 | `LintError` | `analyze`, unless `raise_on_deny=False` | `findings` (those at level `deny`) and `analysis` (the complete result) |
 
-Each derives directly from `Exception`. They have no common base class. The text
-of the exception lists every problem or finding on a line of its own.
+They derive from `ThreatWeaverError`, so a script or a CI job catches all three
+with one `except`. The base class is never raised itself. The text of the
+exception lists every problem or finding on a line of its own.
 
 A problem is a plain string without a code. It names the ID of the object it is
 about where there is one, mostly with its kind (`assessment entry 'X': records

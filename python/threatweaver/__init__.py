@@ -30,7 +30,12 @@ from threatweaver.assessment import (
     Transfer,
     Verification,
 )
-from threatweaver.errors import LintError, ModelError, ReportError
+from threatweaver.errors import (
+    LintError,
+    ModelError,
+    ReportError,
+    ThreatWeaverError,
+)
 from threatweaver.lints import Lint, LintConfig, LintLevel
 from threatweaver.model import (
     Asset,
@@ -118,6 +123,7 @@ __all__ = [
     "Status",
     "Stride",
     "Threat",
+    "ThreatWeaverError",
     "Transfer",
     "TreatmentView",
     "TriageView",
