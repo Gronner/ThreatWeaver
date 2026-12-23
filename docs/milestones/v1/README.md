@@ -92,13 +92,8 @@ mistake. The numbers are those of the consolidated review; 28 is in work package
 - 19: The flow table lacks the description and the properties `encrypted`,
   `authenticated` and `protocol`, the boundary table the description.
 - 34: A changed level of the simple scheme isn't marked as changed.
-- 29: The default report gets a table of contents that lists the chapters, and
-  links from the threat tables to the threat details. Only the `main.typ` of the
-  default report turns the links on, through a parameter of the sections
-  `threats-section` and `details-section`, since only it knows that both are
-  there. The parameter is off by default, and the exported blocks have no links.
-  A copied `main.typ` that drops `details-section` must turn them off, or Typst
-  reports a missing label; a comment there says so.
+- 29: The default report gets a table of contents that lists the chapters. Links
+  from the threat tables to the details are on the roadmap.
 
 **Step 5: new lints.**
 
