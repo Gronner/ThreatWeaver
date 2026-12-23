@@ -44,6 +44,10 @@ class KeyStore(DataStore[KeyStoreProps]):
   over `on: Prop[bool]` would change what the object says, but not what the
   rules see. To change the default, a subclass declares the property again with
   `prop(default=...)`.
+- A property has the same type in all classes of a schema. A subclass that
+  declares it with another type is a problem, also with a narrower one, and so
+  are two base classes that disagree. A rule on the base class would read a
+  value of a type it wasn't checked for.
 - Two names for one property (`blocked = flagged`, also for a property of a base
   class) are a problem that names both. There would be one value for both, and
   the order of the arguments would decide which.

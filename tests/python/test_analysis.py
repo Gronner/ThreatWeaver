@@ -315,7 +315,7 @@ def test_a_redeclared_default_of_a_subclass_schema_is_used() -> None:
 
 
 class DiamondBase(ProcessProps):
-    tag: Prop[bool] = prop()
+    tag: Prop[bool] = prop(default=False)
 
 
 class DiamondLeft(DiamondBase):
@@ -323,7 +323,7 @@ class DiamondLeft(DiamondBase):
 
 
 class DiamondRight(DiamondBase):
-    tag: Prop[str] = prop()  # pyright: ignore[reportIncompatibleVariableOverride]
+    tag: Prop[bool] = prop(default=True)
 
 
 class Diamond(DiamondLeft, DiamondRight):
@@ -335,8 +335,15 @@ class DiamondProcess(Process[Diamond]):
 
 
 def test_inherited_fields_follow_the_python_mro() -> None:
-    model = Model("m", "M", elements=[DiamondProcess("p", "P", Diamond(tag="yes"))])
-    analyze(model)  # lowering accepts the str, the core expects a bool
+    rule = Rule(id="r", target=DiamondProcess, title="t", when=DiamondBase.tag)
+    model = Model(
+        "m",
+        "M",
+        elements=[DiamondProcess("p", "P")],
+        profile=Profile("p", rules=[rule]),
+    )
+    # `DiamondRight` comes before `DiamondBase`, so its default counts.
+    assert [threat.id for threat in analyze(model).threats] == ["r@p"]
 
 
 class SecretRefProps(ProcessProps):
