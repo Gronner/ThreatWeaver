@@ -6,7 +6,7 @@ Model: shop
 Report date: 2027-01-15
 Profile: shop
 Rating scheme: threatweaver.rating.simple, levels NONE, LOW, MEDIUM, HIGH, CRITICAL
-Size: 3 elements, 3 flows, 2 trust boundaries, 2 data assets, 1 control
+Size: 3 elements, 3 flows, 2 trust boundaries, 2 assets, 1 control
 Threats: 4 threats identified by 4 rules
 Assumptions: none
 Web shop 1 / 10
@@ -48,7 +48,7 @@ yes
 orders/f-store Store order Orders API Orders 
 database
 Order data – no
-3.4 Data assets
+3.4 Assets
 ID Name Carried or held by Properties
 card-data Card data Place order confidentiality: HIGH
 order-data Order data Confirm order, Place order, 

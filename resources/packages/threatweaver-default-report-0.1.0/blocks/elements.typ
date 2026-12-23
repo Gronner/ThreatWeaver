@@ -1,4 +1,4 @@
-// Trust boundaries, elements, flows and data assets as tables.
+// Trust boundaries, elements, flows and assets as tables.
 #import "../style.typ": *
 
 /// The properties that are set, as `name: value, ...`.
@@ -96,13 +96,13 @@
   }
 }
 
-/// The data assets, with what carries, holds or names them.
+/// The assets, with what carries, holds or names them.
 #let asset-table(data) = {
   let element-name = namer(data.elements)
   // An element that names an asset (`assets=`) uses it without carrying it.
   let named = data.elements.any(element => element.assets.len() > 0)
   if data.assets.len() == 0 {
-    [The model has no data assets.]
+    [The model has no assets.]
   } else {
     table(
       columns: (auto, 1fr, 1.2fr, 1.2fr),

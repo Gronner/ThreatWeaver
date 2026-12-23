@@ -236,7 +236,7 @@ fn without_data_a_block_has_a_sentence() {
         ("boundary-table", "The model has no trust boundaries."),
         ("element-table", "The model has no elements."),
         ("flow-table", "The model has no data flows."),
-        ("asset-table", "The model has no data assets."),
+        ("asset-table", "The model has no assets."),
         ("threats-by-element", "No threats were identified."),
         ("threat-details", "No threats were identified."),
         ("progress", "No threats were identified."),

@@ -9,7 +9,7 @@ Accepted
 ## Context
 
 A rule can match an element for several reasons, e.g. a flow carrying three
-confidential data assets. Creating one threat per rule, element and asset would
+confidential assets. Creating one threat per rule, element and asset would
 multiply the number of threats and complicate IDs. The typical STRIDE analysis
 on a data flow diagram works per element.
 

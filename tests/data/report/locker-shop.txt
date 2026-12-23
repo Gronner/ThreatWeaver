@@ -6,7 +6,7 @@ Model: pickup
 Report date: 2027-01-15
 Profile: pickup
 Rating scheme: acme.risk-4x4, levels LOW, MEDIUM, HIGH, CRITICAL
-Size: 7 elements, 9 flows, 3 trust boundaries, 7 data assets, 5 controls
+Size: 7 elements, 9 flows, 3 trust boundaries, 7 assets, 5 controls
 Threats: 37 threats: 36 identified by 17 rules, 1 added manually, 2 of them only because a value is missing
 Assumptions: 1 assumption: 1 unvalidated, 0 validated, 0 invalid
 1.1 Rating scheme
@@ -144,7 +144,7 @@ Order data Locker
 sync 
 (request)
 yes
-3.4 Data assets
+3.4 Assets
 ID Name Carried, held or named by Properties
 card-data Card data Place order confidentiality: HIGH, 
 integrity: HIGH

@@ -6,7 +6,7 @@ Model: plain
 Report date: 2027-01-15
 Profile: three-rules-cvss
 Rating scheme: threatweaver.rating.cvss40, levels NONE, LOW, MEDIUM, HIGH, CRITICAL
-Size: 2 elements, 1 flow, 0 trust boundaries, 0 data assets, 0 controls
+Size: 2 elements, 1 flow, 0 trust boundaries, 0 assets, 0 controls
 Threats: 1 threat identified by 3 rules
 Assumptions: none
 1.1 Rating scheme
@@ -41,8 +41,8 @@ user User ExternalEntity – –
 3.3 Data flows
 ID Name From To Data Crosses boundary
 f-use Use User App – no
-3.4 Data assets
-The model has no data assets.
+3.4 Assets
+The model has no assets.
 Plain 3 / 10
 === page 4 ===
 4 Mitigation status
@@ -113,7 +113,7 @@ unvalidated-assumption warn 0
 unverified-treatment allow not evaluated
 8.2 Findings
 Level Lint Finding Concerns
-warn flow-without-data flow 'f-use' carries no data asset f-use
+warn flow-without-data flow 'f-use' carries no asset f-use
 warn unassessed-threat threat 'STRIDE.S.external-entity@user' is 
 identified: the assessment has no valid 
 entry for it

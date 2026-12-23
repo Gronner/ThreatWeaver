@@ -46,7 +46,7 @@
   draw-overview(data, palette, risk-colors, true)
 }
 
-/// Trust boundaries, elements, flows and data assets.
+/// Trust boundaries, elements, flows and assets.
 #let elements-section(data) = {
   chapter[Elements and assets]
   heading(level: 2)[Trust boundaries]
@@ -55,7 +55,7 @@
   element-table(data)
   heading(level: 2)[Data flows]
   flow-table(data)
-  heading(level: 2)[Data assets]
+  heading(level: 2)[Assets]
   asset-table(data)
 }
 

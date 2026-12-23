@@ -1,7 +1,7 @@
 // The lints and their findings.
 #import "../style.typ": *
 
-/// The IDs a finding concerns: threats, elements, data assets and
+/// The IDs a finding concerns: threats, elements, assets and
 /// assumptions.
 #let concerns(finding) = {
   let ids = (..finding.threats, ..finding.elements, ..finding.assets, ..finding.assumptions)

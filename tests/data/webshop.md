@@ -1,11 +1,11 @@
 # The web shop fixture
 
-The small reference model of the tests. It has six DFD elements, two data
-assets, one control, four rules and an assessment with four entries. Each rule
-matches at least one element, and most also have an element they must not
-match. Many tests start from it: the golden IR
-(`tests/data/webshop.ir.json`) is the input of the core's integration tests,
-and the reports of `tests/data/report/webshop*.txt` are made from it.
+The small reference model of the tests. It has six DFD elements, two assets, one
+control, four rules and an assessment with four entries. Each rule matches at
+least one element, and most also have an element they must not match. Many tests
+start from it: the golden IR (`tests/data/webshop.ir.json`) is the input of the
+core's integration tests, and the reports of `tests/data/report/webshop*.txt`
+are made from it.
 
 The model and its assessment are written in `tests/python/webshop.py`.
 `test_assessment.py` and `tests/assessment.rs` run the variations at the end of
@@ -74,7 +74,7 @@ and `orders/db` into the boundary.
 | `order-signing` | `Control` | The client signs each order, and the API checks the signature |
 
 What this covers: element types and a type chain (`WebApp` → `Process`), a
-component with namespaced IDs, two boundaries, a flow pair, data assets carried
+component with namespaced IDs, two boundaries, a flow pair, assets carried
 by flows and stored in a data store, an extended property schema (ADR-0004,
 ADR-0023) and a control that a treatment references. Nested boundaries are
 covered by the lowering unit tests.
@@ -90,7 +90,7 @@ fixture.
 |---------|--------|-----------|-------|
 | `STRIDE.S.external-entity` | `ExternalEntity` | none (type only) | Type matching without properties |
 | `STRIDE.T.flow-tampering` | `Flow` | `FlowProps.encrypted` is `False` and the flow crosses a boundary | Property comparison and boundary derivation |
-| `STRIDE.I.unencrypted-confidential-flow` | `Flow` | `FlowProps.encrypted` is `False` and a carried asset has `confidentiality >= HIGH` | Property comparison and navigation to data assets |
+| `STRIDE.I.unencrypted-confidential-flow` | `Flow` | `FlowProps.encrypted` is `False` and a carried asset has `confidentiality >= HIGH` | Property comparison and navigation to assets |
 | `STRIDE.R.no-audit-logging` | `WebApp` | `WebAppProps.audit_logging` is `False` | Extended schema, specialized target type |
 
 ### Expected threats
