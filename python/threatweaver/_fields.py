@@ -12,7 +12,7 @@ import copy
 import functools
 import inspect
 import os
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from typing import Any, cast, overload
 
 from threatweaver._expr import Expr, ListExpr, Node, PairExpr
@@ -64,9 +64,8 @@ class Schema:
         since it knows the element (`undeclared_names`). It is stored without
         `setattr`, which would run into attributes such as `Asset.component`.
         """
-        fields = all_fields(type(self))
         for name, value in values.items():
-            if name in fields:
+            if _is_declared(type(self), name):
                 setattr(self, name, value)
             elif name.startswith("_") or _is_cached_property(type(self), name):
                 # Only noted: it could be an attribute the object needs itself, or
@@ -249,25 +248,31 @@ def all_fields(cls: type[Any]) -> dict[str, Prop[Any]]:
     return fields
 
 
+def _is_declared(cls: type[Any], name: str) -> bool:
+    """Whether `name` is in `all_fields`, without collecting them."""
+    return any(isinstance(vars(klass).get(name), Prop) for klass in cls.__mro__)
+
+
 def _is_cached_property(cls: type[Any], name: str) -> bool:
     attribute = inspect.getattr_static(cls, name, None)
     return isinstance(attribute, functools.cached_property)
 
 
-def undeclared_names(obj: Schema, attributes: Iterable[str] = ()) -> list[str]:
+def undeclared_names(
+    obj: Schema, fields: Container[str], attributes: Container[str] = ()
+) -> list[str]:
     """The names set on a schema object that aren't properties, sorted.
 
-    `attributes` are the public attributes its class has besides properties.
+    `fields` are the names of the properties of its class (`all_fields`), and
+    `attributes` the public attributes the class has besides them.
     Private attributes and the values of a `cached_property` belong to a
     subclass of the user and don't count, unless the constructor was given one of
     these names as a property.
     """
-    cls = type(obj)
-    declared = {*all_fields(cls), *attributes}
     names: set[str] = set(obj.__dict__.get("_undeclared", ()))
     for name in obj.__dict__:
-        if name in declared or name.startswith("_"):
+        if name in fields or name in attributes or name.startswith("_"):
             continue
-        if not _is_cached_property(cls, name):
+        if not _is_cached_property(type(obj), name):
             names.add(name)
     return sorted(names)

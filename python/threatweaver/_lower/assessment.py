@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import datetime
+import functools
 import json
 from typing import Any
 
@@ -74,6 +75,12 @@ class Assessments(Schemes):
 
     # ------------------------------------------------ references to threats
 
+    @functools.cached_property
+    def _profile_rules(self) -> set[int]:
+        """The rule objects of the profile, by identity. It keeps them alive."""
+        profile = self.model.profile
+        return set() if profile is None else {object_id(rule) for rule in profile.rules}
+
     def _threat_id(self, reference: ThreatReference, subject: str) -> str:
         """The threat ID of a reference. `subject` starts the problem messages."""
         if reference.id is not None:
@@ -96,7 +103,7 @@ class Assessments(Schemes):
             self.problems.append(
                 f"{subject}: rule '{rule.id}' is not in a profile, the model has none"
             )
-        elif not any(rule is other for other in profile.rules):
+        elif object_id(rule) not in self._profile_rules:
             self.problems.append(
                 f"{subject}: rule '{rule.id}' is not in the profile '{profile.id}'"
             )
