@@ -13,6 +13,113 @@ the decisions stay as they were.
 
 Each work package is a task of its own that starts with a plan.
 
+### 13. Review findings
+
+Two reviews of the whole project before work package 8 found defects and gaps.
+They are fixed before the user documentation is written, so that it describes
+the final behavior. This package comes first, although its number is higher.
+
+One bookmark per step, each reviewed and merged before the next. For every
+finding, a failing test comes first, also to confirm those that nobody has
+reproduced yet. A finding that doesn't reproduce is dropped and reported. A fix
+updates the documentation it affects, and related code is checked for the same
+mistake. The numbers are those of the consolidated review; 28 is in work package
+8, and 31 and 32 are on the roadmap.
+
+**Step 1: rule evaluation.** These can hide threats.
+
+- 1: Floats change when the core reads the IR, so `0.9999999999999999 < 1.0` is
+  false.
+- 2: `Flow.pair and X` and `Flow.data and X` drop the left side. Using them as a
+  truth value or comparing them with `==` raises, as for other expressions.
+- 5: An optional bool that is `None` aborts the analysis. It counts as unknown
+  in a condition, so the rule gives an undecided threat (8.10).
+- 20: Comparing an integer above 2^53 with a float is inexact, in equality,
+  order and membership.
+- 23: The type check of nested list literals depends on their order.
+- 24: 62 or more chained conditions fail. Chains of one operator are lowered as
+  a balanced tree, and nesting that is still too deep names the rule.
+- 35: The core doesn't check the weights of the CVSS levels in the IR.
+
+**Step 2: input and lowering.**
+
+- 3: A property without the annotation `Prop[T]`, and a plain value that
+  overrides a property in a subclass, are ignored. Both become problems.
+- 4: `blocked = flagged` binds one property to two names, and the order of the
+  arguments decides the result. It is rejected.
+- 6: Members of `StrEnum` and `IntEnum` are lowered as plain values. They are
+  enum members everywhere, but comparing one with a `Prop[str]` still works.
+- 21: Custom rating schemes accept table keys of another scale (8.6).
+- 22: Custom rating schemes accept a residual of another rating class (8.6).
+- 25: Wrong input that gives a raw error or a bare `invalid IR`, e.g. a profile
+  module instead of the profile, a `str` for a `Verification`, swapped arguments
+  of `analyze`, and integers beyond 64 bits. A generator passed to a treatment
+  is used up by the first analysis.
+- 26: An orphaned duplicate suggests its own threat.
+- 36: The message for a model that was built twice names the same ID as two
+  different ones, and problems of the assessment are announced as "in the
+  model".
+- 37: Small ones: a list default that holds model objects, a string assigned to
+  `flow.data` (reported per character), a flow as a port of its own component,
+  very long template expressions, an asset schema in hand-written IR that isn't
+  an `Asset`, and in reports a missing space, an empty line above the CVSS
+  vector and misleading messages for unknown packages and a byte order mark.
+- 38: A subclass that declares a property again with another type fails in the
+  engine. Not reproduced yet.
+
+**Step 3: API freeze.** Breaking changes, marked as such in the commits.
+
+- 14: Boundary IDs and model IDs follow the syntax of element IDs. Rules are
+  immutable and `Profile.rules` is a tuple; `Profile.derive` still removes and
+  replaces rules. `props` is keyword-only on all elements. The signatures of
+  `ManualThreat` and `Boundary` and the name `Orphan.threat_id` stay.
+- 33: Pickling garbles the message of `ModelError`, and `LintError` can't be
+  pickled.
+
+**Step 4: report.** With PDFs from before and after for the review.
+
+- 7: A non-ASCII enum name makes the report fail.
+- 8: The diagram runs off the page. It is limited in height, too.
+- 9: Table columns overlap.
+- 10: Eliminated threats lack the rationale of the rating, the residual, the
+  references, the evidence and the verifier (SR-RPT-03.2, SR-RPT-04).
+- 16: Elements with the same name can't be told apart. Names that occur more
+  than once get the ID.
+- 17: Characters that no font has, e.g. emoji, give one problem that lists them
+  and names `fonts=`.
+- 18: "100 %" is shown only if nothing is open, "0 %" only if nothing is
+  settled.
+- 19: The flow table lacks the description and the properties `encrypted`,
+  `authenticated` and `protocol`, the boundary table the description.
+- 34: A changed level of the simple scheme isn't marked as changed.
+- 29: The default report gets a table of contents that lists the chapters, and
+  links from the threat tables to the threat details. Only the `main.typ` of the
+  default report turns the links on, through a parameter of the sections
+  `threats-section` and `details-section`, since only it knows that both are
+  there. The parameter is off by default, and the exported blocks have no links.
+  A copied `main.typ` that drops `details-section` must turn them off, or Typst
+  reports a missing label; a comment there says so.
+
+**Step 5: new lints.**
+
+- 15: A warning if a model has neither rules nor manual threats.
+- 30: A hint if a data store doesn't list an asset that a flow brings into it.
+
+**Step 6: release process.** Independent of the other steps.
+
+- 11: A manual run of `release.yaml` on a tag attests and publishes. The jobs
+  also require a push.
+- 12: The changelog of a final version covers everything since the last final
+  version, and the sections of its release candidates go away (amends ADR-0027).
+- 13: A check rejects pre-release wording and `--pre` in the README of a final
+  version.
+- 27: The steps that `just prepare-release` prints call the dry run optional and
+  leave out P1.
+
+**Then**: check P1, since the engine and the report changed, do a dry run of
+`release.yaml` on all platforms, and publish a new release candidate. The
+example in the README doesn't run with 0.1.0-rc.1.
+
 ### 8. User documentation
 
 - A user guide in Markdown (SR-USE-03, chapter 2): getting started, concepts
