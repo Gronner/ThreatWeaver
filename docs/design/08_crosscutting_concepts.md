@@ -419,7 +419,10 @@ Templates:
   targets. Each problem is reported once per rule and part, with the first
   element that has it, e.g.
   `rule 'X': title: undefined value (on 'f-order')`. The message doesn't name
-  the undefined attribute. A rule without matching elements is only parsed.
+  the undefined attribute. A rule without matching elements is only parsed. A
+  template without `{{`, `{%` and `{#` is plain text, the same for every
+  element, so it is rendered for the first one only. That can still fail: a text
+  of several megabytes uses up the fuel.
   Rendering a threat can't fail afterwards, its errors are a safety net.
 - Auto-escaping is off, since the output isn't HTML. The report must escape
   the text for Typst.

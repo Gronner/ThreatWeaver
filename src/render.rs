@@ -8,7 +8,8 @@
 //! `for` blocks work, includes, inheritance and macros don't. Undefined names
 //! are errors, so a typo like `{{ target.nmae }}` is a problem and not an
 //! empty string. Every template is rendered for every element its rule
-//! targets during validation, so rendering a threat can't fail afterwards.
+//! targets during validation (plain text for one of them), so rendering a threat
+//! can't fail afterwards.
 //!
 //! What a template can use:
 //!
@@ -96,6 +97,18 @@ impl<'model> ElementContext<'model> {
     }
 }
 
+/// Whether a template is plain text, which renders the same for every element.
+///
+/// These are the only markers that start anything but text in minijinja's
+/// default syntax. So the variables of the element can't matter. Rendering plain
+/// text can still fail: a text of several megabytes runs out of fuel, but then it
+/// does so for every element.
+pub fn is_plain_text(template: &str) -> bool {
+    !["{{", "{%", "{#"]
+        .iter()
+        .any(|marker| template.contains(marker))
+}
+
 /// Which text of a rule a problem is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Part {
@@ -108,6 +121,14 @@ impl Part {
         match self {
             Self::Title => "title",
             Self::Description => "description",
+        }
+    }
+
+    /// The template of this part of a rule.
+    pub fn template(self, rule: &RuleDefinition) -> &str {
+        match self {
+            Self::Title => &rule.title,
+            Self::Description => &rule.description,
         }
     }
 }
@@ -134,12 +155,10 @@ impl Templates {
         environment.set_auto_escape_callback(|_| AutoEscape::None);
         environment.set_fuel(Some(FUEL));
         for (index, rule) in rules.iter().enumerate() {
-            for (part, source) in [
-                (Part::Title, &rule.title),
-                (Part::Description, &rule.description),
-            ] {
+            for part in [Part::Title, Part::Description] {
+                let source = part.template(rule).to_owned();
                 if let Err(error) =
-                    environment.add_template_owned(template_name(index, part), source.clone())
+                    environment.add_template_owned(template_name(index, part), source)
                 {
                     problems.push(format!(
                         "rule '{}': {}: {}",
@@ -343,5 +362,27 @@ fn plain(value: &Value) -> Json {
         Value::None => Json::Null,
         Value::Enum { variant, .. } => json!(variant),
         Value::List { items } => Json::Array(items.iter().map(plain).collect()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plain_text_has_nothing_minijinja_evaluates() {
+        for text in ["", "Tampering.", "{ } % # }} %} #}", "a {", "{ {name} }"] {
+            assert!(is_plain_text(text), "{text}");
+            let rendered = Environment::new().render_str(text, ()).unwrap();
+            assert_eq!(rendered, text);
+        }
+        for template in [
+            "{{ name }}",
+            "a {%- if b %}{% endif %}",
+            "{# note #}",
+            "{{{",
+        ] {
+            assert!(!is_plain_text(template), "{template}");
+        }
     }
 }
