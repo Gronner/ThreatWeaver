@@ -97,7 +97,7 @@ acme_risk = matrix(
 
 def acme_model(*, rules: bool = True) -> Model[Any]:
     profile = (
-        three_rules.profile.extended("shop", no_audit_logging)
+        three_rules.profile.derive("shop", add=[no_audit_logging])
         if rules
         else three_rules.profile
     )
@@ -235,7 +235,7 @@ def test_an_elimination_with_a_residual_is_computed() -> None:
 def test_the_simple_scheme_eliminates_to_none_without_factors() -> None:
     # The `level` factor is no longer listed as changed.
     model = Model(
-        "m", "M", profile=three_rules.profile.extended("shop", no_audit_logging)
+        "m", "M", profile=three_rules.profile.derive("shop", add=[no_audit_logging])
     )
     assessment = Assessment(model)
     assessment.threat(REPUDIATION).treat(
@@ -388,7 +388,7 @@ acme_5x5 = composed_scheme(
 
 def custom_model(scheme: Any = acme_5x5, *, rules: bool = True) -> Model[Any]:
     profile = (
-        three_rules.profile.extended("shop", no_audit_logging)
+        three_rules.profile.derive("shop", add=[no_audit_logging])
         if rules
         else three_rules.profile
     )

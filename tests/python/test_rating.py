@@ -76,11 +76,11 @@ def test_the_generic_profile_prescribes_cvss_40() -> None:
     assert Profile("bare").rating_scheme is simple
 
 
-def test_extended_profiles_keep_the_scheme() -> None:
+def test_derived_profiles_keep_the_scheme() -> None:
     mine = Rule(id="MINE.rule", target=ExternalEntity, title="Mine")
-    extended = generic.profile.extended("mine", mine)
-    assert extended.rating_scheme is cvss40.scheme
-    assert Profile("other", rating_scheme=simple).extended("x").rating_scheme is simple
+    derived = generic.profile.derive("mine", add=[mine])
+    assert derived.rating_scheme is cvss40.scheme
+    assert Profile("other", rating_scheme=simple).derive("x").rating_scheme is simple
 
 
 def test_the_simple_profile_has_the_rules_of_generic() -> None:

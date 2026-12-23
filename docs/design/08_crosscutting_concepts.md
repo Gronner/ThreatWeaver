@@ -1529,8 +1529,6 @@ profile = generic.profile.derive(
 - `lints` is merged over the parent's configuration: a level that is given wins
   for its lint, the others stay, and `untreated_risk_above` replaces the
   parent's if given.
-- `extended(id, *rules)` is `derive(id, add=rules)`, so it refuses a rule whose
-  ID the profile already has.
 - `KEEP` is in `threatweaver.profiles`. A `template` that is no path (also
   in `Profile(...)`) is a `ModelError`.
 - The result is an ordinary `Profile` and lowers like one: derivation adds
@@ -2359,7 +2357,7 @@ that call in the same way, except `Flow.pair_with`, which stops at the first:
 |------|--------|
 | `Component(...)` with wrong items, members that belong to another component, or ports that aren't part of it, aren't elements or have a name that isn't a string | `ModelError` |
 | `Flow(pair=...)` and `Flow.pair_with` with something that isn't a flow, with the flow itself or if one of the two is already paired with another flow | `ModelError` |
-| `Profile(template=...)` with something that isn't a path, `Profile.derive` and `Profile.extended` with rules that don't fit | `ModelError` |
+| `Profile(template=...)` with something that isn't a path, `Profile.derive` with rules that don't fit | `ModelError` |
 | `from_vector` and `residual_from_vector` of the CVSS ratings | `ModelError` |
 | A `Prop` declared on a class that is neither a property schema nor an asset | `TypeError` when the class is defined |
 | A rule expression used as a truth value (`and`, `not`, `if`) | `TypeError` |

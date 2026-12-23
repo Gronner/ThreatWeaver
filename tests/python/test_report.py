@@ -324,7 +324,7 @@ def hostile_model(text: str) -> Model:
     return Model(
         "hostile",
         f"M {text}",
-        profile=three_rules.profile.extended("hostile", rule),
+        profile=three_rules.profile.derive("hostile", add=[rule]),
         flows=[request, save],
         boundaries=[
             Boundary("internet", f"B1 {text}", [customer]),
@@ -555,7 +555,7 @@ def test_a_rule_without_a_category_on_an_element_of_another_type() -> None:
     model = Model(
         "devices",
         "Devices",
-        profile=three_rules.profile.extended("devices", unmanaged),
+        profile=three_rules.profile.derive("devices", add=[unmanaged]),
         flows=[Flow("f-use", "Use", user, gadget)],
     )
     text = text_of(analyze(model).report(creation_date=DATE))

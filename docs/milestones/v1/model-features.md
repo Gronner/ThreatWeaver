@@ -135,9 +135,9 @@ field = Boundary("field", "Field", [berlin, paris])
 
 model = Model(
     "shop", "Web shop",
-    profile=simple.profile.extended("shop", no_audit_logging,
-                                    unauthenticated_safety_flow,
-                                    flow_weaker_than_counterpart),
+    profile=simple.profile.derive("shop", add=[no_audit_logging,
+                                               unauthenticated_safety_flow,
+                                               flow_weaker_than_counterpart]),
     flows=[f_order, f_confirm, *sync_berlin, *sync_paris],
     components=[berlin, paris],
     boundaries=[internet, cloud, field],
