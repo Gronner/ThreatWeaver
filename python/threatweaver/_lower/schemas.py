@@ -77,9 +77,9 @@ class Schemas(Collecting):
         if typing.get_origin(hint) is Prop:
             declared = known[name] = typing.get_args(hint)[0]
             return declared
-        # Not remembered, so a wrong annotation is a problem for each object.
+        # Not remembered, so each object that sets the property gets here.
         if name in self._field_types(owner):
-            self.problems.append(
+            self._report_once(
                 f"{self._type_id_of(owner)}.{name} must be annotated Prop[T],"
                 f" not {hint!r}"
             )
