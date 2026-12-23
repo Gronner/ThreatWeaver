@@ -432,6 +432,9 @@ Evaluation:
 - Expressions are lowered to an expression tree and evaluated in Rust. There
   are no Python callbacks, so evaluation can run in parallel across elements
   ([ADR-0005](../adr/0005-declarative-rules-without-python-callables.md)).
+- `&` and `|` evaluate the right side only if the left one doesn't decide the
+  result (false for `&`, true for `|`; unknown decides neither). The result is
+  the same either way, so a cheap and selective test is best written first.
 - Each rule produces **at most one threat per matching element**. Affected
   assets are listed in the threat
   ([ADR-0008](../adr/0008-one-threat-per-rule-and-element.md)).

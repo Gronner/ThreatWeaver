@@ -317,14 +317,8 @@ impl Evaluator<'_> {
                 _ => Err("is_set needs a property or the pair of a flow".into()),
             },
             Expr::Not { args } => Ok(truth_value(!self.truth(first(args)?, object)?)),
-            Expr::And { args } => {
-                let (left, right) = self.truth_pair(args, object)?;
-                Ok(truth_value(left.and(right)))
-            }
-            Expr::Or { args } => {
-                let (left, right) = self.truth_pair(args, object)?;
-                Ok(truth_value(left.or(right)))
-            }
+            Expr::And { args } => self.connect(args, object, Truth::False, Truth::and),
+            Expr::Or { args } => self.connect(args, object, Truth::True, Truth::or),
         }
     }
 
@@ -339,11 +333,24 @@ impl Evaluator<'_> {
         }
     }
 
-    fn truth_pair(&self, args: &[Expr], object: Object<'_>) -> EvalResult<(Truth, Truth)> {
-        match args {
-            [left, right] => Ok((self.truth(left, object)?, self.truth(right, object)?)),
-            _ => Err(format!("expected 2 arguments, got {}", args.len())),
+    /// `and` or `or`. The right side is only evaluated if the left one isn't
+    /// `decisive`: false for `and`, true for `or`. An unknown left side never
+    /// decides, since the right one still can.
+    fn connect(
+        &self,
+        args: &[Expr],
+        object: Object<'_>,
+        decisive: Truth,
+        combine: fn(Truth, Truth) -> Truth,
+    ) -> EvalResult<RuntimeValue> {
+        let [left, right] = args else {
+            return Err(format!("expected 2 arguments, got {}", args.len()));
+        };
+        let left = self.truth(left, object)?;
+        if left == decisive {
+            return Ok(truth_value(left));
         }
+        Ok(truth_value(combine(left, self.truth(right, object)?)))
     }
 
     fn ordering(
@@ -567,7 +574,13 @@ fn compare(left: &RuntimeValue, right: &RuntimeValue) -> EvalResult<Option<std::
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+    use crate::ir::parse;
+    use crate::model::PROCESS;
+    use crate::testing::minimal;
+    use crate::validate::validate;
 
     #[test]
     fn three_valued_logic() {
@@ -579,6 +592,82 @@ mod tests {
         assert_eq!(False.or(Unknown), Unknown);
         assert_eq!(!Unknown, Unknown);
         assert_eq!(Unknown.or(Unknown), Unknown);
+    }
+
+    /// Evaluate `left & right` and `left | right` on an empty process.
+    fn connect(left: &Expr, right: &Expr) -> [EvalResult<Truth>; 2] {
+        let mut document = minimal();
+        document["schemas"] = json!([{"id": "t.P", "mro": ["t.P"], "fields": [
+            {"name": "unset", "type": {"type": "bool"}, "required": false}]}]);
+        document["elements"] = json!([{"id": "p", "name": "P", "description": "",
+            "types": [PROCESS], "schema": "t.P", "props": {}, "component": null,
+            "boundary": null, "controls": [], "assets": []}]);
+        let model = validate(parse(&document.to_string()).unwrap()).unwrap();
+        let element = model.element("p").unwrap();
+        let object = Object {
+            schema: &element.schema,
+            props: &element.props,
+        };
+        let evaluator = Evaluator {
+            model: &model,
+            element,
+        };
+        let args = vec![left.clone(), right.clone()];
+        let and = Expr::And { args: args.clone() };
+        [and, Expr::Or { args }].map(|expr| evaluator.truth(&expr, object))
+    }
+
+    /// An expression with this truth value.
+    fn side(truth: Truth) -> Expr {
+        let value = match truth {
+            Truth::True => true,
+            Truth::False => false,
+            Truth::Unknown => {
+                return Expr::Prop {
+                    schema: "t.P".into(),
+                    name: "unset".into(),
+                };
+            }
+        };
+        Expr::Lit {
+            value: Value::Bool { value },
+        }
+    }
+
+    #[test]
+    fn and_and_or_over_all_combinations() {
+        use Truth::{False, True, Unknown};
+        for (left, right, and, or) in [
+            (True, True, True, True),
+            (True, False, False, True),
+            (True, Unknown, Unknown, True),
+            (False, True, False, True),
+            (False, False, False, False),
+            (False, Unknown, False, Unknown),
+            (Unknown, True, Unknown, True),
+            (Unknown, False, False, Unknown),
+            (Unknown, Unknown, Unknown, Unknown),
+        ] {
+            assert_eq!(
+                connect(&side(left), &side(right)),
+                [Ok(and), Ok(or)],
+                "{left:?}, {right:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_right_side_is_only_evaluated_if_the_left_one_does_not_decide() {
+        // Not a bool, so evaluating it is an error. Validation rejects it.
+        let wrong = Expr::Lit { value: Value::None };
+        let error = || Err("expected a bool, got none".to_owned());
+        for (left, and, or) in [
+            (Truth::True, error(), Ok(Truth::True)),
+            (Truth::False, Ok(Truth::False), error()),
+            (Truth::Unknown, error(), error()),
+        ] {
+            assert_eq!(connect(&side(left), &wrong), [and, or], "{left:?}");
+        }
     }
 
     #[test]
