@@ -8,11 +8,10 @@ use typst::World;
 use typst::layout::{Frame, FrameItem, Point};
 use typst::visualize::{Geometry, ImageKind, Paint};
 
-use super::testing::{
-    analysis_of, generated, golden, locker_shop, with_assumptions, with_manual_threats,
-};
+use super::testing::{analysis_of, generated, locker_shop, with_assumptions, with_manual_threats};
 use super::world::{Environment, ReportWorld};
 use super::*;
+use crate::testing::golden;
 
 mod blocks;
 

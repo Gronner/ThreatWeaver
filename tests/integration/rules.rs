@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use crate::common::{problems, push, run, with_rule};
+use crate::common::{minimal, problems, push, run, with_rule};
 
 const PROCESS: &str = "threatweaver.model.Process";
 const EXTERNAL: &str = "threatweaver.model.ExternalEntity";
@@ -73,48 +73,32 @@ fn base(props: Value, levels: &[Option<&str>]) -> Value {
     flow["flow"] = json!({"source": "a", "destination": "b", "data": data, "pair": null});
     let mut store = element("db", DATA_STORE, "t.Empty", json!({}));
     store["store"] = json!({"data": data});
-    json!({
-        "ir_version": 7,
-        "model": {"id": "m", "name": "M", "description": ""},
-        "profile": null,
-        "enums": [{"id": "t.Level", "variants": [
-            {"name": "LOW", "value": 1}, {"name": "HIGH", "value": 3}]}],
-        "schemas": [
-            {"id": "t.Empty", "mro": ["t.Empty"], "fields": []},
-            {"id": "threatweaver.model.Asset", "mro": ["threatweaver.model.Asset"], "fields": [
-                {"name": "conf", "type": {"type": "enum", "id": "t.Level"}, "required": false}]},
-            {"id": "t.P", "mro": ["t.P"], "fields": [
-                {"name": "b", "type": {"type": "bool"}, "required": false},
-                {"name": "n", "type": {"type": "int"}, "required": false},
-                {"name": "x", "type": {"type": "float"}, "required": false},
-                {"name": "s", "type": {"type": "str"}, "required": false},
-                {"name": "lvl", "type": {"type": "enum", "id": "t.Level"}, "required": false},
-                {"name": "o", "type": {"type": "optional", "item": {"type": "int"}},
-                 "required": false},
-                {"name": "dflt", "type": {"type": "bool"}, "required": false,
-                 "default": {"type": "bool", "value": true}}
-            ]}
-        ],
-        "components": [],
-        "boundaries": [],
-        "assets": assets,
-        "controls": [],
-        "assumptions": [],
-        "manual_threats": [],
-        "elements": [
-            element("a", EXTERNAL, "t.Empty", json!({})),
-            element("b", EXTERNAL, "t.Empty", json!({})),
-            element("p", PROCESS, "t.P", props),
-            flow,
-            store,
-        ],
-        "rules": [],
-        "rating_scheme": {"id": "t.scheme", "kind": "composed", "levels": "t.Level",
-                          "factors": [{"name": "level", "scale": "t.Level"}],
-                          "level": {"op": "factor", "name": "level"}, "value": null},
-        "assessment": [],
-        "lints": {"levels": {}, "untreated_risk_above": null},
-    })
+    let mut ir = minimal();
+    ir["schemas"] = json!([
+        {"id": "t.Empty", "mro": ["t.Empty"], "fields": []},
+        {"id": "threatweaver.model.Asset", "mro": ["threatweaver.model.Asset"], "fields": [
+            {"name": "conf", "type": {"type": "enum", "id": "t.Level"}, "required": false}]},
+        {"id": "t.P", "mro": ["t.P"], "fields": [
+            {"name": "b", "type": {"type": "bool"}, "required": false},
+            {"name": "n", "type": {"type": "int"}, "required": false},
+            {"name": "x", "type": {"type": "float"}, "required": false},
+            {"name": "s", "type": {"type": "str"}, "required": false},
+            {"name": "lvl", "type": {"type": "enum", "id": "t.Level"}, "required": false},
+            {"name": "o", "type": {"type": "optional", "item": {"type": "int"}},
+             "required": false},
+            {"name": "dflt", "type": {"type": "bool"}, "required": false,
+             "default": {"type": "bool", "value": true}}
+        ]}
+    ]);
+    ir["assets"] = json!(assets);
+    ir["elements"] = json!([
+        element("a", EXTERNAL, "t.Empty", json!({})),
+        element("b", EXTERNAL, "t.Empty", json!({})),
+        element("p", PROCESS, "t.P", props),
+        flow,
+        store,
+    ]);
+    ir
 }
 
 /// The outcome of a rule on one element.

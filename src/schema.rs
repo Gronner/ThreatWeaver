@@ -191,37 +191,41 @@ fn describe(declared: &FieldType) -> String {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
     use crate::ir::parse;
+    use crate::testing::minimal;
 
-    fn parse_schemas(ir: &str) -> Schemas {
-        let ir = parse(ir).unwrap();
-        Schemas::build(&ir, &mut Vec::new())
+    /// The minimal IR document with these enums and schemas.
+    fn build(enums: serde_json::Value, schemas: serde_json::Value) -> Schemas {
+        let mut ir = minimal();
+        ir["enums"] = enums;
+        ir["schemas"] = schemas;
+        Schemas::build(&parse(&ir.to_string()).unwrap(), &mut Vec::new())
     }
 
-    const IR: &str = r#"{
-        "ir_version": 7,
-        "model": {"id": "m", "name": "M", "description": ""},
-        "profile": null,
-        "enums": [{"id": "e.Level", "variants": [
-            {"name": "LOW", "value": 1}, {"name": "HIGH", "value": 3}]}],
-        "schemas": [
-            {"id": "a.Base", "mro": ["a.Base"], "fields": [
-                {"name": "x", "type": {"type": "bool"}, "required": false,
-                 "default": {"type": "bool", "value": true}}]},
-            {"id": "a.Mid", "mro": ["a.Mid", "a.Base"], "fields": [
-                {"name": "y", "type": {"type": "int"}, "required": false}]},
-            {"id": "a.Leaf", "mro": ["a.Leaf", "a.Mid", "a.Base"], "fields": [
-                {"name": "x", "type": {"type": "str"}, "required": false}]}
-        ],
-        "components": [], "boundaries": [], "assets": [], "controls": [], "assumptions": [],
-        "elements": [], "rules": [], "manual_threats": [], "rating_scheme": {"id": "t.scheme", "kind": "composed", "levels": "e.Level", "factors": [{"name": "level", "scale": "e.Level"}], "level": {"op": "factor", "name": "level"}, "value": null}, "assessment": [],
-        "lints": {"levels": {}, "untreated_risk_above": null}
-    }"#;
+    /// The enum `e.Level`, and the schema `a.Leaf` with the bases `a.Mid` and
+    /// `a.Base`.
+    fn three_schemas() -> Schemas {
+        build(
+            json!([{"id": "e.Level", "variants": [
+                {"name": "LOW", "value": 1}, {"name": "HIGH", "value": 3}]}]),
+            json!([
+                {"id": "a.Base", "mro": ["a.Base"], "fields": [
+                    {"name": "x", "type": {"type": "bool"}, "required": false,
+                     "default": {"type": "bool", "value": true}}]},
+                {"id": "a.Mid", "mro": ["a.Mid", "a.Base"], "fields": [
+                    {"name": "y", "type": {"type": "int"}, "required": false}]},
+                {"id": "a.Leaf", "mro": ["a.Leaf", "a.Mid", "a.Base"], "fields": [
+                    {"name": "x", "type": {"type": "str"}, "required": false}]}
+            ]),
+        )
+    }
 
     #[test]
     fn inherited_fields_and_the_nearest_declaration() {
-        let schemas = parse_schemas(IR);
+        let schemas = three_schemas();
         assert!(schemas.is_schema("a.Leaf", "a.Base"));
         assert!(schemas.is_schema("a.Leaf", "a.Leaf"));
         assert!(!schemas.is_schema("a.Base", "a.Leaf"));
@@ -243,7 +247,7 @@ mod tests {
 
     #[test]
     fn defaults_are_found_through_bases() {
-        let schemas = parse_schemas(IR);
+        let schemas = three_schemas();
         let none = BTreeMap::new();
         assert_eq!(
             schemas.prop_value("a.Mid", &none, "x"),
@@ -259,7 +263,7 @@ mod tests {
 
     #[test]
     fn enum_numbers() {
-        let schemas = parse_schemas(IR);
+        let schemas = three_schemas();
         assert_eq!(schemas.enum_number("e.Level", "HIGH"), Some(3));
         assert_eq!(schemas.enum_number("e.Level", "EXTREME"), None);
         assert_eq!(schemas.enum_number("e.Other", "HIGH"), None);
@@ -267,7 +271,7 @@ mod tests {
 
     #[test]
     fn values_are_checked_against_types() {
-        let schemas = parse_schemas(IR);
+        let schemas = three_schemas();
         let no_refs = |_: RefKind, _: &str| None;
         let level = FieldType::Enum {
             id: "e.Level".into(),
@@ -343,23 +347,17 @@ mod tests {
     fn fields_follow_the_given_mro_not_the_bases() {
         // Diamond(Left, Right) with Right redeclaring `tag`. Python's MRO is
         // Diamond, Left, Right, Base.
-        let ir = r#"{
-            "ir_version": 7,
-            "model": {"id": "m", "name": "M", "description": ""},
-            "profile": null, "enums": [],
-            "schemas": [
+        let schemas = build(
+            json!([]),
+            json!([
                 {"id": "Base", "mro": ["Base"], "fields": [
                     {"name": "tag", "type": {"type": "bool"}, "required": false}]},
                 {"id": "Left", "mro": ["Left", "Base"], "fields": []},
                 {"id": "Right", "mro": ["Right", "Base"], "fields": [
                     {"name": "tag", "type": {"type": "str"}, "required": false}]},
                 {"id": "Diamond", "mro": ["Diamond", "Left", "Right", "Base"], "fields": []}
-            ],
-            "components": [], "boundaries": [], "assets": [], "controls": [], "assumptions": [],
-        "elements": [], "rules": [], "manual_threats": [], "rating_scheme": {"id": "t.scheme", "kind": "composed", "levels": "e.Level", "factors": [{"name": "level", "scale": "e.Level"}], "level": {"op": "factor", "name": "level"}, "value": null}, "assessment": [],
-        "lints": {"levels": {}, "untreated_risk_above": null}
-        }"#;
-        let schemas = parse_schemas(ir);
+            ]),
+        );
         assert_eq!(
             schemas.field("Diamond", "tag").unwrap().field_type,
             FieldType::Str

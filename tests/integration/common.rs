@@ -22,6 +22,14 @@ pub fn golden() -> Value {
     serde_json::from_str(include_str!("../data/webshop.ir.json")).expect("the golden file is JSON")
 }
 
+/// A valid IR document with every required key and an empty model, for tests
+/// that build their own. The enum `t.Level` (`LOW` and `HIGH`) is the scale of
+/// the rating scheme.
+pub fn minimal() -> Value {
+    serde_json::from_str(include_str!("../data/minimal.ir.json"))
+        .expect("the minimal document is JSON")
+}
+
 pub fn run(ir: &Value) -> Analysis {
     analyze(&ir.to_string()).unwrap_or_else(|problems| panic!("problems: {problems:#?}"))
 }

@@ -17,6 +17,8 @@ pub mod rating;
 pub mod render;
 pub mod report;
 pub mod schema;
+#[cfg(test)]
+mod testing;
 pub mod threat;
 pub mod validate;
 

@@ -3,12 +3,7 @@
 use serde_json::{Value, json};
 
 use crate::analysis::{Analysis, analyze};
-
-/// The IR of the web shop, with its assessment.
-pub fn golden() -> Value {
-    serde_json::from_str(include_str!("../../tests/data/webshop.ir.json"))
-        .expect("the golden file is JSON")
-}
+use crate::testing::golden;
 
 /// The IR of the locker shop example, with its assessment on a 4x4 matrix.
 pub fn locker_shop() -> Value {
