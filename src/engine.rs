@@ -168,13 +168,7 @@ fn manual_threat(manual: &ManualThreatDefinition, element: &ElementDefinition) -
         rule_id: manual.id.clone(),
         manual: true,
         element_id: element.id.clone(),
-        category: match &manual.category {
-            Some(Value::Enum { id, variant }) => Some(Category {
-                enum_id: id.clone(),
-                variant: variant.clone(),
-            }),
-            _ => None,
-        },
+        category: manual.category.as_ref().and_then(Category::of),
         title: manual.title.clone(),
         description: manual.description.clone(),
         affected_assets: affected_assets(element),
@@ -222,13 +216,7 @@ fn evaluate(
         rule_id: rule.id.clone(),
         manual: false,
         element_id: element.id.clone(),
-        category: match &rule.category {
-            Some(Value::Enum { id, variant }) => Some(Category {
-                enum_id: id.clone(),
-                variant: variant.clone(),
-            }),
-            _ => None,
-        },
+        category: rule.category.as_ref().and_then(Category::of),
         title: rendered.title,
         description: rendered.description,
         affected_assets: affected_assets(element),

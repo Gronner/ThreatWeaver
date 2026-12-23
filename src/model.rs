@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use crate::ids::index_by;
+use crate::ids::{index_by, sorted_ids};
 use crate::ir::{
     AssetDefinition, AssumptionDefinition, ComponentDefinition, ControlDefinition,
     ElementDefinition, Ir, ManualThreatDefinition, Value,
@@ -141,10 +141,7 @@ pub fn affected_assets(element: &ElementDefinition) -> Vec<String> {
         (None, Some(store)) => store.data.as_slice(),
         (None, None) => &[],
     };
-    let mut assets: Vec<String> = held.iter().chain(&element.assets).cloned().collect();
-    assets.sort();
-    assets.dedup();
-    assets
+    sorted_ids(held.iter().chain(&element.assets).cloned())
 }
 
 /// A value the core derives from the model.

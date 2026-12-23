@@ -47,16 +47,6 @@ fn is_blank(text: &str) -> bool {
     text.trim().is_empty()
 }
 
-/// The residual of a treatment, if it has one.
-fn residual_of(treatment: &TreatmentDefinition) -> Option<&RatingDefinition> {
-    match treatment {
-        TreatmentDefinition::Accept { .. } => None,
-        TreatmentDefinition::Mitigate { residual, .. } => Some(residual),
-        TreatmentDefinition::Transfer { residual, .. }
-        | TreatmentDefinition::Eliminate { residual, .. } => residual.as_ref(),
-    }
-}
-
 impl Checker<'_> {
     /// The kind and the level scale of the rating scheme.
     pub(super) fn rating_scheme(&mut self) {
@@ -203,7 +193,7 @@ impl Checker<'_> {
             self.problems
                 .push(format!("{subject}: the rationale is empty"));
         }
-        let residual = residual_of(treatment);
+        let residual = treatment.residual();
         match treatment {
             TreatmentDefinition::Eliminate {
                 change_reference, ..

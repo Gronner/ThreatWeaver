@@ -21,9 +21,10 @@ use serde_json::Value as Json;
 use super::dot::{self, Diagram};
 use crate::analysis::Analysis;
 use crate::assessment::{AssumptionView, ControlState, EliminatedThreat, Orphan, Status};
+use crate::ids::sorted_ids;
 use crate::ir::{
     AssetDefinition, BoundaryDefinition, ComponentDefinition, ControlDefinition, ElementDefinition,
-    RuleDefinition, Step, StepResult, Value,
+    RuleDefinition, Step, StepResult, TreatmentKind,
 };
 use crate::lint::{Finding, Level};
 use crate::model::{AssumptionStatus, ElementKind, Model};
@@ -424,13 +425,6 @@ fn lints(analysis: &Analysis) -> LintsData {
     }
 }
 
-fn sorted_ids(ids: &[String]) -> Vec<String> {
-    let mut ids = ids.to_vec();
-    ids.sort();
-    ids.dedup();
-    ids
-}
-
 fn variants(model: &Model, scale: &str) -> Vec<LevelData> {
     ordered_variants(&model.schemas, scale)
         .into_iter()
@@ -596,8 +590,8 @@ fn assets(model: &Model, elements: &[&ElementDefinition]) -> Vec<AssetData> {
 /// The assets a flow carries or a data store holds, sorted.
 fn carried_assets(element: &ElementDefinition) -> Vec<String> {
     match (&element.flow, &element.store) {
-        (Some(flow), _) => sorted_ids(&flow.data),
-        (None, Some(store)) => sorted_ids(&store.data),
+        (Some(flow), _) => sorted_ids(flow.data.clone()),
+        (None, Some(store)) => sorted_ids(store.data.clone()),
         (None, None) => Vec::new(),
     }
 }
@@ -618,16 +612,19 @@ fn element_data(
         props: props(model, &element.schema, &element.props),
         component: element.component.clone(),
         boundary: element.boundary.clone(),
-        controls: sorted_ids(&element.controls),
-        assets: sorted_ids(&element.assets),
+        controls: sorted_ids(element.controls.clone()),
+        assets: sorted_ids(element.assets.clone()),
         flow: element.flow.as_ref().map(|flow| FlowData {
             source: flow.source.clone(),
             destination: flow.destination.clone(),
-            data: sorted_ids(&flow.data),
+            data: sorted_ids(flow.data.clone()),
             pair: flow.pair.clone(),
             crosses_boundary: model.crosses_boundary(element).unwrap_or(false),
         }),
-        store: element.store.as_ref().map(|store| sorted_ids(&store.data)),
+        store: element
+            .store
+            .as_ref()
+            .map(|store| sorted_ids(store.data.clone())),
         threats: threats_of
             .get(element.id.as_str())
             .cloned()
@@ -688,7 +685,7 @@ impl Progress {
         let accepted = assessed
             .treatment
             .as_ref()
-            .is_some_and(|treatment| treatment.kind == "accept");
+            .is_some_and(|treatment| treatment.kind == TreatmentKind::Accept);
         match assessed.status {
             Status::Verified => Self::Complete,
             Status::Treated if accepted => Self::Complete,
@@ -727,13 +724,7 @@ fn rules(analysis: &Analysis) -> Vec<RuleData> {
         .into_iter()
         .map(|rule| RuleData {
             id: rule.id.clone(),
-            category: match &rule.category {
-                Some(Value::Enum { id, variant }) => Some(Category {
-                    enum_id: id.clone(),
-                    variant: variant.clone(),
-                }),
-                _ => None,
-            },
+            category: rule.category.as_ref().and_then(Category::of),
             target: rule.target.clone(),
             title: rule.title.clone(),
             description: rule.description.clone(),
@@ -760,13 +751,13 @@ fn statistics(analysis: &Analysis) -> Statistics {
             // Only eliminated threats have it, and they aren't in the list.
             Status::Eliminated => {}
         }
-        let kind = assessed.treatment.as_ref().map(|treatment| treatment.kind);
-        match kind {
-            Some("accept") => by_treatment.accept += 1,
-            Some("mitigate") => by_treatment.mitigate += 1,
-            Some("transfer") => by_treatment.transfer += 1,
-            Some("eliminate") => by_treatment.eliminate += 1,
-            _ => {}
+        if let Some(treatment) = &assessed.treatment {
+            match treatment.kind {
+                TreatmentKind::Accept => by_treatment.accept += 1,
+                TreatmentKind::Mitigate => by_treatment.mitigate += 1,
+                TreatmentKind::Transfer => by_treatment.transfer += 1,
+                TreatmentKind::Eliminate => by_treatment.eliminate += 1,
+            }
         }
         match Progress::of(threat) {
             Progress::Complete => complete += 1,

@@ -5,8 +5,9 @@
 //! [`crate::validate`].
 
 use std::collections::BTreeMap;
+use std::fmt;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// The IR version this core understands.
 pub const IR_VERSION: u32 = 7;
@@ -469,14 +470,44 @@ pub enum TreatmentDefinition {
     },
 }
 
+/// The kind of a treatment, without its content.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TreatmentKind {
+    Accept,
+    Mitigate,
+    Transfer,
+    Eliminate,
+}
+
+/// As written in the IR.
+impl fmt::Display for TreatmentKind {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Accept => "accept",
+            Self::Mitigate => "mitigate",
+            Self::Transfer => "transfer",
+            Self::Eliminate => "eliminate",
+        })
+    }
+}
+
 impl TreatmentDefinition {
-    /// The kind as written in the IR, for messages.
-    pub fn kind(&self) -> &'static str {
+    pub fn kind(&self) -> TreatmentKind {
         match self {
-            Self::Accept { .. } => "accept",
-            Self::Mitigate { .. } => "mitigate",
-            Self::Transfer { .. } => "transfer",
-            Self::Eliminate { .. } => "eliminate",
+            Self::Accept { .. } => TreatmentKind::Accept,
+            Self::Mitigate { .. } => TreatmentKind::Mitigate,
+            Self::Transfer { .. } => TreatmentKind::Transfer,
+            Self::Eliminate { .. } => TreatmentKind::Eliminate,
+        }
+    }
+
+    /// The residual the user gave, if any. A `Mitigate` always has one.
+    pub fn residual(&self) -> Option<&RatingDefinition> {
+        match self {
+            Self::Accept { .. } => None,
+            Self::Mitigate { residual, .. } => Some(residual),
+            Self::Transfer { residual, .. } | Self::Eliminate { residual, .. } => residual.as_ref(),
         }
     }
 

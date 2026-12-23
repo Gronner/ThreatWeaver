@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::assessment::{AssumptionView, EliminatedThreat, Orphan, Status, TreatmentResult};
-use crate::ir::{EntryDefinition, RatingDefinition, TreatmentDefinition, Value};
+use crate::ir::{EntryDefinition, RatingDefinition, TreatmentDefinition, TreatmentKind, Value};
 use crate::model::{AssumptionStatus, ElementKind, Model};
 use crate::rating::{RatingResult, Scheme};
 use crate::threat::Threat;
@@ -400,7 +400,7 @@ fn eliminated_threat_still_present(input: &Input) -> Vec<Draft> {
         .iter()
         .filter_map(|threat| {
             let treatment = threat.assessment.treatment.as_ref()?;
-            if treatment.kind != "eliminate" {
+            if treatment.kind != TreatmentKind::Eliminate {
                 return None;
             }
             let reference = treatment
@@ -518,21 +518,12 @@ fn unexplained_factors<'a>(
     if let Some(rating) = &entry.rating {
         found.push(("rating", missing(rating)));
     }
-    match &entry.treatment {
-        Some(TreatmentDefinition::Mitigate { residual, .. }) => {
-            found.push(("residual", missing(residual)));
-        }
-        Some(
-            TreatmentDefinition::Transfer {
-                residual: Some(residual),
-                ..
-            }
-            | TreatmentDefinition::Eliminate {
-                residual: Some(residual),
-                ..
-            },
-        ) => found.push(("residual", missing(residual))),
-        _ => {}
+    let residual = entry
+        .treatment
+        .as_ref()
+        .and_then(TreatmentDefinition::residual);
+    if let Some(residual) = residual {
+        found.push(("residual", missing(residual)));
     }
     found.retain(|(_, names)| !names.is_empty());
     found
@@ -613,7 +604,7 @@ fn unverified_treatment(input: &Input) -> Vec<Draft> {
         .filter(|threat| threat.assessment.status == Status::Treated)
         .filter_map(|threat| {
             let treatment = threat.assessment.treatment.as_ref()?;
-            (treatment.kind != "accept").then(|| {
+            (treatment.kind != TreatmentKind::Accept).then(|| {
                 threat_draft(
                     threat,
                     format!(
@@ -699,7 +690,8 @@ fn mitigation_without_control(input: &Input) -> Vec<Draft> {
         .iter()
         .filter_map(|threat| {
             let treatment = threat.assessment.treatment.as_ref()?;
-            (treatment.kind == "mitigate" && treatment.controls.is_empty()).then(|| {
+            let mitigates = treatment.kind == TreatmentKind::Mitigate;
+            (mitigates && treatment.controls.is_empty()).then(|| {
                 threat_draft(
                     threat,
                     format!(
