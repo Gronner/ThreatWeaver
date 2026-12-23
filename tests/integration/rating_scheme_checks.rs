@@ -2,10 +2,13 @@
 //! single factor, and `residual-above-rating` with a risk value in such a scheme.
 //! `rating_schemes.rs` has the schemes of an organization.
 
+use std::collections::BTreeSet;
+
+use _core::rating::cvss::{self, Version};
 use serde_json::{Value, json};
 
 use crate::common::{
-    RISK_LEVEL, TAMPERING, add_enum, factor, golden, member, number, problems, run,
+    RISK_LEVEL, TAMPERING, add_enum, factor, golden, item, member, number, problems, run,
 };
 
 const SCORE: &str = "model.Score";
@@ -299,4 +302,101 @@ fn a_partial_sum_that_leaves_the_range_does_not_drop_the_rating() {
         .as_ref()
         .expect("the rating is kept");
     assert_eq!(rating.value.as_deref(), Some("9223372036854775807"));
+}
+
+// -- the level scale of a CVSS scheme -----------------------------------------
+
+/// The golden model with a CVSS scheme and these risk levels.
+fn cvss_model(version: &Version, levels: &[(&str, i64)]) -> Value {
+    let mut ir = golden();
+    ir["assessment"] = json!([]);
+    let mut scales = BTreeSet::new();
+    for metric in version.metrics {
+        if scales.insert(metric.scale) {
+            let variants: Vec<(&str, i64)> = metric
+                .values
+                .iter()
+                .map(|value| (value.member, value.rank))
+                .collect();
+            add_enum(&mut ir, &version.scale_id(metric.scale), &variants);
+        }
+    }
+    let factors: Vec<Value> = version
+        .metrics
+        .iter()
+        .map(|metric| json!({"name": metric.field, "scale": version.scale_id(metric.scale)}))
+        .collect();
+    ir["rating_scheme"] = json!({"id": "test.cvss", "kind": version.kind, "levels": RISK_LEVEL,
+                                 "factors": factors, "level": null, "value": null});
+    ir["enums"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|scale| scale["id"] != RISK_LEVEL);
+    add_enum(&mut ir, RISK_LEVEL, levels);
+    ir
+}
+
+const LEVELS: [(&str, i64); 5] = [
+    ("NONE", 0),
+    ("LOW", 1),
+    ("MEDIUM", 2),
+    ("HIGH", 3),
+    ("CRITICAL", 4),
+];
+
+#[test]
+fn the_scales_of_a_cvss_scheme_have_fixed_weights() {
+    for version in cvss::VERSIONS {
+        let mut ir = cvss_model(version, &LEVELS);
+        let scale = version.scale_id("AttackVector");
+        item(&mut ir, "enums", &scale)["variants"][0]["value"] = json!(9);
+        assert_eq!(
+            problems(&ir),
+            [format!(
+                "rating scheme 'test.cvss': the scale '{scale}' differs from the table of '{}'",
+                version.kind
+            )]
+        );
+    }
+}
+
+#[test]
+fn the_risk_levels_of_a_cvss_scheme_have_fixed_names_and_weights() {
+    let levels = LEVELS;
+    let mut reversed = levels;
+    reversed.reverse();
+    let turned_around = [
+        ("NONE", 4),
+        ("LOW", 3),
+        ("MEDIUM", 2),
+        ("HIGH", 1),
+        ("CRITICAL", 0),
+    ];
+    let mut shifted = levels;
+    shifted[4].1 = 5;
+    let mut renamed = levels;
+    renamed[4].0 = "SEVERE";
+    let additional = [&levels[..], &[("EXTREME", 5)]].concat();
+    for version in cvss::VERSIONS {
+        // The order in the IR says nothing.
+        run(&cvss_model(version, &levels));
+        run(&cvss_model(version, &reversed));
+        for wrong in [
+            &turned_around[..],
+            &shifted,
+            &renamed,
+            &additional,
+            &levels[..4],
+        ] {
+            assert_eq!(
+                problems(&cvss_model(version, wrong)),
+                [format!(
+                    "rating scheme 'test.cvss': the level scale '{RISK_LEVEL}' differs from \
+                     the table of '{}'",
+                    version.kind
+                )],
+                "{wrong:?}"
+            );
+        }
+    }
 }

@@ -401,7 +401,8 @@ Cvss40Rating.residual_from_vector("PR:H/AT:P", rationales={"PR": "..."})
   constants stay in the crate.
 - In the IR, a CVSS scheme is a built-in kind (`cvss-3.1`, `cvss-4.0`) with
   the fixed factors. The core checks that the factors and their scales match
-  its table and that the level scale is `RiskLevel` (8.10).
+  its table and that the level scale is `RiskLevel` with its names and weights
+  (8.10).
 
 ## Residuals and eliminations
 

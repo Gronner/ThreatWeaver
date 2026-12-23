@@ -303,8 +303,15 @@ pub fn level_name(tenths: i64) -> &'static str {
     }
 }
 
-/// The names of the members of the level scale the CVSS schemes need.
-pub const LEVEL_NAMES: [&str; 5] = ["NONE", "LOW", "MEDIUM", "HIGH", "CRITICAL"];
+/// The members of the level scale `RiskLevel` with their weights. The CVSS
+/// schemes need exactly these.
+pub const LEVEL_WEIGHTS: [(&str, i64); 5] = [
+    ("NONE", 0),
+    ("LOW", 1),
+    ("MEDIUM", 2),
+    ("HIGH", 3),
+    ("CRITICAL", 4),
+];
 
 // -- the generated Python module ------------------------------------------------
 
