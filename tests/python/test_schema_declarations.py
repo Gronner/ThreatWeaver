@@ -17,6 +17,7 @@ import pytest
 from helpers import analysis_problems, lowering_problems
 from threatweaver import (
     Asset,
+    Expr,
     Model,
     Process,
     ProcessProps,
@@ -236,6 +237,111 @@ def test_a_wrong_annotation_that_hides_a_property_is_one_problem() -> None:
     ]
 
 
+# -- one property under two names -------------------------------------------------
+
+
+class AliasProps(ProcessProps):
+    flagged: Prop[bool] = prop()
+    blocked: Prop[bool] = flagged
+
+
+class Alias(Process[AliasProps]):
+    pass
+
+
+class UnannotatedAliasProps(ProcessProps):
+    flagged: Prop[bool] = prop()
+    blocked = flagged
+
+
+class UnannotatedAlias(Process[UnannotatedAliasProps]):
+    pass
+
+
+@pytest.mark.parametrize(
+    "values",
+    [{}, {"flagged": True, "blocked": False}, {"blocked": False, "flagged": True}],
+    ids=["unset", "flagged first", "blocked first"],
+)
+@pytest.mark.parametrize(
+    ("element", "schema"),
+    [(Alias, AliasProps), (UnannotatedAlias, UnannotatedAliasProps)],
+)
+def test_two_names_for_one_property_are_a_problem(
+    element: type[Process[Any]], schema: type[ProcessProps], values: dict[str, Any]
+) -> None:
+    # The order of the arguments would decide which value counts.
+    where = f"{__name__}.{schema.__name__}"
+    assert lowering_problems(only(element("p", "P", schema(**values)))) == [
+        f"{where}.flagged and {where}.blocked share one property."
+        " Declare each with a prop() of its own"
+    ]
+
+
+class FlagProps(ProcessProps):
+    flagged: Prop[bool] = prop()
+
+
+class ExpressionAliasProps(FlagProps):
+    blocked: Prop[bool] = FlagProps.flagged
+
+
+class ExpressionAlias(Process[ExpressionAliasProps]):
+    pass
+
+
+class UnannotatedExpressionAliasProps(FlagProps):
+    blocked = FlagProps.flagged
+
+
+class UnannotatedExpressionAlias(Process[UnannotatedExpressionAliasProps]):
+    pass
+
+
+@pytest.mark.parametrize("values", [{}, {"blocked": False}], ids=["unset", "set"])
+@pytest.mark.parametrize(
+    ("element", "schema"),
+    [
+        (ExpressionAlias, ExpressionAliasProps),
+        (UnannotatedExpressionAlias, UnannotatedExpressionAliasProps),
+    ],
+)
+def test_another_name_for_the_property_of_a_base_class_is_a_problem(
+    element: type[Process[Any]], schema: type[ProcessProps], values: dict[str, Any]
+) -> None:
+    assert lowering_problems(only(element("p", "P", schema(**values)))) == [
+        f"{__name__}.{schema.__name__}.blocked and {__name__}.FlagProps.flagged"
+        " share one property. Declare each with a prop() of its own"
+    ]
+
+
+class SourceProps(ProcessProps):
+    flagged: Prop[bool] = prop()
+
+
+class Source(Process[SourceProps]):
+    pass
+
+
+class TakenProps(SourceProps):
+    blocked: Prop[bool] = vars(SourceProps)["flagged"]
+
+
+class Taken(Source, Process[TakenProps]):
+    pass
+
+
+@pytest.mark.parametrize("element", [Source, Taken])
+def test_the_property_object_of_a_base_class_can_not_be_used_again(
+    element: type[Process[Any]],
+) -> None:
+    # It breaks the base class, too: its property has the other name now.
+    assert lowering_problems(only(element("p", "P"))) == [
+        f"{__name__}.SourceProps.flagged and {__name__}.TakenProps.blocked share one"
+        " property. Declare each with a prop() of its own"
+    ]
+
+
 # -- what stays allowed -----------------------------------------------------------
 
 
@@ -257,6 +363,7 @@ class RichProps(SwitchProps):
     _cache: dict[str, int] = {}  # noqa: RUF012
     _note: str
     is_large = SwitchProps.on == True  # noqa: E712
+    CONDITION: ClassVar[Expr[bool]] = SwitchProps.on
     helper = staticmethod(_helper)
 
     class Unit(Enum):

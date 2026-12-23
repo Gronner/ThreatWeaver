@@ -44,6 +44,9 @@ class KeyStore(DataStore[KeyStoreProps]):
   over `on: Prop[bool]` would change what the object says, but not what the
   rules see. To change the default, a subclass declares the property again with
   `prop(default=...)`.
+- Two names for one property (`blocked = flagged`, also for a property of a base
+  class) are a problem that names both. There would be one value for both, and
+  the order of the arguments would decide which.
 - Besides properties, a schema class may hold private names, methods, properties
   of Python and other descriptors, nested classes, and constants. A constant is
   annotated `ClassVar` or `Final`, or not at all.
