@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import difflib
 import math
+import sys
 import types
 import typing
 from collections.abc import Container
@@ -24,6 +25,7 @@ from threatweaver._fields import (
     object_id,
     own_annotations,
     own_fields,
+    shown,
     try_items,
     undeclared_names,
     wrong_item,
@@ -88,10 +90,11 @@ class Schemas(Collecting):
     def _report_annotation(self, owner: type[Any], name: str) -> None:
         """Report that the annotation of `name` in `owner` isn't `Prop[T]`."""
         hints = self._field_types(owner)
+        annotated = own_annotations(owner)
         problem = f"{self._type_id_of(owner)}.{name} must be annotated Prop[T]"
         if name in hints:
-            self._report_once(f"{problem}, not {hints[name]!r}")
-        elif name not in own_annotations(owner):
+            self._report_once(f"{problem}, not {shown(hints[name])}")
+        elif annotated is not None and name not in annotated:
             self._report_once(problem)
         # Else the annotations can't be resolved, which is reported.
         self._wrong_declarations[owner].add(name)
@@ -110,6 +113,9 @@ class Schemas(Collecting):
         wrong = self._wrong_declarations[cls]
         attributes = vars(cls)
         annotated = own_annotations(cls)
+        if annotated is None:
+            self._field_types(cls)  # reports it
+            annotated = {}
         for name, prop in own_fields(cls).items():
             # A `Prop` only knows the last name it was given.
             if prop.owner is not None and (prop.owner, prop.name) != (cls, name):
@@ -133,10 +139,10 @@ class Schemas(Collecting):
                 continue
             if hasattr(type(value), "__get__"):
                 continue  # A method, a property or the like.
-            if _is_constant(annotation):
+            if _is_constant(_outer_name(annotation, cls)):
                 continue  # Not resolved: its type doesn't matter.
             hint = self._field_types(cls).get(name)
-            if hint is None:
+            if hint is None or _is_constant(hint):
                 continue
             if typing.get_origin(hint) is not Prop:
                 self._report_annotation(cls, name)
@@ -145,7 +151,7 @@ class Schemas(Collecting):
             elif name in attributes:
                 self._report_once(
                     f"{self._type_id_of(cls)}.{name} must be declared with prop(),"
-                    f" not {value!r}"
+                    f" not {shown(value)}"
                 )
                 wrong.add(name)
             elif name not in self._fields[cls]:
@@ -272,7 +278,9 @@ class Schemas(Collecting):
         target: Any = origin if isinstance(origin, type) else declared_type
         if isinstance(target, type) and issubclass(target, (Element, Asset)):
             return {"type": "ref", "target": self._type_id_of(target)}
-        self.problems.append(f"{where}: unsupported property type {declared_type!r}")
+        self.problems.append(
+            f"{where}: unsupported property type {shown(declared_type)}"
+        )
         return {"type": "unsupported"}
 
     def _enum(self, cls: type[Enum]) -> None:
@@ -283,7 +291,10 @@ class Schemas(Collecting):
         """
         if cls in self.enums:
             return
-        members = list(cls)
+        # Not `list(cls)`, which leaves out `NONE = 0` and `FULL = 3` of a `Flag`.
+        members = [
+            member for name, member in cls.__members__.items() if member.name == name
+        ]
         by_value = all(
             isinstance(member.value, int) and not isinstance(member.value, bool)
             for member in members
@@ -343,7 +354,7 @@ class Schemas(Collecting):
         valid, encoded = self._encode(value, declared_type, where)
         if not valid:
             self.problems.append(
-                f"{where}: expected {_describe(declared_type)}, got {_shown(value)}"
+                f"{where}: expected {_describe(declared_type)}, got {shown(value)}"
             )
         return encoded
 
@@ -375,12 +386,7 @@ class Schemas(Collecting):
             return invalid
         if isinstance(declared_type, type) and issubclass(declared_type, Enum):
             if isinstance(value, declared_type):
-                self._enum(declared_type)
-                return True, {
-                    "type": "enum",
-                    "id": self._type_id_of(declared_type),
-                    "variant": value.name,
-                }
+                return True, self._member(value, where)
             return invalid
         origin = typing.get_origin(declared_type)
         args = typing.get_args(declared_type)
@@ -408,7 +414,7 @@ class Schemas(Collecting):
             if object_id(value) not in known_ids:
                 kind = "element" if isinstance(value, Element) else "asset"
                 self._report_once(
-                    f"{where}: {value!r} is not part of the model"
+                    f"{where}: {shown(value)} is not part of the model"
                     f"{self._twin(kind, self._full_id(value))}"
                 )
                 return True, {"type": "invalid"}
@@ -419,6 +425,28 @@ class Schemas(Collecting):
                 "value": known_ids[object_id(value)],
             }
         return invalid
+
+    def _member(self, member: Enum, where: str) -> IR:
+        """Encode an enum member."""
+        cls = type(member)
+        self._enum(cls)
+        if not self._has_name(member, where):
+            return {"type": "invalid"}
+        return {"type": "enum", "id": self._type_id_of(cls), "variant": member.name}
+
+    def _has_name(self, member: Enum, where: str) -> bool:
+        """Whether the class of the member declares it, else a problem.
+
+        `Flag` classes make members that aren't declared: `Access(0)` and
+        `Access.READ | Access.WRITE`. The IR knows members by their names.
+        """
+        cls = type(member)
+        if member.name in cls.__members__:
+            return True
+        self._report_once(
+            f"{where}: {shown(member)} is not a named member of {cls.__name__}"
+        )
+        return False
 
     def _integer(self, value: int, where: str) -> IR:
         """Encode an integer. The core has 64 bits for it."""
@@ -444,7 +472,7 @@ class Schemas(Collecting):
     def _float(self, value: float, where: str) -> IR:
         if math.isfinite(value):
             return {"type": "float", "value": float(value)}
-        self._report_once(f"{where}: {value!r} is not a finite number")
+        self._report_once(f"{where}: {shown(value)} is not a finite number")
         return {"type": "invalid"}
 
     def _literal(self, value: Any, where: str, compared_with: Any = None) -> IR:
@@ -459,12 +487,7 @@ class Schemas(Collecting):
         if isinstance(value, Enum) and not (
             isinstance(value, (str, int, float)) and _is_plain(compared_with)
         ):
-            self._enum(type(value))
-            return {
-                "type": "enum",
-                "id": self._type_id_of(type(value)),
-                "variant": value.name,
-            }
+            return self._member(value, where)
         if isinstance(value, bool):
             return {"type": "bool", "value": value}
         if isinstance(value, int):
@@ -480,7 +503,7 @@ class Schemas(Collecting):
                 "type": "list",
                 "items": [self._literal(item, where, item_type) for item in value],
             }
-        self._report_once(f"{where}: unsupported literal {value!r}")
+        self._report_once(f"{where}: unsupported literal {shown(value)}")
         return {"type": "invalid"}
 
     def _kinds(self, kinds: Any, where: str) -> list[IR]:
@@ -490,7 +513,8 @@ class Schemas(Collecting):
         for item in [kinds] if items is None else items:
             if isinstance(item, Enum):
                 literal = self._literal(item, where)
-                found[(literal["id"], literal["variant"])] = literal
+                if literal["type"] == "enum":  # else reported
+                    found[(literal["id"], literal["variant"])] = literal
                 continue
             self._report_once(f"{where}: {wrong_item(item, 'an enum member')}")
         return [found[key] for key in sorted(found)]
@@ -503,7 +527,7 @@ class Schemas(Collecting):
                 items = list(value)
         if items is None or not all(isinstance(item, str) for item in items):
             self.problems.append(
-                f"{where}: {name} must be a list of strings, got {value!r}"
+                f"{where}: {name} must be a list of strings, got {shown(value)}"
             )
             return []
         return [self._readable(item, where, name) for item in items]
@@ -525,14 +549,6 @@ def _digits(value: int) -> str:
     """An integer for a message. Python refuses to print a very long one."""
     bits = value.bit_length()
     return str(value) if bits <= 256 else f"with {bits} bits"
-
-
-def _shown(value: object) -> str:
-    """A wrong value for a message, also if it can't be printed."""
-    try:
-        return repr(value)
-    except Exception:
-        return f"a value of the type {type(value).__name__} that can't be printed"
 
 
 def _without_none(declared_type: Any) -> Any:
@@ -567,15 +583,30 @@ def _type_name(field_type: IR) -> str:
     return field_type.get("id") or field_type.get("target") or kind
 
 
-def _is_constant(annotation: Any) -> bool:
-    """Whether an annotation, also an unresolved one, stands for a constant."""
+def _outer_name(annotation: Any, cls: type[Any]) -> Any:
+    """What the name before the `[` of an unresolved annotation stands for.
+
+    `ClassVar` for `"ClassVar[Table]"`, also if only type checkers know `Table`, or
+    if it is imported with another name. An annotation that isn't a text is
+    returned as it is. A name that is unknown here, too, counts as it is spelled.
+    """
     if isinstance(annotation, typing.ForwardRef):
         annotation = annotation.__forward_arg__
-    if isinstance(annotation, str):
-        name = annotation.partition("[")[0].rpartition(".")[2].strip()
-        return name in ("ClassVar", "Final")
+    if not isinstance(annotation, str):
+        return annotation
+    found: Any = sys.modules.get(cls.__module__)
+    names = annotation.partition("[")[0].strip().split(".")
+    for name in names:
+        found = getattr(found, name, None)
+    if found is None:
+        return {"ClassVar": ClassVar, "Final": Final}.get(names[-1])
+    return found
+
+
+def _is_constant(hint: Any) -> bool:
+    """Whether an annotation makes a class attribute a constant."""
     return any(
-        annotation is constant or typing.get_origin(annotation) is constant
+        hint is constant or typing.get_origin(hint) is constant
         for constant in (ClassVar, Final)
     )
 

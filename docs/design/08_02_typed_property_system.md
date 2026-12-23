@@ -38,12 +38,13 @@ class KeyStore(DataStore[KeyStoreProps]):
   but not as arguments of the constructor. A schema object that belongs to no
   element isn't checked, and one that two elements share is reported for both.
 - A declaration that would have no effect is a problem of the schema class, also
-  if no object uses it: a property without the annotation `Prop[T]`, a field
+  if no object uses it: a property that nothing annotates as `Prop[T]`, a field
   annotated with something else (`secure: bool = True`) or without `prop()`, and
   an attribute, method or mixin that hides an inherited property. `on = False`
   over `on: Prop[bool]` would change what the object says, but not what the
   rules see. To change the default, a subclass declares the property again with
-  `prop(default=...)`.
+  `prop(default=...)`. It may leave out the annotation then, since the one of
+  the base class still holds.
 - A property has the same type in all classes of a schema. A subclass that
   declares it with another type is a problem, also with a narrower one, and so
   are two base classes that disagree. A rule on the base class would read a
@@ -53,7 +54,8 @@ class KeyStore(DataStore[KeyStoreProps]):
   the order of the arguments would decide which.
 - Besides properties, a schema class may hold private names, methods, properties
   of Python and other descriptors, nested classes, and constants. A constant is
-  annotated `ClassVar` or `Final`, or not at all.
+  annotated `ClassVar` or `Final`, or not at all. Its type isn't resolved, so
+  only type checkers need to know it.
 - Reading an unset property on an instance raises `AttributeError`. A schema
   instance tells with `is_set(name)` whether a property has a value or a
   default.

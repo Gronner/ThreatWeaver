@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Callable, Sequence
-from enum import Enum, IntEnum, StrEnum
+from enum import Enum, IntEnum, IntFlag, StrEnum
 from typing import Any
 
 import pytest
@@ -232,6 +232,93 @@ def test_a_plain_value_is_no_member() -> None:
     assert analysis_problems(Model("m", "M", profile=Profile("q", rules=[rule]))) == [
         f"rule 'r': can't compare enum {__name__}.Color with str"
     ]
+
+
+class Access(IntFlag):
+    READ = 1
+    WRITE = 2
+
+
+class NamedAccess(IntFlag):
+    NONE = 0
+    READ = 1
+    WRITE = 2
+    FULL = 3
+
+
+class AccessProps(ProcessProps):
+    access: Prop[Access] = prop(default=Access.READ)
+    named: Prop[NamedAccess] = prop(default=NamedAccess.NONE)
+    number: Prop[int] = prop(default=3)
+
+
+class AccessProcess(Process[AccessProps]):
+    pass
+
+
+def access_model(props: AccessProps | None = None, **arguments: Any) -> Model[Any]:
+    rule = Rule(id="r", target=AccessProcess, title="T", **arguments)
+    return Model(
+        "m",
+        "M",
+        elements=[AccessProcess("p", "P", props or AccessProps())],
+        profile=Profile("q", rules=[rule]),
+    )
+
+
+NO_ACCESS, FULL_ACCESS = Access(0), Access.READ | Access.WRITE
+
+
+@pytest.mark.parametrize(
+    ("model", "where"),
+    [
+        (access_model(when=AccessProps.access == NO_ACCESS), "rule 'r'"),
+        (access_model(when=AccessProps.access.in_([NO_ACCESS])), "rule 'r'"),
+        (access_model(category=NO_ACCESS), "rule 'r'"),
+        (access_model(addressed_by=[NO_ACCESS, Access.READ]), "rule 'r'"),
+        (access_model(AccessProps(access=NO_ACCESS)), "'p' property 'access'"),
+        (
+            Model(
+                "m",
+                "M",
+                elements=[
+                    Process(
+                        "p",
+                        "P",
+                        controls=[Control("c", "C", kinds=[NO_ACCESS, Access.READ])],
+                    )
+                ],
+            ),
+            "control 'c'",
+        ),
+    ],
+)
+def test_a_flag_without_a_name_is_a_problem(model: Model[Any], where: str) -> None:
+    assert lowering_problems(model) == [
+        f"{where}: <Access: 0> is not a named member of Access"
+    ]
+
+
+def test_a_combination_of_flags_without_a_name_is_a_problem() -> None:
+    model = access_model(
+        AccessProps(access=FULL_ACCESS), when=AccessProps.access == FULL_ACCESS
+    )
+    assert lowering_problems(model) == [
+        f"{where}: <Access.READ|WRITE: 3> is not a named member of Access"
+        for where in ("'p' property 'access'", "rule 'r'")
+    ]
+
+
+def test_flags_with_a_name_and_flags_as_numbers_are_accepted() -> None:
+    for props, when in (
+        (AccessProps(), AccessProps.named == NamedAccess.NONE),
+        (AccessProps(named=NamedAccess.FULL), AccessProps.named == NamedAccess.FULL),
+        (AccessProps(named=NamedAccess.FULL), AccessProps.named > NamedAccess.WRITE),
+        (AccessProps(), AccessProps.number == FULL_ACCESS),
+    ):
+        assert len(analyze(access_model(props, when=when)).threats) == 1
+    model = access_model(addressed_by=[NamedAccess.FULL], category=NamedAccess.NONE)
+    assert analyze(model).threats[0].category is NamedAccess.NONE
 
 
 def test_a_category_and_control_kinds_may_have_plain_values() -> None:

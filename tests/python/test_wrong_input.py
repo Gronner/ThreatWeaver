@@ -31,6 +31,7 @@ from threatweaver import (
     ManualThreat,
     Mitigate,
     Model,
+    ModelError,
     Process,
     ProcessProps,
     Profile,
@@ -784,6 +785,106 @@ def test_a_step_used_twice_at_each_level_is_reported_at_once() -> None:
     ]
 
 
+# -- objects and values that are hard to print ------------------------------------
+
+
+class SecretAsset(Asset):
+    size: Prop[int] = prop()
+
+    def __repr__(self) -> str:
+        return f"SecretAsset({self.size})"  # raises while the property is unset
+
+
+UNPRINTABLE = "a value of the type SecretAsset that can't be printed"
+
+
+def test_a_valid_object_is_never_printed() -> None:
+    analyze(Model("m", "M", assets=[SecretAsset("a", "A")]))
+
+
+def test_a_wrong_object_that_can_not_be_printed_is_a_problem() -> None:
+    wrong: Any = [1]
+    assert analysis_problems(Model("m", "M", assets=[SecretAsset(HALF, "A")])) == [
+        f"{UNPRINTABLE}: the ID {NO_CHARACTER}"
+    ]
+    assert analysis_problems(Model("m", "M", assets=[SecretAsset(wrong, "A")])) == [
+        f"{UNPRINTABLE} has an ID that is not a string: [1]"
+    ]
+
+
+TOO_LONG: Any = 10**5000
+"""Python refuses to print it."""
+
+LONG = "a value of the type int that can't be printed"
+
+
+@pytest.mark.parametrize(
+    ("problems", "expected"),
+    [
+        (
+            lambda: analysis_problems(Model("m", "M", elements=[TOO_LONG])),
+            f"{LONG} is not a model element",
+        ),
+        (
+            lambda: analysis_problems(Model("m", "M", elements=TOO_LONG)),
+            f"model 'm': expected a list of model elements, got {LONG}",
+        ),
+        (
+            lambda: element_problems(Process, description=TOO_LONG),
+            f"'q': the description must be a string, got {LONG}",
+        ),
+        (
+            lambda: treatment_problems(Accept, references=[TOO_LONG]),
+            f"{ENTRY}, treatment: references must be a list of strings, got a value of"
+            " the type list that can't be printed",
+        ),
+        (
+            lambda: problems_of(lambda: Component("c", "C", elements=[TOO_LONG])),
+            f"component 'c': {LONG} is not an element",
+        ),
+        (
+            lambda: analysis_problems(schemed(TOO_LONG)),
+            f"rating scheme 's', level: {LONG} is not a step",
+        ),
+    ],
+    ids=["item", "no list", "text", "strings", "component", "step"],
+)
+def test_a_value_that_is_too_long_to_print_is_a_problem(
+    problems: Callable[[], list[str]], expected: str
+) -> None:
+    assert problems() == [expected]
+
+
+def test_every_problem_can_be_printed() -> None:
+    wrong: Any = 4
+    # The other problems name the object by its wrong ID.
+    for make in (
+        lambda: analyze(Model(HALF, wrong)),
+        lambda: analyze(Model("m", "M", profile=Profile(HALF, rules=wrong))),
+        lambda: Component(HALF, "C", elements=wrong),
+    ):
+        with pytest.raises(ModelError) as raised:
+            make()
+        assert "x\\ud800'" in str(raised.value)
+        str(raised.value).encode()
+        "".join(raised.value.problems).encode()
+
+
+class LazyProfile:
+    @property
+    def profile(self) -> Profile[Any]:
+        raise ValueError("not loaded")
+
+    def __repr__(self) -> str:
+        return "LazyProfile()"
+
+
+def test_no_attribute_of_a_wrong_profile_is_read() -> None:
+    assert analysis_problems(small_model(profile=LazyProfile())) == [
+        "model 'm': the profile must be a Profile, got LazyProfile()"
+    ]
+
+
 # -- a model that is built twice ------------------------------------------------------
 
 
@@ -885,4 +986,14 @@ def test_an_owned_control_of_a_component_built_twice_names_the_twin() -> None:
     assert analysis_problems(model) == [
         duplicate_id("control", "k/c"),
         f"control 'c' belongs to component 'k', which isn't part of the model{TWIN}",
+    ]
+
+
+def test_an_object_outside_the_model_may_have_a_wrong_id() -> None:
+    wrong: Any = [1]
+    assert assumption_problems(relates_to=[Boundary(wrong, "B", [])]) == [
+        "assumption 'a': boundary '[1]' is not part of the model"
+    ]
+    assert treatment_problems(Accept, assumptions=[Assumption(wrong, "A")]) == [
+        f"{ENTRY}: assumption '[1]' is not part of the model"
     ]

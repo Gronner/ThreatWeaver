@@ -4,11 +4,13 @@ never a crash, and a validated scheme never drops a rating.
 
 from __future__ import annotations
 
+from enum import Flag
 from typing import Any, cast
 
 import pytest
 
 import three_rules
+import two_ratings
 from helpers import analysis_problems, lowering_problems
 from test_cvss import V31, V40
 from threatweaver import (
@@ -415,6 +417,162 @@ def test_a_table_over_a_number_is_left_to_the_core() -> None:
     assert analysis_problems(pair_model(Lookup(Sum("pair"), WRONG_TABLE))) == [
         "rating scheme 'x', level: 'lookup' needs a member as its argument, got a"
         " number"
+    ]
+
+
+# The names of two classes in `two_ratings`, the other way round.
+FirstRating = two_ratings.SecondRating
+SecondRating = two_ratings.FirstRating
+
+
+class InheritedFirst(two_ratings.NamedFirst):
+    pass
+
+
+class InheritedSecond(two_ratings.NamedSecond):
+    pass
+
+
+class QualifiedFirst(Residual["two_ratings.FirstRating"]):
+    amount: Factor[two_ratings.Amount] | None = None
+
+
+class QualifiedSecond(Residual["two_ratings.SecondRating"]):
+    amount: Factor[two_ratings.Amount] | None = None
+
+
+class GenericResidual[X, R: Rating](Residual[R]):
+    amount: Factor[two_ratings.Amount] | None = None
+
+
+class HalfBound[R: Rating](GenericResidual[int, R]):
+    pass
+
+
+class BoundFirst(GenericResidual[two_ratings.SecondRating, two_ratings.FirstRating]):
+    pass
+
+
+class BoundSecond(GenericResidual[two_ratings.FirstRating, two_ratings.SecondRating]):
+    pass
+
+
+class LaterFirst(HalfBound["two_ratings.FirstRating"]):
+    pass
+
+
+class LaterSecond(HalfBound["two_ratings.SecondRating"]):
+    pass
+
+
+class UnknownName(Residual["NoSuchRating"]):  # pyright: ignore
+    amount: Factor[two_ratings.Amount] | None = None
+
+
+def amount_model(residual: type[Residual[Any]]) -> Model[Any]:
+    scheme = composed_scheme(
+        "x",
+        rating=two_ratings.FirstRating,
+        residual=residual,
+        levels=two_ratings.Amount,
+        level="amount",
+    )
+    return Model("m", "M", rating_scheme=scheme)
+
+
+@pytest.mark.parametrize(
+    "residual",
+    [
+        two_ratings.NamedFirst,
+        InheritedFirst,
+        QualifiedFirst,
+        BoundFirst,
+        LaterFirst,
+        # Nothing says which rating class these belong to.
+        GenericResidual,
+        UnknownName,
+    ],
+)
+def test_the_rating_class_of_a_residual_is_found_where_it_is_named(
+    residual: type[Residual[Any]],
+) -> None:
+    analyze(amount_model(residual))
+
+
+@pytest.mark.parametrize(
+    "residual",
+    [
+        two_ratings.NamedSecond,
+        InheritedSecond,
+        QualifiedSecond,
+        BoundSecond,
+        LaterSecond,
+    ],
+)
+def test_another_rating_class_is_found_where_it_is_named(
+    residual: type[Residual[Any]],
+) -> None:
+    assert lowering_problems(amount_model(residual)) == [
+        f"rating scheme 'x': {residual.__name__} is a residual of SecondRating, not of"
+        " FirstRating"
+    ]
+
+
+class OwnLookup(Lookup):
+    """A step of the user that only adds a name."""
+
+
+class OwnMax(Max):
+    pass
+
+
+def test_a_subclass_of_a_step_is_that_step() -> None:
+    analyze(pair_model(OwnLookup(OwnMax("pair", "other"), RIGHT_TABLE)))
+    assert lowering_problems(pair_model(OwnLookup("pair", WRONG_TABLE))) == foreign(
+        "key", "FIRST", "SECOND"
+    )
+
+
+def test_a_subclass_of_a_step_can_be_nested_too_deeply() -> None:
+    step: Step = OwnLookup("pair", RIGHT_TABLE)
+    same: dict[Scale, Scale] = {level: level for level in RiskLevel}
+    for _ in range(122):
+        step = OwnLookup(step, same)
+    assert lowering_problems(pair_model(step)) == [
+        "rating scheme 'x', level: the steps are nested too deeply, simplify them"
+    ]
+
+
+class Tags(Scale, Flag):
+    A = 1
+    B = 2
+
+
+class TagsRating(Rating):
+    tags: Factor[Tags]
+
+
+class TagsResidual(Residual[TagsRating]):
+    tags: Factor[Tags] | None = None
+
+
+def test_a_table_key_without_a_name_is_a_problem() -> None:
+    table: dict[Scale, Scale] = {
+        Tags.A: LOW,
+        Tags.B: HIGH,
+        Tags(0): LOW,
+        Tags.A | Tags.B: HIGH,
+    }
+    scheme = composed_scheme(
+        "x",
+        rating=TagsRating,
+        residual=TagsResidual,
+        levels=RiskLevel,
+        level=Lookup("tags", table),
+    )
+    assert lowering_problems(Model("m", "M", rating_scheme=scheme)) == [
+        "rating scheme 'x', level: <Tags: 0> is not a named member of Tags",
+        "rating scheme 'x', level: <Tags.A|B: 3> is not a named member of Tags",
     ]
 
 

@@ -259,7 +259,8 @@ acme = composed_scheme(
   subclass, a field that isn't a `Factor[S]`, residual fields that differ from
   the rating's or have no default, a residual class that names another rating
   class (`Residual[OtherRating]`, also with the same fields), and a step that
-  isn't part of the vocabulary.
+  isn't part of the vocabulary. A subclass of a step counts as that step. A
+  residual class whose rating class can't be found is accepted.
 
 The steps, evaluated in the core with integers only, so nothing is rounded:
 

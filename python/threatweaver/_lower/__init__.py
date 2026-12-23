@@ -17,9 +17,11 @@ one lowering, and `_Lowering` puts them together and runs them in order.
 
 from __future__ import annotations
 
+import types
 from enum import Enum
 from typing import cast
 
+from threatweaver._fields import shown
 from threatweaver._lower.assessment import Assessments
 from threatweaver._lower.lints import Lints
 from threatweaver._lower.objects import Objects
@@ -63,7 +65,7 @@ def lower_with_enums(
             if isinstance(given, Assessment)
             else ""
         )
-        raise ModelError([f"the model must be a Model, got {given!r}{hint}"])
+        raise ModelError([f"the model must be a Model, got {shown(model)}{hint}"])
     lowering = _Lowering(model, assessment, lints)
     ir = lowering.run()
     return ir, {enum["id"]: cls for cls, enum in lowering.enums.items()}
@@ -133,11 +135,14 @@ class _Lowering(Objects, Rules, Assessments, Lints):
         """The texts of the model, and the ID of its profile."""
         model, profile = self.model, self.profile
         if profile is None and model.profile is not None:
-            nearest = as_profile(getattr(model.profile, "profile", None))
+            # Only of a module: reading an attribute of anything else can raise.
+            given = cast("object", model.profile)
+            names = vars(given) if isinstance(given, types.ModuleType) else {}
+            nearest = as_profile(names.get("profile"))
             hint = "" if nearest is None else " (did you mean its 'profile'?)"
             self.problems.append(
                 f"model '{model.id}': the profile must be a Profile, got"
-                f" {model.profile!r}{hint}"
+                f" {shown(model.profile)}{hint}"
             )
         return {
             "model": {

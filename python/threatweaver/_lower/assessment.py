@@ -8,7 +8,7 @@ import functools
 import json
 from typing import Any
 
-from threatweaver._fields import as_items, object_id, wrong_item
+from threatweaver._fields import as_items, object_id, shown, wrong_item
 from threatweaver._lower.scheme import Schemes
 from threatweaver._lower.state import IR, TWIN_IN_THE_MODEL
 from threatweaver.assessment import (
@@ -35,13 +35,14 @@ class Assessments(Schemes):
             return []
         if not isinstance(self.assessment, Assessment):
             self.problems.append(
-                f"the assessment must be an Assessment, got {self.assessment!r}"
+                f"the assessment must be an Assessment, got {shown(self.assessment)}"
             )
             return []
         assessment = self.assessment
         if not isinstance(assessment.model, Model):
             self.problems.append(
-                f"the assessment must be created for a Model, got {assessment.model!r}"
+                "the assessment must be created for a Model, got"
+                f" {shown(assessment.model)}"
             )
             return []
         if assessment.model is not self.model:
@@ -101,7 +102,7 @@ class Assessments(Schemes):
     def _threat_id(self, reference: ThreatReference, subject: str) -> str:
         """The threat ID of a reference. `subject` starts the problem messages."""
         if reference.id is not None:
-            where = subject or f"assessment entry {reference.id!r}"
+            where = subject or f"assessment entry {shown(reference.id)}"
             return self._readable(reference.id, where, "the threat ID")
         if reference.manual is not None:
             return self._manual_threat_id(reference.manual, subject)
@@ -193,7 +194,7 @@ class Assessments(Schemes):
                 if rationale is not None and not isinstance(rationale, str):
                     self.problems.append(
                         f"{subject}, {role}, factor '{name}': the rationale must be"
-                        f" a string, got {rationale!r}"
+                        f" a string, got {shown(rationale)}"
                     )
                     rationale = None
                 if rationale is not None:
@@ -209,7 +210,7 @@ class Assessments(Schemes):
             if not valid:
                 self.problems.append(
                     f"{subject}, {role}, factor '{name}': expected {wanted}, got"
-                    f" {member!r}"
+                    f" {shown(member)}"
                 )
                 continue
             factors[name] = {
@@ -220,7 +221,7 @@ class Assessments(Schemes):
 
     def _treatment(self, treatment: object, subject: str) -> IR | None:
         if not isinstance(treatment, (Accept, Mitigate, Transfer, Eliminate)):
-            self.problems.append(f"{subject}: {treatment!r} is not a treatment")
+            self.problems.append(f"{subject}: {shown(treatment)} is not a treatment")
             return None
         result: IR = {
             "kind": treatment.kind,
@@ -286,7 +287,9 @@ class Assessments(Schemes):
 
     def _verification(self, verification: object, subject: str) -> IR | None:
         if not isinstance(verification, Verification):
-            self.problems.append(f"{subject}: {verification!r} is not a verification")
+            self.problems.append(
+                f"{subject}: {shown(verification)} is not a verification"
+            )
             return None
         where = f"{subject}, verification"
         given = verification.date
@@ -300,7 +303,7 @@ class Assessments(Schemes):
             date = datetime.date.isoformat(given)
         else:
             self.problems.append(
-                f"{where}: the date must be a datetime.date, got {given!r}"
+                f"{where}: the date must be a datetime.date, got {shown(given)}"
             )
             date = None
         return {

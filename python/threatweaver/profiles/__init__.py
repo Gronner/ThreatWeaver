@@ -9,7 +9,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Final, Generic, cast, overload
 
-from threatweaver._fields import StrPath, as_items, wrong_item
+from threatweaver._fields import StrPath, as_items, shown, wrong_item
 from threatweaver.errors import ModelError
 from threatweaver.lints import LintConfig, lints_problem
 from threatweaver.rating import RatingScheme, RatingT, SchemeRatingT, SimpleRating
@@ -64,7 +64,9 @@ def _template_path(
     path = _fspath(template)
     if path is not None:
         return Path(path)
-    problems.append(f"profile '{profile_id}': the template {template!r} is not a path")
+    problems.append(
+        f"profile '{profile_id}': the template {shown(template)} is not a path"
+    )
     return None
 
 

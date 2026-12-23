@@ -1,4 +1,4 @@
-# pyright: reportUnnecessaryIsInstance=false
+# pyright: reportUnknownArgumentType=false, reportUnnecessaryIsInstance=false
 """The rating scheme with its combination steps."""
 
 from __future__ import annotations
@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, cast
 
-from threatweaver._fields import as_items, try_items
+from threatweaver._fields import as_items, shown, try_items
 from threatweaver._lower.schemas import Schemas
 from threatweaver._lower.state import DEEPEST_LEVEL, IR
 from threatweaver.rating import (
@@ -25,7 +25,7 @@ from threatweaver.rating import (
 _STEP_LEVEL = 3
 """The level of the first step, inside the document and the rating scheme."""
 
-_LEVELS_OF_A_TABLE: dict[type[Any], int] = {
+_LEVELS_OF_A_STEP: dict[type[Any], int] = {
     Sum: 1,
     Max: 1,
     Min: 1,
@@ -34,6 +34,11 @@ _LEVELS_OF_A_TABLE: dict[type[Any], int] = {
     Thresholds: 3,
 }
 """How deep the lists of a step are nested in it, without its other steps."""
+
+
+def _kind_of(step: object) -> type[Any] | None:
+    """The class of the vocabulary a step belongs to, also for a subclass of it."""
+    return next((kind for kind in _LEVELS_OF_A_STEP if isinstance(step, kind)), None)
 
 
 class Schemes(Schemas):
@@ -45,7 +50,7 @@ class Schemes(Schemas):
         if given is not None:
             if isinstance(given, RatingScheme):
                 return given
-            self._report_once(f"{given!r} is not a rating scheme")
+            self._report_once(f"{shown(given)} is not a rating scheme")
             return simple
         own = self._profile_scheme()
         return simple if own is None else own
@@ -58,7 +63,9 @@ class Schemes(Schemas):
         scheme = profile.rating_scheme
         if isinstance(scheme, RatingScheme):
             return scheme
-        self._report_once(f"profile '{profile.id}': {scheme!r} is not a rating scheme")
+        self._report_once(
+            f"profile '{profile.id}': {shown(scheme)} is not a rating scheme"
+        )
         return None
 
     def _rating_scheme(self) -> IR:
@@ -67,11 +74,11 @@ class Schemes(Schemas):
         for name in ("id", "kind"):
             if not isinstance(getattr(scheme, name), str):
                 self.problems.append(
-                    f"rating scheme {scheme.id!r}: the {name} must be a string,"
-                    f" got {getattr(scheme, name)!r}"
+                    f"rating scheme {shown(scheme.id)}: the {name} must be a string,"
+                    f" got {shown(getattr(scheme, name))}"
                 )
             else:
-                where = f"rating scheme {scheme.id!r}"
+                where = f"rating scheme {shown(scheme.id)}"
                 self._readable(getattr(scheme, name), where, f"the {name}")
         where = f"rating scheme '{scheme.id}'"
         self.problems.extend(scheme.problems)
@@ -80,7 +87,7 @@ class Schemes(Schemas):
             named = list(cast("Mapping[str, Any]", scheme.factors).items())
         else:
             self.problems.append(
-                f"{where}: the factors {scheme.factors!r} are no mapping"
+                f"{where}: the factors {shown(scheme.factors)} are no mapping"
             )
         factors: list[IR] = []
         # (factor name or None for the level scale, label, scale)
@@ -89,9 +96,9 @@ class Schemes(Schemas):
         for name, label, scale in labelled:
             if not (isinstance(scale, type) and issubclass(scale, Scale)):
                 self.problems.append(
-                    f"{where}: {label}: {scale!r} is not a Scale"
+                    f"{where}: {label}: {shown(scale)} is not a Scale"
                     if name is not None
-                    else f"{where}: {label} {scale!r} is not a Scale"
+                    else f"{where}: {label} {shown(scale)} is not a Scale"
                 )
                 continue
             self._enum(scale)
@@ -143,20 +150,21 @@ class Schemes(Schemas):
         if too_deep in self.problems:
             # A step that is used many times would be looked at each time.
             return {"op": "invalid"}, None
-        if level + _LEVELS_OF_A_TABLE.get(cast("Any", type(step)), 0) > DEEPEST_LEVEL:
+        kind = _kind_of(step)
+        if level + (0 if kind is None else _LEVELS_OF_A_STEP[kind]) > DEEPEST_LEVEL:
             self.problems.append(too_deep)
             return {"op": "invalid"}, None
         if isinstance(step, str):
             name = self._readable(step, here, "the name of a factor")
             return {"op": "factor", "name": name}, _as_scale(factors.get(step))
-        if isinstance(step, (Sum, Max, Min)):
+        if kind is not None and isinstance(step, (Sum, Max, Min)):
             arguments = [
                 self._step(argument, where, place, factors, level + 2)
                 for argument in as_items(step.args)
             ]
             scales = [scale for _, scale in arguments]
             return {
-                "op": type(step).__name__.lower(),
+                "op": kind.__name__.lower(),
                 "args": [argument for argument, _ in arguments],
             }, None if isinstance(step, Sum) else _common(scales)
         if isinstance(step, Lookup):
@@ -201,7 +209,7 @@ class Schemes(Schemas):
                     for bound, result in bounds
                 ],
             }, _scale_of([step.below, *(result for _, result in bounds)])
-        self.problems.append(f"{here}: {step!r} is not a step")
+        self.problems.append(f"{here}: {shown(step)} is not a step")
         return {"op": "invalid"}, None
 
     def _members(
@@ -212,18 +220,18 @@ class Schemes(Schemas):
         Without a scale, the members of any. `kind` is what a key stands for.
         """
         if not isinstance(table, Mapping):
-            self.problems.append(f"{here}: {table!r} is not a mapping")
+            self.problems.append(f"{here}: {shown(table)} is not a mapping")
             return []
         entries: list[tuple[Scale, Any]] = []
         for key, result in cast("Mapping[Any, Any]", table).items():
             if not isinstance(key, Scale):
-                self.problems.append(f"{here}: {key!r} is not a member of a scale")
+                self.problems.append(f"{here}: {shown(key)} is not a member of a scale")
             elif scale is not None and not isinstance(key, scale):
                 self.problems.append(
                     f"{here}: the {kind} {member_name(key)} is not a member of"
                     f" {scale.__name__}, the scale of the step"
                 )
-            else:
+            elif self._has_name(key, here):
                 entries.append((key, result))
         return sorted(entries, key=lambda entry: entry[0].name)
 
@@ -233,7 +241,7 @@ class Schemes(Schemas):
         if items is None:
             self.problems.append(
                 f"{here}: the row of {member_name(member)}"
-                f" {results!r} is not a sequence"
+                f" {shown(results)} is not a sequence"
             )
             return []
         return items
@@ -244,7 +252,7 @@ class Schemes(Schemas):
         The core reports bounds that aren't increasing.
         """
         if not isinstance(at_least, Mapping):
-            self.problems.append(f"{here}: {at_least!r} is not a mapping")
+            self.problems.append(f"{here}: {shown(at_least)} is not a mapping")
             return []
         bounds: list[tuple[int, Any]] = []
         for bound, result in cast("Mapping[Any, Any]", at_least).items():
@@ -252,7 +260,9 @@ class Schemes(Schemas):
                 self._integer(bound, f"{here}, a bound")
                 bounds.append((bound, result))
             else:
-                self.problems.append(f"{here}: the bound {bound!r} is not an integer")
+                self.problems.append(
+                    f"{here}: the bound {shown(bound)} is not an integer"
+                )
         return bounds
 
     def _result(self, result: Any, here: str) -> IR:
@@ -262,7 +272,7 @@ class Schemes(Schemas):
         if isinstance(result, int) and not isinstance(result, bool):
             return self._integer(result, here)
         # The same value can be in many cells.
-        self._report_once(f"{here}: {result!r} is not a number or a scale member")
+        self._report_once(f"{here}: {shown(result)} is not a number or a scale member")
         return {"type": "invalid"}
 
 

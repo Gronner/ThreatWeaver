@@ -9,6 +9,15 @@ if TYPE_CHECKING:
     from threatweaver.analysis import Analysis, LintFinding
 
 
+def _printable(problems: Sequence[str]) -> list[str]:
+    """The problems with each half of a surrogate pair as an escape.
+
+    A problem names its object by an ID or a path of the user, which can have one.
+    Writing it to a terminal or a file would fail.
+    """
+    return [problem.encode(errors="backslashreplace").decode() for problem in problems]
+
+
 class ThreatWeaverError(Exception):
     """Base class of the exceptions that ThreatWeaver raises on its own.
 
@@ -26,7 +35,7 @@ class ModelError(ThreatWeaverError):
     """
 
     def __init__(self, problems: Sequence[str]) -> None:
-        self.problems = list(problems)
+        self.problems = _printable(problems)
         count = len(self.problems)
         lines = "\n".join(f"  - {problem}" for problem in self.problems)
         super().__init__(f"{count} problem{'s' if count != 1 else ''} found:\n{lines}")
@@ -39,7 +48,7 @@ class ReportError(ThreatWeaverError):
     """
 
     def __init__(self, problems: Sequence[str]) -> None:
-        self.problems = list(problems)
+        self.problems = _printable(problems)
         count = len(self.problems)
         lines = "\n".join(f"  - {problem}" for problem in self.problems)
         super().__init__(
