@@ -231,7 +231,9 @@ Required properties are not checked here. That is the lint
 - A member of a `StrEnum` or an `IntEnum` is an enum value like any other, in
   conditions, categories, kinds and rating schemes. It is only written as a
   plain value if the property it is given to or compared with is declared as
-  `str`, `int` or `float`, or as a list of these.
+  `str`, `int` or `float`, or as a list of these. A value of a `Flag` that the
+  class doesn't name (`Access(0)`, `Access.READ | Access.WRITE`) has no variant
+  and is a problem.
 - A value is a tagged object: `{"type": "bool", "value": true}`, and likewise
   for `int`, `float`, `str`, `none`, `ref` (an element or asset ID, with the
   `kind` `element` or `asset`, because the two have separate ID namespaces),

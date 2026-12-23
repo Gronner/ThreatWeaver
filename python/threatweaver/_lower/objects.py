@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from threatweaver._fields import object_id, wrong_item
+from threatweaver._fields import object_id, shown, wrong_item
 from threatweaver._lower.schemas import Schemas
 from threatweaver._lower.state import IR
 from threatweaver.model import (
@@ -236,7 +236,7 @@ class Objects(Schemas):
             return ""
         if not isinstance(endpoint, Element):
             self._report_once(
-                f"flow '{flow_id}': endpoint {endpoint!r} is not a DFD element"
+                f"flow '{flow_id}': endpoint {shown(endpoint)} is not a DFD element"
             )
             return ""
         if isinstance(endpoint, Flow):
@@ -302,7 +302,8 @@ class Objects(Schemas):
         status = assumption.status
         if not isinstance(status, AssumptionStatus):
             self.problems.append(
-                f"{subject}: the status must be an AssumptionStatus, got {status!r}"
+                f"{subject}: the status must be an AssumptionStatus, got"
+                f" {shown(status)}"
             )
         related: dict[str, list[str]] = {
             "elements": [],

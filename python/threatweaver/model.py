@@ -29,6 +29,7 @@ from threatweaver._fields import (
     as_strings,
     object_id,
     prop,
+    shown,
     wrong_item,
 )
 from threatweaver.errors import ModelError
@@ -309,7 +310,9 @@ class Flow(Element[FlowPropsT]):
     def pair_with(self, other: Flow[Any]) -> None:
         """Link this flow and `other` as request and response."""
         if not isinstance(cast("object", other), Flow):
-            raise ModelError([f"flow '{self.id}': the pair {other!r} is not a flow"])
+            raise ModelError(
+                [f"flow '{self.id}': the pair {shown(other)} is not a flow"]
+            )
         if other is self:
             raise ModelError([f"flow '{self.id}' can't be paired with itself"])
         for flow, counterpart in ((self, other), (other, self)):
@@ -469,7 +472,7 @@ class Component:
         except (TypeError, ValueError):
             problems.append(
                 f"component '{id}': the ports must be a mapping of names to elements,"
-                f" got {ports!r}"
+                f" got {shown(ports)}"
             )
 
         def checked[T](items: Iterable[Any], cls: type[T], kind: str) -> list[T]:
@@ -544,11 +547,11 @@ class Component:
             if not isinstance(cast("object", port_name), str):
                 problems.append(
                     f"component '{id}': the name of a port must be a string,"
-                    f" got {port_name!r}"
+                    f" got {shown(port_name)}"
                 )
             if not isinstance(cast("object", port), Element):
                 problems.append(
-                    f"component '{id}': the port '{port_name}' exposes {port!r},"
+                    f"component '{id}': the port '{port_name}' exposes {shown(port)},"
                     " which is not an element"
                 )
             elif object_id(port) not in members and object_id(port) not in nested:

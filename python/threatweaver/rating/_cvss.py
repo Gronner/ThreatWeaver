@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, cast
 
+from threatweaver._fields import shown
 from threatweaver.errors import ModelError
 from threatweaver.rating import Rated, Scale
 
@@ -50,7 +51,7 @@ def _rated(member: Scale, rationale: str | None) -> Scale | Rated[Scale]:
 
 def _components(vector: object, label: str, problems: list[str]) -> list[str]:
     if not isinstance(vector, str):
-        problems.append(f"{label}: the vector must be a string, got {vector!r}")
+        problems.append(f"{label}: the vector must be a string, got {shown(vector)}")
         return []
     return vector.split("/")
 
@@ -114,7 +115,7 @@ def _fields(
     if rationales is not None and not isinstance(rationales, Mapping):
         problems.append(
             f"{label}: the rationales must be a mapping of metric abbreviations to"
-            f" strings, got {rationales!r}"
+            f" strings, got {shown(rationales)}"
         )
         rationales = None
     texts: Mapping[str, Any] = cast("Mapping[str, Any]", rationales or {})

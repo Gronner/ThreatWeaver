@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from threatweaver._expr import Node, condition
-from threatweaver._fields import Rel, object_id, wrong_item
+from threatweaver._fields import Rel, object_id, shown, wrong_item
 from threatweaver._lower.collect import duplicate_id
 from threatweaver._lower.schemas import Schemas
 from threatweaver._lower.state import DEEPEST_LEVEL, IR
@@ -75,7 +75,7 @@ class Rules(Schemas):
         where = f"rule '{rule_id}'"
         if not (isinstance(target, type) and issubclass(target, Element)):
             self.problems.append(
-                f"{where}: the target {target!r} is not an element type"
+                f"{where}: the target {shown(target)} is not an element type"
             )
             return {"id": rule_id}
         self._check_schema_chain(target)
@@ -105,7 +105,7 @@ class Rules(Schemas):
         element = threat.element
         element_id = ""
         if not isinstance(element, Element):
-            self.problems.append(f"{subject}: {element!r} is not an element")
+            self.problems.append(f"{subject}: {shown(element)} is not an element")
         elif object_id(element) not in self.element_ids:
             self.problems.append(
                 f"{subject}: element '{self._full_id(element)}'"
@@ -163,12 +163,13 @@ class Rules(Schemas):
             return {"op": "lit", "value": literal}
         if operation == "wrong":
             self._report_once(
-                f"{where}: expected a rule expression, got {node.args[0]!r}"
+                f"{where}: expected a rule expression, got {shown(node.args[0])}"
             )
             return {"op": "invalid"}
         if operation == "in" and not isinstance(node.args[1].args[0], tuple):
             self._report_once(
-                f"{where}: in_ takes a list of values, got {node.args[1].args[0]!r}"
+                f"{where}: in_ takes a list of values, got"
+                f" {shown(node.args[1].args[0])}"
             )
             return {"op": "invalid"}
         if operation == "prop":
@@ -212,7 +213,7 @@ class Rules(Schemas):
             relation, cls = node.args
             relation_ir = self._expr(relation, scope, where, inner_level)
             if not _is_asset_class(cls):
-                name = cls.__name__ if isinstance(cls, type) else repr(cls)
+                name = cls.__name__ if isinstance(cls, type) else shown(cls)
                 self.problems.append(f"{where}: '{name}' is not an asset class")
                 return {"op": "of_type", "relation": relation_ir, "schema": ""}
             self._schema(cls)

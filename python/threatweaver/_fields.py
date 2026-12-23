@@ -36,9 +36,6 @@ class NotAList:
     def __init__(self, value: object) -> None:
         self.value = value
 
-    def __repr__(self) -> str:
-        return repr(self.value)
-
 
 def as_items[T](values: Iterable[T]) -> list[T]:
     """The items of a sequence argument, as a new list.
@@ -61,6 +58,20 @@ def as_strings(values: Sequence[str]) -> Sequence[str]:
     return values if items is None else items
 
 
+def shown(value: object) -> str:
+    """A wrong value for a message, also if it can't be printed.
+
+    Python refuses to print a very long integer, and a class of the user can have a
+    `__repr__` that raises. Only for wrong input: a valid object is never printed.
+    """
+    if isinstance(value, NotAList):
+        value = value.value
+    try:
+        return repr(value)
+    except Exception:
+        return f"a value of the type {type(value).__name__} that can't be printed"
+
+
 def wrong_item(item: object, kind: str, kinds: str | None = None) -> str:
     """The problem of an item that isn't of the `kind` (`a control`).
 
@@ -68,8 +79,8 @@ def wrong_item(item: object, kind: str, kinds: str | None = None) -> str:
     """
     if isinstance(item, NotAList):
         plural = f"{kind.partition(' ')[2]}s" if kinds is None else kinds
-        return f"expected a list of {plural}, got {item!r}"
-    return f"{item!r} is not {kind}"
+        return f"expected a list of {plural}, got {shown(item)}"
+    return f"{shown(item)} is not {kind}"
 
 
 def try_items(values: object) -> list[Any] | None:
@@ -285,18 +296,23 @@ def all_fields(cls: type[Any]) -> dict[str, Prop[Any]]:
     return fields
 
 
-def own_annotations(cls: type[Any]) -> dict[str, Any]:
+def own_annotations(cls: type[Any]) -> dict[str, Any] | None:
     """What `cls` itself annotates, unresolved: strings and types.
 
-    `typing.get_type_hints` resolves them.
+    `typing.get_type_hints` resolves them. `None` if they can't be read. That
+    fails with the same error then.
     """
     if sys.version_info >= (3, 14):
         import annotationlib
 
-        # Names that can't be resolved don't raise.
-        return annotationlib.get_annotations(
-            cls, format=annotationlib.Format.FORWARDREF
-        )
+        try:
+            # Names that can't be resolved don't raise.
+            return annotationlib.get_annotations(
+                cls, format=annotationlib.Format.FORWARDREF
+            )
+        except Exception:
+            # Anything else does, in every format, e.g. `Prop["Owner" | None]`.
+            return None
     return inspect.get_annotations(cls)
 
 

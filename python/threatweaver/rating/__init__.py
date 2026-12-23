@@ -20,6 +20,8 @@ from typing import Any, Generic, Self, cast, dataclass_transform
 
 from typing_extensions import TypeVar
 
+from threatweaver._fields import shown
+
 __all__ = [
     "Factor",
     "Lookup",
@@ -267,7 +269,7 @@ def member_name(member: object) -> str:
     return (
         f"{type(member).__name__}.{member.name}"
         if isinstance(member, Scale)
-        else repr(member)
+        else shown(member)
     )
 
 
@@ -366,8 +368,8 @@ def _factors_of(
     prefix = f"rating scheme '{scheme_id}'"
     problems: list[str] = []
     factors: dict[str, type[Scale]] = {}
-    rating_name = getattr(rating, "__name__", repr(rating))
-    residual_name = getattr(residual, "__name__", repr(residual))
+    rating_name = getattr(rating, "__name__", None) or shown(rating)
+    residual_name = getattr(residual, "__name__", None) or shown(residual)
     rating_fine = isinstance(rating, type) and issubclass(rating, Rating)
     if not rating_fine:
         problems.append(f"{prefix}: {rating_name} is not a Rating class")
@@ -440,22 +442,51 @@ def _factors_of(
     return factors, problems
 
 
-def _rating_of(residual: type[Residual[Any]]) -> object:
+def _rating_of(
+    residual: type[Any], given: Mapping[object, object] | None = None
+) -> object:
     """The rating class that a residual class names, `R` of `Residual[R]`.
 
-    `None` if it names none, as `class MyResidual(Residual)`.
+    `given` are the arguments for the type parameters of the class. `None` if the
+    class names no rating class, as `class MyResidual(Residual)`, or one that can't
+    be found.
     """
-    for cls in residual.__mro__:
-        for base in getattr(cls, "__orig_bases__", ()):
-            if typing.get_origin(base) is not Residual:
-                continue
-            (argument,) = typing.get_args(base)
-            if isinstance(argument, typing.ForwardRef):  # Residual["MyRating"]
-                module = sys.modules.get(cls.__module__)
-                argument = getattr(module, argument.__forward_arg__, None)
+    for base in types.get_original_bases(residual):
+        origin: Any = typing.get_origin(base) or base
+        if not (isinstance(origin, type) and issubclass(origin, Residual)):
+            continue
+        arguments = [
+            _resolved(argument, residual) for argument in typing.get_args(base)
+        ]
+        if given is not None:
+            arguments = [given.get(argument, argument) for argument in arguments]
+        if origin is Residual:
+            found = arguments[0] if arguments else None
             # A generic rating class, e.g. `MatrixRating[L, I]`.
-            return typing.get_origin(argument) or argument
+            found = typing.get_origin(found) or found
+        else:
+            parameters = getattr(cast("Any", origin), "__parameters__", ())
+            found = _rating_of(
+                cast("type[Any]", origin),
+                dict(zip(parameters, arguments, strict=False)),
+            )
+        if isinstance(found, type):
+            return found
     return None
+
+
+def _resolved(argument: object, cls: type[Any]) -> object:
+    """A type argument in the bases of `cls`. A name in quotes is looked up there."""
+    if not isinstance(argument, typing.ForwardRef):
+        return argument
+    names = {parameter.__name__: parameter for parameter in cls.__type_params__}
+    module = sys.modules.get(cls.__module__)
+    known = {} if module is None else dict(vars(module))
+    try:
+        # As `typing.get_type_hints` does it for annotations.
+        return eval(argument.__forward_arg__, known, names)
+    except Exception:
+        return None
 
 
 def composed_scheme[R: Rating, X: Residual[Any]](

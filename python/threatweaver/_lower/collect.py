@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from threatweaver._fields import NotAList, object_id, wrong_item
+from threatweaver._fields import NotAList, object_id, shown, wrong_item
 from threatweaver._lower.state import State
 from threatweaver.model import (
     Asset,
@@ -121,9 +121,11 @@ class Collecting(State):
     def _local_id(self, obj: Any) -> str:
         """The ID of `obj`. Anything but a string is a problem."""
         if not isinstance(obj.id, str):
-            self._report_once(f"{obj!r} has an ID that is not a string: {obj.id!r}")
-            return str(obj.id)
-        return self._readable(obj.id, repr(obj), "the ID")
+            self._report_once(
+                f"{shown(obj)} has an ID that is not a string: {shown(obj.id)}"
+            )
+            return shown(obj.id)
+        return self._readable(obj.id, obj, "the ID")
 
     def _text(self, value: Any, where: str, what: str) -> str:
         """A text of the user. Anything but a string is a problem.
@@ -132,7 +134,7 @@ class Collecting(State):
         """
         if isinstance(value, str):
             return self._readable(value, where, what)
-        self._report_once(f"{where}: {what} must be a string, got {value!r}")
+        self._report_once(f"{where}: {what} must be a string, got {shown(value)}")
         return ""
 
     def _names(self, obj: Any, where: str) -> dict[str, str]:

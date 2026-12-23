@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from typing import cast
 
+from threatweaver._fields import shown
 from threatweaver.rating import Scale
 
 __all__ = ["Lint", "LintConfig", "LintLevel"]
@@ -129,8 +130,8 @@ class LintConfig:
 def lints_problem(value: object) -> str | None:
     """What is wrong with a lint configuration as a whole, else `None`."""
     if not isinstance(value, LintConfig):
-        return f"the lints must be a LintConfig, got {value!r}"
+        return f"the lints must be a LintConfig, got {shown(value)}"
     levels = cast("object", value.levels)
     if not isinstance(levels, Mapping):
-        return f"the levels of the lints must be a mapping, got {levels!r}"
+        return f"the levels of the lints must be a mapping, got {shown(levels)}"
     return None

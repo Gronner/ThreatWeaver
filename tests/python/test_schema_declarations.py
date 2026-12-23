@@ -9,15 +9,20 @@ A declaration that has no effect is never ignored.
 from __future__ import annotations
 
 import functools
+import sys
+import types
 from enum import Enum
 from typing import (  # noqa: UP035
     TYPE_CHECKING,
+    Annotated,
     Any,
     ClassVar,
     Final,
     List,
     Optional,
 )
+from typing import ClassVar as Constant
+from typing import Final as Fixed
 
 import pytest
 
@@ -548,6 +553,93 @@ class Limited(Process[LimitedProps]):
 
 def test_the_type_of_a_constant_is_not_resolved() -> None:
     analyze(only(Limited("p", "P")))
+
+
+class AliasedConstantProps(ProcessProps):
+    """Constants under other names of `ClassVar` and `Final`."""
+
+    if TYPE_CHECKING:
+        from collections import OrderedDict
+
+    LIMIT: Constant[int] = 4
+    RETRIES: Fixed = 3
+    TABLE: Constant[OrderedDict[str, int]]
+
+
+class AliasedConstant(Process[AliasedConstantProps]):
+    pass
+
+
+class HiddenImportProps(ProcessProps):
+    if TYPE_CHECKING:
+        import typing_extensions as extensions
+
+    LIMIT: extensions.ClassVar[int] = 4
+
+
+class HiddenImport(Process[HiddenImportProps]):
+    pass
+
+
+class AnnotatedConstantProps(ProcessProps):
+    LIMIT: Annotated[Constant[int], "seconds"] = 4
+
+
+class AnnotatedConstant(Process[AnnotatedConstantProps]):
+    pass
+
+
+@pytest.mark.parametrize("element", [AliasedConstant, AnnotatedConstant, HiddenImport])
+def test_a_constant_may_be_annotated_with_another_name(
+    element: type[Process[Any]],
+) -> None:
+    analyze(only(element("p", "P")))
+
+
+@pytest.mark.skipif(
+    sys.version_info < (3, 14), reason="the class definition itself raises"
+)
+def test_an_annotation_that_raises_is_a_problem(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = """
+from threatweaver import Process, ProcessProps, Prop, prop
+
+class OwnedProps(ProcessProps):
+    owner: Prop["Owned" | None] = prop()
+
+class Owned(Process[OwnedProps]):
+    pass
+"""
+    module = types.ModuleType("owned")
+    monkeypatch.setitem(sys.modules, "owned", module)
+    # Without the postponed annotations of this file.
+    exec(compile(source, "owned.py", "exec", dont_inherit=True), vars(module))
+    (problem,) = lowering_problems(only(module.Owned("p", "P")))
+    assert problem.startswith("can't resolve the annotations of owned.OwnedProps: ")
+
+
+class ShorthandProps(NumberProps):
+    # Without an annotation of its own, it has the one of `NumberProps`.
+    value = prop(default=2)
+
+
+class Shorthand(Number, Process[ShorthandProps]):
+    pass
+
+
+def test_a_new_default_needs_no_annotation_of_its_own() -> None:
+    rule = Rule(id="r", target=Number, title="t", when=NumberProps.value == 2)
+    model = Model(
+        "m",
+        "M",
+        elements=[Shorthand("p", "P")],
+        profile=Profile("p", rules=[rule]),
+    )
+    assert [threat.id for threat in analyze(model).threats] == ["r@p"]
+    wrong: Any = "a"
+    text = Model("m", "M", elements=[Shorthand("p", "P", ShorthandProps(value=wrong))])
+    assert lowering_problems(text) == ["'p' property 'value': expected int, got 'a'"]
 
 
 class RichAsset(Asset):

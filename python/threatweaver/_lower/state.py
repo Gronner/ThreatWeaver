@@ -9,7 +9,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, cast
 
-from threatweaver._fields import Prop, all_fields, object_id
+from threatweaver._fields import Prop, all_fields, object_id, shown
 from threatweaver.assessment import Assessment
 from threatweaver.lints import LintConfig
 from threatweaver.model import (
@@ -152,28 +152,31 @@ class State:
         if problem not in self.problems:
             self.problems.append(problem)
 
-    def _twin(self, kind: str, full_id: str) -> str:
+    def _twin(self, kind: str, full_id: object) -> str:
         """The end of a message about an object that isn't part of the model.
 
         A part of a model that is built twice, e.g. by calling a function twice,
         has objects with the same IDs. The message would be hard to understand
-        without that. Components share the kind `element`.
+        without that. Components share the kind `element`. The ID is as the user
+        gave it, so it can be something else than a string.
         """
-        if (kind, full_id) not in self._named:
+        if not isinstance(full_id, str) or (kind, full_id) not in self._named:
             return ""
         return f" ({TWIN_IN_THE_MODEL})"
 
-    def _readable(self, text: str, where: str, what: str) -> str:
+    def _readable(self, text: str, where: object, what: str) -> str:
         """The text, checked that it can be written as UTF-8 for the core.
 
         A `str` can hold half of a surrogate pair, e.g. from a file name that
         isn't UTF-8. The result has it as an escape, so that it can be printed.
+        `where` is the start of the message, or the object itself.
         """
         try:
             text.encode()
         except UnicodeEncodeError as error:
+            subject = where if isinstance(where, str) else shown(where)
             self._report_once(
-                f"{where}: {what} contains {text[error.start]!r}, which is no"
+                f"{subject}: {what} contains {text[error.start]!r}, which is no"
                 " character but half of a surrogate pair"
             )
             return text.encode(errors="backslashreplace").decode()

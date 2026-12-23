@@ -22,7 +22,10 @@ They derive from `ThreatWeaverError`, so a script or a CI job catches all three
 with one `except`. The base class is never raised itself. The text of the
 exception lists every problem or finding on a line of its own. That of a
 `ModelError` starts with `2 problems found:`, since they can be about the model,
-the assessment or the arguments of a constructor.
+the assessment or the arguments of a constructor. The text can always be
+printed: a wrong value whose `repr` fails is described by its type, and half of
+a surrogate pair is written as an escape. Objects that are fine are never
+printed, since the `__repr__` of a class of the user may fail.
 
 A problem is a plain string without a code. It names the ID of the object it is
 about where there is one, mostly with its kind (`assessment entry 'X': records

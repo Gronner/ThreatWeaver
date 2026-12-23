@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from threatweaver._fields import shown
 from threatweaver._lower.scheme import Schemes
 from threatweaver._lower.state import IR
 from threatweaver.lints import LintConfig, LintLevel, lints_problem
@@ -41,10 +42,10 @@ class Lints(Schemes):
         for lint, level in sorted(config.levels.items(), key=lambda item: str(item[0])):
             if not isinstance(level, LintLevel):
                 self.problems.append(
-                    f"lint '{lint}': expected a LintLevel, got {level!r}"
+                    f"lint '{lint}': expected a LintLevel, got {shown(level)}"
                 )
                 continue
-            name = self._readable(str(lint), f"lint {str(lint)!r}", "the ID")
+            name = self._readable(str(lint), f"lint {shown(str(lint))}", "the ID")
             levels[name] = level.value
         if profile is not None and isinstance(profile.lints, LintConfig):
             self._check_profile_threshold(profile)
@@ -61,7 +62,7 @@ class Lints(Schemes):
             else:
                 self.problems.append(
                     "lint 'untreated-risk-above': expected a member of a Scale,"
-                    f" got {member!r}"
+                    f" got {shown(member)}"
                 )
         return {"levels": levels, "untreated_risk_above": threshold}
 
