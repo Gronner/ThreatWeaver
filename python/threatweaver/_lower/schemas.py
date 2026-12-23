@@ -1,0 +1,322 @@
+# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
+"""Property schemas, enums and values.
+
+They have no pass of their own. The other passes register a schema or an enum
+when something first uses it.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import math
+import types
+import typing
+from enum import Enum
+from typing import Any
+
+from threatweaver._fields import (
+    Prop,
+    Schema,
+    all_fields,
+    object_id,
+    own_fields,
+    try_items,
+)
+from threatweaver._lower.collect import Collecting
+from threatweaver._lower.state import IR
+from threatweaver.model import Asset, AssetBase, Element, element_schema
+from threatweaver.rating import Scale
+
+
+class Schemas(Collecting):
+    """Lowers schemas and encodes values, checked against the declared types."""
+
+    # -------------------------------------------------------------- schemas
+
+    def _check_schema_chain(self, cls: type[Any]) -> None:
+        """The schema of an element type must derive from its parent's schema.
+
+        A rule on the parent type reads properties of the parent's schema from
+        elements of the subtype. pyright checks this with the bound of the type
+        variable, but Python doesn't.
+        """
+        if cls in self._chain_checked:
+            return
+        self._chain_checked.add(cls)
+        schema = element_schema(cls)
+        for parent in cls.__mro__[1:]:
+            if not (issubclass(parent, Element) and parent is not Element):
+                continue
+            parent_schema = element_schema(parent)
+            if not issubclass(schema, parent_schema):
+                self.problems.append(
+                    f"{cls.__name__}: its schema {schema.__name__} doesn't derive"
+                    f" from {parent_schema.__name__}, the schema of {parent.__name__}"
+                )
+
+    def _field_types(self, cls: type[Any]) -> dict[str, Any]:
+        if cls not in self._hints:
+            try:
+                self._hints[cls] = typing.get_type_hints(cls)
+            except Exception as error:
+                self.problems.append(
+                    f"can't resolve the annotations of {self._type_id_of(cls)}: {error}"
+                )
+                self._hints[cls] = {}
+        return self._hints[cls]
+
+    def _field_type(self, owner: type[Any], name: str) -> Any:
+        """`T` of the field `name: Prop[T]` declared in `owner`."""
+        hint = self._field_types(owner).get(name)
+        if typing.get_origin(hint) is Prop:
+            return typing.get_args(hint)[0]
+        if name in self._field_types(owner):
+            self.problems.append(
+                f"{self._type_id_of(owner)}.{name} must be annotated Prop[T],"
+                f" not {hint!r}"
+            )
+        return None
+
+    def _schema(self, cls: type[Any]) -> None:
+        if cls in self.schemas:
+            return
+        self.schemas[cls] = None  # guards against cycles
+        mro = [
+            klass
+            for klass in cls.__mro__
+            if issubclass(klass, Schema)
+            and klass is not Schema
+            # A base class that only exists for the type checkers.
+            and klass is not AssetBase
+        ]
+        for base in mro[1:]:
+            self._schema(base)
+        fields: list[IR] = []
+        for name, prop in own_fields(cls).items():
+            declared = self._field_type(cls, name)
+            if declared is None:
+                continue
+            where = f"{self._type_id_of(cls)}.{name}"
+            entry: IR = {
+                "name": name,
+                "type": self._type(declared, where),
+                "required": prop.required,
+            }
+            if prop.has_default:
+                entry["default"] = self._value(prop.default, declared, where)
+            fields.append(entry)
+        self.schemas[cls] = {
+            "id": self._type_id_of(cls),
+            "mro": [self._type_id_of(klass) for klass in mro],
+            "fields": fields,
+        }
+
+    def _type(self, declared_type: Any, where: str) -> IR:
+        if declared_type is bool:
+            return {"type": "bool"}
+        if declared_type is int:
+            return {"type": "int"}
+        if declared_type is float:
+            return {"type": "float"}
+        if declared_type is str:
+            return {"type": "str"}
+        if isinstance(declared_type, type) and issubclass(declared_type, Enum):
+            self._enum(declared_type)
+            return {"type": "enum", "id": self._type_id_of(declared_type)}
+        origin = typing.get_origin(declared_type)
+        args = typing.get_args(declared_type)
+        if origin is list and len(args) == 1:
+            return {"type": "list", "item": self._type(args[0], where)}
+        if origin in (typing.Union, types.UnionType):
+            inner = [arg for arg in args if arg is not type(None)]
+            if len(inner) == 1 and len(args) == 2:
+                return {"type": "optional", "item": self._type(inner[0], where)}
+        target: Any = origin if isinstance(origin, type) else declared_type
+        if isinstance(target, type) and issubclass(target, (Element, Asset)):
+            return {"type": "ref", "target": self._type_id_of(target)}
+        self.problems.append(f"{where}: unsupported property type {declared_type!r}")
+        return {"type": "unsupported"}
+
+    def _enum(self, cls: type[Enum]) -> None:
+        """Register an enum. Variants are numbered for ordering comparisons.
+
+        If every member value is an int, the values are the numbers. Otherwise
+        the numbers are the positions of the members, so they never collide.
+        """
+        if cls in self.enums:
+            return
+        members = list(cls)
+        by_value = all(
+            isinstance(member.value, int) and not isinstance(member.value, bool)
+            for member in members
+        )
+        if issubclass(cls, Scale) and not by_value:
+            self.problems.append(
+                f"scale '{self._type_id_of(cls)}': the member values must be"
+                " integers, they are the weights"
+            )
+        variants: list[IR] = [
+            {"name": member.name, "value": member.value if by_value else index}
+            for index, member in enumerate(members)
+        ]
+        self.enums[cls] = {"id": self._type_id_of(cls), "variants": variants}
+
+    # --------------------------------------------------------------- values
+
+    def _values(self, obj: Any, where: str) -> IR:
+        """The values that are set on a schema instance, by property name."""
+        result: IR = {}
+        for name, prop in sorted(all_fields(type(obj)).items()):
+            if name not in obj.__dict__ or prop.owner is None:
+                continue
+            declared = self._field_type(prop.owner, name)
+            if declared is None:
+                continue
+            result[name] = self._value(
+                obj.__dict__[name], declared, f"{where} property '{name}'"
+            )
+        return result
+
+    def _value(self, value: Any, declared_type: Any, where: str) -> IR:
+        """Encode a property value, checked against the declared type."""
+        valid, encoded = self._encode(value, declared_type, where)
+        if not valid:
+            self.problems.append(
+                f"{where}: expected {_describe(declared_type)}, got {value!r}"
+            )
+        return encoded
+
+    def _encode(self, value: Any, declared_type: Any, where: str) -> tuple[bool, IR]:
+        invalid: tuple[bool, IR] = (False, {"type": "invalid"})
+        if declared_type is bool:
+            return (
+                (True, {"type": "bool", "value": value})
+                if isinstance(value, bool)
+                else invalid
+            )
+        if declared_type is int:
+            if isinstance(value, int) and not isinstance(value, bool):
+                return True, {"type": "int", "value": value}
+            return invalid
+        if declared_type is float:
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                if not math.isfinite(value):
+                    self.problems.append(f"{where}: {value!r} is not a finite number")
+                    return True, {"type": "invalid"}
+                return True, {"type": "float", "value": float(value)}
+            return invalid
+        if declared_type is str:
+            return (
+                (True, {"type": "str", "value": value})
+                if isinstance(value, str)
+                else invalid
+            )
+        if isinstance(declared_type, type) and issubclass(declared_type, Enum):
+            if isinstance(value, declared_type):
+                self._enum(declared_type)
+                return True, {
+                    "type": "enum",
+                    "id": self._type_id_of(declared_type),
+                    "variant": value.name,
+                }
+            return invalid
+        origin = typing.get_origin(declared_type)
+        args = typing.get_args(declared_type)
+        if origin is list and len(args) == 1:
+            if not isinstance(value, (list, tuple)):
+                return invalid
+            items = [self._encode(item, args[0], where) for item in value]
+            if not all(valid for valid, _ in items):
+                return invalid
+            return True, {"type": "list", "items": [encoded for _, encoded in items]}
+        if origin in (typing.Union, types.UnionType):
+            inner = [arg for arg in args if arg is not type(None)]
+            if value is None and len(inner) < len(args):
+                return True, {"type": "none"}
+            if len(inner) == 1:
+                return self._encode(value, inner[0], where)
+            return invalid
+        target: Any = origin if isinstance(origin, type) else declared_type
+        if isinstance(target, type) and issubclass(target, (Element, Asset)):
+            if not isinstance(value, target):
+                return invalid
+            known_ids = (
+                self.element_ids if isinstance(value, Element) else self.asset_ids
+            )
+            if object_id(value) not in known_ids:
+                self.problems.append(f"{where}: {value!r} is not part of the model")
+                return True, {"type": "invalid"}
+            kind = "element" if isinstance(value, Element) else "asset"
+            return True, {
+                "type": "ref",
+                "kind": kind,
+                "value": known_ids[object_id(value)],
+            }
+        return invalid
+
+    def _literal(self, value: Any, where: str) -> IR:
+        """Encode a literal in an expression by its own type."""
+        if value is None:
+            return {"type": "none"}
+        if isinstance(value, bool):
+            return {"type": "bool", "value": value}
+        if isinstance(value, int):
+            return {"type": "int", "value": value}
+        if isinstance(value, float):
+            if not math.isfinite(value):
+                self.problems.append(f"{where}: {value!r} is not a finite number")
+                return {"type": "invalid"}
+            return {"type": "float", "value": value}
+        if isinstance(value, str):
+            return {"type": "str", "value": value}
+        if isinstance(value, Enum):
+            self._enum(type(value))
+            return {
+                "type": "enum",
+                "id": self._type_id_of(type(value)),
+                "variant": value.name,
+            }
+        if isinstance(value, (list, tuple)):
+            return {
+                "type": "list",
+                "items": [self._literal(item, where) for item in value],
+            }
+        self.problems.append(f"{where}: unsupported literal {value!r}")
+        return {"type": "invalid"}
+
+    def _kinds(self, kinds: Any, where: str) -> list[IR]:
+        """Enum values, sorted and without repeats. Other items are problems."""
+        found: dict[tuple[str, str], IR] = {}
+        reported: set[str] = set()
+        items = try_items(kinds)
+        for item in [kinds] if items is None else items:
+            if isinstance(item, Enum):
+                literal = self._literal(item, where)
+                found[(literal["id"], literal["variant"])] = literal
+                continue
+            problem = f"{where}: {item!r} is not an enum member"
+            if problem not in reported:
+                reported.add(problem)
+                self.problems.append(problem)
+        return [found[key] for key in sorted(found)]
+
+    def _strings(self, value: Any, where: str, name: str) -> list[str]:
+        """A list of strings. A plain `str` is a problem, though it is a `Sequence`."""
+        items: list[Any] | None = None
+        if not isinstance(value, str):
+            with contextlib.suppress(TypeError):
+                items = list(value)
+        if items is None or not all(isinstance(item, str) for item in items):
+            self.problems.append(
+                f"{where}: {name} must be a list of strings, got {value!r}"
+            )
+            return []
+        return items
+
+
+def _describe(declared_type: Any) -> str:
+    return (
+        declared_type.__name__
+        if isinstance(declared_type, type)
+        else str(declared_type)
+    )

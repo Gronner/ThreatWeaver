@@ -1,0 +1,106 @@
+"""What all passes of the lowering share: the problems, and what is known by ID."""
+
+from __future__ import annotations
+
+import sys
+from dataclasses import dataclass, field
+from enum import Enum
+from pathlib import Path
+from typing import Any
+
+from threatweaver.assessment import Assessment
+from threatweaver.lints import LintConfig
+from threatweaver.model import (
+    Asset,
+    Assumption,
+    Boundary,
+    Component,
+    Control,
+    Element,
+    Model,
+)
+from threatweaver.rules import ManualThreat
+
+IR = dict[str, Any]
+
+
+def module_name(cls: type[Any]) -> str:
+    """The module of a class, the same whether it runs as a script or is imported.
+
+    A script has the module name `__main__`. Its IDs would change when the file
+    is imported instead, so the name of the module or of the file is used.
+    """
+    module = cls.__module__
+    if module != "__main__":
+        return module
+    main = sys.modules.get("__main__")
+    spec = getattr(main, "__spec__", None)
+    if spec is not None and spec.name:
+        return spec.name
+    path = getattr(main, "__file__", None)
+    return Path(path).stem if path else module
+
+
+def type_id(cls: type[Any]) -> str:
+    """The fully qualified ID of a class: `module.QualName`.
+
+    Two different classes can have the same ID, e.g. classes defined in a
+    function. Lowering reports that.
+    """
+    return f"{module_name(cls)}.{cls.__qualname__}"
+
+
+@dataclass
+class Collected:
+    elements: dict[int, Element[Any]] = field(default_factory=lambda: {})
+    components: dict[int, Component] = field(default_factory=lambda: {})
+    boundaries: dict[int, Boundary] = field(default_factory=lambda: {})
+    assets: dict[int, Asset] = field(default_factory=lambda: {})
+    controls: dict[int, Control] = field(default_factory=lambda: {})
+    assumptions: dict[int, Assumption] = field(default_factory=lambda: {})
+    manual_threats: dict[int, ManualThreat] = field(default_factory=lambda: {})
+
+
+class State:
+    """The state of one lowering. The passes are subclasses that add methods."""
+
+    def __init__(
+        self,
+        model: Model,
+        assessment: Assessment | None,
+        lints: LintConfig | None = None,
+    ) -> None:
+        self.model = model
+        self.assessment = assessment
+        self.lint_config = lints
+        self.problems: list[str] = []
+        self.scheme_reported = False
+        self.profile_scheme_reported = False
+        self.collected = Collected()
+        # object id -> full ID
+        self.element_ids: dict[int, str] = {}
+        self.component_ids: dict[int, str] = {}
+        self.asset_ids: dict[int, str] = {}
+        self.boundary_ids: dict[int, str] = {}
+        self.control_ids: dict[int, str] = {}
+        self.assumption_ids: dict[int, str] = {}
+        self.manual_threat_ids: dict[int, str] = {}
+        self.schemas: dict[type[Any], IR | None] = {}
+        self.enums: dict[type[Enum], IR] = {}
+        self._hints: dict[type[Any], dict[str, Any]] = {}
+        self._type_ids: dict[str, type[Any]] = {}
+        self._clashes: set[str] = set()
+        self._chain_checked: set[type[Any]] = set()
+
+    def _type_id_of(self, cls: type[Any]) -> str:
+        """`type_id`, and a problem if another class has the same ID."""
+        identifier = type_id(cls)
+        other = self._type_ids.setdefault(identifier, cls)
+        if other is not cls and identifier not in self._clashes:
+            self._clashes.add(identifier)
+            self.problems.append(
+                f"two different classes have the type ID '{identifier}'."
+                " Define classes at"
+                " module level, with distinct names."
+            )
+        return identifier
