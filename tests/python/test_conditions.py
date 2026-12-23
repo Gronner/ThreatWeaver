@@ -370,6 +370,23 @@ def test_a_deep_operand_of_a_chain_that_fits_is_not_moved_down() -> None:
     assert outcome(when, other=True) is True
 
 
+@pytest.mark.parametrize(
+    ("before", "after"), [(62, 0), (0, 62), (31, 31), (62, 62), (3000, 0), (1500, 1500)]
+)
+def test_a_deep_operand_of_a_long_chain_stays_near_the_top(
+    before: int, after: int
+) -> None:
+    # It ends with `|`, so it is one operand of the chain. Two operators fit
+    # above it, one for each side.
+    deep = alternating(ValueProps.other, 59)
+    others = [ValueProps.count != number for number in range(1, before + after + 1)]
+    operands = [*others[:before], deep, *others[before:]]
+    when = chain(both, operands)
+    assert outcome(when, other=True, count=0) is True
+    assert outcome(when, other=False, count=0) is False
+    assert outcome(when, other=True, count=before + after) is False
+
+
 NEAREST_LEAVES: dict[str, tuple[Expr[bool], int]] = {
     "property": (ValueProps.other, 61),
     "comparison": (ValueProps.count == 1, 60),
