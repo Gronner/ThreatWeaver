@@ -455,7 +455,7 @@ def test_findings_are_sorted_by_lint_then_ids() -> None:
 
 def test_the_order_of_the_model_does_not_change_the_findings() -> None:
     # End to end only: lowering sorts by ID itself. That the core sorts
-    # findings independent of the IR order is tested in tests/lints.rs.
+    # findings independent of the IR order is tested in tests/integration/lints.rs.
     a, b = Process("a", "A"), Process("b", "B")
     forward = Model(
         "m",

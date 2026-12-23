@@ -3,20 +3,12 @@
 //! `f-order` (unencrypted) and `f-confirm` (encrypted), and the unpaired,
 //! unencrypted flow `orders/f-store`.
 
-use _core::analysis::{Analysis, analyze};
 use serde_json::{Value, json};
+
+use crate::common::{decided, golden, problems, threatened, undecided, with_rule};
 
 const FLOW: &str = "threatweaver.model.Flow";
 const FLOW_PROPS: &str = "threatweaver.props.FlowProps";
-
-fn golden() -> Value {
-    let text = include_str!("data/webshop.ir.json");
-    serde_json::from_str(text).expect("the golden file is JSON")
-}
-
-fn run(ir: &Value) -> Result<Analysis, Vec<String>> {
-    analyze(&ir.to_string())
-}
 
 fn encrypted() -> Value {
     json!({"op": "prop", "schema": FLOW_PROPS, "name": "encrypted"})
@@ -46,40 +38,8 @@ fn derived_crosses_boundary() -> Value {
     json!({"op": "derived", "owner": FLOW, "name": "crosses_boundary"})
 }
 
-/// The golden IR with one rule `r` on flows.
-fn with_rule(target: &str, schema: &str, when: Value) -> Value {
-    let mut ir = golden();
-    ir["rules"] = json!([{
-        "id": "r", "category": null, "target": target, "schema": schema,
-        "when": when, "title": "", "description": "", "references": []
-    }]);
-    ir
-}
-
 fn on_flows(when: Value) -> Value {
-    with_rule(FLOW, FLOW_PROPS, when)
-}
-
-/// The flows with a threat, as `(id, undecided)`, in the order of the analysis.
-fn flows_with_threats(ir: &Value) -> Vec<(String, bool)> {
-    run(ir)
-        .unwrap_or_else(|problems| panic!("unexpected problems: {problems:?}"))
-        .threats
-        .iter()
-        .map(|threat| (threat.element_id.clone(), threat.undecided))
-        .collect()
-}
-
-fn problems(ir: &Value) -> Vec<String> {
-    run(ir).expect_err("the IR should be invalid")
-}
-
-fn pair(id: &str) -> (String, bool) {
-    (id.to_owned(), false)
-}
-
-fn undecided(id: &str) -> (String, bool) {
-    (id.to_owned(), true)
+    with_rule(golden(), FLOW, FLOW_PROPS, when)
 }
 
 // -- evaluation ---------------------------------------------------------------
@@ -90,31 +50,28 @@ fn where_evaluates_the_predicate_on_the_counterpart() {
     // other way round. The unpaired flow has no counterpart: unknown.
     let ir = on_flows(where_pair(encrypted()));
     assert_eq!(
-        flows_with_threats(&ir),
-        [pair("f-order"), undecided("orders/f-store"),]
+        threatened(&ir),
+        [decided("f-order"), undecided("orders/f-store"),]
     );
     let ir = on_flows(where_pair(not(encrypted())));
     assert_eq!(
-        flows_with_threats(&ir),
-        [pair("f-confirm"), undecided("orders/f-store")]
+        threatened(&ir),
+        [decided("f-confirm"), undecided("orders/f-store")]
     );
 }
 
 #[test]
 fn is_set_over_the_pair_is_never_unknown() {
     let ir = on_flows(is_paired());
-    assert_eq!(
-        flows_with_threats(&ir),
-        [pair("f-confirm"), pair("f-order")]
-    );
+    assert_eq!(threatened(&ir), [decided("f-confirm"), decided("f-order")]);
     let ir = on_flows(not(is_paired()));
-    assert_eq!(flows_with_threats(&ir), [pair("orders/f-store")]);
+    assert_eq!(threatened(&ir), [decided("orders/f-store")]);
 }
 
 #[test]
 fn the_is_set_guard_makes_an_unpaired_flow_false() {
     let ir = on_flows(and(is_paired(), where_pair(encrypted())));
-    assert_eq!(flows_with_threats(&ir), [pair("f-order")]);
+    assert_eq!(threatened(&ir), [decided("f-order")]);
 }
 
 #[test]
@@ -123,7 +80,7 @@ fn unknown_properties_of_the_counterpart_stay_unknown() {
     let authenticated = json!({"op": "prop", "schema": FLOW_PROPS, "name": "authenticated"});
     let ir = on_flows(and(is_paired(), where_pair(authenticated)));
     assert_eq!(
-        flows_with_threats(&ir),
+        threatened(&ir),
         [undecided("f-confirm"), undecided("f-order")]
     );
 }
@@ -133,15 +90,12 @@ fn derived_values_in_where_refer_to_the_counterpart() {
     // Both flows of the pair cross a boundary, the unpaired flow is inside the
     // cloud boundary.
     let ir = on_flows(and(is_paired(), where_pair(derived_crosses_boundary())));
-    assert_eq!(
-        flows_with_threats(&ir),
-        [pair("f-confirm"), pair("f-order")]
-    );
+    assert_eq!(threatened(&ir), [decided("f-confirm"), decided("f-order")]);
     let ir = on_flows(and(
         is_paired(),
         where_pair(not(derived_crosses_boundary())),
     ));
-    assert_eq!(flows_with_threats(&ir), []);
+    assert_eq!(threatened(&ir), []);
 }
 
 #[test]
@@ -157,7 +111,7 @@ fn relations_in_where_refer_to_the_counterpart() {
         ]},
     });
     let ir = on_flows(and(is_paired(), where_pair(confidential)));
-    assert_eq!(flows_with_threats(&ir), [pair("f-confirm")]);
+    assert_eq!(threatened(&ir), [decided("f-confirm")]);
 }
 
 // -- validation ---------------------------------------------------------------
@@ -165,6 +119,7 @@ fn relations_in_where_refer_to_the_counterpart() {
 #[test]
 fn a_pair_condition_needs_a_flow_target() {
     let ir = with_rule(
+        golden(),
         "threatweaver.model.Process",
         "threatweaver.props.ProcessProps",
         is_paired(),

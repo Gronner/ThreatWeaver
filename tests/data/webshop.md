@@ -8,8 +8,8 @@ core's integration tests, and the reports of `tests/data/report/webshop*.txt`
 are made from it.
 
 The model and its assessment are written in `tests/python/webshop.py`.
-`test_assessment.py` and `tests/assessment.rs` run the variations at the end of
-this file. The fixture is a test fixture, not an example for users, and it
+`test_assessment.py` and `tests/integration/assessment.rs` run the variations at
+the end of this file. The fixture is a test fixture, not an example for users, and it
 doesn't use the rule set of a built-in profile: its profile `shop` lists the
 three rules of `tests/python/three_rules.py` that it needs, and one rule of
 its own. `three_rules.py` holds copies of the first three rules of `generic`

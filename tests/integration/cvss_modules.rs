@@ -26,7 +26,7 @@ fn the_python_modules_are_what_the_table_renders() {
         assert_eq!(
             checked_in,
             rendered,
-            "{} differs from the table, `UPDATE_GOLDEN=1 cargo test --test cvss_modules` writes it",
+            "{} differs from the table, `UPDATE_GOLDEN=1 cargo test --test integration cvss_modules` writes it",
             path.display()
         );
     }

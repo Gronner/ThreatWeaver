@@ -1,107 +1,17 @@
 //! The assessment against the golden IR of the web shop: the expected
 //! statuses and every variation of `tests/data/webshop.md`.
 
-use _core::analysis::{Analysis, analyze};
+use _core::analysis::Analysis;
 use serde_json::{Value, json};
 
-const SPOOFING: &str = "STRIDE.S.external-entity@customer";
-const DISCLOSURE: &str = "STRIDE.I.unencrypted-confidential-flow@f-order";
-const TAMPERING: &str = "STRIDE.T.flow-tampering@f-order";
-const REPUDIATION: &str = "STRIDE.R.no-audit-logging@orders/api";
-const STORE: &str = "STRIDE.T.flow-tampering@orders/f-store";
-const LEVEL: &str = "threatweaver.rating.RiskLevel";
-
-fn golden() -> Value {
-    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
-}
-
-fn run(ir: &Value) -> Analysis {
-    analyze(&ir.to_string()).unwrap_or_else(|problems| panic!("problems: {problems:#?}"))
-}
-
-fn problems(ir: &Value) -> Vec<String> {
-    analyze(&ir.to_string()).expect_err("the IR should be invalid")
-}
-
-fn element<'a>(ir: &'a mut Value, id: &str) -> &'a mut Value {
-    ir["elements"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|element| element["id"] == id)
-        .unwrap_or_else(|| panic!("no element {id}"))
-}
-
-fn entry<'a>(ir: &'a mut Value, threat: &str) -> &'a mut Value {
-    ir["assessment"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|entry| entry["threat"] == threat)
-        .unwrap_or_else(|| panic!("no entry {threat}"))
-}
-
-fn remove_entry(ir: &mut Value, threat: &str) {
-    ir["assessment"]
-        .as_array_mut()
-        .unwrap()
-        .retain(|entry| entry["threat"] != threat);
-}
-
-fn bare(threat: &str) -> Value {
-    json!({"threat": threat, "triage": null, "rating": null, "treatment": null,
-           "verification": null})
-}
-
-fn add(ir: &mut Value, entry: Value) {
-    ir["assessment"].as_array_mut().unwrap().push(entry);
-}
-
-fn level(variant: &str, rationale: Option<&str>) -> Value {
-    json!({"value": {"type": "enum", "id": LEVEL, "variant": variant},
-           "rationale": rationale})
-}
-
-fn rating(variant: &str) -> Value {
-    json!({"factors": {"level": level(variant, None)}})
-}
-
-fn rated(threat: &str, variant: &str) -> Value {
-    let mut entry = bare(threat);
-    entry["rating"] = rating(variant);
-    entry
-}
+use crate::common::{
+    DISCLOSURE, REPUDIATION, RISK_LEVEL, SPOOFING, STORE, TAMPERING, add_entry, bare, element,
+    eliminate, eliminated, entry, golden, orphans, problems, push, rated, rating, remove_entry,
+    run, status, threat_json,
+};
 
 fn accept() -> Value {
     json!({"kind": "accept", "assumptions": [], "rationale": "Accepted.", "references": []})
-}
-
-fn eliminate() -> Value {
-    json!({"kind": "eliminate", "assumptions": [], "rationale": "Orders go over TLS.",
-           "change_reference": "ADR-12", "residual": null, "references": []})
-}
-
-fn threat_json(analysis: &Analysis, id: &str) -> Value {
-    let threats: Vec<Value> = serde_json::from_str(&analysis.threats_json()).unwrap();
-    threats
-        .into_iter()
-        .find(|threat| threat["id"] == id)
-        .unwrap_or_else(|| panic!("no threat {id}"))
-}
-
-fn status(analysis: &Analysis, id: &str) -> String {
-    threat_json(analysis, id)["status"]
-        .as_str()
-        .unwrap()
-        .to_owned()
-}
-
-fn orphans(analysis: &Analysis) -> Vec<Value> {
-    serde_json::from_str(&analysis.orphans_json()).unwrap()
-}
-
-fn eliminated(analysis: &Analysis) -> Vec<Value> {
-    serde_json::from_str(&analysis.eliminated_json()).unwrap()
 }
 
 fn control_states(analysis: &Analysis, id: &str) -> Vec<(String, String)> {
@@ -151,15 +61,15 @@ fn the_mitigation_has_a_computed_residual_and_keeps_its_verification() {
     let threat = threat_json(&analysis, TAMPERING);
     assert_eq!(threat["rating"]["level"]["variant"], "HIGH");
     assert_eq!(threat["rating"]["level"]["weight"], 3);
-    assert_eq!(threat["rating"]["level"]["scale"], LEVEL);
+    assert_eq!(threat["rating"]["level"]["scale"], RISK_LEVEL);
     assert_eq!(
         threat["rating"]["factors"][0],
-        json!({"name": "level", "scale": LEVEL, "variant": "HIGH", "weight": 3,
+        json!({"name": "level", "scale": RISK_LEVEL, "variant": "HIGH", "weight": 3,
                "rationale": "Orders cross the internet unencrypted.", "changed": false})
     );
     assert_eq!(
         threat["residual"]["factors"][0],
-        json!({"name": "level", "scale": LEVEL, "variant": "LOW", "weight": 1,
+        json!({"name": "level", "scale": RISK_LEVEL, "variant": "LOW", "weight": 1,
                "rationale": "Changing an order needs the signing key.", "changed": true})
     );
     assert_eq!(threat["residual"]["level"]["variant"], "LOW");
@@ -256,7 +166,7 @@ fn the_order_of_the_entries_does_not_change_the_result() {
 fn a_renamed_element_orphans_its_entry_with_a_suggestion() {
     let text = golden().to_string().replace("orders/api", "orders/web");
     let mut ir: Value = serde_json::from_str(&text).unwrap();
-    add(&mut ir, rated(REPUDIATION, "MEDIUM"));
+    add_entry(&mut ir, rated(REPUDIATION, "MEDIUM"));
     let analysis = run(&ir);
     // Orphans are sorted by element ID, then rule ID.
     assert_eq!(
@@ -280,7 +190,7 @@ fn a_renamed_element_orphans_its_entry_with_a_suggestion() {
 #[test]
 fn a_typo_in_the_element_suggests_the_threat_of_the_same_rule() {
     let mut ir = golden();
-    add(&mut ir, rated("STRIDE.T.flow-tampering@f-ordr", "LOW"));
+    add_entry(&mut ir, rated("STRIDE.T.flow-tampering@f-ordr", "LOW"));
     let found = orphans(&run(&ir));
     assert_eq!(found.len(), 2);
     assert_eq!(
@@ -294,7 +204,7 @@ fn a_typo_in_the_element_suggests_the_threat_of_the_same_rule() {
 #[test]
 fn a_typo_in_the_rule_suggests_the_threats_of_the_same_element_nearest_first() {
     let mut ir = golden();
-    add(&mut ir, rated("STRIDE.T.flow-tamper@f-order", "LOW"));
+    add_entry(&mut ir, rated("STRIDE.T.flow-tamper@f-order", "LOW"));
     let found = orphans(&run(&ir));
     assert_eq!(
         found[0],
@@ -307,7 +217,7 @@ fn a_typo_in_the_rule_suggests_the_threats_of_the_same_element_nearest_first() {
 #[test]
 fn both_ids_unknown_is_an_unknown_element_that_names_both() {
     let mut ir = golden();
-    add(&mut ir, rated("nope@nowhere", "LOW"));
+    add_entry(&mut ir, rated("nope@nowhere", "LOW"));
     let found = orphans(&run(&ir));
     let orphan = found
         .iter()
@@ -324,7 +234,7 @@ fn both_ids_unknown_is_an_unknown_element_that_names_both() {
 #[test]
 fn a_rule_on_the_wrong_type_is_no_match_without_suggestions() {
     let mut ir = golden();
-    add(&mut ir, rated("STRIDE.T.flow-tampering@orders/db", "LOW"));
+    add_entry(&mut ir, rated("STRIDE.T.flow-tampering@orders/db", "LOW"));
     let found = orphans(&run(&ir));
     let orphan = found
         .iter()
@@ -393,7 +303,7 @@ fn an_accepted_risk_is_treated_with_the_rating_as_residual() {
     let mut ir = golden();
     let mut accepted = rated(REPUDIATION, "MEDIUM");
     accepted["treatment"] = accept();
-    add(&mut ir, accepted);
+    add_entry(&mut ir, accepted);
     let analysis = run(&ir);
     assert_eq!(status(&analysis, REPUDIATION), "treated");
     let threat = threat_json(&analysis, REPUDIATION);
@@ -415,7 +325,7 @@ fn an_accepted_risk_is_treated_with_the_rating_as_residual() {
 #[test]
 fn an_elimination_of_a_present_threat_is_treated_with_the_lowest_level() {
     let mut ir = golden();
-    entry(&mut ir, DISCLOSURE)["treatment"] = eliminate();
+    entry(&mut ir, DISCLOSURE)["treatment"] = eliminate(Value::Null);
     let analysis = run(&ir);
     assert_eq!(status(&analysis, DISCLOSURE), "treated");
     let threat = threat_json(&analysis, DISCLOSURE);
@@ -430,7 +340,7 @@ fn an_elimination_of_a_present_threat_is_treated_with_the_lowest_level() {
 #[test]
 fn an_elimination_survives_its_threat_and_other_entries_do_not() {
     let mut ir = golden();
-    entry(&mut ir, DISCLOSURE)["treatment"] = eliminate();
+    entry(&mut ir, DISCLOSURE)["treatment"] = eliminate(Value::Null);
     let props = &mut element(&mut ir, "f-order")["props"];
     props["encrypted"] = json!({"type": "bool", "value": true});
     let analysis = run(&ir);
@@ -466,8 +376,8 @@ fn an_elimination_survives_its_threat_and_other_entries_do_not() {
 fn an_elimination_without_a_rating_has_the_lowest_level_as_residual() {
     let mut ir = golden();
     let mut gone = bare("STRIDE.I.unencrypted-flow@f-debug-port");
-    gone["treatment"] = eliminate();
-    add(&mut ir, gone);
+    gone["treatment"] = eliminate(Value::Null);
+    add_entry(&mut ir, gone);
     let found = eliminated(&run(&ir));
     assert_eq!(found.len(), 1);
     assert_eq!(found[0]["rating"], Value::Null);
@@ -483,7 +393,7 @@ fn an_unset_value_keeps_the_threat_undecided_and_assessed() {
         .unwrap()
         .remove("encrypted");
     let confirm = "STRIDE.T.flow-tampering@f-confirm";
-    add(&mut ir, rated(confirm, "LOW"));
+    add_entry(&mut ir, rated(confirm, "LOW"));
     let analysis = run(&ir);
     assert_eq!(status(&analysis, confirm), "rated");
     assert_eq!(threat_json(&analysis, confirm)["undecided"], true);
@@ -508,13 +418,13 @@ fn a_duplicate_of_a_duplicate_is_a_problem_only_when_everything_else_is_valid() 
     remove_entry(&mut ir, DISCLOSURE);
     let mut chain = duplicate(TAMPERING);
     chain["threat"] = json!(DISCLOSURE);
-    add(&mut ir, chain);
+    add_entry(&mut ir, chain);
     let mut next = duplicate(REPUDIATION);
     next["threat"] = json!(TAMPERING);
     next["triage"]["of"] = json!(REPUDIATION);
     // `TAMPERING` has a rating and a treatment, so make it a plain duplicate.
     remove_entry(&mut ir, TAMPERING);
-    add(&mut ir, next);
+    add_entry(&mut ir, next);
     assert_eq!(
         problems(&ir),
         [format!(
@@ -554,7 +464,7 @@ fn verification() -> Value {
 
 fn mitigate() -> Value {
     json!({"kind": "mitigate", "assumptions": [], "rationale": "Done.", "controls": [], "references": [],
-           "residual": {"factors": {"level": level("LOW", None)}}})
+           "residual": rating("LOW", None)})
 }
 
 fn transfer(residual: Value) -> Value {
@@ -570,7 +480,7 @@ fn the_status_follows_the_entry_when_the_threat_is_generated() {
     let rated = rated(REPUDIATION, "HIGH");
     let treated = |treatment: Value| with(rated.clone(), "treatment", treatment);
     let verified = |entry: Value| with(entry, "verification", verification());
-    let eliminated_without_rating = with(bare(REPUDIATION), "treatment", eliminate());
+    let eliminated_without_rating = with(bare(REPUDIATION), "treatment", eliminate(Value::Null));
     // (entry, status if the threat is generated, orphaned if it isn't, eliminated if it isn't)
     let rows: Vec<(Value, &str, bool)> = vec![
         (with(bare(REPUDIATION), "triage", triage), "triaged", false),
@@ -590,25 +500,25 @@ fn the_status_follows_the_entry_when_the_threat_is_generated() {
         (verified(treated(mitigate())), "verified", false),
         (treated(transfer(Value::Null)), "treated", false),
         (
-            verified(treated(transfer(rating("LOW")))),
+            verified(treated(transfer(rating("LOW", None)))),
             "verified",
             false,
         ),
-        (treated(eliminate()), "treated", true),
-        (verified(treated(eliminate())), "verified", true),
+        (treated(eliminate(Value::Null)), "treated", true),
+        (verified(treated(eliminate(Value::Null))), "verified", true),
         (eliminated_without_rating.clone(), "treated", true),
         (verified(eliminated_without_rating), "verified", true),
     ];
     for (shape, expected, eliminates) in rows {
         // The threat is generated: the entry decides the status.
         let mut ir = golden();
-        add(&mut ir, shape.clone());
+        add_entry(&mut ir, shape.clone());
         let analysis = run(&ir);
         assert_eq!(status(&analysis, REPUDIATION), expected, "{shape}");
         // The threat is not generated: an elimination is eliminated, all else is an orphan.
         let mut ir = golden();
         let gone = "STRIDE.R.no-audit-logging@gone";
-        add(&mut ir, with(shape.clone(), "threat", json!(gone)));
+        add_entry(&mut ir, with(shape.clone(), "threat", json!(gone)));
         let analysis = run(&ir);
         let is_eliminated = eliminated(&analysis)
             .iter()
@@ -627,7 +537,7 @@ fn the_status_follows_the_entry_when_the_threat_is_generated() {
 #[test]
 fn a_transfer_without_a_residual_keeps_the_rating() {
     let mut ir = golden();
-    add(
+    add_entry(
         &mut ir,
         with(
             rated(REPUDIATION, "HIGH"),
@@ -638,12 +548,12 @@ fn a_transfer_without_a_residual_keeps_the_rating() {
     let threat = threat_json(&run(&ir), REPUDIATION);
     assert_eq!(threat["residual"], threat["rating"]);
     let mut ir = golden();
-    add(
+    add_entry(
         &mut ir,
         with(
             rated(REPUDIATION, "HIGH"),
             "treatment",
-            transfer(rating("MEDIUM")),
+            transfer(rating("MEDIUM", None)),
         ),
     );
     let threat = threat_json(&run(&ir), REPUDIATION);
@@ -660,10 +570,11 @@ fn attach_control(ir: &mut Value, element_id: &str, id: &str) {
         .iter()
         .any(|control| control["id"] == id)
     {
-        ir["controls"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({"id": id, "name": id, "description": ""}));
+        push(
+            ir,
+            "controls",
+            json!({"id": id, "name": id, "description": ""}),
+        );
     }
     element(ir, element_id)["controls"]
         .as_array_mut()
@@ -677,7 +588,7 @@ fn one_verified_mitigation_is_enough_to_implement_a_control() {
     // A second, unverified mitigation of the same control.
     let mut second = with(rated(REPUDIATION, "HIGH"), "treatment", mitigate());
     second["treatment"]["controls"] = json!(["order-signing"]);
-    add(&mut ir, second);
+    add_entry(&mut ir, second);
     let state = |ir: &Value| control_states(&run(ir), TAMPERING)[0].1.clone();
     assert_eq!(state(&ir), "implemented");
     // Both unverified: planned.

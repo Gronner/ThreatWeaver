@@ -3,90 +3,34 @@
 //! `docs/milestones/v1/rating-schemes.md` (sections 1 and 3, variations 1 to 6
 //! and 18 to 21) and the weights of the scales.
 
-use _core::analysis::{Analysis, analyze};
 use serde_json::{Value, json};
 
-const TAMPERING: &str = "STRIDE.T.flow-tampering@f-order";
-const DISCLOSURE: &str = "STRIDE.I.unencrypted-confidential-flow@f-order";
-const REPUDIATION: &str = "STRIDE.R.no-audit-logging@orders/api";
+use crate::common::{
+    DISCLOSURE, REPUDIATION, RISK_LEVEL, TAMPERING, add_enum, eliminate, eliminated, entry, factor,
+    golden, item, member, number, problems, run, threat_json,
+};
 
 const LIKELIHOOD: &str = "model.Likelihood";
 const IMPACT: &str = "model.Impact";
 const ACME_LEVEL: &str = "model.AcmeLevel";
 const EXPOSURE: &str = "model.Exposure";
 const HARM: &str = "model.Harm";
-const RISK_LEVEL: &str = "threatweaver.rating.RiskLevel";
-
-fn golden() -> Value {
-    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
-}
-
-fn run(ir: &Value) -> Analysis {
-    analyze(&ir.to_string()).unwrap_or_else(|problems| panic!("problems: {problems:#?}"))
-}
-
-fn problems(ir: &Value) -> Vec<String> {
-    analyze(&ir.to_string()).expect_err("the IR should be invalid")
-}
-
-fn threats(analysis: &Analysis) -> Vec<Value> {
-    serde_json::from_str(&analysis.threats_json()).unwrap()
-}
-
-fn threat(analysis: &Analysis, id: &str) -> Value {
-    threats(analysis)
-        .into_iter()
-        .find(|threat| threat["id"] == id)
-        .unwrap_or_else(|| panic!("no threat {id}"))
-}
-
-fn eliminated(analysis: &Analysis) -> Vec<Value> {
-    serde_json::from_str(&analysis.eliminated_json()).unwrap()
-}
-
-fn enum_definition(id: &str, variants: &[(&str, i64)]) -> Value {
-    json!({"id": id, "variants": variants.iter()
-        .map(|(name, value)| json!({"name": name, "value": value}))
-        .collect::<Vec<_>>()})
-}
-
-fn member(id: &str, variant: &str) -> Value {
-    json!({"type": "enum", "id": id, "variant": variant})
-}
-
-fn number(value: i64) -> Value {
-    json!({"type": "int", "value": value})
-}
-
-fn factor(name: &str) -> Value {
-    json!({"op": "factor", "name": name})
-}
-
-fn add_enum(ir: &mut Value, definition: Value) {
-    ir["enums"].as_array_mut().unwrap().push(definition);
-}
 
 fn add_acme_scales(ir: &mut Value) {
     add_enum(
         ir,
-        enum_definition(
-            LIKELIHOOD,
-            &[("RARE", 1), ("UNLIKELY", 2), ("POSSIBLE", 3), ("LIKELY", 4)],
-        ),
+        LIKELIHOOD,
+        &[("RARE", 1), ("UNLIKELY", 2), ("POSSIBLE", 3), ("LIKELY", 4)],
     );
     add_enum(
         ir,
-        enum_definition(
-            IMPACT,
-            &[("MINOR", 1), ("MODERATE", 2), ("MAJOR", 3), ("SEVERE", 4)],
-        ),
+        IMPACT,
+        &[("MINOR", 1), ("MODERATE", 2), ("MAJOR", 3), ("SEVERE", 4)],
     );
     add_enum(
         ir,
-        enum_definition(
-            ACME_LEVEL,
-            &[("LOW", 1), ("MEDIUM", 2), ("HIGH", 3), ("CRITICAL", 4)],
-        ),
+        ACME_LEVEL,
+        &[("LOW", 1), ("MEDIUM", 2), ("HIGH", 3), ("CRITICAL", 4)],
     );
 }
 
@@ -133,7 +77,7 @@ fn acme_rating(likelihood: &str, impact: &str) -> Value {
     }})
 }
 
-fn entry(threat: &str, rating: Value, treatment: Value) -> Value {
+fn rated_and_treated(threat: &str, rating: Value, treatment: Value) -> Value {
     json!({"threat": threat, "triage": null, "rating": rating,
            "treatment": treatment, "verification": null})
 }
@@ -141,11 +85,6 @@ fn entry(threat: &str, rating: Value, treatment: Value) -> Value {
 fn mitigate(residual: Value) -> Value {
     json!({"kind": "mitigate", "assumptions": [], "rationale": "Signed orders.",
            "residual": residual, "controls": [], "references": []})
-}
-
-fn eliminate(residual: Value) -> Value {
-    json!({"kind": "eliminate", "assumptions": [], "rationale": "Audit logging is on.",
-           "change_reference": "ADR-12", "residual": residual, "references": []})
 }
 
 fn set_entries(ir: &mut Value, entries: Vec<Value>) {
@@ -172,16 +111,16 @@ fn a_matrix_gives_the_level_and_the_residual_changes_one_factor() {
     set_entries(
         &mut ir,
         vec![
-            entry(
+            rated_and_treated(
                 TAMPERING,
                 acme_rating("POSSIBLE", "MAJOR"),
                 mitigate(residual),
             ),
-            entry(DISCLOSURE, acme_rating("LIKELY", "SEVERE"), Value::Null),
+            rated_and_treated(DISCLOSURE, acme_rating("LIKELY", "SEVERE"), Value::Null),
         ],
     );
     let analysis = run(&ir);
-    let tampering = threat(&analysis, TAMPERING);
+    let tampering = threat_json(&analysis, TAMPERING);
     assert_eq!(tampering["rating"]["level"]["variant"], "HIGH");
     assert_eq!(tampering["rating"]["level"]["scale"], ACME_LEVEL);
     assert_eq!(tampering["rating"]["value"], Value::Null);
@@ -208,7 +147,7 @@ fn a_matrix_gives_the_level_and_the_residual_changes_one_factor() {
         "A changed order ships to the wrong address."
     );
     assert_eq!(
-        threat(&analysis, DISCLOSURE)["rating"]["level"]["variant"],
+        threat_json(&analysis, DISCLOSURE)["rating"]["level"]["variant"],
         "CRITICAL"
     );
 }
@@ -220,8 +159,8 @@ fn an_elimination_without_a_residual_has_no_factors_and_the_lowest_level() {
     set_entries(
         &mut ir,
         vec![
-            entry(REPUDIATION, Value::Null, eliminate(Value::Null)),
-            entry(
+            rated_and_treated(REPUDIATION, Value::Null, eliminate(Value::Null)),
+            rated_and_treated(
                 TAMPERING,
                 acme_rating("LIKELY", "MINOR"),
                 eliminate(Value::Null),
@@ -230,7 +169,7 @@ fn an_elimination_without_a_residual_has_no_factors_and_the_lowest_level() {
     );
     let analysis = run(&ir);
     for id in [REPUDIATION, TAMPERING] {
-        let residual = &threat(&analysis, id)["residual"];
+        let residual = &threat_json(&analysis, id)["residual"];
         assert_eq!(residual["factors"], json!([]), "{id}");
         assert_eq!(residual["level"]["variant"], "LOW", "{id}");
         assert_eq!(residual["level"]["scale"], ACME_LEVEL, "{id}");
@@ -247,13 +186,13 @@ fn an_elimination_with_a_residual_is_computed_like_any_other() {
     }});
     set_entries(
         &mut ir,
-        vec![entry(
+        vec![rated_and_treated(
             TAMPERING,
             acme_rating("LIKELY", "MODERATE"),
             eliminate(residual),
         )],
     );
-    let found = threat(&run(&ir), TAMPERING);
+    let found = threat_json(&run(&ir), TAMPERING);
     // UNLIKELY × MODERATE
     assert_eq!(found["residual"]["level"]["variant"], "MEDIUM");
     assert_eq!(names(&found["residual"]), ["likelihood", "impact"]);
@@ -265,15 +204,10 @@ fn an_elimination_with_a_residual_is_computed_like_any_other() {
 fn the_simple_scheme_eliminates_to_none_without_factors() {
     // Variation 4.
     let mut ir = golden();
-    let tampering = ir["assessment"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|entry| entry["threat"] == TAMPERING)
-        .unwrap();
+    let tampering = entry(&mut ir, TAMPERING);
     tampering["treatment"] = eliminate(Value::Null);
     tampering["verification"] = Value::Null;
-    let found = threat(&run(&ir), TAMPERING);
+    let found = threat_json(&run(&ir), TAMPERING);
     assert_eq!(found["residual"]["factors"], json!([]));
     assert_eq!(found["residual"]["level"]["variant"], "NONE");
     assert_eq!(found["residual"]["level"]["scale"], RISK_LEVEL);
@@ -284,7 +218,7 @@ fn an_eliminated_threat_without_a_rating_has_the_same_residual() {
     let mut ir = acme_model();
     set_entries(
         &mut ir,
-        vec![entry(
+        vec![rated_and_treated(
             "STRIDE.I.unencrypted-flow@f-debug-port",
             Value::Null,
             eliminate(Value::Null),
@@ -334,12 +268,7 @@ fn the_rows_of_a_matrix_are_checked() {
 #[test]
 fn the_scales_of_a_scheme_have_unique_weights() {
     let mut ir = acme_model();
-    ir["enums"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|definition| definition["id"] == ACME_LEVEL)
-        .unwrap()["variants"][1]["value"] = json!(1);
+    item(&mut ir, "enums", ACME_LEVEL)["variants"][1]["value"] = json!(1);
     let found = problems(&ir);
     assert_eq!(
         found,
@@ -371,29 +300,25 @@ fn custom_model() -> Value {
     let mut ir = golden();
     add_enum(
         &mut ir,
-        enum_definition(
-            EXPOSURE,
-            &[
-                ("REMOTE", 1),
-                ("LIMITED", 2),
-                ("MODERATE", 3),
-                ("LIKELY", 4),
-                ("CERTAIN", 5),
-            ],
-        ),
+        EXPOSURE,
+        &[
+            ("REMOTE", 1),
+            ("LIMITED", 2),
+            ("MODERATE", 3),
+            ("LIKELY", 4),
+            ("CERTAIN", 5),
+        ],
     );
     add_enum(
         &mut ir,
-        enum_definition(
-            HARM,
-            &[
-                ("NEGLIGIBLE", 1),
-                ("NOTICEABLE", 2),
-                ("SERIOUS", 3),
-                ("GRAVE", 4),
-                ("DISASTROUS", 5),
-            ],
-        ),
+        HARM,
+        &[
+            ("NEGLIGIBLE", 1),
+            ("NOTICEABLE", 2),
+            ("SERIOUS", 3),
+            ("GRAVE", 4),
+            ("DISASTROUS", 5),
+        ],
     );
     let table = [
         [1, 1, 1, 2, 2],
@@ -443,13 +368,13 @@ fn a_custom_scheme_gives_a_level_and_a_risk_value() {
     let residual = json!({"factors": {"exposure": rated_factor(EXPOSURE, "REMOTE", "key")}});
     set_entries(
         &mut ir,
-        vec![entry(
+        vec![rated_and_treated(
             TAMPERING,
             custom_rating("LIKELY", "NOTICEABLE", "SERIOUS"),
             mitigate(residual),
         )],
     );
-    let found = threat(&run(&ir), TAMPERING);
+    let found = threat_json(&run(&ir), TAMPERING);
     // LIKELY × max(NOTICEABLE, SERIOUS) is 3.
     assert_eq!(found["rating"]["value"], "3");
     assert_eq!(found["rating"]["level"]["variant"], "MEDIUM");
@@ -466,9 +391,13 @@ fn an_elimination_has_no_value_even_if_the_scheme_has_one() {
     let mut ir = custom_model();
     set_entries(
         &mut ir,
-        vec![entry(REPUDIATION, Value::Null, eliminate(Value::Null))],
+        vec![rated_and_treated(
+            REPUDIATION,
+            Value::Null,
+            eliminate(Value::Null),
+        )],
     );
-    let found = threat(&run(&ir), REPUDIATION);
+    let found = threat_json(&run(&ir), REPUDIATION);
     assert_eq!(found["residual"]["value"], Value::Null);
     assert_eq!(found["residual"]["level"]["variant"], "NONE");
     assert_eq!(found["residual"]["factors"], json!([]));
@@ -544,10 +473,7 @@ fn a_sum_that_could_leave_the_64_bit_range_is_a_problem() {
     // Variation 21.
     let mut ir = custom_model();
     let big = 1_i64 << 62;
-    add_enum(
-        &mut ir,
-        enum_definition("model.Big", &[("SMALL", 1), ("BIG", big)]),
-    );
+    add_enum(&mut ir, "model.Big", &[("SMALL", 1), ("BIG", big)]);
     ir["rating_scheme"]["factors"] = json!([
         {"name": "exposure", "scale": "model.Big"},
         {"name": "safety", "scale": "model.Big"},
@@ -666,7 +592,7 @@ fn the_threats_of_the_report_data_carry_values_and_changed_factors() {
     let residual = json!({"factors": {"exposure": rated_factor(EXPOSURE, "REMOTE", "key")}});
     set_entries(
         &mut ir,
-        vec![entry(
+        vec![rated_and_treated(
             TAMPERING,
             custom_rating("LIKELY", "NOTICEABLE", "SERIOUS"),
             mitigate(residual),

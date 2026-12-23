@@ -3,63 +3,38 @@
 //! control `order-signing` on the flow `f-order`, and the rule
 //! `STRIDE.T.flow-tampering` on flows.
 
-use _core::analysis::{Analysis, analyze};
 use serde_json::{Value, json};
+
+use crate::common::{add_enum, golden, member, problems, rule, run};
 
 const KIND: &str = "threatweaver.model.ControlKind";
 const OTHER: &str = "test.Other";
 
-fn golden() -> Value {
-    let text = include_str!("data/webshop.ir.json");
-    let mut ir: Value = serde_json::from_str(text).expect("the golden file is JSON");
-    for (id, variants) in [
-        (KIND, ["AUTHENTICATION", "INTEGRITY", "CONFIDENTIALITY"]),
-        (OTHER, ["INTEGRITY", "SEALED", "SIGNED"]),
-    ] {
-        let variants: Vec<Value> = variants
-            .iter()
-            .enumerate()
-            .map(|(number, name)| json!({"name": name, "value": number + 1}))
-            .collect();
-        let enums = ir["enums"].as_array_mut().unwrap();
-        // The golden IR has `ControlKind` already, since its rules address it.
-        if !enums.iter().any(|existing| existing["id"] == id) {
-            enums.push(json!({"id": id, "variants": variants}));
-        }
-    }
+/// The golden IR with another enum that has a variant of the same name as one of
+/// `ControlKind`.
+fn base() -> Value {
+    let mut ir = golden();
+    add_enum(
+        &mut ir,
+        OTHER,
+        &[("INTEGRITY", 1), ("SEALED", 2), ("SIGNED", 3)],
+    );
     ir
-}
-
-fn value(id: &str, variant: &str) -> Value {
-    json!({"type": "enum", "id": id, "variant": variant})
-}
-
-fn run(ir: &Value) -> Result<Analysis, Vec<String>> {
-    analyze(&ir.to_string())
-}
-
-fn problems(ir: &Value) -> Vec<String> {
-    run(ir).expect_err("the IR should be invalid")
 }
 
 /// The golden IR with kinds on the control and `addressed_by` on the rule
 /// `STRIDE.T.flow-tampering`.
 fn with_kinds(control_kinds: &[Value], addressed_by: &[Value]) -> Value {
-    let mut ir = golden();
+    let mut ir = base();
     ir["controls"][0]["kinds"] = json!(control_kinds);
-    let rule = ir["rules"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|rule| rule["id"] == "STRIDE.T.flow-tampering")
-        .unwrap();
+    let rule = rule(&mut ir, "STRIDE.T.flow-tampering");
     rule["addressed_by"] = json!(addressed_by);
     ir
 }
 
 /// The IDs of the relevant controls of the threat of the rule on `f-order`.
 fn relevant(ir: &Value) -> Vec<String> {
-    let analysis = run(ir).unwrap_or_else(|found| panic!("unexpected problems: {found:?}"));
+    let analysis = run(ir);
     let threat = analysis
         .threats
         .iter()
@@ -78,8 +53,8 @@ fn relevant(ir: &Value) -> Vec<String> {
 #[test]
 fn a_control_is_relevant_if_one_of_its_kinds_is_addressed() {
     let ir = with_kinds(
-        &[value(KIND, "AUTHENTICATION"), value(KIND, "INTEGRITY")],
-        &[value(KIND, "INTEGRITY")],
+        &[member(KIND, "AUTHENTICATION"), member(KIND, "INTEGRITY")],
+        &[member(KIND, "INTEGRITY")],
     );
     assert_eq!(relevant(&ir), ["order-signing"]);
 }
@@ -87,37 +62,37 @@ fn a_control_is_relevant_if_one_of_its_kinds_is_addressed() {
 #[test]
 fn a_control_with_other_kinds_is_not_relevant() {
     let ir = with_kinds(
-        &[value(KIND, "AUTHENTICATION")],
-        &[value(KIND, "INTEGRITY")],
+        &[member(KIND, "AUTHENTICATION")],
+        &[member(KIND, "INTEGRITY")],
     );
     assert!(relevant(&ir).is_empty());
 }
 
 #[test]
 fn kinds_match_by_enum_and_variant() {
-    let ir = with_kinds(&[value(OTHER, "INTEGRITY")], &[value(KIND, "INTEGRITY")]);
+    let ir = with_kinds(&[member(OTHER, "INTEGRITY")], &[member(KIND, "INTEGRITY")]);
     assert!(relevant(&ir).is_empty());
-    let ir = with_kinds(&[value(OTHER, "INTEGRITY")], &[value(OTHER, "INTEGRITY")]);
+    let ir = with_kinds(&[member(OTHER, "INTEGRITY")], &[member(OTHER, "INTEGRITY")]);
     assert_eq!(relevant(&ir), ["order-signing"]);
-    let ir = with_kinds(&[value(OTHER, "SEALED")], &[value(OTHER, "SIGNED")]);
+    let ir = with_kinds(&[member(OTHER, "SEALED")], &[member(OTHER, "SIGNED")]);
     assert!(relevant(&ir).is_empty());
 }
 
 #[test]
 fn an_empty_addressed_by_or_no_kinds_means_nothing_is_relevant() {
-    let ir = with_kinds(&[value(KIND, "INTEGRITY")], &[]);
+    let ir = with_kinds(&[member(KIND, "INTEGRITY")], &[]);
     assert!(relevant(&ir).is_empty());
-    let ir = with_kinds(&[], &[value(KIND, "INTEGRITY")]);
+    let ir = with_kinds(&[], &[member(KIND, "INTEGRITY")]);
     assert!(relevant(&ir).is_empty());
 }
 
 #[test]
 fn a_threat_lists_all_controls_but_only_the_relevant_ones_as_relevant() {
     let ir = with_kinds(
-        &[value(KIND, "AUTHENTICATION")],
-        &[value(KIND, "INTEGRITY")],
+        &[member(KIND, "AUTHENTICATION")],
+        &[member(KIND, "INTEGRITY")],
     );
-    let analysis = run(&ir).unwrap();
+    let analysis = run(&ir);
     let threat = analysis
         .threats
         .iter()
@@ -133,12 +108,12 @@ fn a_threat_lists_all_controls_but_only_the_relevant_ones_as_relevant() {
 
 #[test]
 fn a_manual_threat_has_the_same_relevance() {
-    let mut ir = with_kinds(&[value(KIND, "INTEGRITY")], &[]);
+    let mut ir = with_kinds(&[member(KIND, "INTEGRITY")], &[]);
     ir["manual_threats"] = json!([{
         "id": "m", "element": "f-order", "title": "T", "description": "",
-        "category": null, "addressed_by": [value(KIND, "INTEGRITY")], "references": []
+        "category": null, "addressed_by": [member(KIND, "INTEGRITY")], "references": []
     }]);
-    let analysis = run(&ir).unwrap();
+    let analysis = run(&ir);
     let threat = analysis
         .threats
         .iter()
@@ -156,21 +131,21 @@ fn a_manual_threat_has_the_same_relevance() {
 #[test]
 fn the_keys_may_be_missing_in_hand_written_ir() {
     // Neither kinds nor evidence nor addressed_by: nothing is relevant.
-    assert!(relevant(&golden()).is_empty());
+    assert!(relevant(&base()).is_empty());
 }
 
 // -- validation -------------------------------------------------------------
 
 #[test]
 fn an_unknown_kind_is_a_problem_of_the_control() {
-    let ir = with_kinds(&[value(KIND, "TELEPATHY")], &[]);
+    let ir = with_kinds(&[member(KIND, "TELEPATHY")], &[]);
     assert_eq!(
         problems(&ir),
         [format!(
             "control 'order-signing': the kind {KIND}.TELEPATHY doesn't exist"
         )]
     );
-    let ir = with_kinds(&[value("nowhere.Kind", "X")], &[]);
+    let ir = with_kinds(&[member("nowhere.Kind", "X")], &[]);
     assert_eq!(
         problems(&ir),
         ["control 'order-signing': the kind nowhere.Kind.X doesn't exist"]
@@ -188,7 +163,7 @@ fn a_kind_that_is_not_an_enum_value_is_a_problem() {
 
 #[test]
 fn an_unknown_addressed_by_entry_is_a_problem_of_the_rule() {
-    let ir = with_kinds(&[], &[value(KIND, "TELEPATHY")]);
+    let ir = with_kinds(&[], &[member(KIND, "TELEPATHY")]);
     assert_eq!(
         problems(&ir),
         [format!(
@@ -204,10 +179,10 @@ fn an_unknown_addressed_by_entry_is_a_problem_of_the_rule() {
 
 #[test]
 fn an_unknown_addressed_by_entry_of_a_manual_threat_is_a_problem() {
-    let mut ir = golden();
+    let mut ir = base();
     ir["manual_threats"] = json!([{
         "id": "m", "element": "f-order", "title": "T", "description": "",
-        "category": null, "addressed_by": [value(KIND, "TELEPATHY")], "references": []
+        "category": null, "addressed_by": [member(KIND, "TELEPATHY")], "references": []
     }]);
     assert_eq!(
         problems(&ir),
@@ -219,7 +194,7 @@ fn an_unknown_addressed_by_entry_of_a_manual_threat_is_a_problem() {
 
 #[test]
 fn an_empty_evidence_entry_is_a_problem() {
-    let mut ir = golden();
+    let mut ir = base();
     ir["controls"][0]["evidence"] = json!(["DOC-1", " "]);
     assert_eq!(
         problems(&ir),
@@ -229,9 +204,9 @@ fn an_empty_evidence_entry_is_a_problem() {
 
 #[test]
 fn the_evidence_is_kept_in_the_view() {
-    let mut ir = golden();
+    let mut ir = base();
     ir["controls"][0]["evidence"] = json!(["DOC-31", "AUDIT-2"]);
-    let analysis = run(&ir).unwrap();
+    let analysis = run(&ir);
     let threat = analysis
         .threats
         .iter()
@@ -246,10 +221,10 @@ fn the_evidence_is_kept_in_the_view() {
 #[test]
 fn the_kinds_of_a_view_are_sorted_whatever_the_order_of_the_ir() {
     let ir = with_kinds(
-        &[value(KIND, "INTEGRITY"), value(KIND, "AUTHENTICATION")],
+        &[member(KIND, "INTEGRITY"), member(KIND, "AUTHENTICATION")],
         &[],
     );
-    let analysis = run(&ir).unwrap();
+    let analysis = run(&ir);
     let threat = analysis
         .threats
         .iter()

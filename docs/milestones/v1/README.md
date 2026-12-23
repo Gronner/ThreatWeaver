@@ -104,11 +104,11 @@ the work package that closes the gap.
 | SR-ASM-01.3 | done | `tests/python/webshop.py` has both | | |
 | SR-ASM-02 | done | `Entry.rate`, `Entry.treat`; `test_assessment.py::test_the_views_of_the_mitigated_threat` | | |
 | SR-ASM-03 | done | `Triage`; `test_assessment.py::test_triage_records_its_kind_and_target` | | |
-| SR-ASM-03.1 | done | `Entry.not_applicable`; `validate/assessment.rs::empty_text_is_a_problem` | | |
+| SR-ASM-03.1 | done | `Entry.not_applicable`; `assessment_problems.rs::empty_text_is_a_problem` | | |
 | SR-ASM-03.2 | done | `Entry.duplicate_of`; `test_assessment.py::test_a_duplicate_of_the_right_target_is_triaged` | | |
 | SR-ASM-04 | done | `Entry.treat`; `test_assessment.py::test_treatments_have_a_kind_and_keyword_fields` | | |
 | SR-ASM-04.1 | done | `Accept`, `Mitigate`, `Transfer`, `Eliminate`; `assessment.rs::a_transfer_without_a_residual_keeps_the_rating` | | |
-| SR-ASM-04.2 | done | required rationale; `validate/assessment.rs::empty_text_is_a_problem` | | |
+| SR-ASM-04.2 | done | required rationale; `assessment_problems.rs::empty_text_is_a_problem` | | |
 | SR-ASM-05 | done | residuals, `src/rating.rs`; `assessment.rs::the_mitigation_has_a_computed_residual_and_keeps_its_verification`, `rating_schemes.rs::a_matrix_gives_the_level_and_the_residual_changes_one_factor` | | 1 |
 | SR-ASM-06 | done | eliminations; `assessment.rs::an_elimination_survives_its_threat_and_other_entries_do_not`, `test_report.py::test_the_assessment_branches_of_the_default_template` | | |
 | SR-ASM-07 | done | `Mitigate(controls=...)`; `assessment.rs::one_verified_mitigation_is_enough_to_implement_a_control` | | |
@@ -119,26 +119,26 @@ the work package that closes the gap.
 | SR-ASM-11 | done | `Analysis.orphans`; `assessment.rs::a_renamed_element_orphans_its_entry_with_a_suggestion` | | |
 | SR-ASM-11.1 | done | `assessment.rs::a_duplicate_of_a_misspelled_target_is_orphaned_and_the_threat_stays_identified` | | |
 | SR-ASM-12 | done | `references` on treatments, `evidence` on assumptions; `test_assessment.py::test_treatment_views_keep_their_rationale_and_references` | | |
-| SR-ASM-13 | done | `Verification`; `validate/assessment.rs::verification_needs_evidence_and_a_valid_date` | | |
+| SR-ASM-13 | done | `Verification`; `assessment_problems.rs::verification_needs_evidence_and_a_valid_date` | | |
 
 ### Rating (RAT)
 
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
-| SR-RAT-01 | done | `RatingScheme[R, X]` in `rating/__init__.py`, `Profile(rating_scheme=...)`, `Model(rating_scheme=...)`; `tests/rating_schemes.rs`, `test_rating_schemes.py` | | 1 |
+| SR-RAT-01 | done | `RatingScheme[R, X]` in `rating/__init__.py`, `Profile(rating_scheme=...)`, `Model(rating_scheme=...)`; `tests/integration/rating_schemes.rs`, `test_rating_schemes.py` | | 1 |
 | SR-RAT-02 | done | `RatingView.level`, risk counts in the report; `test_rating_schemes.py`, `test_cvss.py` | | 1 |
 | SR-RAT-02.1 | done | ordered levels by weight; `test_rating.py::test_risk_level_weights_order_the_levels`, the schemes of `test_rating_schemes.py` | | |
-| SR-RAT-02.2 | done | `matrix(...)`, `MatrixRating`; `tests/rating_schemes.rs`, `test_rating_schemes.py` (section 1) | | 1 |
+| SR-RAT-02.2 | done | `matrix(...)`, `MatrixRating`; `tests/integration/rating_schemes.rs`, `test_rating_schemes.py` (section 1) | | 1 |
 | SR-RAT-02.3 | done | risk `value` as decimal string and `Decimal`; `test_rating_schemes.py` (section 3), `test_cvss.py::test_score_level_and_vector_are_in_the_views`, `test_report.py` | | 1 |
 | SR-RAT-03 | done | `SimpleRating`, `rating.simple`; `test_rating.py::test_the_simple_scheme_describes_itself` | | |
-| SR-RAT-04 | done | `matrix(...)`; `tests/rating_schemes.rs`, `test_rating_schemes.py`, report matrix table (E2) | | 1 |
+| SR-RAT-04 | done | `matrix(...)`; `tests/integration/rating_schemes.rs`, `test_rating_schemes.py`, report matrix table (E2) | | 1 |
 | SR-RAT-05 | after v1 | | Roadmap: ISO/SAE 21434 profile. | |
 | SR-RAT-06 | after v1 | | Roadmap: IEC 62443 profile. | |
-| SR-RAT-07 | done | `tests/cvss_modules.rs`, `test_cvss.py` | Base metrics only (SR-RAT-07.3 is after v1). | 1 |
+| SR-RAT-07 | done | `tests/integration/cvss_modules.rs`, `test_cvss.py` | Base metrics only (SR-RAT-07.3 is after v1). | 1 |
 | SR-RAT-07.1 | done | `cvss31.py`, core table `src/rating/cvss.rs`; `test_cvss.py[cvss31]` | Base metrics. | 1 |
 | SR-RAT-07.2 | done | `cvss40.py`; `test_cvss.py[cvss40]` (variations 9, 10, 14) | Base metrics; the crate rounds 522 of 104,976 vectors 0.1 above FIRST's web calculator (ADR-0028). | 1 |
 | SR-RAT-07.3 | after v1 | | The other metric groups of both versions; planned in the roadmap. | |
-| SR-RAT-08 | done | `composed_scheme(...)` and the vocabulary; `tests/rating_schemes.rs`, `test_rating_schemes.py` (section 3, variations 18 to 21) | | 1 |
+| SR-RAT-08 | done | `composed_scheme(...)` and the vocabulary; `tests/integration/rating_schemes.rs`, `test_rating_schemes.py` (section 3, variations 18 to 21) | | 1 |
 | SR-RAT-09 | done | `Model(rating_scheme=...)`; `test_rating_schemes.py`, `test_lints.py` (variations 15 to 17, 25, 26) | | 1 |
 | SR-RAT-10 | done | residual recomputed from changed factors, `changed` marks; `test_report.py`/`test_rating_schemes.py` (scenario A1) | | 1 |
 | SR-RAT-11 | done | `Scale.because`, lint `factor-without-rationale`; `test_rating.py::test_because_pairs_a_member_with_its_rationale` | | |

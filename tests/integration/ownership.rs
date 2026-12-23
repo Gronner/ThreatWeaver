@@ -5,14 +5,7 @@
 use _core::analysis::analyze;
 use serde_json::{Value, json};
 
-fn golden() -> Value {
-    let text = include_str!("data/webshop.ir.json");
-    serde_json::from_str(text).expect("the golden file is JSON")
-}
-
-fn problems(ir: &Value) -> Vec<String> {
-    analyze(&ir.to_string()).expect_err("the IR should be invalid")
-}
+use crate::common::{golden, item, problems, push};
 
 /// Rename an object everywhere it is referenced and give it an owner.
 fn own(ir: &Value, kind: &str, id: &str, new_id: &str, component: Option<&str>) -> Value {
@@ -20,12 +13,7 @@ fn own(ir: &Value, kind: &str, id: &str, new_id: &str, component: Option<&str>) 
         .to_string()
         .replace(&format!("\"{id}\""), &format!("\"{new_id}\""));
     let mut ir: Value = serde_json::from_str(&text).unwrap();
-    let item = ir[kind]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|item| item["id"] == new_id)
-        .unwrap();
+    let item = item(&mut ir, kind, new_id);
     item["component"] = json!(component);
     ir
 }
@@ -87,10 +75,14 @@ fn an_owned_asset_without_the_path_is_a_problem() {
 #[test]
 fn the_path_of_another_component_is_a_problem() {
     let mut ir = golden();
-    ir["components"].as_array_mut().unwrap().push(json!({
-        "id": "shipping", "name": "Shipping", "description": "",
-        "parent": null, "ports": {}
-    }));
+    push(
+        &mut ir,
+        "components",
+        json!({
+            "id": "shipping", "name": "Shipping", "description": "",
+            "parent": null, "ports": {}
+        }),
+    );
     let ir = own(
         &ir,
         "controls",

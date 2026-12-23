@@ -2,47 +2,13 @@
 //! `src/rating.rs` and `src/rating/steps.rs` that no other test reaches, and
 //! `residual-above-rating` with a risk value in a composed scheme.
 
-use _core::analysis::{Analysis, analyze};
 use serde_json::{Value, json};
 
-const TAMPERING: &str = "STRIDE.T.flow-tampering@f-order";
+use crate::common::{
+    RISK_LEVEL, TAMPERING, add_enum, factor, golden, member, number, problems, run,
+};
+
 const SCORE: &str = "model.Score";
-const RISK_LEVEL: &str = "threatweaver.rating.RiskLevel";
-
-fn golden() -> Value {
-    serde_json::from_str(include_str!("data/webshop.ir.json")).expect("the golden file is JSON")
-}
-
-fn run(ir: &Value) -> Analysis {
-    analyze(&ir.to_string()).unwrap_or_else(|problems| panic!("problems: {problems:#?}"))
-}
-
-fn problems(ir: &Value) -> Vec<String> {
-    analyze(&ir.to_string()).expect_err("the IR should be invalid")
-}
-
-fn member(id: &str, variant: &str) -> Value {
-    json!({"type": "enum", "id": id, "variant": variant})
-}
-
-fn number(value: i64) -> Value {
-    json!({"type": "int", "value": value})
-}
-
-fn factor(name: &str) -> Value {
-    json!({"op": "factor", "name": name})
-}
-
-fn add_enum(ir: &mut Value, id: &str, variants: &[(&str, i64)]) {
-    let variants: Vec<Value> = variants
-        .iter()
-        .map(|(name, value)| json!({"name": name, "value": value}))
-        .collect();
-    ir["enums"]
-        .as_array_mut()
-        .unwrap()
-        .push(json!({"id": id, "variants": variants}));
-}
 
 fn bound(at_least: i64, variant: &str) -> Value {
     json!({"at_least": at_least, "result": member(RISK_LEVEL, variant)})
