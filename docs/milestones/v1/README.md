@@ -6,9 +6,8 @@ requirements are done, and the [roadmap](../../roadmap.md) what is in v1. This
 document is deleted before the release of 1.0. What is still valid then moves to
 the design, the ADRs or the roadmap.
 
-Work packages 1 to 6, 11 and 12 are done. Work package 7, the refactoring, is in
-progress ([refactoring.md](refactoring.md)). The numbers of the packages and of
-the decisions stay as they were.
+Work packages 1 to 7, 11 and 12 are done, the refactoring (7) included. The
+numbers of the packages and of the decisions stay as they were.
 
 ## Work packages
 
