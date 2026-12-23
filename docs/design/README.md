@@ -2,8 +2,7 @@
 
 This is ThreatWeaver's architecture documentation. Its structure follows the
 [arc42](https://arc42.org) template. Architecture decisions are recorded as
-[architecture decision records](../adr/README.md) and summarized in
-[chapter 9](09_architecture_decisions.md).
+[architecture decision records](../adr/README.md).
 
 The stakeholder requirements this architecture addresses are listed in
 [`docs/requirements`](../requirements/stakeholder-requirements.md).
