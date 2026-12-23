@@ -16,14 +16,16 @@ from helpers import ROOT
 REQUIREMENTS = ROOT / "docs" / "requirements" / "stakeholder-requirements.md"
 SCENARIOS = ROOT / "docs" / "design" / "10_quality_requirements.md"
 TRACE = ROOT / "docs" / "requirements" / "requirement-trace.md"
+TYPING = "tests/python/test_typing.py"
 
 # The first cell of a row, if it is the ID of a requirement or of a scenario.
 ROW_ID = re.compile(r"^\| (SR-[A-Z]+-\d+(?:\.\d+)?|[A-Z]\d+) \|", re.MULTILINE)
 CODE_SPAN = re.compile(r"`([^`]*)`")
 TEST = re.compile(r"((?:tests|src)/[\w/]+\.(?:py|rs))::(\w+)")
 FILE = re.compile(r"[\w./-]+\.(?:py|rs|typ|yaml)")
-# What only a test or a part of a reference looks like.
-STRAY = re.compile(r"\b(?:test|check)_\w+|::\w+")
+# What looks like a test, a file or a part of a reference. A code span with this in
+# it that is neither a `TEST` nor a `FILE` is malformed.
+STRAY = re.compile(r"\b(?:test|check)_\w+|::\w*|[\w./-]+\.(?:py|rs|typ|yaml)\b")
 
 
 def text_of(path: Path) -> str:
@@ -31,13 +33,18 @@ def text_of(path: Path) -> str:
 
 
 def is_test(path: str, name: str) -> bool:
-    """Whether the file has a test function of this name. The typing checks in
-    `test_typing.py` are called `check_...` and are run by pyright."""
+    """Whether the file has a test function of this name.
+
+    pytest runs `test_...` in the files `test_*.py`. The typing checks are called
+    `check_...`. pyright runs them, and they are only in `test_typing.py`.
+    """
     if not (ROOT / path).is_file():
         return False
     if path.endswith(".rs"):
         pattern = rf"#\[test\]\s+(?:#\[[^\n]*\]\s+)*fn {name}\("
-    elif re.match("test_|check_", name):
+    elif re.fullmatch(r"tests/python/test_\w+\.py", path) and (
+        name.startswith("test_") or (path == TYPING and name.startswith("check_"))
+    ):
         pattern = rf"^def {name}\("
     else:
         return False
@@ -90,14 +97,22 @@ GOOD_RUST = "tests/integration/webshop.rs::id_syntax_is_checked"
         ("`tests/integration/webshop.rs::renamed`", "no such test"),
         ("`tests/integration/rules.rs::id_syntax_is_checked`", "no such test"),
         ("`tests/python/helpers.py::problems_of`", "no such test"),
+        ("`tests/python/helpers.py::check_golden`", "no such test"),
+        ("`tests/python/test_lowering.py::check_misuse_is_rejected`", "no such test"),
+        ("`benchmarks/measure.py::test_it`", "not <path>::<name>"),
         ("`tests/python/test_gone.py::test_it`", "no such test"),
         ("`tests/python/test_gone.py`", "no such file"),
         ("`test_lowering.py`", "no such file"),
         ("`webshop.rs::id_syntax_is_checked`", "not <path>::<name>"),
         (f"`{GOOD_RUST}`, `::boundary_cycles_are_reported_once`", "not <path>::<name>"),
         (f"`{GOOD_RUST}[case]`", "not <path>::<name>"),
+        ("`tests/integration/webshop.rs:id_syntax_is_checked`", "not <path>::<name>"),
+        ("`tests/integration/webshop.rs::`", "not <path>::<name>"),
+        ("`tests/integration/webshop::id_syntax_is_checked`", "not <path>::<name>"),
+        ("`tests/python/test_lowering.py test_it`", "not <path>::<name>"),
         ("`test_values_of_the_wrong_type_are_reported`", "not <path>::<name>"),
         (GOOD_RUST, "not in backticks"),
+        ("tests/integration/webshop.rs:id_syntax_is_checked", "not in backticks"),
         (f"`{GOOD_RUST}", "not in backticks"),
     ],
 )
