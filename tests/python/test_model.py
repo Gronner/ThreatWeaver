@@ -132,7 +132,7 @@ def test_boundary_keeps_its_children() -> None:
     assert inner.children == [a]
 
 
-# -- regressions found in review ----------------------------------------
+# -- components that fail, wrong flows and views -------------------------------
 
 
 def test_a_failed_component_leaves_its_elements_free() -> None:

@@ -1,8 +1,8 @@
-"""The rule set of the `generic` and `simple` profiles (docs/milestones/v1/profiles.md).
+"""The rule set of the `generic` and `simple` profiles (chapter 8.7).
 
-Variations 1 to 13, 27 and 28: one table of the 15 rules, and a small model for
-every condition. The web shop fixture and most other tests use the copies in
-`three_rules.py`, so this file is where the built-in rules are exercised.
+One table of the 15 rules, and a small model for every condition. The web shop
+fixture and most other tests use the copies in `three_rules.py`, so this file is
+where the built-in rules are exercised.
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ S, T, R, I, D, E = (  # noqa: E741
     Stride.ELEVATION_OF_PRIVILEGE,
 )
 
-# Variation 1: (Python name, ID, target, category), in the order of the profile.
+# (Python name, ID, target, category), in the order of the profile.
 RULES: list[tuple[str, str, type[Element[Any]], Stride]] = [
     ("spoofing_external_entity", "STRIDE.S.external-entity", ExternalEntity, S),
     ("repudiation_external_entity", "STRIDE.R.external-entity", ExternalEntity, R),
@@ -112,7 +112,7 @@ def run(*elements: Element[Any], flows: list[Flow[Any]] | None = None) -> Analys
     return analyze(model, raise_on_deny=False)
 
 
-# -- 1 and 2: the table ------------------------------------------------------
+# -- the table -----------------------------------------------------------------
 
 
 def test_the_generic_profile_has_the_15_rules_in_order() -> None:
@@ -151,7 +151,7 @@ def test_the_simple_profile_has_the_same_rule_objects_and_lint_defaults() -> Non
     assert simple.profile.lints == generic.profile.lints
 
 
-# -- 3: the web shop of example B --------------------------------------------
+# -- the web shop --------------------------------------------------------------
 
 
 def shop_model(
@@ -230,11 +230,11 @@ def test_the_web_shop_has_the_13_expected_threats() -> None:
 
 
 def test_the_web_shop_lowers_without_problems() -> None:
-    # Variation 9: every rule targets the type that declares what it reads.
+    # Every rule targets the type that declares what it reads.
     assert len(lower(shop_model())["rules"]) == 15
 
 
-# -- 4 and 5: data stores ----------------------------------------------------
+# -- data stores ---------------------------------------------------------------
 
 
 def store(*assets: Asset) -> DataStore[Any]:
@@ -271,7 +271,7 @@ def test_a_data_store_rule_looks_at_the_level_of_its_assets(
     assert undecided(both, rule_id) == []
 
 
-# -- 6, 7 and 8: flows -------------------------------------------------------
+# -- flows ---------------------------------------------------------------------
 
 
 def flow_between(
@@ -341,7 +341,7 @@ def test_denial_of_service_of_a_flow_looks_at_the_availability_of_its_data() -> 
     assert undecided(unknown, rule_id) == ["f"]
 
 
-# -- 10: the repudiation reminder for data stores ----------------------------
+# -- the repudiation reminder for data stores ----------------------------------
 
 
 def test_the_repudiation_of_a_data_store_is_a_reminder_that_names_logs() -> None:
@@ -356,7 +356,7 @@ def test_the_repudiation_of_a_data_store_is_a_reminder_that_names_logs() -> None
     assert triaged.threat("STRIDE.R.data-store@db").status is Status.TRIAGED
 
 
-# -- 11: the old IDs ---------------------------------------------------------
+# -- rule IDs that were replaced -----------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -377,7 +377,7 @@ def test_an_entry_with_an_old_rule_id_is_an_orphan(old_id: str) -> None:
     assert orphan.reason is OrphanReason.UNKNOWN_RULE
 
 
-# -- 12: relevant controls ---------------------------------------------------
+# -- relevant controls ---------------------------------------------------------
 
 
 def test_relevant_controls_follow_the_category_of_the_rule() -> None:
@@ -408,7 +408,7 @@ def test_relevant_controls_follow_the_category_of_the_rule() -> None:
     assert [c.id for c in disclosure.controls] == ["signing"]  # attached, not relevant
 
 
-# -- 13: every title and description renders --------------------------------
+# -- every title and description renders ---------------------------------------
 
 
 def test_every_title_and_description_renders_for_bare_elements() -> None:
@@ -448,7 +448,7 @@ def test_every_title_and_description_renders_for_bare_elements() -> None:
     )
 
 
-# -- 27 and 28: lint defaults ------------------------------------------------
+# -- lint defaults -------------------------------------------------------------
 
 DEFAULTS = LintConfig(
     {Lint.UNTREATED_RISK_ABOVE: LintLevel.WARN},

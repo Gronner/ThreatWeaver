@@ -250,7 +250,7 @@ fn duplicate_ids_are_reported_per_kind() {
     );
 }
 
-/// Scenario U3 for the checks of the core. `test_acceptance.py` has it for the
+/// Scenario U3 (chapter 10) for the checks of the core. `test_acceptance.py` has it for the
 /// Python API, where lowering finds these problems first.
 #[test]
 fn three_duplicate_ids_and_a_dangling_reference_are_reported_in_one_run() {
@@ -661,7 +661,6 @@ fn not_and_is_set_take_one_argument() {
 
 #[test]
 fn renaming_an_element_changes_its_threat_ids() {
-    // A variation of tests/data/webshop.md.
     let text = golden().to_string().replace("orders/api", "orders/web");
     let ir: Value = serde_json::from_str(&text).unwrap();
     let analysis = run(&ir);
@@ -669,7 +668,7 @@ fn renaming_an_element_changes_its_threat_ids() {
     assert!(!ids(&analysis).iter().any(|id| id.contains("orders/api")));
 }
 
-// -- fixes from the review of the core ----------------------------------------
+// -- namespaces, schema chains and wording ------------------------------------
 
 #[test]
 fn an_element_and_an_asset_may_share_an_id_and_a_reference_says_which() {

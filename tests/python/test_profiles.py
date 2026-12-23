@@ -1,7 +1,7 @@
-"""Profiles: `derive`, `extended` and the template (docs/milestones/v1/profiles.md).
+"""Profiles: `derive`, `extended` and the template (chapter 8.7).
 
-Variations 14 to 22 and the checks of the arguments. They use the three rules of
-`three_rules.py`, so they don't depend on the rule set of the built-in profiles.
+The tests use the three rules of `three_rules.py`, so they don't depend on the
+rule set of the built-in profiles.
 """
 
 from __future__ import annotations
@@ -91,7 +91,7 @@ def rule_ids(profile: Profile[Any]) -> list[str]:
     return [rule.id for rule in profile.rules]
 
 
-# -- 14: add and extended ---------------------------------------------------
+# -- add and extended ----------------------------------------------------------
 
 
 def test_derive_adds_rules_after_those_of_the_parent() -> None:
@@ -122,7 +122,7 @@ def test_derive_keeps_scheme_lints_and_template() -> None:
     assert derived.template == Path("templates/parent")
 
 
-# -- 15: replace -------------------------------------------------------------
+# -- replace -------------------------------------------------------------------
 
 
 def test_replace_puts_the_new_rule_in_the_place_of_the_old_one() -> None:
@@ -158,7 +158,7 @@ def test_the_replaced_rule_object_is_not_in_the_derived_profile() -> None:
     lower(model, ok)
 
 
-# -- 16: remove --------------------------------------------------------------
+# -- remove --------------------------------------------------------------------
 
 
 def test_remove_by_rule_and_by_id_give_the_same_rules() -> None:
@@ -177,7 +177,7 @@ def test_a_removed_rule_has_no_threats() -> None:
     ]
 
 
-# -- 17: problems ------------------------------------------------------------
+# -- problems ------------------------------------------------------------------
 
 
 def test_derive_collects_every_problem_in_one_model_error() -> None:
@@ -243,7 +243,7 @@ def test_a_bare_string_is_one_rule_id() -> None:
     assert problems == ["profile 'x': remove: the profile 'parent' has no rule 'NOPE'"]
 
 
-# -- 18: derive of a derived profile -----------------------------------------
+# -- derive of a derived profile -----------------------------------------------
 
 
 def test_derive_of_a_derived_profile_keeps_everything() -> None:
@@ -264,7 +264,7 @@ def test_derive_of_a_derived_profile_keeps_everything() -> None:
     assert second.template == Path("other")
 
 
-# -- 19: the scheme ----------------------------------------------------------
+# -- the scheme ----------------------------------------------------------------
 
 
 def test_the_scheme_is_kept_by_default_and_replaced_or_reset_on_request() -> None:
@@ -276,7 +276,7 @@ def test_the_scheme_is_kept_by_default_and_replaced_or_reset_on_request() -> Non
     assert base.derive("d", rating_scheme=None).rating_scheme is simple_scheme
 
 
-# -- 20: the threshold of a changed scale ------------------------------------
+# -- the threshold of a changed scale ------------------------------------------
 
 
 def test_a_scheme_on_another_scale_drops_the_threshold_and_its_level() -> None:
@@ -333,7 +333,7 @@ def test_a_scheme_on_the_same_scale_keeps_threshold_and_level() -> None:
     assert derived.lints == WARN_FROM_HIGH
 
 
-# -- 21: lints merge ---------------------------------------------------------
+# -- lints merge ---------------------------------------------------------------
 
 
 def test_lints_are_merged_over_those_of_the_parent() -> None:
@@ -375,7 +375,7 @@ def test_a_given_threshold_replaces_that_of_the_parent() -> None:
     assert derived.lints.levels == {"untreated-risk-above": LintLevel.WARN}
 
 
-# -- 22: the template --------------------------------------------------------
+# -- the template --------------------------------------------------------------
 
 
 def test_a_profile_has_no_template_by_default() -> None:
@@ -414,7 +414,7 @@ def test_a_path_like_object_that_gives_bytes_is_no_path() -> None:
     ]
 
 
-# -- review findings -----------------------------------------------------------
+# -- wrong and repeated arguments ----------------------------------------------
 
 
 def test_a_wrong_scheme_is_reported_by_lowering_not_a_crash() -> None:

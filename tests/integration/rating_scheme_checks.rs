@@ -1,6 +1,6 @@
-//! Review gap tests of the combination vocabulary: validation branches of
-//! `src/rating.rs` and `src/rating/steps.rs` that no other test reaches, and
-//! `residual-above-rating` with a risk value in a composed scheme.
+//! Mistakes in schemes written in the combination vocabulary, on a scheme with a
+//! single factor, and `residual-above-rating` with a risk value in such a scheme.
+//! `rating_schemes.rs` has the schemes of an organization.
 
 use serde_json::{Value, json};
 
@@ -45,7 +45,7 @@ fn scheme_problem(place: &str, message: &str) -> String {
 
 #[test]
 fn the_score_scheme_is_valid() {
-    // The base of the variations below.
+    // The other tests edit it.
     run(&score_model());
 }
 

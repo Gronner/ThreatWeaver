@@ -1,7 +1,7 @@
 """The three rules and profiles that most tests use.
 
-They are copies of the first rules of the `generic` profile, with their IDs of
-work package 1. The tests that need exactly these three rules use them, so
+They are copies of the first rules of the `generic` profile, under IDs of
+their own. The tests that need exactly these three rules use them, so
 growing or renaming the rule set of the built-in profiles doesn't change the web
 shop fixture, its goldens or the expectations of those tests. The built-in
 profiles have their own tests.

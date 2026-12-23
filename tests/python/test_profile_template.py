@@ -1,7 +1,6 @@
-"""The template of a profile (docs/milestones/v1/profiles.md, variations 23 to 26).
+"""The template of a profile (chapter 8.7).
 
-Variation 24 (the default report stays byte for byte) is held by the report
-goldens in `test_report_golden.py`, which build models without a template.
+The reports in `test_report_golden.py` are made without one.
 """
 
 from __future__ import annotations

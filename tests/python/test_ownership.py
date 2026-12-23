@@ -1,5 +1,4 @@
-"""Component ownership of controls and assets (v1 work package 2,
-model-features.md, variations 8 to 14)."""
+"""Component ownership of controls and assets (chapters 8.1 and 8.3)."""
 
 import json
 from enum import Enum
@@ -72,7 +71,7 @@ def ids(ir: dict[str, Any], key: str) -> list[str]:
     return [item["id"] for item in ir[key]]
 
 
-# ---------------------------------------------------------------- variation 8
+# -- IDs and owners ------------------------------------------------------------
 
 
 def test_without_ownership_the_second_instance_has_duplicate_ids() -> None:
@@ -191,7 +190,7 @@ def test_a_component_lists_its_controls_and_assets_and_they_know_it() -> None:
     assert Component("empty", "Empty").assets == ()
 
 
-# ---------------------------------------------------------------- variation 9
+# -- a second owner and wrong items --------------------------------------------
 
 
 def test_a_second_owner_of_a_control_is_an_error_of_the_second_component() -> None:
@@ -249,7 +248,7 @@ def test_a_bare_string_in_controls_is_reported_once() -> None:
     assert info.value.problems == ["component 'web': 'abc' is not a control"]
 
 
-# --------------------------------------------------------------- variation 10
+# -- an owner that isn't in the model ------------------------------------------
 
 
 def test_an_owned_control_whose_component_is_not_in_the_model_is_a_problem() -> None:
@@ -303,7 +302,7 @@ def test_the_problem_is_reported_once_for_an_object_used_many_times() -> None:
     assert len(lowering_problems(Model("m", "M", elements=[first, second]))) == 1
 
 
-# --------------------------------------------------------------- variation 11
+# -- owned, but not used -------------------------------------------------------
 
 
 def test_an_owned_control_that_no_element_has_is_a_problem() -> None:
@@ -330,7 +329,7 @@ def test_an_owned_asset_that_no_element_names_is_fine() -> None:
     assert ids(ir, "assets") == ["web/spare"]
 
 
-# --------------------------------------------------------------- variation 12
+# -- the syntax of owned IDs ---------------------------------------------------
 
 
 def test_a_slash_in_a_control_id_of_a_component_is_a_problem() -> None:
@@ -376,7 +375,7 @@ def test_a_slash_in_the_id_of_an_unowned_asset_is_a_problem() -> None:
     ]
 
 
-# --------------------------------------------------------------- variation 14
+# -- order ---------------------------------------------------------------------
 
 
 def test_the_order_of_instances_and_lists_does_not_change_the_result() -> None:

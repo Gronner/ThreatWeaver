@@ -1,4 +1,5 @@
-"""Small correctness cases from docs/milestones/v1/benchmarks.md."""
+"""The benchmark workload in small sizes: what it contains and that its analysis is
+correct."""
 
 import json
 from datetime import date

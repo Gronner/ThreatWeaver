@@ -1,7 +1,7 @@
 """Quality scenarios of chapter 10 through the public API: T1, U3 and E1.
 
-The other scenarios are shown by the tests of their feature. The table in
-`docs/milestones/v1/README.md` names them.
+The other scenarios are shown by the tests of their feature. The requirement
+trace names them.
 """
 
 from __future__ import annotations

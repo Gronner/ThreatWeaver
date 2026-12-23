@@ -1,7 +1,6 @@
 //! Rating schemes written in the combination vocabulary, against the golden
-//! IR of the web shop: the worked example of
-//! `docs/milestones/v1/rating-schemes.md` (sections 1 and 3, variations 1 to 6
-//! and 18 to 21) and the weights of the scales.
+//! IR of the web shop: a risk matrix with an organization's own levels, a custom
+//! scheme with a risk value and the weights of the scales.
 
 use serde_json::{Value, json};
 
@@ -34,8 +33,7 @@ fn add_acme_scales(ir: &mut Value) {
     );
 }
 
-/// Section 1 of the worked example: the 4×4 matrix with the organization's own
-/// levels, without `NONE`.
+/// The 4×4 matrix with the organization's own levels, without `NONE`.
 fn acme_risk() -> Value {
     let rows = [
         ("RARE", ["LOW", "LOW", "MEDIUM", "MEDIUM"]),
@@ -100,7 +98,7 @@ fn names(rating: &Value) -> Vec<&str> {
         .collect()
 }
 
-// -- section 1: a matrix with the organization's own levels ------------------
+// -- a matrix with the organization's own levels ------------------------------
 
 #[test]
 fn a_matrix_gives_the_level_and_the_residual_changes_one_factor() {
@@ -154,7 +152,7 @@ fn a_matrix_gives_the_level_and_the_residual_changes_one_factor() {
 
 #[test]
 fn an_elimination_without_a_residual_has_no_factors_and_the_lowest_level() {
-    // Variations 1 and 2: the lowest level is `LOW` here, not `NONE`.
+    // The lowest level is `LOW` here, not `NONE`.
     let mut ir = acme_model();
     set_entries(
         &mut ir,
@@ -179,7 +177,6 @@ fn an_elimination_without_a_residual_has_no_factors_and_the_lowest_level() {
 
 #[test]
 fn an_elimination_with_a_residual_is_computed_like_any_other() {
-    // Variation 3.
     let mut ir = acme_model();
     let residual = json!({"factors": {
         "likelihood": rated_factor(LIKELIHOOD, "UNLIKELY", "Rarely."),
@@ -202,7 +199,6 @@ fn an_elimination_with_a_residual_is_computed_like_any_other() {
 
 #[test]
 fn the_simple_scheme_eliminates_to_none_without_factors() {
-    // Variation 4.
     let mut ir = golden();
     let tampering = entry(&mut ir, TAMPERING);
     tampering["treatment"] = eliminate(Value::Null);
@@ -232,7 +228,7 @@ fn an_eliminated_threat_without_a_rating_has_the_same_residual() {
 
 #[test]
 fn the_rows_of_a_matrix_are_checked() {
-    // Variations 5 and 6, as the core sees them.
+    // Lowering reports these first, see `test_rating_schemes.py`.
     let mut ir = acme_model();
     ir["rating_scheme"]["level"]["cells"][0]["results"]
         .as_array_mut()
@@ -294,7 +290,7 @@ fn the_level_has_to_be_on_the_level_scale() {
     );
 }
 
-// -- section 3: a custom scheme with a risk value ----------------------------
+// -- a custom scheme with a risk value ----------------------------------------
 
 fn custom_model() -> Value {
     let mut ir = golden();
@@ -405,7 +401,6 @@ fn an_elimination_has_no_value_even_if_the_scheme_has_one() {
 
 #[test]
 fn a_factor_that_neither_level_nor_value_uses_is_a_problem() {
-    // Variation 18.
     let mut ir = custom_model();
     ir["rating_scheme"]["value"] = Value::Null;
     ir["rating_scheme"]["level"]["arg"]["column"] = factor("safety");
@@ -420,7 +415,6 @@ fn a_factor_that_neither_level_nor_value_uses_is_a_problem() {
 
 #[test]
 fn broken_steps_are_problems() {
-    // Variation 19.
     let mut ir = custom_model();
     ir["rating_scheme"]["level"]["bounds"] = json!([
         {"at_least": 3, "result": member(RISK_LEVEL, "MEDIUM")},
@@ -470,7 +464,6 @@ fn a_value_that_is_a_member_is_a_problem() {
 
 #[test]
 fn a_sum_that_could_leave_the_64_bit_range_is_a_problem() {
-    // Variation 21.
     let mut ir = custom_model();
     let big = 1_i64 << 62;
     add_enum(&mut ir, "model.Big", &[("SMALL", 1), ("BIG", big)]);

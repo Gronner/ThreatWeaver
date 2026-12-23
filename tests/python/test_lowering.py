@@ -707,7 +707,7 @@ def test_the_error_message_lists_every_problem() -> None:
     assert str(ModelError(["one"])).startswith("1 problem in the model:")
 
 
-# -- regressions found in review ----------------------------------------
+# -- type IDs, shared rules and cycles -----------------------------------------
 
 
 def test_a_built_in_element_cannot_carry_an_extended_schema() -> None:
@@ -793,7 +793,7 @@ def test_a_property_declared_on_an_element_type_is_rejected() -> None:
         lower(Model("m", "M", elements=[Odd("o", "O")]))
 
 
-# -- fixes from the review --------------------------------------------------
+# -- wrong endpoints, IDs and categories ---------------------------------------
 
 
 def test_data_stores_list_the_assets_they_store() -> None:
@@ -894,7 +894,7 @@ def test_an_enum_with_int_values_is_ordered_by_value_not_position() -> None:
     assert variants == [{"name": "HIGH", "value": 3}, {"name": "LOW", "value": 1}]
 
 
-# -- fixes from the review of the core ---------------------------------------
+# -- non-finite values, schema chains and references ---------------------------
 
 
 class FloatProps(ProcessProps):
@@ -971,7 +971,7 @@ def test_a_reference_says_whether_it_points_to_an_element_or_an_asset() -> None:
     assert held == {"type": "ref", "kind": "asset", "value": "shared"}
 
 
-# -- controls, the rating scheme, references (IR version 2) -------------------
+# -- controls, the rating scheme, references -----------------------------------
 
 
 def test_controls_are_lowered_by_id_and_attached_by_id() -> None:

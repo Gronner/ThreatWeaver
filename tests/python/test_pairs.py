@@ -1,4 +1,4 @@
-"""Request/response pairs (v1 work package 2, model-features.md)."""
+"""Request/response pairs (chapters 8.1, 8.4 and 8.8)."""
 
 from collections.abc import Sequence
 from typing import Any
@@ -44,7 +44,6 @@ def endpoints() -> tuple[ExternalEntity, Process]:
 # ---------------------------------------------------------------- the helper
 
 
-# Variation 21
 def test_request_response_creates_two_paired_flows_in_opposite_directions() -> None:
     customer, api = endpoints()
     request, response = request_response("order", "Order", customer, api)
@@ -174,7 +173,6 @@ def test_the_ir_is_version_7() -> None:
     assert lower(Model("m", "M"))["ir_version"] == 7
 
 
-# Variation 25
 def test_the_predicate_may_use_derived_values_and_relations_of_the_counterpart() -> (
     None
 ):
@@ -271,7 +269,6 @@ def test_an_unguarded_where_gives_an_undecided_threat_for_an_unpaired_flow() -> 
     assert found == {"lonely": True, "order-response": False}
 
 
-# Variation 22
 def test_the_is_set_guard_leaves_only_the_decided_threat() -> None:
     analysis = analyze(interaction_model(guarded()))
     found = {threat.element_id: threat.undecided for threat in analysis.threats}
@@ -297,7 +294,6 @@ def pair_findings(analysis: Analysis) -> list[LintFinding]:
     ]
 
 
-# Variation 26
 def test_a_pair_that_runs_in_one_direction_is_a_finding() -> None:
     analysis = analyze(same_direction_model())
     (finding,) = pair_findings(analysis)
@@ -334,7 +330,6 @@ def test_the_finding_can_be_denied_or_allowed() -> None:
 
 
 def test_pairs_across_components_with_different_data_are_fine() -> None:
-    """Variation 27."""
     customer, api = endpoints()
     request = Flow("a-request", "A", customer, api, data=[Asset("x", "X")])
     response = Flow("a-response", "A", api, customer, pair=request)
@@ -353,7 +348,6 @@ def titled(title: str) -> Rule[Flow[Any]]:
     return Rule(id="r", target=Flow, title=title)
 
 
-# Variation 24
 def test_a_title_can_name_the_counterpart_behind_a_guard() -> None:
     model = interaction_model(
         titled("{{ target.name }}{% if pair %} with {{ pair.name }}{% endif %}")

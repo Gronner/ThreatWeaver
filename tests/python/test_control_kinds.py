@@ -1,5 +1,4 @@
-"""Control kinds, evidence and `addressed_by` (v1 work package 2,
-model-features.md, variations 15 to 20)."""
+"""Control kinds, evidence and `addressed_by` (chapters 8.1 and 8.4)."""
 
 from collections.abc import Sequence
 from enum import Enum
@@ -82,7 +81,7 @@ def relevant(analysis: Analysis, rule_id: str) -> list[str]:
     return [control.id for control in threat.relevant_controls]
 
 
-# ----------------------------------------------------------- the enum, the class
+# -- the enum and the class ----------------------------------------------------
 
 
 def test_the_six_kinds_of_the_stride_properties() -> None:
@@ -133,7 +132,7 @@ def test_the_lists_are_copied() -> None:
     assert list(control.evidence) == ["DOC-1"]
 
 
-# --------------------------------------------------------------- variation 15
+# -- wrong kinds and evidence --------------------------------------------------
 
 
 def test_a_string_is_not_a_kind() -> None:
@@ -164,7 +163,7 @@ def test_an_empty_evidence_entry_is_a_problem() -> None:
     ]
 
 
-# --------------------------------------------------------------- variation 16
+# -- the default of a STRIDE category ------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -189,7 +188,7 @@ def test_another_category_or_none_addresses_nothing() -> None:
     assert [r["addressed_by"] for r in ir["rules"]] == [[], [], []]
 
 
-# --------------------------------------------------------------- variation 17
+# -- `addressed_by` and the relevant controls ----------------------------------
 
 
 def test_addressed_by_replaces_the_default() -> None:
@@ -267,7 +266,7 @@ def test_a_view_has_kinds_and_evidence() -> None:
     assert found.threats[0].controls[0] == view
 
 
-# --------------------------------------------------------------- variation 18
+# -- enums of a profile --------------------------------------------------------
 
 
 def test_a_custom_enum_matches_by_class_and_member() -> None:
@@ -301,7 +300,7 @@ def test_a_bare_string_as_addressed_by_is_reported_once() -> None:
     ]
 
 
-# --------------------------------------------------------------- variation 19
+# -- manual threats ------------------------------------------------------------
 
 
 def manual_flow() -> Flow[Any]:
@@ -352,7 +351,7 @@ def test_addressed_by_of_a_manual_threat_is_checked_like_a_rules() -> None:
     ]
 
 
-# --------------------------------------------------------------- variation 20
+# -- relevance doesn't limit a treatment ---------------------------------------
 
 
 def test_a_mitigate_may_reference_a_control_that_is_not_relevant() -> None:
@@ -379,7 +378,7 @@ def test_a_mitigate_may_reference_a_control_that_is_not_relevant() -> None:
     assert [c.id for c in threat.treatment.controls] == ["lock-signing"]
 
 
-# ----------------------------------------------------------------- templates
+# -- templates -----------------------------------------------------------------
 
 
 def test_a_template_sees_the_kinds_and_the_relevant_controls() -> None:

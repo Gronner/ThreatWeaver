@@ -476,7 +476,6 @@ def check_the_scheme_picks_the_rating_class() -> None:
 
 
 def check_a_cvss_rating_of_another_version_is_rejected() -> None:
-    # Variation 9.
     entry = Assessment(Model("m", "M", profile=generic.profile)).threat("r@e")
     entry.treat(Mitigate("done", residual=Cvss31Rating.residual()))  # pyright: ignore[reportArgumentType]
     entry.treat(Transfer("insured", residual=Cvss31Rating.residual()))  # pyright: ignore[reportArgumentType]
@@ -574,7 +573,7 @@ def check_a_matrix_is_typed_by_its_scales() -> None:
     entry = Assessment(model).threat("r@e")
     assert_type(entry.rate(rating), Entry[MatrixRating[Likelihood, Impact]])
     entry.treat(Mitigate("done", residual=residual))
-    # Variations 7 and 8: another scheme, and a factor from another scale.
+    # Another scheme, and a factor from another scale.
     entry.rate(SimpleRating(level=RiskLevel.HIGH))  # pyright: ignore[reportArgumentType]
     entry.treat(Mitigate("done", residual=SimpleRating.residual()))  # pyright: ignore[reportArgumentType]
     risk.rating(likelihood=Impact.MINOR, impact=Impact.MINOR)  # pyright: ignore[reportArgumentType]

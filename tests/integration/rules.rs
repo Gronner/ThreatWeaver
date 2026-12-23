@@ -514,7 +514,7 @@ fn enums_of_different_types_cannot_be_ordered() {
     );
 }
 
-// -- fixes from the review of the core ----------------------------------------
+// -- empty lists, redeclared defaults and types that never fit ----------------
 
 #[test]
 fn nothing_is_in_an_empty_list_even_for_an_unset_needle() {

@@ -160,7 +160,7 @@ fn the_order_of_the_entries_does_not_change_the_result() {
     }
 }
 
-// -- variations ---------------------------------------------------------------
+// -- variations of the web shop -----------------------------------------------
 
 #[test]
 fn a_renamed_element_orphans_its_entry_with_a_suggestion() {
