@@ -6,8 +6,8 @@ requirements are done, and the [roadmap](../../roadmap.md) what is in v1. This
 document is deleted before the release of 1.0. What is still valid then moves to
 the design, the ADRs or the roadmap.
 
-Work packages 1 to 7, 11 and 12 are done, the refactoring (7) included. The
-numbers of the packages and of the decisions stay as they were.
+Work packages 1 to 7 and 10 to 12 are done. The numbers of the packages and of
+the decisions stay as they were.
 
 ## Work packages
 
@@ -42,21 +42,8 @@ Each work package is a task of its own that starts with a plan.
   the GitHub release, Dependency-Track) and made SR-DIST-01 and SR-DIST-07 to
   10 true. Its release notes also list four documentation commits that
   aren't in the release (the changelog was generated on top of them).
-- The stability policy (decision 4), the ADRs still *Proposed* decided, and
-  the step from "amended in place" to "superseded" for ADRs.
-
-### 10. Faster CI pipelines: the time target
-
-The pipelines are implemented (chapter
-[7.2](../../design/07_deployment_view.md),
-[ADR-0026](../../adr/0026-wheel-builds-from-just-recipes.md)). Whether they meet
-the target isn't measured yet.
-
-Target: on pull requests with a warm cache, `wheels.yaml` takes at most 10
-minutes and `ci.yaml` at most 4 (wall clock), the median of the first five
-pull-request runs after the merge, read from the GitHub API. Runs after a
-`Cargo.lock` change (partial cache) are reported separately. The estimate is
-about 5 and 3 minutes. Before, they took about 22 and 7 minutes.
+- The stability policy (decision 4), the ADRs that are still *Proposed* then,
+  and the step from "amended in place" to "superseded" for ADRs.
 
 ## Done when
 
@@ -72,7 +59,6 @@ about 5 and 3 minutes. Before, they took about 22 and 7 minutes.
 - the decisions left to work packages are made;
 - a release candidate is published on PyPI and installs and runs on a machine
   without Rust, Graphviz, TeX and network access beyond the package index;
-- the pipelines meet the time target of work package 10;
 - this document is deleted.
 
 ## Decisions

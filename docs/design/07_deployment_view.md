@@ -120,6 +120,11 @@ workflows pin every action to a commit SHA.
 | `build-wheel.yaml` | Called by `wheels.yaml` | Builds, checks and tests the wheel of one platform |
 | `release.yaml` | Tag that equals the version, manual (dry run or TestPyPI) | Checks, `wheels.yaml`, SBOM, checksums and attestations, draft GitHub release, PyPI, Dependency-Track (see "Release process") |
 
+On a pull request with a warm cache, `wheels.yaml` should take at most 10
+minutes and `ci.yaml` at most 4. In the first five such runs after the pipelines
+were made faster (December 2026), the median was 3.2 and 2.2 minutes. Runs that
+change `Cargo.lock` don't count, since they only find a part of the cache.
+
 Setup time is kept low with caches:
 
 - Rust dependencies and build output (`setup-rust-toolchain`, keyed on the

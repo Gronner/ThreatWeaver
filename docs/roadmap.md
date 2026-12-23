@@ -20,8 +20,7 @@ before 1.0 (work package 7) is done.
 What is left, planned in the [v1 milestone](milestones/v1/README.md):
 
 1. A user guide, and API documentation generated for Python and Rust.
-2. The measurement of the CI pipelines against their time target.
-3. Release candidates and 1.0, with the stability policy. The milestone document
+2. Release candidates and 1.0, with the stability policy. The milestone document
    is deleted before the release.
 
 ## Maintenance with a deadline
