@@ -2,11 +2,10 @@
 
 import json
 from datetime import date
-from io import BytesIO
 
 import workload
-from pypdf import PdfReader
 
+from helpers import text_of
 from threatweaver import Analysis, RiskLevel, analyze
 from threatweaver._lower import lower
 
@@ -173,7 +172,7 @@ def test_report() -> None:
         ["client@client-0"],
     )
     pdf = analysis.report(creation_date=date(2026, 12, 21))
-    text = " ".join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
+    text = text_of(pdf)
     overview = text.split("System overview", 1)[1]
     diagram, legend, _ = overview.partition("Boxes are external entities")
     assert legend

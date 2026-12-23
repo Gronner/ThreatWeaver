@@ -12,6 +12,7 @@ import pytest
 
 import three_rules
 import webshop
+from helpers import analysis_problems, lowering_problems
 from threatweaver import (
     Accept,
     Analysis,
@@ -529,9 +530,7 @@ def test_an_accepted_risk_is_treated_with_the_rating_as_residual() -> None:
     assert threat.residual == threat.rating
     assert f"{REPUDIATION}@orders/api: treated, accept, risk MEDIUM" in analysis.text()
     entry.verify(Verification(evidence=["TEST-1"]))
-    with pytest.raises(ModelError) as info:
-        analyze(shop.model, shop.assessment)
-    assert info.value.problems == [
+    assert analysis_problems(shop.model, shop.assessment) == [
         f"assessment entry '{REPUDIATION}@orders/api': 'accept' can't be verified,"
         " there is nothing to implement"
     ]
@@ -624,9 +623,7 @@ def test_a_scale_from_another_enum_is_a_problem() -> None:
     shop.assessment.threat(three_rules.flow_tampering, shop.f_order).rate(
         SimpleRating(level=Level.HIGH)  # pyright: ignore[reportArgumentType]
     )
-    with pytest.raises(ModelError) as info:
-        analyze(shop.model, shop.assessment)
-    assert info.value.problems == [
+    assert analysis_problems(shop.model, shop.assessment) == [
         f"assessment entry '{TAMPERING}@f-order', rating, factor 'level': expected"
         " RiskLevel, got <Level.HIGH: 3>"
     ]
@@ -635,9 +632,7 @@ def test_a_scale_from_another_enum_is_a_problem() -> None:
 def test_a_string_that_is_no_threat_id_is_a_problem() -> None:
     shop = fresh_shop()
     shop.assessment.threat(TAMPERING).rate(SimpleRating(level=RiskLevel.HIGH))
-    with pytest.raises(ModelError) as info:
-        analyze(shop.model, shop.assessment)
-    assert info.value.problems == [
+    assert analysis_problems(shop.model, shop.assessment) == [
         "assessment entry 'STRIDE.T.flow-tampering': not a threat ID, expected"
         " '<rule-id>@<element-id>'"
     ]
@@ -647,9 +642,7 @@ def test_core_problems_are_collected_with_the_lowering_problems_of_the_model() -
     shop = fresh_shop()
     shop.assessment.threat("STRIDE.T.flow-tampering@orders/db")  # records nothing
     shop.assessment.threat("a@b").not_applicable("")
-    with pytest.raises(ModelError) as info:
-        analyze(shop.model, shop.assessment)
-    assert info.value.problems == [
+    assert analysis_problems(shop.model, shop.assessment) == [
         "assessment entry 'STRIDE.T.flow-tampering@orders/db': records nothing",
         "assessment entry 'a@b': the justification is empty",
     ]
@@ -677,18 +670,10 @@ def test_a_model_without_a_profile_rates_with_the_simple_scheme() -> None:
 # -- problems found while lowering ----------------------------------------------
 
 
-def lowering_problems(shop: Shop) -> list[str]:
-    with pytest.raises(ModelError) as info:
-        lower(shop.model, shop.assessment)
-    return info.value.problems
-
-
 def test_an_assessment_of_another_model() -> None:
     shop = fresh_shop()
     other = Model("other", "Other")
-    with pytest.raises(ModelError) as info:
-        lower(shop.model, Assessment(other))
-    assert info.value.problems == [
+    assert lowering_problems(shop.model, Assessment(other)) == [
         "the assessment was created for model 'other', not for 'shop'"
     ]
 
@@ -699,7 +684,7 @@ def test_an_element_object_that_is_not_part_of_the_model() -> None:
     shop.assessment.threat(three_rules.flow_tampering, stray).rate(
         SimpleRating(level=RiskLevel.LOW)
     )
-    assert lowering_problems(shop) == [
+    assert lowering_problems(shop.model, shop.assessment) == [
         "assessment entry 'STRIDE.T.flow-tampering@f-old': element 'f-old' is not part"
         " of the model"
     ]
@@ -710,7 +695,7 @@ def test_an_element_inside_a_component_gets_its_full_id() -> None:
     inner = Process("inner", "Inner")
     Component("loose", "Loose", elements=[inner])
     shop.assessment.threat(three_rules.spoofing, inner).not_applicable("No.")  # pyright: ignore[reportArgumentType]
-    assert lowering_problems(shop) == [
+    assert lowering_problems(shop.model, shop.assessment) == [
         "assessment entry 'STRIDE.S.external-entity@loose/inner': element"
         " 'loose/inner' is not part of the model"
     ]
@@ -720,7 +705,7 @@ def test_a_rule_object_that_is_not_in_the_profile() -> None:
     shop = fresh_shop()
     old = Rule(id="STRIDE.T.old-rule", target=Flow, title="Old")
     shop.assessment.threat(old, shop.f_order).rate(SimpleRating(level=RiskLevel.LOW))
-    assert lowering_problems(shop) == [
+    assert lowering_problems(shop.model, shop.assessment) == [
         "assessment entry 'STRIDE.T.old-rule@f-order': rule 'STRIDE.T.old-rule' is"
         " not in the profile 'shop'"
     ]
@@ -732,9 +717,7 @@ def test_a_rule_object_in_a_model_without_a_profile() -> None:
     assessment = Assessment(model)
     rule = Rule(id="r", target=Process, title="t")
     assessment.threat(rule, process).not_applicable("No.")
-    with pytest.raises(ModelError) as info:
-        lower(model, assessment)
-    assert info.value.problems == [
+    assert lowering_problems(model, assessment) == [
         "assessment entry 'r@p': rule 'r' is not in a profile, the model has none"
     ]
 
@@ -748,7 +731,7 @@ def test_a_method_called_twice() -> None:
     entry.treat(Accept("one")).treat(Accept("two"))
     entry.verify(Verification(["a"])).verify(Verification(["b"]))
     entry.not_applicable("one").duplicate_of("c@d", "two")
-    assert lowering_problems(shop) == [
+    assert lowering_problems(shop.model, shop.assessment) == [
         "assessment entry 'a@b': rated twice",
         "assessment entry 'a@b': treated twice",
         "assessment entry 'a@b': verified twice",
@@ -768,7 +751,7 @@ def test_a_rating_class_of_another_scheme() -> None:
     shop.assessment.threat("c@d").rate(SimpleRating(level=RiskLevel.LOW)).treat(
         Mitigate("m", residual=cast("Any", MatrixRating(likelihood=RiskLevel.LOW)))
     )
-    assert lowering_problems(shop) == [
+    assert lowering_problems(shop.model, shop.assessment) == [
         "assessment entry 'a@b': MatrixRating is not a rating of the scheme"
         " 'threatweaver.rating.simple'",
         "assessment entry 'c@d': MatrixRating is not a residual of the scheme"
@@ -781,9 +764,7 @@ def test_a_wrong_rating_type_in_a_model_without_a_profile() -> None:
     model = Model("m", "M", elements=[process])
     assessment = Assessment(model)
     assessment.threat("r@p").rate(cast("Any", RiskLevel.LOW))
-    with pytest.raises(ModelError) as info:
-        lower(model, assessment)
-    assert info.value.problems == [
+    assert lowering_problems(model, assessment) == [
         "assessment entry 'r@p': RiskLevel is not a rating of the scheme"
         " 'threatweaver.rating.simple'"
     ]
@@ -794,7 +775,7 @@ def test_a_rating_value_that_is_no_scale_member() -> None:
     shop.assessment.threat("a@b").rate(SimpleRating(level=cast("Any", 3))).treat(
         Mitigate("m", residual=SimpleResidual(level=Rated(cast("Any", Level.LOW))))
     )
-    assert lowering_problems(shop) == [
+    assert lowering_problems(shop.model, shop.assessment) == [
         "assessment entry 'a@b', rating, factor 'level': expected RiskLevel, got 3",
         "assessment entry 'a@b', residual, factor 'level': expected RiskLevel, got"
         " <Level.LOW: 1>",
@@ -811,7 +792,7 @@ def test_a_control_that_no_element_has() -> None:
             residual=SimpleRating.residual(),
         )
     )
-    assert lowering_problems(shop) == [
+    assert lowering_problems(shop.model, shop.assessment) == [
         "assessment entry 'a@b': control 'tls' is not attached to any element of the"
         " model"
     ]
@@ -822,7 +803,7 @@ def test_a_string_where_a_list_of_strings_is_expected() -> None:
     shop.assessment.threat("a@b").rate(SimpleRating(level=RiskLevel.LOW)).treat(
         Accept("a", references="SEC-1")
     ).verify(Verification(evidence="TEST-42"))
-    assert lowering_problems(shop) == [
+    assert lowering_problems(shop.model, shop.assessment) == [
         "assessment entry 'a@b', treatment: references must be a list of strings, got"
         " 'SEC-1'",
         "assessment entry 'a@b', verification: evidence must be a list of strings, got"
@@ -853,9 +834,7 @@ def test_a_scale_with_values_that_are_not_integers() -> None:
     model = Model(
         "m", "M", elements=[process], profile=Profile("p", rating_scheme=scheme)
     )
-    with pytest.raises(ModelError) as info:
-        lower(model)
-    assert info.value.problems == [
+    assert lowering_problems(model) == [
         "scale 'test_assessment.Fractions': the member values must be integers, they"
         " are the weights"
     ]
@@ -866,9 +845,7 @@ def test_a_verification_date_that_is_a_string_is_left_to_the_core() -> None:
     shop.assessment.entries[0].verifications[0] = Verification(
         ["TEST-117"], date=cast("Any", "2027-13-01")
     )
-    with pytest.raises(ModelError) as info:
-        analyze(shop.model, shop.assessment)
-    assert info.value.problems == [
+    assert analysis_problems(shop.model, shop.assessment) == [
         f"assessment entry '{TAMPERING}@f-order': '2027-13-01' is not a date"
         " (YYYY-MM-DD)"
     ]
@@ -894,7 +871,7 @@ def test_problems_are_collected_not_stopped_at_the_first() -> None:
         three_rules.flow_tampering, Flow("f-old", "Old", shop.customer, shop.api)
     )
     shop.assessment.threat("c@d").verify(Verification(evidence="x"))
-    assert len(lowering_problems(shop)) == 3
+    assert len(lowering_problems(shop.model, shop.assessment)) == 3
 
 
 def test_the_simple_scheme_is_the_scheme_of_the_example_profile() -> None:

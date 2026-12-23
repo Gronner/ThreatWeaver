@@ -8,6 +8,7 @@ from typing import Any, cast
 import pytest
 
 import three_rules
+from helpers import analysis_problems, lowering_problems
 from threatweaver import (
     Accept,
     Analysis,
@@ -97,12 +98,6 @@ def shop(*assumptions: Assumption) -> Shop:
         component=component,
         worker=worker,
     )
-
-
-def lowering_problems(model: Model, assessment: Assessment | None = None) -> list[str]:
-    with pytest.raises(ModelError) as info:
-        lower(model, assessment)
-    return info.value.problems
 
 
 def assumption_ir(ir: IR, id: str) -> dict[str, Any]:
@@ -332,9 +327,7 @@ def test_an_assumption_listed_twice_is_found_by_the_core() -> None:
     )
     entry = lower(plain.model, plain.assessment)["assessment"][0]
     assert entry["treatment"]["assumptions"] == ["vpn", "vpn", "vpn"]
-    with pytest.raises(ModelError) as info:
-        analyze(plain.model, plain.assessment)
-    assert info.value.problems == [
+    assert analysis_problems(plain.model, plain.assessment) == [
         f"assessment entry '{TAMPERING}': assumption 'vpn' is listed twice"
     ]
 

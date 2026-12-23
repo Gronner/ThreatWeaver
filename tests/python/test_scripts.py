@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import copy
 import errno
-import importlib.util
 import json
 import os
 import shutil
@@ -15,27 +14,19 @@ import sys
 import tempfile
 import venv
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 import pytest
 
 import threatweaver
+from helpers import ROOT, load_script
 
-SCRIPTS = Path(__file__).resolve().parent.parent.parent / "scripts"
-
-
-def load(name: str) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+SCRIPTS = ROOT / "scripts"
 
 
-merge_sbom = load("merge_sbom")
-notices = load("notices")
-test_wheel = load("test_wheel")
+merge_sbom = load_script("merge_sbom")
+notices = load_script("notices")
+test_wheel = load_script("test_wheel")
 
 
 # -- merge_sbom: the versions inside the diagraph module -----------------------

@@ -10,6 +10,7 @@ from typing import Any, cast
 import pytest
 
 import three_rules
+from helpers import lowering_problems
 from test_cvss import V31, V40
 from threatweaver import (
     Assessment,
@@ -69,14 +70,6 @@ class SumResidual(Residual[SumRating]):
 class Pair(Scale):
     FIRST = 1
     SECOND = 2
-
-
-def problems_of(
-    model: Model[Any], assessment: Assessment[Any] | None = None
-) -> list[str]:
-    with pytest.raises(ModelError) as info:
-        lower(model, assessment)
-    return info.value.problems
 
 
 def shop(**keywords: Any) -> Model[Any]:
@@ -151,7 +144,7 @@ def test_a_matrix_row_that_is_a_string_is_reported_once() -> None:
         impact=Pair,
         cells=cast("Any", {Pair.FIRST: "ab", Pair.SECOND: (low, low)}),
     )
-    found = problems_of(Model("m", "M", rating_scheme=scheme))
+    found = lowering_problems(Model("m", "M", rating_scheme=scheme))
     assert len(found) == 1, found
 
 
@@ -163,14 +156,14 @@ def test_a_matrix_factor_that_is_no_scale_is_a_problem() -> None:
         impact=Pair,
         cells=cast("Any", {Pair.FIRST: (low, low), Pair.SECOND: (low, low)}),
     )
-    assert problems_of(Model("m", "M", rating_scheme=scheme)) == [
+    assert lowering_problems(Model("m", "M", rating_scheme=scheme)) == [
         "rating scheme 'x': factor 'likelihood': 'Pair' is not a Scale"
     ]
 
 
 def test_a_profile_scheme_that_is_no_scheme_is_a_problem() -> None:
     profile = Profile("p", rating_scheme=cast("Any", "simple"))
-    found = problems_of(Model("m", "M", profile=profile))
+    found = lowering_problems(Model("m", "M", profile=profile))
     assert len(found) == 1, found
     assert found[0].startswith("profile 'p': "), found
 
@@ -224,7 +217,7 @@ def test_a_repeated_wrong_lookup_value_is_reported_once() -> None:
         level="level",
         value=Lookup("level", cast("Any", {member: 1.5 for member in RiskLevel})),
     )
-    found = problems_of(Model("m", "M", rating_scheme=scheme))
+    found = lowering_problems(Model("m", "M", rating_scheme=scheme))
     assert len(found) == 1, found
 
 

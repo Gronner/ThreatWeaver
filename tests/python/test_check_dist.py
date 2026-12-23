@@ -9,32 +9,18 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import importlib.util
 import io
 import json
-import sys
 import tarfile
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
-from types import ModuleType
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+from helpers import ROOT, load_script
 
-
-def load(name: str) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    # Dataclasses look their module up in `sys.modules`.
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-check_dist = load("check_dist")
+check_dist = load_script("check_dist")
 REPOSITORY = check_dist.Repository(ROOT)
 
 PLATFORMS = [

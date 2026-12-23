@@ -7,9 +7,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, cast
 
-import pytest
-
 import three_rules
+from helpers import analysis_problems, lowering_problems
 from threatweaver import (
     Analysis,
     Assessment,
@@ -25,7 +24,6 @@ from threatweaver import (
     ManualThreat,
     Mitigate,
     Model,
-    ModelError,
     OrphanReason,
     Process,
     SimpleRating,
@@ -74,12 +72,6 @@ def shop(*threats: ManualThreat, profile: bool = True) -> Shop:
         threats=list(threats),
     )
     return Shop(model, customer, api, f_order, worker)
-
-
-def lowering_problems(model: Model) -> list[str]:
-    with pytest.raises(ModelError) as info:
-        lower(model)
-    return info.value.problems
 
 
 def manual_ir(ir: IR) -> list[dict[str, Any]]:
@@ -285,9 +277,7 @@ def test_a_category_that_isnt_an_enum_value_is_reported_by_the_core() -> None:
     plain.model.threats.append(
         ManualThreat("x", "X", element=plain.api, category=cast("Any", "tampering"))
     )
-    with pytest.raises(ModelError) as info:
-        analyze(plain.model)
-    assert info.value.problems == [
+    assert analysis_problems(plain.model) == [
         "manual threat 'x': the category must be an enum value, got str"
     ]
 
@@ -297,9 +287,7 @@ def test_the_core_reports_the_id_of_a_rule() -> None:
     plain.model.threats.append(
         ManualThreat("STRIDE.T.flow-tampering", "X", element=plain.api)
     )
-    with pytest.raises(ModelError) as info:
-        analyze(plain.model)
-    assert info.value.problems == [
+    assert analysis_problems(plain.model) == [
         "manual threat 'STRIDE.T.flow-tampering': a rule has this ID"
     ]
 
@@ -312,9 +300,7 @@ def test_the_core_reports_bad_ids_and_empty_titles() -> None:
             ManualThreat("ok", "", element=plain.api),
         ]
     )
-    with pytest.raises(ModelError) as info:
-        analyze(plain.model)
-    assert info.value.problems == [
+    assert analysis_problems(plain.model) == [
         "manual threat 'a b': IDs consist of letters, digits, '.', '_' and '-'",
         "manual threat 'ok': the title is empty",
     ]
@@ -465,9 +451,9 @@ def test_two_entries_for_one_manual_threat_are_a_problem() -> None:
     assessment, _ = assessed(plain, threat)
     assessment.threat(threat).not_applicable("a")
     assessment.threat("supply-chain@f-order").not_applicable("b")
-    with pytest.raises(ModelError) as info:
-        analyze(plain.model, assessment)
-    assert info.value.problems == ["duplicate assessment entry 'supply-chain@f-order'"]
+    assert analysis_problems(plain.model, assessment) == [
+        "duplicate assessment entry 'supply-chain@f-order'"
+    ]
 
 
 def test_a_manual_threat_that_is_not_part_of_the_model() -> None:
@@ -475,15 +461,9 @@ def test_a_manual_threat_that_is_not_part_of_the_model() -> None:
     loose = ManualThreat("loose", "Loose", element=plain.api)
     assessment = Assessment(plain.model)
     assessment.threat(loose).not_applicable("a")
-    assert lowering_problems_of(plain.model, assessment) == [
+    assert lowering_problems(plain.model, assessment) == [
         "assessment entry 'loose@api': manual threat 'loose' is not part of the model"
     ]
-
-
-def lowering_problems_of(model: Model, assessment: Assessment) -> list[str]:
-    with pytest.raises(ModelError) as info:
-        lower(model, assessment)
-    return info.value.problems
 
 
 def test_a_manual_threat_that_is_not_part_of_the_model_is_reported_per_entry() -> None:
@@ -492,7 +472,7 @@ def test_a_manual_threat_that_is_not_part_of_the_model_is_reported_per_entry() -
     assessment = Assessment(plain.model)
     assessment.threat(supply_chain(plain)).not_applicable("a")
     assessment.threat("STRIDE.T.flow-tampering@f-order").duplicate_of(loose, "same")
-    assert lowering_problems_of(plain.model, assessment) == [
+    assert lowering_problems(plain.model, assessment) == [
         "assessment entry 'supply-chain@f-order': manual threat 'supply-chain'"
         " is not part of the model",
         "assessment entry 'STRIDE.T.flow-tampering@f-order', duplicate target:"
@@ -635,7 +615,7 @@ def test_a_manual_threat_with_a_non_string_id_named_in_an_entry_is_reported_once
     plain.model.threats.append(threat)
     assessment = Assessment(plain.model)
     assessment.threat(threat).not_applicable("a")
-    assert lowering_problems_of(plain.model, assessment) == [
+    assert lowering_problems(plain.model, assessment) == [
         "ManualThreat(3) has an ID that is not a string: 3"
     ]
 
@@ -688,7 +668,7 @@ def test_one_stray_manual_threat_named_in_two_entries_is_reported_per_entry() ->
     assessment = Assessment(plain.model)
     assessment.threat("STRIDE.T.flow-tampering@f-order").duplicate_of(loose, "a")
     assessment.threat("STRIDE.S.external-entity@customer").duplicate_of(loose, "b")
-    assert lowering_problems_of(plain.model, assessment) == [
+    assert lowering_problems(plain.model, assessment) == [
         "assessment entry 'STRIDE.T.flow-tampering@f-order', duplicate target:"
         " manual threat 'loose' is not part of the model",
         "assessment entry 'STRIDE.S.external-entity@customer', duplicate target:"
@@ -701,7 +681,7 @@ def test_a_stray_manual_threat_in_a_component_is_named_with_its_full_id() -> Non
     stray = ManualThreat("loose", "Loose", element=plain.worker)
     assessment = Assessment(plain.model)
     assessment.threat(stray).not_applicable("a")
-    assert lowering_problems_of(plain.model, assessment) == [
+    assert lowering_problems(plain.model, assessment) == [
         "assessment entry 'jobs/loose@jobs/worker': manual threat 'loose'"
         " is not part of the model"
     ]
@@ -712,7 +692,7 @@ def test_a_stray_manual_threat_with_a_non_string_id_is_reported_once() -> None:
     stray = ManualThreat(cast("Any", 3), "Loose", element=plain.api)
     assessment = Assessment(plain.model)
     assessment.threat(stray).not_applicable("a")
-    assert lowering_problems_of(plain.model, assessment) == [
+    assert lowering_problems(plain.model, assessment) == [
         "assessment entry '3@api': manual threat '3' is not part of the model"
     ]
 
@@ -720,9 +700,7 @@ def test_a_stray_manual_threat_with_a_non_string_id_is_reported_once() -> None:
 def test_a_slash_in_the_local_id_of_a_manual_threat_is_reported_as_such() -> None:
     plain = shop()
     plain.model.threats.append(ManualThreat("jobs/x", "X", element=plain.worker))
-    with pytest.raises(ModelError) as info:
-        analyze(plain.model)
-    assert info.value.problems == [
+    assert analysis_problems(plain.model) == [
         "manual threat 'jobs/x': IDs consist of letters, digits, '.', '_' and '-'"
     ]
 

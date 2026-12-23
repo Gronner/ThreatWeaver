@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 
+from helpers import analysis_problems
 from threatweaver import (
     Analysis,
     Asset,
@@ -16,7 +17,6 @@ from threatweaver import (
     FlowProps,
     Level,
     Model,
-    ModelError,
     Process,
     ProcessProps,
     Profile,
@@ -94,9 +94,7 @@ def test_a_set_property_decides() -> None:
 def test_problems_in_the_core_become_a_model_error() -> None:
     # Lowering accepts this, the core doesn't: the ID isn't valid.
     model = Model("m", "M", elements=[Process("Bad_ID", "Bad")])
-    with pytest.raises(ModelError) as info:
-        analyze(model)
-    (problem,) = info.value.problems
+    (problem,) = analysis_problems(model)
     assert problem.startswith("element 'Bad_ID': IDs consist of lowercase")
 
 
@@ -106,9 +104,7 @@ def test_lowering_problems_come_first(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(_core, "analyze", not_called)
     model = Model("m", "M", elements=[Process("a", "A"), Process("a", "B")])
-    with pytest.raises(ModelError) as info:
-        analyze(model)
-    assert info.value.problems == ["duplicate element ID 'a'"]
+    assert analysis_problems(model) == ["duplicate element ID 'a'"]
 
 
 class ScoreProps(ProcessProps):
@@ -224,9 +220,9 @@ def test_an_unknown_placeholder_is_a_problem() -> None:
     process = Process("p", "P")
     rule = Rule(id="X.typo", target=Process, title="{{ target.nmae }}")
     model = Model("m", "M", elements=[process], profile=Profile("x", rules=[rule]))
-    with pytest.raises(ModelError) as info:
-        analyze(model)
-    assert info.value.problems == ["rule 'X.typo': title: undefined value (on 'p')"]
+    assert analysis_problems(model) == [
+        "rule 'X.typo': title: undefined value (on 'p')"
+    ]
 
 
 class Shade(Enum):
@@ -370,9 +366,7 @@ class ScoredFloat(Process[ScoredFloatProps]):
 
 def test_a_non_finite_float_is_reported_with_its_property() -> None:
     element = ScoredFloat("p", "P", ScoredFloatProps(weight=float("inf")))
-    with pytest.raises(ModelError) as info:
-        analyze(Model("m", "M", elements=[element]))
-    (problem,) = info.value.problems
+    (problem,) = analysis_problems(Model("m", "M", elements=[element]))
     assert "weight" in problem
 
 
@@ -391,6 +385,6 @@ def test_an_undefined_name_in_an_if_is_a_problem() -> None:
         title="{% if target.nmae %}named{% endif %}",
     )
     model = Model("m", "M", elements=[process], profile=Profile("x", rules=[rule]))
-    with pytest.raises(ModelError) as info:
-        analyze(model)
-    assert info.value.problems == ["rule 'X.typo': title: undefined value (on 'p')"]
+    assert analysis_problems(model) == [
+        "rule 'X.typo': title: undefined value (on 'p')"
+    ]

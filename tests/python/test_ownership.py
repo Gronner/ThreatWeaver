@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from helpers import analysis_problems, lowering_problems
 from threatweaver import (
     Asset,
     Component,
@@ -67,12 +68,6 @@ def locker(
     return component, unlock
 
 
-def problems_of(model: Model[Any]) -> list[str]:
-    with pytest.raises(ModelError) as info:
-        lower(model)
-    return info.value.problems
-
-
 def ids(ir: dict[str, Any], key: str) -> list[str]:
     return [item["id"] for item in ir[key]]
 
@@ -83,7 +78,7 @@ def ids(ir: dict[str, Any], key: str) -> list[str]:
 def test_without_ownership_the_second_instance_has_duplicate_ids() -> None:
     berlin, _ = locker("locker-berlin", owned=False)
     paris, _ = locker("locker-paris", owned=False)
-    found = problems_of(Model("m", "M", components=[berlin, paris]))
+    found = lowering_problems(Model("m", "M", components=[berlin, paris]))
     assert sorted(found) == [
         "duplicate asset ID 'command'",
         "duplicate asset ID 'injury'",
@@ -261,7 +256,7 @@ def test_an_owned_control_whose_component_is_not_in_the_model_is_a_problem() -> 
     lock_auth = Control("lock-auth", "Lock auth")
     unused = Component("c", "C", controls=[lock_auth])
     customer = ExternalEntity("customer", "Customer", controls=[lock_auth])
-    found = problems_of(Model("m", "M", elements=[customer]))
+    found = lowering_problems(Model("m", "M", elements=[customer]))
     assert found == [
         "control 'lock-auth' belongs to component 'c', which isn't part of the model"
     ]
@@ -274,7 +269,7 @@ def test_the_component_of_a_nested_owner_is_named_by_its_path() -> None:
     inner = Component("inner", "Inner", controls=[lock_auth])
     Component("outer", "Outer", components=[inner])
     customer = ExternalEntity("customer", "Customer", controls=[lock_auth])
-    assert problems_of(Model("m", "M", elements=[customer])) == [
+    assert lowering_problems(Model("m", "M", elements=[customer])) == [
         "control 'lock-auth' belongs to component 'outer/inner',"
         " which isn't part of the model"
     ]
@@ -295,9 +290,9 @@ def test_an_owned_asset_whose_component_is_not_in_the_model_is_a_problem() -> No
     expected = [
         "asset 'injury' belongs to component 'c', which isn't part of the model"
     ]
-    assert problems_of(in_model) == expected
-    assert problems_of(named) == expected
-    assert problems_of(carried) == expected
+    assert lowering_problems(in_model) == expected
+    assert lowering_problems(named) == expected
+    assert lowering_problems(carried) == expected
 
 
 def test_the_problem_is_reported_once_for_an_object_used_many_times() -> None:
@@ -305,7 +300,7 @@ def test_the_problem_is_reported_once_for_an_object_used_many_times() -> None:
     Component("c", "C", controls=[lock_auth])
     first = ExternalEntity("one", "One", controls=[lock_auth])
     second = ExternalEntity("two", "Two", controls=[lock_auth])
-    assert len(problems_of(Model("m", "M", elements=[first, second]))) == 1
+    assert len(lowering_problems(Model("m", "M", elements=[first, second]))) == 1
 
 
 # --------------------------------------------------------------- variation 11
@@ -320,7 +315,7 @@ def test_an_owned_control_that_no_element_has_is_a_problem() -> None:
         elements=[Process("controller", "Controller")],
         controls=[forgotten],
     )
-    assert problems_of(Model("m", "M", components=[berlin, paris])) == [
+    assert lowering_problems(Model("m", "M", components=[berlin, paris])) == [
         "control 'lock-kms' of component 'locker-paris' is not attached"
         " to any element of the model"
     ]
@@ -343,7 +338,7 @@ def test_a_slash_in_a_control_id_of_a_component_is_a_problem() -> None:
     component = Component(
         "web", "Web", elements=[Process("api", "API", controls=[bad])], controls=[bad]
     )
-    assert problems_of(Model("m", "M", components=[component])) == [
+    assert lowering_problems(Model("m", "M", components=[component])) == [
         "control 'a/b': IDs consist of lowercase letters, digits and '-'"
     ]
 
@@ -351,7 +346,7 @@ def test_a_slash_in_a_control_id_of_a_component_is_a_problem() -> None:
 def test_a_slash_in_an_asset_id_of_a_component_is_a_problem() -> None:
     bad = Asset("a/b", "Bad")
     component = Component("web", "Web", elements=[Process("api", "API")], assets=[bad])
-    assert problems_of(Model("m", "M", components=[component])) == [
+    assert lowering_problems(Model("m", "M", components=[component])) == [
         "asset 'a/b': IDs consist of lowercase letters, digits and '-'"
     ]
 
@@ -361,9 +356,7 @@ def test_another_invalid_character_is_reported_by_the_core_with_the_full_id() ->
     component = Component(
         "web", "Web", elements=[Process("api", "API", controls=[bad])], controls=[bad]
     )
-    with pytest.raises(ModelError) as info:
-        analyze(Model("m", "M", components=[component]))
-    assert info.value.problems == [
+    assert analysis_problems(Model("m", "M", components=[component])) == [
         "control 'web/Sig': IDs consist of lowercase letters, digits and '-'"
     ]
 
@@ -371,18 +364,14 @@ def test_another_invalid_character_is_reported_by_the_core_with_the_full_id() ->
 def test_a_slash_in_the_id_of_an_unowned_control_is_a_problem() -> None:
     bad = Control("a/b", "Bad")
     model = Model("m", "M", elements=[ExternalEntity("customer", "C", controls=[bad])])
-    with pytest.raises(ModelError) as info:
-        analyze(model)
-    assert info.value.problems == [
+    assert analysis_problems(model) == [
         "control 'a/b': IDs consist of lowercase letters, digits and '-'"
     ]
 
 
 def test_a_slash_in_the_id_of_an_unowned_asset_is_a_problem() -> None:
     model = Model("m", "M", assets=[Asset("a/b", "Bad")])
-    with pytest.raises(ModelError) as info:
-        analyze(model)
-    assert info.value.problems == [
+    assert analysis_problems(model) == [
         "asset 'a/b': IDs consist of lowercase letters, digits and '-'"
     ]
 

@@ -13,7 +13,6 @@ The golden IR and the report texts are rewritten on purpose:
 from __future__ import annotations
 
 import datetime
-import io
 import json
 import os
 import shutil
@@ -27,9 +26,9 @@ from types import ModuleType
 import locker_shop
 import pytest
 import web_shop_cvss
-from pypdf import PdfReader
 
 import threatweaver
+from helpers import ROOT, check_golden, pages_of, text_of
 from threatweaver import (
     Analysis,
     Assessment,
@@ -41,7 +40,7 @@ from threatweaver import (
 )
 from threatweaver._lower import lower
 
-DATA = Path(__file__).parent.parent / "data"
+DATA = ROOT / "tests" / "data"
 DATE = datetime.date(2027, 1, 15)
 
 
@@ -218,25 +217,9 @@ def test_example_a_affected_assets_and_relevant_controls() -> None:
 
 
 # 32
-def check_text(name: str, text: str) -> None:
-    path = DATA / name
-    if os.environ.get("UPDATE_GOLDEN"):
-        path.parent.mkdir(exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    assert text == path.read_text(encoding="utf-8")
-
-
-def pages_of(pdf: bytes) -> str:
-    reader = PdfReader(io.BytesIO(pdf))
-    return "".join(
-        f"=== page {number} ===\n{page.extract_text()}\n"
-        for number, page in enumerate(reader.pages, start=1)
-    )
-
-
 def test_example_a_matches_the_golden_ir() -> None:
     ir = lower(locker_shop.model, locker_shop.assessment)
-    check_text("locker_shop.ir.json", json.dumps(ir, indent=2) + "\n")
+    check_golden(DATA / "locker_shop.ir.json", json.dumps(ir, indent=2) + "\n")
 
 
 @pytest.mark.parametrize("assessed", [False, True])
@@ -247,14 +230,9 @@ def test_example_a_reports(assessed: bool) -> None:
         else analyze(locker_shop.model)
     )
     pdf = analysis.report(creation_date=DATE)
-    check_text(
-        "report/locker-shop-assessed.txt" if assessed else "report/locker-shop.txt",
-        pages_of(pdf),
-    )
-    text = " ".join(
-        " ".join(page.extract_text().split())
-        for page in PdfReader(io.BytesIO(pdf)).pages
-    )
+    name = "locker-shop-assessed" if assessed else "locker-shop"
+    check_golden(DATA / "report" / f"{name}.txt", pages_of(pdf))
+    text = text_of(pdf)
     for threat in analysis.threats:
         assert threat.title in text, threat.id
     assert "acme.risk-4x4" in text
@@ -368,10 +346,10 @@ def test_example_b() -> None:
 
 def test_example_b_matches_the_golden_ir_and_report() -> None:
     ir = lower(web_shop_cvss.model, web_shop_cvss.assessment)
-    check_text("web_shop_cvss.ir.json", json.dumps(ir, indent=2) + "\n")
+    check_golden(DATA / "web_shop_cvss.ir.json", json.dumps(ir, indent=2) + "\n")
     analysis = analyze(web_shop_cvss.model, web_shop_cvss.assessment)
-    check_text(
-        "report/web-shop-cvss-assessed.txt",
+    check_golden(
+        DATA / "report/web-shop-cvss-assessed.txt",
         pages_of(analysis.report(creation_date=DATE)),
     )
 

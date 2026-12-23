@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from helpers import analysis_problems, lowering_problems
 from threatweaver import (
     Analysis,
     Assessment,
@@ -18,7 +19,6 @@ from threatweaver import (
     ManualThreat,
     Mitigate,
     Model,
-    ModelError,
     Process,
     Profile,
     RiskLevel,
@@ -138,36 +138,30 @@ def test_the_lists_are_copied() -> None:
 
 def test_a_string_is_not_a_kind() -> None:
     control = Control("lock-auth", "A", kinds=["integrity"])  # pyright: ignore[reportArgumentType]
-    with pytest.raises(ModelError) as info:
-        lower(model_of([], [control]))
-    assert info.value.problems == [
+    assert lowering_problems(model_of([], [control])) == [
         "control 'lock-auth': 'integrity' is not an enum member"
     ]
 
 
 def test_a_bare_string_as_kinds_is_reported_once() -> None:
     control = Control("lock-auth", "A", kinds="integrity")  # pyright: ignore[reportArgumentType]
-    with pytest.raises(ModelError) as info:
-        lower(model_of([], [control]))
-    assert info.value.problems == [
+    assert lowering_problems(model_of([], [control])) == [
         "control 'lock-auth': 'integrity' is not an enum member"
     ]
 
 
 def test_evidence_must_be_a_list_of_strings() -> None:
     control = Control("lock-auth", "A", evidence="DOC-31")
-    with pytest.raises(ModelError) as info:
-        lower(model_of([], [control]))
-    assert info.value.problems == [
+    assert lowering_problems(model_of([], [control])) == [
         "control 'lock-auth': evidence must be a list of strings, got 'DOC-31'"
     ]
 
 
 def test_an_empty_evidence_entry_is_a_problem() -> None:
     control = Control("lock-auth", "A", evidence=["DOC-1", ""])
-    with pytest.raises(ModelError) as info:
-        analyze(model_of([], [control]))
-    assert info.value.problems == ["control 'lock-auth': an evidence entry is empty"]
+    assert analysis_problems(model_of([], [control])) == [
+        "control 'lock-auth': an evidence entry is empty"
+    ]
 
 
 # --------------------------------------------------------------- variation 16
@@ -294,9 +288,7 @@ def test_a_custom_enum_matches_by_class_and_member() -> None:
 
 def test_addressed_by_entries_must_be_enum_members() -> None:
     bad = rule("r", None, ["integrity", 3])  # pyright: ignore[reportArgumentType]
-    with pytest.raises(ModelError) as info:
-        lower(model_of([bad], []))
-    assert info.value.problems == [
+    assert lowering_problems(model_of([bad], [])) == [
         "rule 'r': 'integrity' is not an enum member",
         "rule 'r': 3 is not an enum member",
     ]
@@ -304,9 +296,9 @@ def test_addressed_by_entries_must_be_enum_members() -> None:
 
 def test_a_bare_string_as_addressed_by_is_reported_once() -> None:
     bad = rule("r", None, "integrity")  # pyright: ignore[reportArgumentType]
-    with pytest.raises(ModelError) as info:
-        lower(model_of([bad], []))
-    assert info.value.problems == ["rule 'r': 'integrity' is not an enum member"]
+    assert lowering_problems(model_of([bad], [])) == [
+        "rule 'r': 'integrity' is not an enum member"
+    ]
 
 
 # --------------------------------------------------------------- variation 19
@@ -355,9 +347,9 @@ def test_a_manual_threat_gets_the_default_of_its_category() -> None:
 def test_addressed_by_of_a_manual_threat_is_checked_like_a_rules() -> None:
     flow = manual_flow()
     threat = ManualThreat("a", "A", element=flow, addressed_by=["x"])  # pyright: ignore[reportArgumentType]
-    with pytest.raises(ModelError) as info:
-        lower(Model("m", "M", flows=[flow], threats=[threat]))
-    assert info.value.problems == ["manual threat 'a': 'x' is not an enum member"]
+    assert lowering_problems(Model("m", "M", flows=[flow], threats=[threat])) == [
+        "manual threat 'a': 'x' is not an enum member"
+    ]
 
 
 # --------------------------------------------------------------- variation 20
