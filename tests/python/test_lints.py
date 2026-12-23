@@ -754,7 +754,7 @@ def test_an_unvalidated_assumption_is_a_warning() -> None:
 
 
 def test_a_profile_threshold_on_the_scale_of_a_replaced_scheme_is_reported() -> None:
-    # Variation 15: the lint doesn't run, and says so once.
+    # The lint doesn't run, and says so once.
     model, _ = not_applicable()
     analysis = analyze(model, lints=LintConfig(), raise_on_deny=False)
     findings = findings_of(analysis, Lint.LINT_CONFIG_NOT_APPLICABLE)
@@ -770,7 +770,6 @@ def test_a_profile_threshold_on_the_scale_of_a_replaced_scheme_is_reported() -> 
 
 
 def test_a_threshold_that_is_not_enabled_is_no_finding() -> None:
-    # Variation 25.
     model, _ = not_applicable()
     quiet = LintConfig({Lint.UNTREATED_RISK_ABOVE: LintLevel.ALLOW})
     analysis = analyze(model, lints=quiet, raise_on_deny=False)
@@ -778,7 +777,7 @@ def test_a_threshold_that_is_not_enabled_is_no_finding() -> None:
 
 
 def test_a_threshold_of_the_wrong_scale_from_the_model_is_a_problem() -> None:
-    # Variation 16: the model or the call wrote it for this model.
+    # The model or the call wrote it for this model.
     model, _ = not_applicable()
     with pytest.raises(ModelError, match="expected a level of"):
         analyze(
@@ -795,7 +794,6 @@ def test_a_threshold_of_the_wrong_scale_from_the_model_is_a_problem() -> None:
 
 
 def test_a_threshold_on_the_scale_of_the_scheme_runs_the_lint() -> None:
-    # Variation 17.
     model = Model(
         "shop",
         "Web shop",
@@ -822,7 +820,6 @@ def test_a_threshold_on_the_scale_of_the_scheme_runs_the_lint() -> None:
 
 
 def test_a_profile_threshold_that_does_not_fit_its_own_scheme_is_a_problem() -> None:
-    # Variation 26.
     profile = Profile(
         "acme",
         rules=three_rules.profile.rules,

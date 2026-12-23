@@ -359,7 +359,7 @@ def test_the_triage_and_the_unassessed_threat() -> None:
     assert (open_threat.residual, open_threat.verification) == (None, None)
 
 
-# -- variations ---------------------------------------------------------------
+# -- variations of the web shop ------------------------------------------------
 
 
 def test_without_an_assessment_all_threats_are_identified() -> None:

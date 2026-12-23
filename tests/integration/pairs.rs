@@ -1,7 +1,6 @@
 //! `Flow.pair.where(...)` and `Flow.pair.is_set()` against the golden IR of the
-//! web shop (v1 work package 2). The golden file has the pair
-//! `f-order` (unencrypted) and `f-confirm` (encrypted), and the unpaired,
-//! unencrypted flow `orders/f-store`.
+//! web shop. The golden file has the pair `f-order` (unencrypted) and `f-confirm`
+//! (encrypted), and the unpaired, unencrypted flow `orders/f-store`.
 
 use serde_json::{Value, json};
 

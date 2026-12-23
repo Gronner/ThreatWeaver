@@ -1,5 +1,5 @@
 """CVSS through the public API: typed fields and vector strings, the views and the
-report (chapter 8.6, section 2 of the worked example).
+report (chapter 8.6).
 
 The score formulas are the crate's and aren't tested here. These tests cover
 our integration: the fields against the vector strings, rationales by
@@ -51,7 +51,7 @@ class Version:
 
     module: str
     vector: str
-    """The rating of the worked example."""
+    """The rating that most tests use."""
     score: str
     level: RiskLevel
     residual_vector: str
@@ -115,7 +115,7 @@ def classes(version: Version) -> tuple[Any, Any, Any]:
 
 
 def typed_rating(version: Version) -> Any:
-    """The rating of the worked example as typed fields, with rationales."""
+    """The rating of `Version.vector` as typed fields, with rationales."""
     module, rating, _ = classes(version)
     fields: dict[str, Any] = {}
     for part in version.vector.split("/")[1:]:
@@ -148,7 +148,7 @@ def rationales(version: Version) -> dict[str, str]:
 
 
 def treated(version: Version) -> tuple[Model[Any], Assessment[Any]]:
-    """Section 2: the rating and a mitigation with a residual."""
+    """A model with a rated threat and a mitigation with a residual."""
     module, _, _ = classes(version)
     model = model_of(version)
     assessment = Assessment(model)
@@ -264,7 +264,6 @@ def test_a_score_of_zero_is_level_none(version: Version) -> None:
 
 
 def test_a_vector_gives_the_typed_rating(version: Version) -> None:
-    # Variation 11.
     _, rating, _ = classes(version)
     parsed = rating.from_vector(version.vector, rationales=rationales(version))
     assert parsed == typed_rating(version)
@@ -318,7 +317,7 @@ def test_a_residual_vector_gives_the_same_ir_as_the_fields(version: Version) -> 
 
 
 def test_the_problems_of_a_vector_are_reported_by_the_call(version: Version) -> None:
-    # Variation 12, the parts that don't depend on the version's order.
+    # The parts that don't depend on the order of the metrics.
     _, rating, _ = classes(version)
     prefix = f"{version.prefix} vector"
     parts = version.vector.split("/")
@@ -502,7 +501,6 @@ def test_a_residual_value_is_a_decimal_with_one_place() -> None:
 
 
 def test_one_finding_lists_the_factors_without_a_rationale(version: Version) -> None:
-    # Variation 27.
     module, rating, _ = classes(version)
     kept = {"AV", "PR", "VI" if version.module == "cvss40" else "I"}
     reasons = {
@@ -563,9 +561,9 @@ def test_the_report_names_first_and_shows_score_and_vector(version: Version) -> 
 
 
 def test_a_report_without_cvss_has_no_first_note() -> None:
-    from test_rating_schemes import section_1
+    from test_rating_schemes import matrix_example
 
-    pdf = analyze(*section_1()).report(creation_date=DATE)
+    pdf = analyze(*matrix_example()).report(creation_date=DATE)
     assert "FIRST" not in text_of(pdf)
 
 
@@ -584,7 +582,6 @@ def test_untreated_cvss_threats_have_no_residual_and_the_lint_runs() -> None:
 
 
 def test_a_v31_vector_takes_any_order_but_only_its_own_version() -> None:
-    # Variation 13.
     _, rating, _ = classes(V31)
     shuffled = "CVSS:3.1/A:N/I:H/C:N/S:U/UI:N/PR:N/AC:L/AV:N"
     assert rating.from_vector(shuffled) == rating.from_vector(V31.vector)
@@ -607,7 +604,7 @@ def test_v40_metrics_must_come_in_the_order_of_the_specification() -> None:
 def test_a_residual_with_the_same_level_and_a_higher_score_is_above_the_rating() -> (
     None
 ):
-    # Variation 10: 5.1 MEDIUM rated, 6.9 MEDIUM after the treatment.
+    # 5.1 MEDIUM rated, 6.9 MEDIUM after the treatment.
     _, rating, _ = classes(V40)
     model = model_of(V40)
     assessment = Assessment(model)
@@ -639,7 +636,7 @@ def test_a_residual_with_the_same_level_and_a_higher_score_is_above_the_rating()
 
 
 def test_the_crate_rounding_difference_is_documented_by_the_value() -> None:
-    # Variation 14: the crate gives 8.6, FIRST's web calculator shows 8.5.
+    # The crate gives 8.6, FIRST's web calculator shows 8.5.
     _, rating, _ = classes(V40)
     vector = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:H/VI:L/VA:N/SC:H/SI:H/SA:H"
     model = model_of(V40)
@@ -652,7 +649,6 @@ def test_the_crate_rounding_difference_is_documented_by_the_value() -> None:
 
 
 def test_a_cvss31_residual_in_a_v40_model_is_a_lowering_problem() -> None:
-    # Variation 9.
     model = model_of(V40)
     assessment = Assessment(model)
     assessment.threat(TAMPERING).rate(classes(V40)[1].from_vector(V40.vector)).treat(

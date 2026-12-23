@@ -1,10 +1,10 @@
-"""The two v1 examples in `examples/` (docs/milestones/v1/profiles.md, 29 to 34).
+"""The two examples in `examples/`.
 
-`locker_shop` (example A) is the acceptance test of v1: the generic profile,
+`locker_shop` is the acceptance test of v1: the generic profile,
 a component used twice, a pair, assets outside the diagram, a control with a
 kind, an assumption, a manual threat and an assessment with a matrix scheme.
-`web_shop_cvss` (example B) rates with CVSS v4.0. Variation 35 (the wheel runs
-them) is the wheel check of CI: `scripts/test_wheel.py` runs this suite.
+`web_shop_cvss` rates with CVSS v4.0. The wheel check of CI runs this suite, too
+(`scripts/test_wheel.py`), so the examples work with an installed wheel.
 
 The golden IR and the report texts are rewritten on purpose:
 `UPDATE_GOLDEN=1 pytest tests/python/test_v1_examples.py`.
@@ -61,7 +61,7 @@ def findings(analysis: Analysis, lint: str) -> list[LintFinding]:
     return [finding for finding in analysis.lints if finding.lint == lint]
 
 
-# -- example A: the expected threats (the table of profiles.md) ----------------
+# -- the locker shop: the expected threats -------------------------------------
 
 EXTERNAL = ["customer", "locker-berlin/lock", "locker-paris/lock"]
 PROCESSES = ["orders/api", "locker-berlin/controller", "locker-paris/controller"]
@@ -108,8 +108,7 @@ LINT_NOT_APPLICABLE = (
 )
 
 
-# 29
-def test_example_a_without_an_assessment() -> None:
+def test_the_locker_shop_without_an_assessment() -> None:
     analysis = analyze(locker_shop.model)
     assert len(analysis.threats) == 37
     assert sorted(ids(analysis)) == expected_threats()
@@ -143,8 +142,7 @@ ASSESSED_LINES = [
 ]
 
 
-# 30
-def test_example_a_with_the_assessment() -> None:
+def test_the_locker_shop_with_the_assessment() -> None:
     analysis = analyze(locker_shop.model, locker_shop.assessment)
     assert sorted(ids(analysis)) == expected_threats()
     for threat in analysis.threats:
@@ -161,7 +159,6 @@ def test_example_a_with_the_assessment() -> None:
     assert not_applicable.message == LINT_NOT_APPLICABLE
 
 
-# 31
 ENCRYPTED_FLOWS = [
     "f-confirm",
     "sync-berlin-request",
@@ -190,13 +187,13 @@ NON_MATCHES = [
 ]
 
 
-def test_example_a_has_none_of_the_non_matches() -> None:
+def test_the_locker_shop_has_none_of_the_non_matches() -> None:
     present = set(ids(analyze(locker_shop.model)))
     for element, rule_id in NON_MATCHES:
         assert f"{rule_id}@{element}" not in present, f"{rule_id}@{element}"
 
 
-def test_example_a_affected_assets_and_relevant_controls() -> None:
+def test_the_locker_shop_affected_assets_and_relevant_controls() -> None:
     analysis = analyze(locker_shop.model)
     tampering = analysis.threat("STRIDE.T.flow@f-order")
     assert tampering.affected_assets == ("card-data", "order-data")
@@ -216,14 +213,13 @@ def test_example_a_affected_assets_and_relevant_controls() -> None:
     assert availability.relevant_controls == ()
 
 
-# 32
-def test_example_a_matches_the_golden_ir() -> None:
+def test_the_locker_shop_matches_the_golden_ir() -> None:
     ir = lower(locker_shop.model, locker_shop.assessment)
     check_golden(DATA / "locker_shop.ir.json", json.dumps(ir, indent=2) + "\n")
 
 
 @pytest.mark.parametrize("assessed", [False, True])
-def test_example_a_reports(assessed: bool) -> None:
+def test_the_locker_shop_reports(assessed: bool) -> None:
     analysis = (
         analyze(locker_shop.model, locker_shop.assessment)
         if assessed
@@ -253,7 +249,7 @@ def test_example_a_reports(assessed: bool) -> None:
 STATUS_REPORT = Path(locker_shop.__file__).parent / "templates" / "status-report"
 
 
-# The worked example of report-blocks.md
+# The template in `examples/templates/status-report/`.
 def test_the_status_report_template_with_the_assessment() -> None:
     analysis = analyze(locker_shop.model, locker_shop.assessment)
     pages = pages_of(analysis.report(template=STATUS_REPORT, creation_date=DATE))
@@ -302,8 +298,7 @@ def test_the_status_report_template_works_for_the_other_example() -> None:
     assert "all threats (13).\nThe rating scheme has no risk matrix." in pages
 
 
-# 33
-def test_example_b() -> None:
+def test_the_web_shop_with_cvss() -> None:
     analysis = analyze(web_shop_cvss.model, web_shop_cvss.assessment)
     assert len(analysis.threats) == 13
     assert sorted(ids(analysis)) == sorted(
@@ -344,7 +339,7 @@ def test_example_b() -> None:
     )
 
 
-def test_example_b_matches_the_golden_ir_and_report() -> None:
+def test_the_web_shop_with_cvss_matches_the_golden_ir_and_report() -> None:
     ir = lower(web_shop_cvss.model, web_shop_cvss.assessment)
     check_golden(DATA / "web_shop_cvss.ir.json", json.dumps(ir, indent=2) + "\n")
     analysis = analyze(web_shop_cvss.model, web_shop_cvss.assessment)
@@ -354,7 +349,6 @@ def test_example_b_matches_the_golden_ir_and_report() -> None:
     )
 
 
-# 34
 def test_a_set_authenticated_removes_the_safety_threat() -> None:
     shop = locker_shop.build(paris_authenticated=True)
     analysis = analyze(shop.model, shop.assessment)

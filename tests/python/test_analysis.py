@@ -295,7 +295,7 @@ def _audit_rule() -> Rule[WebApp]:
     )
 
 
-# -- regressions found in reviews --------------------------------------------
+# -- schemas, references and unset values through the core ---------------------
 
 
 class SafeFlowProps(FlowProps):

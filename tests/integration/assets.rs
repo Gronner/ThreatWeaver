@@ -1,8 +1,8 @@
 //! `Element.assets`, `Element.affected_assets` and `of_type` against the golden
-//! IR of the web shop (v1 work package 2). The golden file has the assets
-//! `card-data` (high confidentiality) and `order-data` (medium). `f-order`
-//! carries both, `f-confirm` and `orders/f-store` carry `order-data`, and the
-//! data store `orders/db` holds `order-data`.
+//! IR of the web shop. The golden file has the assets `card-data` (high
+//! confidentiality) and `order-data` (medium). `f-order` carries both,
+//! `f-confirm` and `orders/f-store` carry `order-data`, and the data store
+//! `orders/db` holds `order-data`.
 
 use _core::analysis::Analysis;
 use serde_json::{Value, json};

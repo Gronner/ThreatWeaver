@@ -888,7 +888,7 @@ def test_the_asset_table_says_when_an_element_names_an_asset() -> None:
     assert "Injury to a person" in assets
 
 
-def test_without_named_assets_the_asset_table_reads_as_before() -> None:
+def test_without_named_assets_the_table_only_speaks_of_carrying_and_holding() -> None:
     plain = Model(
         "p",
         "P",
@@ -942,7 +942,7 @@ def test_the_controls_table_has_kinds_and_evidence() -> None:
     assert "DOC-31, AUDIT-2" in controls
 
 
-def test_without_kinds_and_evidence_the_controls_table_reads_as_before() -> None:
+def test_without_kinds_and_evidence_the_controls_table_has_no_such_columns() -> None:
     plain = Model(
         "p",
         "P",

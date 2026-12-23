@@ -1,11 +1,11 @@
-"""The text of whole reports against golden files (v1 work package 2, change 6).
+"""The text of whole reports against golden files.
 
 A report is a PDF, and the other report tests look for single phrases in it.
 These compare the complete text, page by page, so a change in the template shows
-up as a diff: a model without the features of work package 2 (pairs, kinds,
-evidence, named or carried assets, owned controls) must read as before. The
-example report is rewritten on purpose when the report changes, and the diff is
-reviewed: `UPDATE_GOLDEN=1 pytest tests/python/test_report_golden.py`.
+up as a diff. One model is plain, without pairs, assets and controls: a change for
+one of those features must leave its report alone. When the report changes on
+purpose, `UPDATE_GOLDEN=1 pytest tests/python/test_report_golden.py` writes the
+files again, and the diff is reviewed.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def check_report(name: str, analysis: Analysis) -> None:
 
 
 def plain_model() -> Model:
-    """Two elements and one unpaired flow: none of the new features."""
+    """Two elements and one unpaired flow, and nothing optional."""
     user = ExternalEntity("user", "User")
     app = Process("app", "App")
     return Model(
@@ -46,7 +46,7 @@ def plain_model() -> Model:
     )
 
 
-def test_a_model_without_the_new_features_reads_as_before() -> None:
+def test_a_plain_model() -> None:
     check_report("plain", analyze(plain_model()))
 
 

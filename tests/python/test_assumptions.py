@@ -471,7 +471,7 @@ def test_assumption_views_are_sorted_and_list_the_relying_threats_in_order() -> 
     )
 
 
-# -- gaps: every treatment kind, present threats, lint levels ---------------------
+# -- every treatment kind, existing threats and lint levels --------------------
 
 
 @pytest.mark.parametrize("kind", ["accept", "mitigate", "transfer", "eliminate"])
@@ -568,7 +568,7 @@ def test_a_model_without_an_assessment_lists_assumptions_nothing_relies_on() -> 
     assert analysis.eliminated == ()
 
 
-# -- review findings ---------------------------------------------------------------
+# -- wrong and repeated items --------------------------------------------------
 
 
 def test_a_stray_assumption_listed_twice_is_reported_once() -> None:

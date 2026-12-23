@@ -1,6 +1,6 @@
-//! The component of controls and assets in hand-written IR (v1 work package 2,
-//! model-features.md, variation 13). The golden IR has the component `orders`,
-//! the control `order-signing` and the assets `card-data` and `order-data`.
+//! The component of controls and assets in hand-written IR. The golden
+//! IR has the component `orders`, the control `order-signing` and the assets
+//! `card-data` and `order-data`.
 
 use _core::analysis::analyze;
 use serde_json::{Value, json};

@@ -1,6 +1,5 @@
-//! Control kinds, evidence and `addressed_by` in hand-written IR (v1 work
-//! package 2, model-features.md, variations 15 to 20). The golden IR has the
-//! control `order-signing` on the flow `f-order`, and the rule
+//! Control kinds, evidence and `addressed_by` in hand-written IR. The
+//! golden IR has the control `order-signing` on the flow `f-order`, and the rule
 //! `STRIDE.T.flow-tampering` on flows.
 
 use serde_json::{Value, json};

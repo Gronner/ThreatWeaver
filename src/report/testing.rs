@@ -69,7 +69,7 @@ pub fn with_manual_threats() -> Value {
     ir
 }
 
-/// The golden IR with the features of work package 2: the component `orders`
+/// The golden IR with ownership, kinds and evidence: the component `orders`
 /// owns the control `order-signing` (kinds integrity and authentication, two
 /// evidence entries) and the asset `order-data`, and the customer names the
 /// asset `card-data`, which `f-order` carries, too. The rule

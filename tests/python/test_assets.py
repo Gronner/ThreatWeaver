@@ -1,4 +1,4 @@
-"""Assets (v1 work package 2, model-features.md, variations 1 to 7)."""
+"""Assets (chapters 8.1 and 8.4)."""
 
 from enum import Enum
 from typing import Any
@@ -48,7 +48,7 @@ def level(variant: str) -> dict[str, str]:
     return {"type": "enum", "id": "threatweaver.props.Level", "variant": variant}
 
 
-# ----------------------------------------------------------------- the class
+# -- the class -----------------------------------------------------------------
 
 
 def test_an_asset_has_the_three_optional_levels() -> None:
@@ -108,7 +108,7 @@ def test_the_old_data_asset_is_gone() -> None:
     assert not hasattr(threatweaver, "DataAsset")
 
 
-# ------------------------------------------------------- Variation 1: the model
+# -- the model -----------------------------------------------------------------
 
 
 def test_model_assets_are_part_of_the_model_and_an_assumption_can_name_them() -> None:
@@ -129,7 +129,7 @@ def test_an_asset_that_only_an_assumption_names_is_not_part_of_the_model() -> No
     ]
 
 
-# --------------------------------------------- Variation 2: sharing and duplicates
+# -- sharing and duplicates ----------------------------------------------------
 
 
 def test_one_asset_object_used_in_many_places_is_one_asset() -> None:
@@ -150,7 +150,7 @@ def test_two_different_assets_with_one_id_are_a_problem() -> None:
     assert lowering_problems(model) == ["duplicate asset ID 'reputation'"]
 
 
-# ------------------------------------------------- Variation 3: wrong items
+# -- wrong items ---------------------------------------------------------------
 
 
 def test_a_wrong_item_in_assets_is_a_problem_of_its_element() -> None:
@@ -214,7 +214,7 @@ def test_an_element_lists_the_ids_of_its_named_assets_sorted() -> None:
     assert entries["api"]["assets"] == []
 
 
-# --------------------------------------- Variation 6: relations of every element
+# -- the relations of every element --------------------------------------------
 
 
 def test_instances_list_named_and_affected_assets() -> None:
@@ -347,7 +347,7 @@ def test_a_template_lists_the_affected_assets_sorted_by_id() -> None:
     }
 
 
-# ------------------------------------------- Variation 4, 5, 7: of_type
+# -- `of_type` -----------------------------------------------------------------
 
 
 def safety_rule() -> Rule[Any]:

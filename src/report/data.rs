@@ -863,7 +863,6 @@ mod tests {
             .collect()
     }
 
-    // Variation 29.
     #[test]
     fn the_model_and_its_scheme() {
         let data = data_of(&golden());
@@ -943,7 +942,6 @@ mod tests {
             .unwrap_or_else(|| panic!("no item {id}"))
     }
 
-    // Variation 29.
     #[test]
     fn a_control_has_kinds_evidence_and_its_component() {
         let data = data_of(&with_ownership_and_kinds());
@@ -974,7 +972,6 @@ mod tests {
         assert_eq!(control["evidence"], json!([]));
     }
 
-    // Variation 29.
     #[test]
     fn a_component_lists_the_controls_and_assets_it_owns() {
         let data = data_of(&with_ownership_and_kinds());
@@ -1024,7 +1021,6 @@ mod tests {
         assert_eq!(shipping["assets"], json!(["shipping/parcel"]));
     }
 
-    // Variation 29.
     #[test]
     fn an_asset_has_its_owner_and_the_elements_that_carry_or_name_it() {
         let data = data_of(&with_ownership_and_kinds());

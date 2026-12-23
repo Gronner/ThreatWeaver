@@ -318,7 +318,7 @@ fn templates_are_not_rendered_while_the_model_has_other_problems() {
     );
 }
 
-// -- the counterpart of a paired flow (work package 2) ----------------------
+// -- the counterpart of a paired flow -----------------------------------------
 
 /// The rule with no condition, so that every flow has a threat.
 fn on_every_flow(ir: &mut Value, title: &str) {

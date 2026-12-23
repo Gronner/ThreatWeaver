@@ -9,12 +9,12 @@ are made from it.
 
 The model and its assessment are written in `tests/python/webshop.py`.
 `test_assessment.py` and `tests/integration/assessment.rs` run the variations at
-the end of this file. The fixture is a test fixture, not an example for users, and it
-doesn't use the rule set of a built-in profile: its profile `shop` lists the
-three rules of `tests/python/three_rules.py` that it needs, and one rule of
+the end of this file. The fixture is a test fixture, not an example for users,
+and it doesn't use the rule set of a built-in profile: its profile `shop` lists
+the three rules of `tests/python/three_rules.py` that it needs, and one rule of
 its own. `three_rules.py` holds copies of the first three rules of `generic`
-with their IDs of work package 1, so the fixture doesn't follow the rule set
-of `generic` when that grows or is renamed.
+under IDs of their own, so the fixture doesn't follow the rule set of `generic`
+when that grows or is renamed.
 
 
 ## Data flow diagram

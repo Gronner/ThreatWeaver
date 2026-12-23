@@ -200,7 +200,7 @@ fn the_score_maps_to_the_levels_of_the_specification_at_every_boundary() {
 #[test]
 fn published_examples_of_first() {
     // Well-known vectors, scored end to end. The calculators of FIRST give the
-    // same scores (the last two of v4.0 are the vectors of the worked example).
+    // same scores (the last two of v4.0 are in `test_cvss.py`, too).
     let v31 = [
         ("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H", 10.0),
         ("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", 9.8),
@@ -231,7 +231,7 @@ fn published_examples_of_first() {
 
 #[test]
 fn the_crates_rounding_differs_from_the_web_calculator_of_first() {
-    // Variation 14 and ADR-0028: the crate gives 8.6, FIRST's web calculator
+    // ADR-0028: the crate gives 8.6, FIRST's web calculator
     // shows 8.5. We use the crate as it is.
     let vector = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:H/VI:L/VA:N/SC:H/SI:H/SA:H";
     assert_eq!(cvss::V40.score(vector), Some(8.6));

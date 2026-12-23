@@ -1,5 +1,5 @@
-"""The rating schemes of work package 1 through the public API: the worked example
-(docs/milestones/v1/rating-schemes.md), sections 1 and 3 and their variations.
+"""Rating schemes through the public API (chapter 8.6): a risk matrix with an
+organization's own levels and a custom scheme with a risk value.
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ def acme_model(*, rules: bool = True) -> Model[Any]:
     )
 
 
-def section_1() -> tuple[Model[Any], Assessment[Any]]:
+def matrix_example() -> tuple[Model[Any], Assessment[Any]]:
     model = acme_model()
     assessment = Assessment(model)
     assessment.threat(three_rules.flow_tampering, f_order).rate(
@@ -138,11 +138,11 @@ def section_1() -> tuple[Model[Any], Assessment[Any]]:
     return model, assessment
 
 
-# -- section 1 -----------------------------------------------------------------
+# -- a matrix with its own levels ----------------------------------------------
 
 
 def test_a_matrix_with_its_own_levels() -> None:
-    analysis = analyze(*section_1())
+    analysis = analyze(*matrix_example())
     assert analysis.text() == "\n".join(
         [
             "STRIDE.S.external-entity@customer: triaged, not applicable",
@@ -174,7 +174,7 @@ def test_a_matrix_with_its_own_levels() -> None:
 
 
 def test_the_report_statistics_count_the_levels_of_the_scheme() -> None:
-    analysis = analyze(*section_1())
+    analysis = analyze(*matrix_example())
     assert [
         (factor.name, factor.changed)
         for factor in analysis.threat(DISCLOSURE).rating.factors  # pyright: ignore[reportOptionalMemberAccess]
@@ -182,7 +182,7 @@ def test_the_report_statistics_count_the_levels_of_the_scheme() -> None:
 
 
 def test_an_elimination_without_a_residual_has_the_lowest_level() -> None:
-    # Variation 1: the threat isn't generated, so the elimination survives.
+    # The threat isn't generated, so the elimination survives.
     model = acme_model(rules=False)
     assessment = Assessment(model)
     assessment.threat(REPUDIATION).treat(
@@ -198,7 +198,6 @@ def test_an_elimination_without_a_residual_has_the_lowest_level() -> None:
 
 
 def test_an_elimination_with_a_rating_but_no_residual_is_no_increase() -> None:
-    # Variation 2.
     model = acme_model(rules=False)
     assessment = Assessment(model)
     assessment.threat(REPUDIATION).rate(
@@ -213,7 +212,6 @@ def test_an_elimination_with_a_rating_but_no_residual_is_no_increase() -> None:
 
 
 def test_an_elimination_with_a_residual_is_computed() -> None:
-    # Variation 3.
     model = acme_model(rules=False)
     assessment = Assessment(model)
     assessment.threat(REPUDIATION).rate(
@@ -235,7 +233,7 @@ def test_an_elimination_with_a_residual_is_computed() -> None:
 
 
 def test_the_simple_scheme_eliminates_to_none_without_factors() -> None:
-    # Variation 4: the `level` factor is no longer listed as changed.
+    # The `level` factor is no longer listed as changed.
     model = Model(
         "m", "M", profile=three_rules.profile.extended("shop", no_audit_logging)
     )
@@ -250,7 +248,6 @@ def test_the_simple_scheme_eliminates_to_none_without_factors() -> None:
 
 
 def test_a_row_of_the_wrong_length_is_a_problem() -> None:
-    # Variation 5.
     scheme = matrix(
         "acme.risk-4x4",
         likelihood=Likelihood,
@@ -270,7 +267,6 @@ def test_a_row_of_the_wrong_length_is_a_problem() -> None:
 
 
 def test_a_missing_row_and_a_foreign_row_are_problems() -> None:
-    # Variation 6.
     scheme = matrix(
         "acme.risk-4x4",
         likelihood=Likelihood,
@@ -312,7 +308,6 @@ def test_a_cell_that_is_not_a_level_is_a_problem() -> None:
 
 
 def test_a_rating_of_another_scheme_is_a_problem() -> None:
-    # Variations 7 and 8.
     model = acme_model()
     assessment = Assessment(model)
     assessment.threat(TAMPERING).rate(cast("Any", SimpleRating(level=RiskLevel.HIGH)))
@@ -330,7 +325,7 @@ def test_a_rating_of_another_scheme_is_a_problem() -> None:
     ]
 
 
-# -- section 3 -----------------------------------------------------------------
+# -- a custom scheme with a risk value -----------------------------------------
 
 
 class Exposure(Scale):
@@ -461,7 +456,6 @@ def test_an_elimination_in_a_scheme_with_a_value_has_no_value() -> None:
 
 
 def test_a_factor_that_nothing_uses_is_reported_by_the_core() -> None:
-    # Variation 18.
     scheme = composed_scheme(
         "acme.risk-5x5",
         rating=AcmeRating,
@@ -480,7 +474,6 @@ def test_a_factor_that_nothing_uses_is_reported_by_the_core() -> None:
 
 
 def test_broken_steps_are_reported_by_the_core() -> None:
-    # Variation 19.
     def scheme(level: Any, value: Any = None) -> Any:
         return composed_scheme(
             "acme.risk-5x5",
@@ -547,7 +540,6 @@ class BigResidual(Residual[BigRating]):
 
 
 def test_a_sum_that_could_overflow_is_reported_by_the_core() -> None:
-    # Variation 21.
     scheme = composed_scheme(
         "acme.big",
         rating=BigRating,
@@ -582,7 +574,6 @@ class WrongScaleResidual(Residual[AcmeRating]):
 
 
 def test_rating_and_residual_classes_are_checked() -> None:
-    # Variation 20.
     notes = composed_scheme(
         "acme.notes",
         rating=NotesRating,
@@ -705,8 +696,8 @@ def test_the_ir_does_not_depend_on_the_order_of_a_table() -> None:
 
 
 def test_analysis_is_deterministic_for_a_matrix() -> None:
-    first = analyze(*section_1())
-    second = analyze(*section_1())
+    first = analyze(*matrix_example())
+    second = analyze(*matrix_example())
     assert isinstance(first, Analysis)
     assert first.text() == second.text()
 
@@ -722,8 +713,8 @@ def compact(pdf: bytes) -> str:
 
 
 def test_the_report_shows_the_matrix_and_the_marked_changes() -> None:
-    # Scenarios E2 and A1, variation 23.
-    analysis = analyze(*section_1())
+    # Scenarios E2 and A1 of chapter 10.
+    analysis = analyze(*matrix_example())
     pdf = analysis.report(creation_date=DATE)
     text = compact(pdf)
     # The scheme: factors, and the matrix with its rows lowest first.
@@ -773,7 +764,7 @@ def test_the_report_of_a_custom_scheme_shows_values() -> None:
 
 
 def test_the_report_of_a_residual_without_factors_builds() -> None:
-    # Variation 24: an elimination without a residual of its own, in a scheme
+    # An elimination without a residual of its own, in a scheme
     # without a value and in one with a value. Typst only reports errors in the
     # branches that run.
     for scheme_model in (acme_model(), custom_model()):
@@ -790,7 +781,7 @@ def test_the_report_of_a_residual_without_factors_builds() -> None:
 
 
 def test_a_custom_template_reads_the_matrix(tmp_path: Path) -> None:
-    # Scenario E2.
+    # Scenario E2 of chapter 10.
     template = write_template(
         tmp_path / "template",
         '#set document(title: "Mine")\n'
@@ -798,7 +789,7 @@ def test_a_custom_template_reads_the_matrix(tmp_path: Path) -> None:
         '#for row in data.rating_scheme.matrix.cells [#row.join(", ") \\ ]\n'
         "#data.rating_scheme.matrix.row, #data.rating_scheme.matrix.column\n",
     )
-    pdf = analyze(*section_1()).report(template=template, creation_date=DATE)
+    pdf = analyze(*matrix_example()).report(template=template, creation_date=DATE)
     text = text_of(pdf)
     assert "LOW, LOW, MEDIUM, MEDIUM" in text
     assert "MEDIUM, HIGH, CRITICAL, CRITICAL" in text

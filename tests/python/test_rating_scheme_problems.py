@@ -1,6 +1,5 @@
-"""Review findings of the rating schemes: wrong input is a
-collected problem, never a crash (AGENTS.md), and a validated scheme never
-drops a rating.
+"""Mistakes in rating schemes and ratings: wrong input is a collected problem,
+never a crash, and a validated scheme never drops a rating.
 """
 
 from __future__ import annotations
