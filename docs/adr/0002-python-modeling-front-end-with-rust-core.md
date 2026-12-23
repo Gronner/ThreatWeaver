@@ -38,6 +38,11 @@ passes it to the core in a single call per analysis. The call returns an
 generating the report, pass only that handle and their options, and don't
 lower or send the model again.
 
+The IR is one JSON document with a version number. It is internal: front end and
+core ship in the same wheel, so the core understands exactly one version and
+rejects every other one. A change of the format raises the version, and there is
+no compatibility between versions.
+
 ## Consequences
 
 - Users write only Python. Python type checkers and IDEs fully understand the
@@ -50,7 +55,10 @@ lower or send the model again.
 - The analysis result lives in the core. Python gets read-only views of it
   on demand. It can't be pickled or cached, so persistence goes through the
   JSON export (roadmap).
-- The IR is an internal contract that must be versioned and kept in sync on
-  both sides.
+- The IR must be kept in sync on both sides. A document with another version or
+  shape is an error, not a wrong result.
+- A change of the IR needs no migration. In return, an IR document from one
+  release can't be used with another, so the IR is no exchange format. The
+  planned export of results builds on the report data (roadmap).
 - Extensions must be expressible as data, without Python callbacks (see
   ADR-0005).

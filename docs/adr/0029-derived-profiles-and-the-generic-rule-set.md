@@ -9,14 +9,12 @@ Proposed
 ## Context
 
 [ADR-0013](0013-profiles-on-a-standard-agnostic-core.md) says that a profile can
-be derived from another by extending or overriding parts of it, but the library
-only had a method that adds rules. Replacing or removing a rule meant copying
-the rule list by hand, and a duplicate ID showed up late as a problem in the
-core. The `generic` profile had three rules whose IDs were chosen for the M0
-example (`STRIDE.T.flow-tampering`) and don't follow one scheme, while SR-GEN-05
-asks for STRIDE per element. Users also need to know what they can rely on when
-they pin a version: the threat IDs of their assessments are the IDs of these
-rules.
+be derived from another by extending or overriding parts of it. A method that
+only adds rules isn't enough: to replace or remove a rule, users would copy the
+rule list by hand, and a duplicate ID would show up late as a problem in the
+core. SR-GEN-05 asks for a default rule set, for example STRIDE per element. Its
+rule IDs are part of the threat IDs in every assessment, so they need a scheme,
+and users need to know what they can rely on when they update the library.
 
 ## Decision
 
@@ -32,7 +30,16 @@ rules.
   element of their type. Conditions use the assets an element carries or
   holds and the properties flows already have, so no property schema changes.
 - **Rule IDs are `STRIDE.<letter>.<element-type>`** and the Python names
-  `<category>_<element_type>`. The three older rules are renamed before 1.0.
+  `<category>_<element_type>` (`STRIDE.T.flow` is `tampering_flow`). These are
+  the 15 IDs:
+
+  | Element type | Rule IDs |
+  |--------------|----------|
+  | External entity | `STRIDE.S.external-entity`, `STRIDE.R.external-entity` |
+  | Process | `STRIDE.S.process`, `STRIDE.T.process`, `STRIDE.R.process`, `STRIDE.I.process`, `STRIDE.D.process`, `STRIDE.E.process` |
+  | Data store | `STRIDE.T.data-store`, `STRIDE.R.data-store`, `STRIDE.I.data-store`, `STRIDE.D.data-store` |
+  | Data flow | `STRIDE.T.flow`, `STRIDE.I.flow`, `STRIDE.D.flow` |
+
 - **Stability from 1.0.** The ID, target type and category of a rule of
   `generic` never change, and no rule is removed before 2.0. A minor version
   may add rules and change conditions, titles and descriptions, and lists
@@ -51,10 +58,9 @@ rules.
 - A new minor version of the library can add threats to an existing model.
   The changelog says so, and a replaced rule or a derived profile pins the
   behavior.
-- Assessment entries that use the old IDs become orphans after the rename
-  (there are no released users of them yet, 0.1.0-rc.1 aside).
-- The stability policy for the whole API is decided in work package 9 and may
-  restate this one.
-- Profiles that add properties to the built-in element types (for example
-  `authenticated` on a process) are not part of v1, which keeps the schemas of
-  the built-in types and the goldens as they are.
+- The stability policy for the whole API is decided before 1.0 (see the
+  [roadmap](../roadmap.md)) and may restate this one.
+- The built-in element types get no new properties in v1. Properties such as
+  `authenticated` on a process or `stores_logs` on a data store could turn
+  reminders into conditions. They would change the built-in schemas, and they
+  can be added later.

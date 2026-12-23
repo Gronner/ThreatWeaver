@@ -30,6 +30,15 @@ We will declare property schemas as Python classes with typed field descriptors:
   without a default is *unset* (see ADR-0005). They are lowered to Rust
   schemas with stable, fully qualified IDs and validated by the core.
 
+pyright in strict mode is the type checker we test with. mypy and pyrefly are
+best effort and don't run in CI. A prototype of the generic rating classes
+(ADR-0024) passes all three with the same errors. But mypy (2.5.0, strict)
+reports eight errors in the package itself and treats the code after
+`if FlowProps.encrypted:` as unreachable, so its users miss the mistakes there.
+A second checker in CI would also need a second ignore comment on every line of
+the typing tests that shows a misuse. A later switch to pyrefly is on the
+[roadmap](../roadmap.md).
+
 ## Consequences
 
 - Type checkers and IDEs catch unknown properties and wrong value types before
@@ -37,9 +46,8 @@ We will declare property schemas as Python classes with typed field descriptors:
 - Rules refer to properties through the same typed fields, so renaming a
   property is a checked refactoring.
 - Specialized element types are cheap to define and can be shared in profiles.
-- The descriptor and generics typing must work with common type checkers. A
-  prototype confirmed it with pyright in strict mode, the checker we test with.
-  mypy and pyrefly are best effort (decision 5 of the v1 milestone).
+- The descriptor and generics typing must work with common type checkers. It is
+  only tested with pyright, so users of another checker may miss mistakes.
 - Expressions are `Expr[T]`. They don't record which schema they belong to, so
   a property of the wrong element type in a rule is caught when the rule is
   lowered (ADR-0023) and not by the type checker. Recording the schema in the

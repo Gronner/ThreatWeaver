@@ -25,6 +25,11 @@ package exports. Two built-in profiles share the same STRIDE rules: `generic`
 rates with CVSS v4.0, `simple` with the simple rating scheme. Standard profiles
 are Python packages built on the same extension points users have.
 
+We reproduce no tables of ISO/SAE 21434 or IEC 62443, neither in the library nor
+in examples, tests or documentation. Their concepts and methods may be used.
+Examples that need a scheme of that shape invent their scales, cells and
+thresholds.
+
 A model uses at most one profile. Without a profile, it has no rules and rates
 with the simple scheme, which keeps minimal models (e.g. in tests and examples)
 short. Profiles can't be combined, because each one brings its own rules, lint
@@ -42,3 +47,5 @@ changing the scheme, the lint configuration and the template
   points.
 - Profile authors must keep their profiles compatible with core versions.
 - Users who want parts of two profiles create a custom profile.
+- A profile for a standard can't bring the tables of the standard along. How its
+  users get the values has to be decided with that profile.
