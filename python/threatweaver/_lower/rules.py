@@ -69,7 +69,7 @@ class Rules(Schemas):
             )
             return {"id": rule_id}
         self._check_schema_chain(target)
-        schema = self._element_schema(target)
+        schema = self._element_schemas[target]
         self._schema(schema)
         category = rule.category
         return {

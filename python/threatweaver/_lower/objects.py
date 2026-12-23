@@ -158,7 +158,7 @@ class Objects(Schemas):
 
     def _element(self, element: Element[Any], boundary_of: dict[int, int]) -> IR:
         element_id = self.element_ids[object_id(element)]
-        schema = self._element_schema(type(element))
+        schema = self._element_schemas[type(element)]
         self._schema(schema)
         # `element.props` would create them.
         props = element._props  # pyright: ignore[reportPrivateUsage]

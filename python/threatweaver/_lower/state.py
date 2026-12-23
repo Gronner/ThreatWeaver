@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from threatweaver._fields import Prop
+from threatweaver._fields import Prop, all_fields, object_id
 from threatweaver.assessment import Assessment
 from threatweaver.lints import LintConfig
 from threatweaver.model import (
@@ -19,8 +20,8 @@ from threatweaver.model import (
     Control,
     Element,
     Model,
+    element_schema,
 )
-from threatweaver.props import Props
 from threatweaver.rules import ManualThreat
 
 IR = dict[str, Any]
@@ -63,6 +64,29 @@ class Collected:
     manual_threats: dict[int, ManualThreat] = field(default_factory=lambda: {})
 
 
+class PerClass[T]:
+    """A value for each class, worked out once.
+
+    Classes are told apart by identity, since a metaclass can make two of them
+    equal. Each class is kept with its value, so its identity stays taken.
+    """
+
+    def __init__(self, make: Callable[[type[Any]], T]) -> None:
+        self._make = make
+        self._entries: dict[int, tuple[type[Any], T]] = {}
+
+    def __getitem__(self, cls: type[Any]) -> T:
+        entry = self._entries.get(object_id(cls))
+        if entry is None:
+            entry = self._entries[object_id(cls)] = (cls, self._make(cls))
+        return entry[1]
+
+
+def _sorted_fields(cls: type[Any]) -> dict[str, Prop[Any]]:
+    """The properties of a class with the inherited ones, sorted by name."""
+    return dict(sorted(all_fields(cls).items()))
+
+
 class State:
     """The state of one lowering. The passes are subclasses that add methods."""
 
@@ -93,10 +117,11 @@ class State:
         # What is known about a class, so that it isn't worked out again for each
         # of its objects. Only for this lowering: a class can change before the
         # next one, e.g. get another property.
-        self._type_ids: dict[type[Any], str] = {}
-        self._fields: dict[type[Any], dict[str, Prop[Any]]] = {}
-        self._declared_types: dict[tuple[type[Any], str], Any] = {}
-        self._element_schemas: dict[type[Any], type[Props]] = {}
+        self._type_ids = PerClass(self._new_type_id)
+        self._fields = PerClass(_sorted_fields)
+        self._element_schemas = PerClass(element_schema)
+        # The types of the properties a class declares, by name.
+        self._declared_types = PerClass[dict[str, Any]](lambda _: {})
 
     def _report_once(self, problem: str) -> None:
         """Add a problem, unless the same message is there already.
@@ -109,10 +134,10 @@ class State:
 
     def _type_id_of(self, cls: type[Any]) -> str:
         """`type_id`, and a problem if another class has the same ID."""
-        known = self._type_ids.get(cls)
-        if known is not None:
-            return known
-        identifier = self._type_ids[cls] = type_id(cls)
+        return self._type_ids[cls]
+
+    def _new_type_id(self, cls: type[Any]) -> str:
+        identifier = type_id(cls)
         other = self._types_by_id.setdefault(identifier, cls)
         if other is not cls:
             self._report_once(
