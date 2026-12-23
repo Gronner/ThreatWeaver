@@ -54,7 +54,7 @@ unsafe_code = "forbid"
 all = { level = "warn", priority = -1 }
 
 # Typst and its tree dominate the size of the wheel. These settings take it from
-# 20 MB to about 15 MB (docs/spikes/typst-report.md). The WebAssembly
+# 20 MB to about 15 MB (ADR-0014). The WebAssembly
 # interpreter stays at full optimization, since diagram layout runs in it and
 # loses about 30 % speed at "s".
 [profile.release]

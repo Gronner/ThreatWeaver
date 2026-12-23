@@ -33,6 +33,4 @@ threats have no entry yet and lists the other findings.
 
 The examples are repository material. They aren't part of the wheel, and the
 tests in `tests/python/test_v1_examples.py` check their threats, statuses,
-lint findings and reports, so they stay correct. The design of the models is in
-`docs/milestones/v1/profiles.md`, the one of the template in
-`docs/milestones/v1/report-blocks.md`.
+lint findings and reports, so they stay correct.
