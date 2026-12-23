@@ -39,7 +39,9 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
   and other boundaries). Every DFD element belongs to at most one innermost
   boundary. Component instances don't imply boundaries. The core derives from
   the boundary tree whether a flow crosses a boundary, which rules read as
-  `crosses_boundary` ([ADR-0018](../adr/0018-nested-trust-boundaries.md)).
+  `crosses_boundary` ([ADR-0018](../adr/0018-nested-trust-boundaries.md)). It
+  doesn't derive which boundaries a flow crosses, so a rule can't ask for a
+  specific one.
 - **Assets** are the things worth protecting: data, user safety, firmware IP,
   reputation. There is one class, `Asset`, with the optional properties
   `confidentiality`, `integrity` and `availability`, each a `Level`. Profiles
@@ -166,19 +168,20 @@ owns (`ota-eu/signing`, `ota-eu/image`). Components can be nested.
 - Flows between an inner and an outer element are created outside the component,
   through ports.
 - A component owns the controls and assets passed as `controls` and `assets`.
-  Ownership is explicit: using a control or asset in an element of the
-  component doesn't make it the component's. An object belongs to one component
-  (a second owner is an error, as for elements), and it may be used by elements
-  anywhere, also outside the component, but the component itself must be part
-  of the model: an owned control or asset reached from an element of the model
-  or passed in `Model(assets=)` while its component isn't is a problem (`control
+  Ownership is explicit: using a control or asset in an element of the component
+  doesn't make it the component's. An object belongs to one component (a second
+  owner is an error, as for elements), and it may be used by elements anywhere,
+  also outside the component, but the component itself must be part of the
+  model: an owned control or asset reached from an element of the model or
+  passed in `Model(assets=)` while its component isn't is a problem (`control
   'lock-auth' belongs to component 'locker-paris', which isn't part of the
   model`), and doesn't add the component with its elements, flows and threats
   silently. An owned control that no element of the model has is a problem too,
   since a control is attached to elements (`control 'lock-auth' of component
   'locker-paris' is not attached to any element of the model`). An owned asset
-  that no element names is fine. Objects without an owner keep their local ID
-  and must be unique in the whole model.
+  that no element names is fine. That is why there is a `Model(assets=)` and no
+  `Model(controls=)`. Objects without an owner keep their local ID and must be
+  unique in the whole model.
 
 ### Assets
 
@@ -1221,9 +1224,10 @@ acme = composed_scheme(
   scheme in messages and reports. Lowering checks that it is a string. A dotted
   name like `acme.risk-4x4` is the convention.
 - `composed_scheme(...)` returns a `RatingScheme[AcmeRating, AcmeResidual]`.
-  Lowering reports a rating class that isn't a `Rating` subclass, a field that
-  isn't a `Factor[S]`, residual fields that differ from the rating's or have no
-  default, and a step that isn't part of the vocabulary.
+  Like `matrix(...)`, it is named after what it builds, which is also its kind
+  in the IR (`composed`). Lowering reports a rating class that isn't a `Rating`
+  subclass, a field that isn't a `Factor[S]`, residual fields that differ from
+  the rating's or have no default, and a step that isn't part of the vocabulary.
 
 The steps, evaluated in the core with integers only, so nothing is rounded:
 
@@ -1491,6 +1495,9 @@ reminder.
   `disclosure_data_store`, `denial_of_service_flow`,
   `elevation_of_privilege_process`). They have no `addressed_by`, so the
   STRIDE default of 8.4 gives each threat its relevant controls.
+- The set leaves out some threats on purpose: elevation of privilege on data
+  stores and flows, which isn't in the chart, and threats of a trust boundary
+  itself, since threats belong to DFD elements.
 - The built-in profiles need no properties besides those of `FlowProps`
   (`encrypted`), the assets and the derived `crosses_boundary`. The property
   schemas of the other element types stay empty.
@@ -1528,19 +1535,21 @@ profile = generic.profile.derive(
   object that is in the model's profile (8.5), so after a replacement it
   names the new rule or uses the ID string.
 - A rule ID that the parent has can't be added (the problem names `replace`),
-  and one it doesn't have can't be replaced or removed. An ID named twice, or
-  an item that isn't a rule, is a problem. `derive` collects the problems and
-  raises one `ModelError`.
+  and one it doesn't have can't be replaced or removed. A rule object in
+  `remove` must be the one of the parent. An ID named twice, or an item that
+  isn't a rule, is a problem. `derive` collects the problems and raises one
+  `ModelError`.
 - `rating_scheme` and `template` take `KEEP` (the default, unchanged) or a
-  value; `None` is the simple scheme and no template, as for `Profile(...)`.
-  The parent's `untreated_risk_above` stays if it is a member of the new
-  scheme's level scale. Otherwise it is dropped, and the lint goes back to
-  `allow` with it, unless `lints` sets a level. The user turns it on with a
-  level and a threshold in `lints` (or on the model). `untreated-risk-above` at `warn`
-  or `deny` needs a threshold (8.8).
+  value; `None` is the simple scheme and no template, as for `Profile(...)`. The
+  parent's `untreated_risk_above` stays if it is a member of the new scheme's
+  level scale. Otherwise it is dropped, and the lint goes back to `allow` with
+  it, unless `lints` sets a level: the threshold was written for the old scale,
+  and `warn` without a threshold would make every analysis with the new profile
+  fail. The user turns it on with a level and a threshold in `lints` (or on the
+  model). `untreated-risk-above` at `warn` or `deny` needs a threshold (8.8).
 - `lints` is merged over the parent's configuration: a level that is given wins
   for its lint, the others stay, and `untreated_risk_above` replaces the
-  parent's if given.
+  parent's if given. A level of the parent can be changed, but not taken back.
 - `KEEP` is in `threatweaver.profiles`. A `template` that is no path (also
   in `Profile(...)`) is a `ModelError`.
 - The result is an ordinary `Profile` and lowers like one: derivation adds
@@ -1587,6 +1596,11 @@ checks are declarative and run in the core with the interpreter lock released,
 after the assessment is merged. There are no callbacks into Python
 ([ADR-0005](../adr/0005-declarative-rules-without-python-callables.md)). Every
 check collects all its findings.
+
+`factor-without-rationale` has one finding per rating and not per factor, since
+a CVSS rating has eight or eleven factors. These cases have no lint, since they
+can be intended: a `Mitigate` whose residual changes nothing, and a pair whose
+flows belong to two components or carry different data.
 
 SR-CHK-03.4 asks for unvalidated and invalid assumptions. An invalid
 assumption is reported through the treatments that rely on it (SR-ASM-08.2).
@@ -1972,7 +1986,9 @@ is a complete template made of them.
   (verified or accepted) nor closed by triage, as `statistics.open` counts them.
   This is version 8 of the report data format.
 - `threat-table` fails for an element ID the model doesn't have, and the
-  `ReportError` names it.
+  `ReportError` names it. Calling it in a loop over all elements is slow for a
+  large model, since Typst hashes the arguments of every call, and a block gets
+  the data of the whole report. `threats-by-element` sorts the threats once.
 - The charts always cover all threats. Their numbers come from the statistics of
   the core.
 - The names in the table, the sections, `report-style` and the palettes are the

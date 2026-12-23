@@ -148,6 +148,9 @@ Setup time is kept low with caches:
   come from a cache, and one of them, `cargo-cyclonedx`, writes the SBOM that
   is attached to the release.
 
+Merge queues need a repository that belongs to an organization, and larger
+runners a paid plan, so neither is used.
+
 Every workflow starts with no permissions (`permissions: {}`) and gives each
 job only what it needs. Checkouts don't keep the token
 (`persist-credentials: false`). `just lint-workflows` runs actionlint and zizmor

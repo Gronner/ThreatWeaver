@@ -28,7 +28,9 @@ Two ways were compared:
   (Base, Temporal, Environmental) and v4.0 (Base, Threat, Environmental). Its
   v3.1 scores agree with FIRST's v3.1 calculator on all 2,592 Base vectors. Its
   v4.0 scores agree with FIRST's v4.0 calculator on 104,454 of the 104,976 Base
-  vectors.
+  vectors. The scores of FIRST come from `cvsscalc31.js` of first.org and from
+  commit `c5b0d40` of `FIRSTdotorg/cvss-v4-calculator`, which has the same files
+  as the calculator on first.org.
 
 The 522 v4.0 vectors that differ have an exact score of x.x5. The specification
 says only that the score "is rounded to one decimal place" (section 8.2). The
