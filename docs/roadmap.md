@@ -9,169 +9,20 @@ scheduled.
 
 ## v1: initial release
 
-The scope of v1 is defined by the
-[stakeholder requirements](requirements/stakeholder-requirements.md) and the
-[architecture documentation](design/README.md): every Must requirement, and
-the Should and Could requirements the
-[v1 milestone](milestones/v1/README.md) lists. The Should requirements in
-"Planned after v1" below are not part of v1. In short:
+v1 contains every Must requirement of the
+[stakeholder requirements](requirements/stakeholder-requirements.md), and the
+Should and Could requirements that aren't in "Planned after v1" below. The
+[requirement trace](requirements/requirement-trace.md) says which of them are
+done and what is missing. The library itself has all features of v1. The
+[architecture documentation](design/README.md) describes them.
 
-- Python front end: elements, typed property schemas, components, assets,
-  controls, assumptions, manual threats
-- Declarative rules evaluated in the Rust core; `generic` and `simple`
-  profiles with STRIDE rules
-- Canonical threat IDs, assessment layer, treatments, verification, derived
-  status
-- Rating schemes: simple, likelihood × impact matrix, custom schemes from the
-  combination vocabulary and CVSS v3.1/4.0 (Base metrics; the `generic`
-  profile rates with CVSS v4.0, the `simple` profile and models without a
-  profile with the simple scheme), with scales as Python enums and a rationale
-  per factor value
-- Configurable lints, with the initial set in
-  [chapter 8.8](design/08_crosscutting_concepts.md), including
-  `residual-above-rating` and `mitigation-without-control`
-- PDF report with embedded Typst and diagraph; default template with colors and
-  charts, and building blocks for custom templates
-- abi3 wheels for Python ≥ 3.12 built in CI: Linux x86_64/aarch64 (glibc and
-  musl), macOS arm64 and Windows x86_64; Windows arm64 and macOS x86_64 if CI
-  makes them cheap ([ADR-0025](adr/0025-wheel-platform-matrix.md))
-- Benchmarks for analysis and report generation
-- A user guide, and API documentation generated for Python and Rust
-- A refactoring before 1.0 as a quality step
-- Faster CI pipelines
+What is left, planned in the [v1 milestone](milestones/v1/README.md):
 
-The [requirement trace](requirements/requirement-trace.md) says which
-requirements are done. [The v1 milestone](milestones/v1/README.md) plans the
-work that is left in work packages.
-
-A proposed order of implementation (to be refined):
-
-1. **Early spikes** for the riskiest assumptions. All are done. Embedded Typst
-   with vendored diagraph works, with a size limit for the overview diagram; the
-   result is in [ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md) and the
-   risks R1, R2 and R4. The typing of property descriptors and expressions works
-   with pyright ([ADR-0004](adr/0004-typed-extensible-property-schemas.md)).
-   mypy and pyrefly are best effort. The PyO3/maturin abi3 build is covered by
-   the project skeleton.
-2. Front end data model, lowering to the IR, validation.
-3. Rule expressions and engine, threat IDs, `generic` profile.
-4. Assessment merge, status, ratings and residual risk. Done for the simple
-   scheme; the matrix and CVSS are item 8.
-5. Lints. Done, including the two lints about assumptions
-   (`unvalidated-assumption`, `treatment-relies-on-invalid-assumption`,
-   chapter 8.8).
-6. Report data model, DOT generation, default Typst template. Done: the
-   entry point is `Analysis.report` (chapter 8.9), with the lint summary and
-   the assumptions.
-7. CI wheel builds and release process. This includes testing report
-   generation on macOS, Windows and musl Linux, since the Typst spike only ran
-   on Linux with glibc. Implemented: all eight wheels and the source
-   distribution are built and tested from the installed wheel
-   ([ADR-0026](adr/0026-wheel-builds-from-just-recipes.md)), and releases go to
-   PyPI with trusted publishing
-   ([ADR-0027](adr/0027-releases-on-pypi-with-trusted-publishing.md), chapter
-   7.2). All eight wheels pass their tests on GitHub, and the first release
-   candidate, 0.1.0-rc.1, is published on PyPI as `threatweaverlib`.
-
-The rest of v1, in the order of the
-[v1 milestone](milestones/v1/README.md):
-
-8. Rating schemes: the likelihood × impact matrix, custom schemes and CVSS v3.1
-   and v4.0, designed in chapter 8.6.
-9. Model and rule features: assets outside the diagram (one `Asset` class),
-   control kinds and `addressed_by`, component namespaces for controls and
-   assets, and the request/response pair helper, navigation and lint. Designed
-   in chapters 8.1 to 8.4, and 8.8 to 8.10. Done: the report shows the pairs,
-   relevant controls and affected assets, too.
-10. The `generic` profile with STRIDE per element, and a v1 example model.
-11. [Benchmarks](../benchmarks/README.md) for scenario P1 and the report. Done:
-    `just bench` and the first results. The target follows in item 13.
-12. Acceptance tests for the gaps the milestone lists, and the missing design
-    sections 5.3 and 8.11. Done.
-13. Refactoring as a quality step, before the user documentation. Done: the
-    performance target for P1, 0.5 s.
-14. User guide and generated API documentation.
-15. Release candidates and 1.0, with the stability policy.
-16. Faster CI pipelines (wheel builds and tests above all). It depends on
-    nothing and speeds up the rest, so it comes first. Implemented: pull
-    requests build one cached quick wheel, releases all eight from scratch
-    (7.2); the times on GitHub are measured after the merge.
-17. Colors and charts in the default report
-    ([chapter 8.9](design/08_crosscutting_concepts.md#colors-and-charts)). It
-    comes before the refactoring (item 13). Done.
-18. [Building blocks](design/08_crosscutting_concepts.md#building-blocks) for
-    report templates: one function for each part of the report. It comes before
-    the refactoring (item 13). Done.
-
-### M0: vertical slice
-
-**Status: done.** The state of the repository at the M0 release is this
-milestone. What it implements and what it left out is listed below.
-
-The first implementation milestone is a thin slice through the whole pipeline
-that tests the riskiest design assumptions on a small model. It's not a subset
-of v1 to ship. The design may change based on what it shows, and chapter 8 and
-the affected ADRs get amended accordingly (accepted ADRs may be amended in
-place before 1.0).
-
-The reference model was a web shop with a component, two boundaries and four
-STRIDE rules. It lives on as the test fixture described in
-[`tests/data/webshop.md`](../tests/data/webshop.md). The design questions the
-slice answered are in chapter 8 and the ADRs.
-
-In scope:
-
-- maturin/PyO3 abi3 build (`cp312-abi3`) with a `_core` module that exposes one
-  `analyze` call;
-- Python front end: elements, flows, one component, boundaries, data assets,
-  typed property descriptors including one extended schema, checked with
-  pyright;
-- lowering to a versioned IR and validation of IDs and references;
-- rules engine with the expression vocabulary needed for the four rules, the
-  canonical threat IDs and parallel evaluation with the GIL released;
-- a minimal `Control` (ID, name, description, attached to elements), so that a
-  treatment can reference a control;
-- assessment merge with one simple rating scheme (`enum.Enum` scale with
-  rationale), treatments, derived status and orphan detection, with threats
-  referenced by ID string or by rule and element objects;
-- results readable from the opaque `Analysis` handle as Python objects or plain
-  text.
-
-Out of scope: PDF report and Typst, CVSS and matrix rating schemes, lints,
-profiles beyond a minimal `generic` stub, controls beyond what the example
-needs, CI wheel builds.
-
-Parts of v1 that M0 left out, all done since (the
-[v1 milestone](milestones/v1/README.md) traces them):
-
-- in work package 3: the `generic` profile with STRIDE per element (15 rules),
-  `Profile.derive` and a `template` on `Profile`
-  ([ADR-0029](adr/0029-derived-profiles-and-the-generic-rule-set.md)), and the
-  two examples in `examples/`;
-- in work package 2: the pair helper and rule navigation to the counterpart of
-  a flow ([ADR-0019](adr/0019-one-way-flows-with-request-response-pairing.md)),
-  the lint for pairs whose flows don't run in opposite directions, controls
-  beyond the minimal `Control` (control kinds, component namespaces for control
-  IDs) and `addressed_by` on rules;
-- in work package 1: `Profile`, `Model` and `Assessment` generic over the
-  rating class, so that pyright rejects a rating class of another scheme
-  ([ADR-0024](adr/0024-rating-scales-as-python-enums-with-rationale.md)). M0
-  checked this during lowering.
-
-The Typst and diagraph spike ran separately and didn't block M0. Its result
-is in [ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md).
-
-M0 is done when:
-
-- the example model yields exactly the four expected threats, in a
-  deterministic order and with the expected non-matches;
-- the example assessment yields the expected statuses, orphans and text
-  output, and every variation of the fixture gives its expected
-  result;
-- the property API type-checks cleanly under pyright;
-- a Python wheel builds locally and the example runs from it;
-- the open questions of the design are answered, and the findings are written
-  back into the design documents.
+1. The refactoring as a quality step. In progress: the documentation.
+2. A user guide, and API documentation generated for Python and Rust.
+3. The measurement of the CI pipelines against their time target.
+4. Release candidates and 1.0, with the stability policy. The milestone document
+   is deleted before the release.
 
 ## Maintenance with a deadline
 
