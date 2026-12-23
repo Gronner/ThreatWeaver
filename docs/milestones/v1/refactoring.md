@@ -1,6 +1,6 @@
 # Work package 7: refactoring
 
-**Status: decided on 2026-12-23, sessions 1 and 2 done.** All findings except C5
+**Status: decided on 2026-12-23, sessions 1 to 3 done.** All findings except C5
 are applied, in the five sessions [below](#sessions).
 
 The baseline is `wp7`, measured on 2026-12-22 at revision `73ac37f2` on the
@@ -229,7 +229,8 @@ Session 5 also deletes this document, once its decisions have moved.
 |---|---|
 | 1 | Done. The [numbers of tests](#tests-before-and-after-session-1) differ by one |
 | 2 | Done. The [numbers of tests](#tests-before-and-after-session-2) differ by 20 |
-| 3 to 5 | Open |
+| 3 | Done. The [numbers of tests](#tests-before-and-after-session-3) differ by 63 |
+| 4 and 5 | Open |
 
 ### Tests before and after session 1
 
@@ -264,3 +265,27 @@ Session 5 also deletes this document, once its decisions have moved.
   of the same call. Two assessment entries for one threat that name the same
   wrong assumption therefore give one message instead of two equal ones, and so
   do two rules with one ID and the same wrong kind.
+
+### Tests before and after session 3
+
+| | Before | After | Difference |
+|---|---:|---:|---|
+| Rust | 514 | 517 | Three new tests: `unassessed-threat` without an assessment, its singular and a model without threats, and with a first entry (E7) |
+| Python | 1,048 | 1,108 | 60 new cases: 7 for misspelled properties (A1), 43 for wrong texts, conditions, endpoints, pairs and ports (A2), 4 for the common base class (E2), 2 for `explicit_props` and for lowering that leaves the properties alone (E5), the example of the README (E6), and 3 for the finding of a first run (E7) |
+
+- Six Python tests have new names, since what they check has changed: two that
+  expected a `TypeError` for an undeclared property (A1), the one that found the
+  scales by enum ID and now finds every enum (E1), and three for
+  `Profile.extended` (E4). E1 and E3 changed the assertions of existing tests.
+- Only E7 changed golden files: the reports without an assessment (`plain.txt`,
+  `webshop.txt`, `locker-shop.txt`). The PDFs of both examples with their
+  assessment have the same bytes as before.
+- **A2** covers more than its three examples. A probe of every constructor
+  showed that each text ended in `invalid IR`, and that a wrong `pair`, a wrong
+  port and a wrong predicate of `any`, `all` and `where` crashed like a wrong
+  endpoint or condition. No text ends in `invalid IR` any more.
+- **Exports (E5)**: `PairExpr` and `Treatment` are exported, instead of taking
+  back `Expr` and `ListExpr`, which users need for annotations.
+- **First run (E7)**: an assessment without entries counts as none, so the IR
+  stays at version 7. The finding names no threats, since the default template
+  would print all their IDs in one cell.
