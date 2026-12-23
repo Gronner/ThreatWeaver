@@ -241,15 +241,13 @@ fn check_cvss(
             cvss::LEVELS,
             definition.levels
         ));
-    } else if let Some(variants) = schemas.enum_variants(&definition.levels) {
-        for name in cvss::LEVEL_NAMES {
-            if !variants.contains_key(name) {
-                problems.push(format!(
-                    "rating scheme '{id}': the level scale '{}' has no variant '{name}'",
-                    definition.levels
-                ));
-            }
-        }
+    } else if let Some(variants) = schemas.enum_variants(&definition.levels)
+        && !has_variants(variants, cvss::LEVEL_WEIGHTS)
+    {
+        problems.push(format!(
+            "rating scheme '{id}': the level scale '{}' differs from the table of '{}'",
+            definition.levels, version.kind
+        ));
     }
     let expected: Vec<&str> = version.metrics.iter().map(|metric| metric.field).collect();
     let given: Vec<&str> = definition
@@ -278,19 +276,8 @@ fn check_cvss(
         let Some(variants) = schemas.enum_variants(&scale) else {
             continue;
         };
-        let wanted: Vec<(&str, i64)> = metric
-            .values
-            .iter()
-            .map(|value| (value.member, value.rank))
-            .collect();
-        let mut found: Vec<(&str, i64)> = variants
-            .iter()
-            .map(|(name, weight)| (name.as_str(), *weight))
-            .collect();
-        found.sort_by_key(|(name, _)| *name);
-        let mut wanted_sorted = wanted.clone();
-        wanted_sorted.sort_by_key(|(name, _)| *name);
-        if found != wanted_sorted {
+        let wanted = metric.values.iter().map(|value| (value.member, value.rank));
+        if !has_variants(variants, wanted) {
             problems.push(format!(
                 "rating scheme '{id}': the scale '{scale}' differs from the table of '{}'",
                 version.kind
@@ -298,6 +285,18 @@ fn check_cvss(
         }
     }
     problems
+}
+
+/// Whether a scale has exactly these variants with these weights.
+fn has_variants<'a>(
+    variants: &BTreeMap<String, i64>,
+    wanted: impl IntoIterator<Item = (&'a str, i64)>,
+) -> bool {
+    let wanted: BTreeMap<&str, i64> = wanted.into_iter().collect();
+    variants
+        .iter()
+        .map(|(name, weight)| (name.as_str(), *weight))
+        .eq(wanted)
 }
 
 fn quoted(names: &[&str]) -> String {
