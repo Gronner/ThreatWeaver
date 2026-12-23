@@ -116,10 +116,7 @@ pub fn run(model: &Model) -> Result<Vec<Threat>, Vec<String>> {
         .enumerate()
         .flat_map(|(rule_index, rule)| {
             model
-                .ir
-                .elements
-                .iter()
-                .filter(|element| element.types.contains(&rule.target))
+                .elements_of(&rule.target)
                 .map(move |element| (rule_index, rule, element))
         })
         .collect();

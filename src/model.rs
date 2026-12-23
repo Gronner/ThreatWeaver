@@ -172,6 +172,8 @@ pub struct Model {
     /// The titles and descriptions of the rules, by rule index.
     pub templates: Templates,
     elements: HashMap<String, usize>,
+    /// The positions of the elements of each type, in the order of the IR.
+    elements_by_type: HashMap<String, Vec<usize>>,
     assets: HashMap<String, usize>,
     controls: HashMap<String, usize>,
     assumptions: HashMap<String, usize>,
@@ -180,12 +182,28 @@ pub struct Model {
     boundary_parents: HashMap<String, Option<String>>,
 }
 
+/// The positions of the elements by the types in their chain. An element is in
+/// the list of a type once, even if hand-written IR repeats the type.
+fn index_types(elements: &[ElementDefinition]) -> HashMap<String, Vec<usize>> {
+    let mut by_type: HashMap<String, Vec<usize>> = HashMap::new();
+    for (index, element) in elements.iter().enumerate() {
+        for type_id in &element.types {
+            let positions = by_type.entry(type_id.clone()).or_default();
+            if positions.last() != Some(&index) {
+                positions.push(index);
+            }
+        }
+    }
+    by_type
+}
+
 impl Model {
     /// Index the IR. Duplicate IDs are pushed to `problems`, and the first
     /// definition wins, so later checks still have something to look at.
     pub fn index(ir: Ir, problems: &mut Vec<String>) -> Self {
         let schemas = Schemas::build(&ir, problems);
         let elements = index_by("element", &ir.elements, |element| &element.id, problems);
+        let elements_by_type = index_types(&ir.elements);
         let assets = index_by("asset", &ir.assets, |asset| &asset.id, problems);
         let components = index_by(
             "component",
@@ -230,6 +248,7 @@ impl Model {
             scheme,
             templates,
             elements,
+            elements_by_type,
             assets,
             controls,
             assumptions,
@@ -241,6 +260,21 @@ impl Model {
 
     pub fn element(&self, id: &str) -> Option<&ElementDefinition> {
         self.elements.get(id).map(|&index| &self.ir.elements[index])
+    }
+
+    /// The elements whose type chain contains the type, in the order of the IR.
+    /// These are the ones a rule with this target applies to.
+    pub fn elements_of(&self, type_id: &str) -> impl Iterator<Item = &ElementDefinition> {
+        self.positions_of(type_id)
+            .iter()
+            .map(|&index| &self.ir.elements[index])
+    }
+
+    /// The positions of these elements in the IR.
+    pub fn positions_of(&self, type_id: &str) -> &[usize] {
+        self.elements_by_type
+            .get(type_id)
+            .map_or(&[], Vec::as_slice)
     }
 
     pub fn asset(&self, id: &str) -> Option<&AssetDefinition> {
@@ -294,5 +328,50 @@ impl Model {
         let source = self.element(&endpoints.source)?;
         let destination = self.element(&endpoints.destination)?;
         Some(source.boundary != destination.boundary)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::testing::golden;
+
+    /// The IDs of the elements of a type.
+    fn ids<'a>(model: &'a Model, type_id: &str) -> Vec<&'a str> {
+        model
+            .elements_of(type_id)
+            .map(|element| element.id.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn the_elements_of_a_type_are_in_the_order_of_the_ir_and_listed_once() {
+        let mut document = golden();
+        let elements = document["elements"].as_array_mut().unwrap();
+        elements.reverse();
+        for element in elements.iter_mut() {
+            // The whole chain twice, so a repeated type isn't next to itself.
+            let types = element["types"].as_array_mut().unwrap();
+            types.extend(types.clone());
+        }
+        let ir = crate::ir::parse(&document.to_string()).unwrap();
+        let model = Model::index(ir, &mut Vec::new());
+        for type_id in [ELEMENT, FLOW, PROCESS, DATA_STORE, EXTERNAL_ENTITY] {
+            let expected: Vec<&str> = document["elements"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|element| {
+                    let types = element["types"].as_array().unwrap();
+                    types.contains(&json!(type_id))
+                })
+                .map(|element| element["id"].as_str().unwrap())
+                .collect();
+            assert!(!expected.is_empty(), "{type_id}");
+            assert_eq!(ids(&model, type_id), expected, "{type_id}");
+        }
+        assert!(ids(&model, "t.Unknown").is_empty());
     }
 }

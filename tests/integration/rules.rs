@@ -215,6 +215,22 @@ fn a_rule_without_condition_matches_every_element_of_its_type() {
 }
 
 #[test]
+fn a_type_that_is_repeated_in_the_chain_gives_one_threat() {
+    let mut ir = base(json!({}), &[]);
+    let expected = run(&with_rule(ir.clone(), PROCESS, "t.P", Value::Null)).threats_json();
+    let types = json!([PROCESS, "threatweaver.model.Element", PROCESS]);
+    ir["elements"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|element| element["id"] == "p")
+        .unwrap()["types"] = types;
+    let threats = run(&with_rule(ir, PROCESS, "t.P", Value::Null)).threats_json();
+    assert!(threats.contains("r@p"));
+    assert_eq!(threats, expected);
+}
+
+#[test]
 fn a_rule_matches_subtypes_of_its_target_but_not_parents() {
     let web_app = json!(["threatweaver.model.Element", PROCESS, "t.WebApp"]);
     // A rule on `Process` matches a `WebApp`.
