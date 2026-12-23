@@ -35,10 +35,10 @@ from threatweaver import (
     Process,
     SimpleRating,
     Transfer,
+    Treatment,
     analyze,
 )
 from threatweaver._lower import IR, lower
-from threatweaver.assessment import Treatment
 from threatweaver.rating import RiskLevel
 
 SPOOFING = "STRIDE.S.external-entity@customer"

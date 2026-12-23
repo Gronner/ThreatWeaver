@@ -161,7 +161,8 @@ class Objects(Schemas):
         element_id = self.element_ids[object_id(element)]
         schema = element_schema(type(element))
         self._schema(schema)
-        props = element.explicit_props()
+        # `element.props` would create them.
+        props = element._props  # pyright: ignore[reportPrivateUsage]
         values: IR = {}
         if props is not None:
             if type(props) is not schema:
