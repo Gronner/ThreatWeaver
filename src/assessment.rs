@@ -668,7 +668,16 @@ enum Definition<'a> {
     Manual(&'a ManualThreatDefinition),
 }
 
-fn explain(model: &Model, threats: &[Threat], rule_id: &str, element_id: &str) -> Explanation {
+/// `entry_threat` is the threat of the entry, which is never suggested: an entry
+/// can't be a duplicate of itself.
+fn explain(
+    model: &Model,
+    threats: &[Threat],
+    entry_threat: &str,
+    rule_id: &str,
+    element_id: &str,
+) -> Explanation {
+    let others = threats.iter().filter(|threat| threat.id != entry_threat);
     let element = model.element(element_id);
     let definition = model
         .ir
@@ -688,8 +697,7 @@ fn explain(model: &Model, threats: &[Threat], rule_id: &str, element_id: &str) -
                 format!("there is no element '{element_id}'")
             },
             suggestions: suggest(
-                threats
-                    .iter()
+                others
                     .filter(|threat| threat.rule_id == rule_id)
                     .map(|threat| (threat, threat.element_id.as_str())),
                 element_id,
@@ -699,8 +707,7 @@ fn explain(model: &Model, threats: &[Threat], rule_id: &str, element_id: &str) -
             reason: OrphanReason::UnknownRule,
             message: format!("there is no rule or manual threat '{rule_id}'"),
             suggestions: suggest(
-                threats
-                    .iter()
+                others
                     .filter(|threat| threat.element_id == element_id)
                     .map(|threat| (threat, threat.rule_id.as_str())),
                 rule_id,
@@ -762,7 +769,7 @@ fn orphan(
     rule_id: &str,
     element_id: &str,
 ) -> Orphan {
-    let explanation = explain(model, threats, rule_id, element_id);
+    let explanation = explain(model, threats, threat_id, rule_id, element_id);
     Orphan {
         threat_id: threat_id.to_owned(),
         reason: explanation.reason,
@@ -779,7 +786,7 @@ fn duplicate_orphan(
     target: &str,
 ) -> Orphan {
     let (rule_id, element_id) = parse_threat_id(target).unwrap_or((target, ""));
-    let explanation = explain(model, threats, rule_id, element_id);
+    let explanation = explain(model, threats, &entry.threat, rule_id, element_id);
     Orphan {
         threat_id: entry.threat.clone(),
         reason: OrphanReason::UnknownDuplicateTarget,

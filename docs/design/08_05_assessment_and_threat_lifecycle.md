@@ -217,10 +217,11 @@ on the same element (for `unknown_rule`), ranked by the edit distance
 the threat order (8.10). A suggestion may name a threat that already has an
 entry, and the user decides what to do with it. For
 `unknown_duplicate_target`, the suggestions are computed the same way for the
-target ID. `no_match` has no suggestions, and neither has
-`unknown_duplicate_target` if the target fails with `no_match`. After renaming
-`orders/api` to `orders/web`, the entry `STRIDE.R.no-audit-logging@orders/api`
-is orphaned (`unknown_element`) with the suggestion
+target ID, without the threat of the entry itself. `no_match` has no
+suggestions, and neither has `unknown_duplicate_target` if the target fails with
+`no_match`. After renaming `orders/api` to `orders/web`, the entry
+`STRIDE.R.no-audit-logging@orders/api` is orphaned (`unknown_element`) with the
+suggestion
 `STRIDE.R.no-audit-logging@orders/web`. The user re-keys the entry. ThreatWeaver
 never re-keys entries itself.
 
