@@ -14,14 +14,14 @@ v1 contains every Must requirement of the
 Should and Could requirements that aren't in "Planned after v1" below. The
 [requirement trace](requirements/requirement-trace.md) says which of them are
 done and what is missing. The library itself has all features of v1. The
-[architecture documentation](design/README.md) describes them.
+[architecture documentation](design/README.md) describes them. The refactoring
+before 1.0 (work package 7) is done.
 
 What is left, planned in the [v1 milestone](milestones/v1/README.md):
 
-1. The refactoring as a quality step. In progress: the documentation.
-2. A user guide, and API documentation generated for Python and Rust.
-3. The measurement of the CI pipelines against their time target.
-4. Release candidates and 1.0, with the stability policy. The milestone document
+1. A user guide, and API documentation generated for Python and Rust.
+2. The measurement of the CI pipelines against their time target.
+3. Release candidates and 1.0, with the stability policy. The milestone document
    is deleted before the release.
 
 ## Maintenance with a deadline

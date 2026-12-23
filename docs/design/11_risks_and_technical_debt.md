@@ -21,10 +21,21 @@
 
 ## 11.2 Technical Debt
 
-An assessment of the code before 1.0 found the debt that
-[work package 7](../milestones/v1/refactoring.md) of the v1 milestone removes.
-One item stays on purpose: a few functions are long (`Component.__init__`,
-`Profile.derive`, `Scheme::resolve` and `merge`). No defect is behind them.
+The code was assessed and refactored before 1.0. These items are left:
+
+- **A few functions are long** (`Component.__init__`, `Profile.derive`,
+  `Scheme::resolve` and `merge`). They stay on purpose, since no defect is
+  behind them.
+- **`any` and `all` don't stop at the item that decides**, unlike `&` and `|`
+  (8.4). The result is the same. It only costs time if elements have many
+  assets.
+- **Some tables of the lowering compare classes by equality** (`schemas`,
+  `_hints` and `enums` in `_lower/state.py`). If a metaclass makes two asset
+  classes equal, the second one has no schema in the IR and a valid model is
+  rejected. Python's `typing` mixes up equal classes, too, so property schemas
+  and the enums in `Prop[...]` would stay affected.
+- **A property that isn't annotated with `Prop[T]` is reported again for each
+  object that sets it**, although it is one mistake.
 
 ## 11.3 Open Questions
 
