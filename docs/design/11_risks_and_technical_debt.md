@@ -31,8 +31,6 @@ The code was assessed and refactored before 1.0. These items are left:
   classes equal, the second one has no schema in the IR and a valid model is
   rejected. Python's `typing` mixes up equal classes, too, so property schemas
   and the enums in `Prop[...]` would stay affected.
-- **A property that isn't annotated with `Prop[T]` is reported again for each
-  object that sets it**, although it is one mistake.
 
 ## 11.3 Open Questions
 

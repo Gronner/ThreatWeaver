@@ -431,8 +431,13 @@ class WronglyAnnotated(Process[WronglyAnnotatedProps]):
 
 
 def test_fields_must_be_annotated_with_prop() -> None:
-    found = lowering_problems(Model("m", "M", elements=[WronglyAnnotated("w", "W")]))
-    assert any("flag must be annotated Prop[T]" in p for p in found)
+    # Once, however many objects of the class set the property.
+    values = [WronglyAnnotatedProps(flag=True) for _ in range(3)]
+    elements = [WronglyAnnotated(f"w{i}", "W", props) for i, props in enumerate(values)]
+    where = f"{type_id(WronglyAnnotatedProps)}.flag"
+    assert lowering_problems(Model("m", "M", elements=elements)) == [
+        f"{where} must be annotated Prop[T], not <class 'bool'>"
+    ]
 
 
 class Small:
