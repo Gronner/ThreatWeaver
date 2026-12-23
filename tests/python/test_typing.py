@@ -54,6 +54,7 @@ from threatweaver import (
     Scale,
     SimpleRating,
     Status,
+    Stride,
     Threat,
     Transfer,
     Verification,
@@ -303,6 +304,10 @@ def check_views(analysis: Analysis) -> None:
     threat = analysis.threats[0]
     assert_type(threat, Threat)
     assert_type(threat.status, Status)
+    assert_type(threat.category, Enum | None)
+    assert_type(threat.category is Stride.TAMPERING, bool)
+    assert_type(threat.controls[0].kinds, tuple[Enum, ...])
+    print(threat.controls[0].kinds[0].variant)  # pyright: ignore[reportAttributeAccessIssue, reportUnknownArgumentType, reportUnknownMemberType]
     assert_type(threat.rating, RatingView | None)
     if threat.rating is not None:
         assert_type(threat.rating.level, Scale)

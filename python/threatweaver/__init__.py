@@ -6,7 +6,6 @@ from threatweaver._fields import Prop, prop
 from threatweaver.analysis import (
     Analysis,
     AssumptionView,
-    Category,
     ControlState,
     ControlView,
     EliminatedThreat,
@@ -73,7 +72,6 @@ __all__ = [
     "AssumptionStatus",
     "AssumptionView",
     "Boundary",
-    "Category",
     "Component",
     "Control",
     "ControlKind",

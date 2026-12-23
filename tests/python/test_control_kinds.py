@@ -10,7 +10,6 @@ from helpers import analysis_problems, lowering_problems
 from threatweaver import (
     Analysis,
     Assessment,
-    Category,
     Control,
     ControlKind,
     ExternalEntity,
@@ -261,7 +260,7 @@ def test_a_view_has_kinds_and_evidence() -> None:
     auth = ctl("lock-auth", ControlKind.AUTHENTICATION, evidence=["DOC-31", "AUDIT-2"])
     found = analyze(model_of([rule("spoof", Stride.SPOOFING)], [auth]))
     view = found.threats[0].relevant_controls[0]
-    assert view.kinds == (Category("threatweaver.model.ControlKind", "AUTHENTICATION"),)
+    assert view.kinds == (ControlKind.AUTHENTICATION,)
     assert view.evidence == ("DOC-31", "AUDIT-2")
     assert found.threats[0].controls[0] == view
 
@@ -283,6 +282,14 @@ def test_a_custom_enum_matches_by_class_and_member() -> None:
     assert relevant(found, "custom") == ["signed"]
     assert relevant(found, "kind") == ["real"]
     assert relevant(found, "other") == ["lookalike"]
+    # The views have the members, also of two enums with a member of one name.
+    kinds = {view.id: view.kinds for view in found.threats[0].controls}
+    assert kinds == {
+        "lookalike": (Other.INTEGRITY,),
+        "real": (ControlKind.INTEGRITY,),
+        "sealed": (Custom.SEALED,),
+        "signed": (Custom.SIGNED,),
+    }
 
 
 def test_addressed_by_entries_must_be_enum_members() -> None:
@@ -375,7 +382,9 @@ def test_a_mitigate_may_reference_a_control_that_is_not_relevant() -> None:
     threat = found.threats[0]
     assert [c.id for c in threat.relevant_controls] == ["lock-auth"]
     assert threat.treatment is not None
-    assert [c.id for c in threat.treatment.controls] == ["lock-signing"]
+    (referenced,) = threat.treatment.controls
+    assert referenced.id == "lock-signing"
+    assert referenced.kinds == (ControlKind.INTEGRITY,)
 
 
 # -- templates -----------------------------------------------------------------

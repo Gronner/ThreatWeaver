@@ -90,7 +90,7 @@ levels of the call into one IR document, a JSON-compatible dict (8.10).
 Everything that needs the identity of Python objects happens here, since the
 core only sees IDs.
 
-`lower_with_scales` is what `analyze` calls. It returns the IR and the `Scale`
+`lower_with_enums` is what `analyze` calls. It returns the IR and the `Enum`
 classes the IR refers to, by enum ID, so that the views can turn the enum values
 of a result back into Python members. `lower` returns the IR only. Each call
 works on a fresh internal state and leaves the model unchanged.

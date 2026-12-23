@@ -3,7 +3,7 @@
 The model and the assessment are lowered to the IR and handed to the native
 core in one call. The core keeps the result. The classes here are read-only
 views on it. They only look up and format what the core computed: enum IDs
-become members of the scales that were lowered, and dates become `date`s.
+become members of the enums that were lowered, and dates become `date`s.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 from threatweaver import _core
 from threatweaver._fields import StrPath
-from threatweaver._lower import lower_with_scales
+from threatweaver._lower import lower_with_enums
 from threatweaver.errors import LintError, ModelError, ReportError
 from threatweaver.lints import Lint, LintLevel
 from threatweaver.model import AssumptionStatus
@@ -34,13 +34,12 @@ if TYPE_CHECKING:
 Record = dict[str, Any]
 """One JSON object of the core's result."""
 
-Scales = dict[str, type[Scale]]
-"""The scales of a lowered model by enum ID."""
+Enums = dict[str, type[Enum]]
+"""The enums of a lowered model by enum ID: scales, categories, control kinds."""
 
 __all__ = [
     "Analysis",
     "AssumptionView",
-    "Category",
     "ControlState",
     "ControlView",
     "EliminatedThreat",
@@ -86,25 +85,15 @@ class OrphanReason(Enum):
 
 
 @dataclass(frozen=True, slots=True)
-class Category:
-    """The enum value a rule files its threats under, e.g. a STRIDE category."""
-
-    enum_id: str
-    variant: str
-
-    def __str__(self) -> str:
-        return f"{self.enum_id.rsplit('.', 1)[-1]}.{self.variant}"
-
-
-@dataclass(frozen=True, slots=True)
 class ControlView:
     """A control with its state in this analysis."""
 
     id: str
     name: str
     description: str
-    kinds: tuple[Category, ...]
-    """The security properties it provides, as enum values."""
+    kinds: tuple[Enum, ...]
+    """The security properties it provides: members of `ControlKind` or of an
+    enum of a profile."""
     evidence: tuple[str, ...]
     state: ControlState
 
@@ -191,12 +180,22 @@ class VerificationView:
     by: str | None
 
 
-def _control(record: Record) -> ControlView:
+def _member(record: Record, enums: Enums) -> Enum:
+    """The member of an enum value in the result."""
+    return enums[record["enum_id"]][record["variant"]]
+
+
+def _scale_member(record: Record, enums: Enums) -> Scale:
+    """The member of a scale, which a factor or a level names as `scale`."""
+    return cast("Scale", enums[record["scale"]][record["variant"]])
+
+
+def _control(record: Record, enums: Enums) -> ControlView:
     return ControlView(
         id=record["id"],
         name=record["name"],
         description=record["description"],
-        kinds=tuple(Category(**kind) for kind in record["kinds"]),
+        kinds=tuple(_member(kind, enums) for kind in record["kinds"]),
         evidence=tuple(record["evidence"]),
         state=ControlState(record["state"]),
     )
@@ -227,35 +226,34 @@ def _triage(record: Record | None) -> TriageView | None:
     )
 
 
-def _rating(record: Record | None, scales: Scales) -> RatingView | None:
+def _rating(record: Record | None, enums: Enums) -> RatingView | None:
     if record is None:
         return None
-    level = record["level"]
     value = record["value"]
     return RatingView(
         factors=tuple(
             FactorView(
                 name=factor["name"],
-                value=scales[factor["scale"]][factor["variant"]],
+                value=_scale_member(factor, enums),
                 rationale=factor["rationale"],
                 changed=factor["changed"],
             )
             for factor in record["factors"]
         ),
-        level=scales[level["scale"]][level["variant"]],
+        level=_scale_member(record["level"], enums),
         value=None if value is None else Decimal(value),
         vector=record["vector"],
     )
 
 
-def _treatment(record: Record | None) -> TreatmentView | None:
+def _treatment(record: Record | None, enums: Enums) -> TreatmentView | None:
     if record is None:
         return None
     return TreatmentView(
         kind=record["kind"],
         rationale=record["rationale"],
         references=tuple(record["references"]),
-        controls=tuple(_control(control) for control in record["controls"]),
+        controls=tuple(_control(control, enums) for control in record["controls"]),
         assumptions=tuple(_assumption(item) for item in record["assumptions"]),
         change_reference=record["change_reference"],
     )
@@ -311,7 +309,8 @@ class Threat:
     manual: bool
     """The user added the threat by hand, no rule produced it."""
     element_id: str
-    category: Category | None
+    category: Enum | None
+    """The member the rule or manual threat was given, e.g. `Stride.TAMPERING`."""
     title: str
     """The title, rendered for the element. A manual threat's title is as written."""
     description: str
@@ -425,11 +424,11 @@ class Analysis:
     def __init__(
         self,
         handle: _core.Analysis,
-        scales: Scales,
+        enums: Enums,
         template: StrPath | None = None,
     ) -> None:
         self._handle = handle
-        self._scales = scales
+        self._enums = enums
         self._template = template
         self._threats: tuple[Threat, ...] | None = None
         self._eliminated: tuple[EliminatedThreat, ...] | None = None
@@ -441,7 +440,7 @@ class Analysis:
     def threats(self) -> tuple[Threat, ...]:
         """All threats, sorted by element ID and then by rule ID."""
         if self._threats is None:
-            scales = self._scales
+            enums = self._enums
             self._threats = tuple(
                 Threat(
                     id=record["id"],
@@ -450,22 +449,25 @@ class Analysis:
                     element_id=record["element_id"],
                     category=None
                     if record["category"] is None
-                    else Category(**record["category"]),
+                    else _member(record["category"], enums),
                     title=record["title"],
                     description=record["description"],
                     affected_assets=tuple(record["affected_assets"]),
                     references=tuple(record["references"]),
                     undecided=record["undecided"],
                     status=Status(record["status"]),
-                    controls=tuple(_control(control) for control in record["controls"]),
+                    controls=tuple(
+                        _control(control, enums) for control in record["controls"]
+                    ),
                     relevant_controls=tuple(
-                        _control(control) for control in record["relevant_controls"]
+                        _control(control, enums)
+                        for control in record["relevant_controls"]
                     ),
                     relies_on_invalid_assumption=record["relies_on_invalid_assumption"],
                     triage=_triage(record["triage"]),
-                    rating=_rating(record["rating"], scales),
-                    treatment=_treatment(record["treatment"]),
-                    residual=_rating(record["residual"], scales),
+                    rating=_rating(record["rating"], enums),
+                    treatment=_treatment(record["treatment"], enums),
+                    residual=_rating(record["residual"], enums),
                     verification=_verification(record["verification"]),
                 )
                 for record in json.loads(self._handle.threats_json())
@@ -476,15 +478,17 @@ class Analysis:
     def eliminated(self) -> tuple[EliminatedThreat, ...]:
         """The `Eliminate` entries whose threat isn't generated, sorted like threats."""
         if self._eliminated is None:
-            scales = self._scales
+            enums = self._enums
             self._eliminated = tuple(
                 EliminatedThreat(
                     id=record["id"],
                     rule_id=record["rule_id"],
                     element_id=record["element_id"],
-                    rating=_rating(record["rating"], scales),
-                    treatment=cast("TreatmentView", _treatment(record["treatment"])),
-                    residual=_rating(record["residual"], scales),
+                    rating=_rating(record["rating"], enums),
+                    treatment=cast(
+                        "TreatmentView", _treatment(record["treatment"], enums)
+                    ),
+                    residual=_rating(record["residual"], enums),
                     verification=_verification(record["verification"]),
                     relies_on_invalid_assumption=record["relies_on_invalid_assumption"],
                 )
@@ -646,11 +650,11 @@ def analyze(
     with all of them, unless `raise_on_deny` is false. The error carries the
     complete analysis in `LintError.analysis`.
     """
-    ir, scales = lower_with_scales(model, assessment, lints)
+    ir, enums = lower_with_enums(model, assessment, lints)
     text = json.dumps(ir, allow_nan=False)
     try:
         template = None if model.profile is None else model.profile.template
-        analysis = Analysis(_core.analyze(text), scales, template)
+        analysis = Analysis(_core.analyze(text), enums, template)
     except _core.ValidationError as error:
         raise ModelError(error.args[0]) from None
     if raise_on_deny:

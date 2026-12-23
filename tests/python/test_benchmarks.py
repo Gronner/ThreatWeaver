@@ -110,8 +110,8 @@ def test_operations() -> None:
     import measure
 
     case = measure.Case(1)
-    ir, scales = case.lower()
-    assert scales and json.loads(case.encode()) == ir
+    ir, enums = case.lower()
+    assert enums and json.loads(case.encode()) == ir
     assert case.construct() is not case.inputs
     result, inputs, threats, findings = case.consume()
     assert inputs[0] is not case.inputs[0]

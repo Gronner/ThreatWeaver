@@ -17,6 +17,8 @@ one lowering, and `_Lowering` puts them together and runs them in order.
 
 from __future__ import annotations
 
+from enum import Enum
+
 from threatweaver._lower.assessment import Assessments
 from threatweaver._lower.lints import Lints
 from threatweaver._lower.objects import Objects
@@ -26,7 +28,6 @@ from threatweaver.assessment import Assessment
 from threatweaver.errors import ModelError
 from threatweaver.lints import LintConfig
 from threatweaver.model import Model
-from threatweaver.rating import Scale
 
 IR_VERSION = 7
 
@@ -41,26 +42,22 @@ def lower(
     `lints` is layered over the lint configuration of the profile and the
     model. Raises `ModelError` listing all problems.
     """
-    return lower_with_scales(model, assessment, lints)[0]
+    return lower_with_enums(model, assessment, lints)[0]
 
 
-def lower_with_scales(
+def lower_with_enums(
     model: Model,
     assessment: Assessment | None = None,
     lints: LintConfig | None = None,
-) -> tuple[IR, dict[str, type[Scale]]]:
-    """Like `lower`, and the rating scales the IR refers to by enum ID.
+) -> tuple[IR, dict[str, type[Enum]]]:
+    """Like `lower`, and the enums the IR refers to, by enum ID.
 
-    The front end needs them to turn the enum IDs of a result back into the
-    members it lowered.
+    The front end needs them to turn the enum values of a result (factors,
+    levels, categories, control kinds) back into the members it lowered.
     """
     lowering = _Lowering(model, assessment, lints)
     ir = lowering.run()
-    return ir, {
-        enum["id"]: cls
-        for cls, enum in lowering.enums.items()
-        if issubclass(cls, Scale)
-    }
+    return ir, {enum["id"]: cls for cls, enum in lowering.enums.items()}
 
 
 class _Lowering(Objects, Rules, Assessments, Lints):
@@ -137,4 +134,4 @@ class _Lowering(Objects, Rules, Assessments, Lints):
         }
 
 
-__all__ = ["IR", "IR_VERSION", "lower", "lower_with_scales", "type_id"]
+__all__ = ["IR", "IR_VERSION", "lower", "lower_with_enums", "type_id"]

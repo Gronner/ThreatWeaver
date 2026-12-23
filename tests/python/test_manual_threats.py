@@ -330,7 +330,7 @@ def test_a_manual_threat_is_a_threat_of_the_analysis() -> None:
     assert found.element_id == "f-order"
     assert found.title == "Compromised {{ dependency }}"
     assert found.description == "Update {% of the order service."
-    assert str(found.category) == "Stride.TAMPERING"
+    assert found.category is Stride.TAMPERING
     assert found.references == ("CAPEC-538",)
     assert found.affected_assets == ("orders",)
     assert found.undecided is False
@@ -571,9 +571,7 @@ def test_a_manual_threat_may_have_a_category_of_its_own_enum() -> None:
         ManualThreat("x", "X", element=plain.api, category=Owasp.BROKEN_ACCESS_CONTROL)
     )
     found = analyze(plain.model).threat("x@api")
-    assert found.category is not None
-    assert found.category.enum_id == f"{__name__}.Owasp"
-    assert found.category.variant == "BROKEN_ACCESS_CONTROL"
+    assert found.category is Owasp.BROKEN_ACCESS_CONTROL
 
 
 def test_a_manual_threat_has_the_controls_of_its_element_and_can_set_their_state() -> (
