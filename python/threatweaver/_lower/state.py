@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from threatweaver._fields import Prop, all_fields, object_id
 from threatweaver.assessment import Assessment
@@ -22,6 +22,7 @@ from threatweaver.model import (
     Model,
     element_schema,
 )
+from threatweaver.profiles import Profile
 from threatweaver.rules import ManualThreat
 
 IR = dict[str, Any]
@@ -51,6 +52,10 @@ def type_id(cls: type[Any]) -> str:
     function. Lowering reports that.
     """
     return f"{module_name(cls)}.{cls.__qualname__}"
+
+
+def as_profile(value: object) -> Profile[Any] | None:
+    return cast("Profile[Any]", value) if isinstance(value, Profile) else None
 
 
 @dataclass
@@ -100,6 +105,8 @@ class State:
     ) -> None:
         self.model = model
         self.assessment = assessment
+        # `None` as well if the model has something else, which `_header` reports.
+        self.profile = as_profile(model.profile)
         self.lint_config = lints
         self.problems: list[str] = []
         self.collected = Collected()

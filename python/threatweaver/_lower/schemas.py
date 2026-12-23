@@ -26,6 +26,7 @@ from threatweaver._fields import (
     own_fields,
     try_items,
     undeclared_names,
+    wrong_item,
 )
 from threatweaver._lower.collect import Collecting
 from threatweaver._lower.state import IR
@@ -459,7 +460,7 @@ class Schemas(Collecting):
                 literal = self._literal(item, where)
                 found[(literal["id"], literal["variant"])] = literal
                 continue
-            self._report_once(f"{where}: {item!r} is not an enum member")
+            self._report_once(f"{where}: {wrong_item(item, 'an enum member')}")
         return [found[key] for key in sorted(found)]
 
     def _strings(self, value: Any, where: str, name: str) -> list[str]:

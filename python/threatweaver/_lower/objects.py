@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from threatweaver._fields import object_id
+from threatweaver._fields import object_id, wrong_item
 from threatweaver._lower.schemas import Schemas
 from threatweaver._lower.state import IR
 from threatweaver.model import (
@@ -87,8 +87,10 @@ class Objects(Schemas):
                         " (flows cross boundaries, they aren't inside)"
                     )
                     continue
-                else:
+                elif isinstance(child, Element):
                     members = [child]
+                else:
+                    continue  # Reported when the model was collected.
                 for member in members:
                     listed.setdefault(object_id(member), []).append(object_id(boundary))
 
@@ -335,5 +337,5 @@ class Objects(Schemas):
                     " of the model"
                 )
                 return None
-        self._report_once(f"{subject}: {obj!r} is not a model element")
+        self._report_once(f"{subject}: {wrong_item(obj, 'a model element')}")
         return None

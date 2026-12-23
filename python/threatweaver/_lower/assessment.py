@@ -8,11 +8,12 @@ import functools
 import json
 from typing import Any
 
-from threatweaver._fields import as_items, object_id
+from threatweaver._fields import as_items, object_id, wrong_item
 from threatweaver._lower.scheme import Schemes
 from threatweaver._lower.state import IR
 from threatweaver.assessment import (
     Accept,
+    Assessment,
     Eliminate,
     Entry,
     Mitigate,
@@ -21,7 +22,7 @@ from threatweaver.assessment import (
     Triage,
     Verification,
 )
-from threatweaver.model import Assumption, Control, Element
+from threatweaver.model import Assumption, Control, Element, Model
 from threatweaver.rating import Rated, Rating, Residual, Scale
 from threatweaver.rules import ManualThreat
 
@@ -30,8 +31,18 @@ class Assessments(Schemes):
     """Lowers the entries. Ratings are checked against the rating scheme."""
 
     def _assessment(self) -> list[IR]:
+        if self.assessment is None:
+            return []
+        if not isinstance(self.assessment, Assessment):
+            self.problems.append(
+                f"the assessment must be an Assessment, got {self.assessment!r}"
+            )
+            return []
         assessment = self.assessment
-        if assessment is None:
+        if not isinstance(assessment.model, Model):
+            self.problems.append(
+                f"the assessment must be created for a Model, got {assessment.model!r}"
+            )
             return []
         if assessment.model is not self.model:
             self.problems.append(
@@ -78,7 +89,7 @@ class Assessments(Schemes):
     @functools.cached_property
     def _profile_rules(self) -> set[int]:
         """The rule objects of the profile, by identity. It keeps them alive."""
-        profile = self.model.profile
+        profile = self.profile
         return set() if profile is None else {object_id(rule) for rule in profile.rules}
 
     def _threat_id(self, reference: ThreatReference, subject: str) -> str:
@@ -94,12 +105,14 @@ class Assessments(Schemes):
         # Messages name the entry by the ID it would have.
         if subject == "":
             subject = f"assessment entry '{threat_id}'"
-        profile = self.model.profile
+        profile = self.profile
         if object_id(element) not in self.element_ids:
             self.problems.append(
                 f"{subject}: element '{element_id}' is not part of the model"
             )
-        if profile is None:
+        if profile is None and self.model.profile is not None:
+            pass  # Something else than a profile, which is reported.
+        elif profile is None:
             self.problems.append(
                 f"{subject}: rule '{rule.id}' is not in a profile, the model has none"
             )
@@ -225,7 +238,9 @@ class Assessments(Schemes):
         found: list[str] = []
         for assumption in as_items(assumptions):
             if not isinstance(assumption, Assumption):
-                self._report_once(f"{subject}: {assumption!r} is not an assumption")
+                self._report_once(
+                    f"{subject}: {wrong_item(assumption, 'an assumption')}"
+                )
             elif object_id(assumption) not in self.assumption_ids:
                 self._report_once(
                     f"{subject}: assumption '{assumption.id}' is not part of the model"
@@ -239,7 +254,7 @@ class Assessments(Schemes):
         found: list[str] = []
         for control in as_items(controls):
             if not isinstance(control, Control):
-                self._report_once(f"{subject}: {control!r} is not a control")
+                self._report_once(f"{subject}: {wrong_item(control, 'a control')}")
             elif object_id(control) not in self.control_ids:
                 self._report_once(
                     f"{subject}: control '{control.id}' is not attached to any"
@@ -249,7 +264,10 @@ class Assessments(Schemes):
                 found.append(self.control_ids[object_id(control)])
         return sorted(found)
 
-    def _verification(self, verification: Verification, subject: str) -> IR:
+    def _verification(self, verification: object, subject: str) -> IR | None:
+        if not isinstance(verification, Verification):
+            self.problems.append(f"{subject}: {verification!r} is not a verification")
+            return None
         where = f"{subject}, verification"
         given = verification.date
         date: str | None

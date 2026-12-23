@@ -7,7 +7,7 @@ from enum import Enum
 from typing import Any
 
 from threatweaver._expr import Expr, ListExpr, PairExpr
-from threatweaver._fields import as_items
+from threatweaver._fields import as_items, as_strings
 from threatweaver.model import Element
 
 __all__ = ["Expr", "ListExpr", "ManualThreat", "PairExpr", "Rule", "Stride"]
@@ -54,10 +54,7 @@ class ManualThreat:
         self.description = description
         self.category = category
         self.addressed_by = None if addressed_by is None else as_items(addressed_by)
-        # A plain string is kept as given, so lowering can report it.
-        self.references: Sequence[str] = (
-            references if isinstance(references, str) else list(references)
-        )
+        self.references = as_strings(references)
 
     def __repr__(self) -> str:
         return f"ManualThreat({self.id!r})"
@@ -93,10 +90,7 @@ class Rule[E: Element[Any]]:
         self.category = category
         self.addressed_by = None if addressed_by is None else as_items(addressed_by)
         self.description = description
-        # A plain string is kept as given, so lowering can report it.
-        self.references: Sequence[str] = (
-            references if isinstance(references, str) else list(references)
-        )
+        self.references = as_strings(references)
 
     def __repr__(self) -> str:
         return f"Rule({self.id!r})"

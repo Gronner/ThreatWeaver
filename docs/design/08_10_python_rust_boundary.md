@@ -90,6 +90,9 @@ component instances, and reports as `ModelError` (all problems at once):
   rule`). A `Component` checks its `elements`, `flows` and `components` when it
   is created and raises `ModelError` with all its problems, like its other
   checks (`component 'c': 3 is not an element`);
+- something else than a list where one is expected, and something else than a
+  `Model`, `Profile`, `Assessment` or `LintConfig` (`model 'shop': the profile
+  must be a Profile, got 'simple'`);
 - the assessment problems that need the Python objects (8.5): an assessment of
   another model, rule and element objects that aren't part of it, a method
   called twice on an entry, a rating class of another

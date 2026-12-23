@@ -26,8 +26,10 @@ from threatweaver._fields import (
     Rel,
     Schema,
     as_items,
+    as_strings,
     object_id,
     prop,
+    wrong_item,
 )
 from threatweaver.errors import ModelError
 from threatweaver.lints import LintConfig
@@ -180,10 +182,7 @@ class Control:
         self.name = name
         self.description = description
         self.kinds = as_items(kinds)
-        # A plain string is kept as given, so lowering can report it.
-        self.evidence: Sequence[str] = (
-            evidence if isinstance(evidence, str) else list(evidence)
-        )
+        self.evidence = as_strings(evidence)
         self._component: Component | None = None
 
     @property
@@ -458,13 +457,20 @@ class Component:
         self._elements: list[Element[Any]] = []
         self._flows: list[Flow[Any]] = []
         self._components: list[Component] = []
-        self._ports: dict[str, Element[Any]] = dict(ports or {})
+        self._ports: dict[str, Element[Any]] = {}
         self._controls: list[Control] = []
         self._assets: list[Asset] = []
 
         # First pass: decide what belongs to this component, assign nothing.
         problems: list[str] = []
         claimed: list[Element[Any]] = []
+        try:
+            self._ports = {} if ports is None else dict(ports)
+        except (TypeError, ValueError):
+            problems.append(
+                f"component '{id}': the ports must be a mapping of names to elements,"
+                f" got {ports!r}"
+            )
 
         def checked[T](items: Iterable[Any], cls: type[T], kind: str) -> list[T]:
             """The items of the right type. Each wrong one is a problem."""
@@ -473,7 +479,7 @@ class Component:
                 if isinstance(item, cls):
                     right.append(item)
                 else:
-                    problems.append(f"component '{id}': {item!r} is not {kind}")
+                    problems.append(f"component '{id}': {wrong_item(item, kind)}")
             return right
 
         elements = checked(elements, Element, "an element")
@@ -684,8 +690,7 @@ class Assumption:
         self.status = status
         self.description = description
         self.relates_to = as_items(relates_to)
-        # A plain `str` is kept, so lowering can reject it.
-        self.evidence = evidence if isinstance(evidence, str) else list(evidence)
+        self.evidence = as_strings(evidence)
 
     def __repr__(self) -> str:
         return f"Assumption({self.id!r})"
@@ -794,3 +799,6 @@ class Model(Generic[RatingT]):
         self.assumptions = as_items(assumptions)
         self.threats = as_items(threats)
         self.assets = as_items(assets)
+
+    def __repr__(self) -> str:
+        return f"Model({self.id!r})"

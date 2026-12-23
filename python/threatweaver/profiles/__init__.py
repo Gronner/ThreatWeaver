@@ -9,9 +9,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Final, Generic, cast, overload
 
-from threatweaver._fields import StrPath, as_items
+from threatweaver._fields import StrPath, as_items, wrong_item
 from threatweaver.errors import ModelError
-from threatweaver.lints import LintConfig
+from threatweaver.lints import LintConfig, lints_problem
 from threatweaver.rating import RatingScheme, RatingT, SchemeRatingT, SimpleRating
 from threatweaver.rating import simple as simple_scheme
 from threatweaver.rules import Rule
@@ -205,7 +205,8 @@ class Profile(Generic[RatingT]):
             elif rule is not None:
                 rule_id = _rule_id(rule)
             else:
-                problems.append(f"{where}: remove: {item!r} is not a rule or a rule ID")
+                problem = wrong_item(item, "a rule or a rule ID", "rules or rule IDs")
+                problems.append(f"{where}: remove: {problem}")
                 continue
             named.append(rule_id)
             if rule_id not in own:
@@ -219,7 +220,7 @@ class Profile(Generic[RatingT]):
                 removed.add(rule_id)
         for item in cast("list[Any]", as_items(replace)):
             if (rule := _as_rule(item)) is None:
-                problems.append(f"{where}: replace: {item!r} is not a rule")
+                problems.append(f"{where}: replace: {wrong_item(item, 'a rule')}")
                 continue
             rule_id = _rule_id(rule)
             named.append(rule_id)
@@ -229,7 +230,7 @@ class Profile(Generic[RatingT]):
                 replacements[rule_id] = rule
         for item in cast("list[Any]", as_items(add)):
             if (rule := _as_rule(item)) is None:
-                problems.append(f"{where}: add: {item!r} is not a rule")
+                problems.append(f"{where}: add: {wrong_item(item, 'a rule')}")
                 continue
             rule_id = _rule_id(rule)
             named.append(rule_id)
@@ -245,6 +246,10 @@ class Profile(Generic[RatingT]):
             for rule_id, count in Counter(named).items()
             if count > 1
         )
+        for owner, config in ((self.id, self.lints), (id, lints)):
+            problem = None if config is None else lints_problem(config)
+            if problem is not None:
+                problems.append(f"profile '{owner}': {problem}")
         new_template = (
             self.template
             if isinstance(template, Keep)

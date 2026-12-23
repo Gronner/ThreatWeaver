@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from threatweaver._fields import object_id
+from threatweaver._fields import NotAList, object_id, wrong_item
 from threatweaver._lower.state import State
 from threatweaver.model import (
     Asset,
@@ -38,7 +38,12 @@ class Collecting(State):
                 if object_id(obj) in collected.boundaries:
                     continue
                 collected.boundaries[object_id(obj)] = obj
-                pending.extend(obj.children)
+                for child in obj.children:
+                    if isinstance(child, NotAList):
+                        problem = wrong_item(child, "a model element")
+                        self._report_once(f"boundary '{obj.id}': {problem}")
+                    else:
+                        pending.append(child)
             elif isinstance(obj, Component):
                 root = obj
                 while root.parent is not None:
@@ -67,22 +72,29 @@ class Collecting(State):
                     if obj.pair is not None:
                         pending.append(obj.pair)
             else:
-                self._report_once(f"{obj!r} is not a model element")
+                self._report_wrong_item(obj, "a model element")
         for asset in self.model.assets:
             if isinstance(asset, Asset):
                 collected.assets[object_id(asset)] = asset
             else:
-                self._report_once(f"{asset!r} is not an asset")
+                self._report_wrong_item(asset, "an asset")
         for assumption in self.model.assumptions:
             if isinstance(assumption, Assumption):
                 collected.assumptions[object_id(assumption)] = assumption
             else:
-                self._report_once(f"{assumption!r} is not an assumption")
+                self._report_wrong_item(assumption, "an assumption")
         for threat in self.model.threats:
             if isinstance(threat, ManualThreat):
                 collected.manual_threats[object_id(threat)] = threat
             else:
-                self._report_once(f"{threat!r} is not a manual threat")
+                self._report_wrong_item(threat, "a manual threat")
+
+    def _report_wrong_item(self, item: object, kind: str) -> None:
+        """Report something else than an object of the `kind` in a list of the model."""
+        problem = wrong_item(item, kind)
+        if isinstance(item, NotAList):
+            problem = f"model '{self.model.id}': {problem}"
+        self._report_once(problem)
 
     def _add_component_tree(self, root: Component, pending: list[Any]) -> None:
         self.collected.components[object_id(root)] = root
@@ -168,15 +180,15 @@ class Collecting(State):
                     self.collected.controls[object_id(control)] = control
                 else:
                     self._report_once(
-                        f"'{self.element_ids[object_id(element)]}': {control!r}"
-                        " is not a control"
+                        f"'{self.element_ids[object_id(element)]}':"
+                        f" {wrong_item(control, 'a control')}"
                     )
         for element in self.collected.elements.values():
             for asset in _element_assets(element):
                 if not isinstance(asset, Asset):
                     self._report_once(
-                        f"'{self.element_ids[object_id(element)]}': {asset!r}"
-                        " is not an asset"
+                        f"'{self.element_ids[object_id(element)]}':"
+                        f" {wrong_item(asset, 'an asset')}"
                     )
         for kind, owned, target in (
             ("control", self.collected.controls, self.control_ids),

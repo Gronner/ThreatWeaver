@@ -91,11 +91,12 @@ and return the entry, so calls can be chained:
   All four derive from `Treatment`, which is exported to annotate functions and
   lists that hold any of them (`list[Treatment]`).
   All treatments take optional `references` (ticket or requirement IDs as
-  plain strings). `controls` are `Control` objects attached to elements of the
-  model, and the list may be empty. A control
-  referenced by `Mitigate` entries counts as *planned* until one of them is
-  verified, and as *implemented* from then on. A control no treatment references
-  is *implemented*: it describes what already exists.
+  plain strings). A treatment and a verification copy the lists they are given,
+  also from an iterator. `controls` are `Control` objects attached to elements
+  of the model, and the list may be empty. A control referenced by `Mitigate`
+  entries counts as *planned* until one of them is verified, and as
+  *implemented* from then on. A control no treatment references is
+  *implemented*: it describes what already exists.
   - Only entries that survive the merge count. An orphaned `Mitigate` entry
     doesn't make a control planned.
   - Without an assessment, every control is implemented. Which controls are
@@ -328,9 +329,10 @@ Lowering reports the problems that need the Python objects:
 - a rating or residual class of another scheme (for a matrix: with a factor
   scale that differs from the scheme's), and a factor value from another scale.
   pyright reports the value, too;
-- something of the wrong type: a treatment or rating the front end doesn't know,
-  an item that isn't a `Control` or an `Assumption`, a date that is neither a
-  `datetime.date` nor a string, a string where a list of strings is expected;
+- something of the wrong type: a treatment, rating or verification the front end
+  doesn't know, an item that isn't a `Control` or an `Assumption`, a date that
+  is neither a `datetime.date` nor a string, a string or anything else where a
+  list is expected;
 - a scale whose member values aren't integers, since they are the weights.
 
 The core reports the rest before the rules are evaluated:
