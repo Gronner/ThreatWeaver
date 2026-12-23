@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import types
 from dataclasses import dataclass
 from typing import Any
 
@@ -134,8 +135,18 @@ class Rules(Schemas):
 
     # ---------------------------------------------------------- expressions
 
-    def _expr(self, node: Node, scope: _Scope, where: str, level: int) -> IR:
-        """`level` is how deep the node is nested in the JSON of the IR."""
+    def _expr(
+        self,
+        node: Node,
+        scope: _Scope,
+        where: str,
+        level: int,
+        compared_with: Any = None,
+    ) -> IR:
+        """`level` is how deep the node is nested in the JSON of the IR.
+
+        `compared_with` is the type a literal is compared with, if it is known.
+        """
         operation = node.op
         inner_level = level + _levels_to_arguments(node)
         if level > _DEEPEST_LEVEL or (
@@ -147,7 +158,8 @@ class Rules(Schemas):
             )
             return {"op": "invalid"}
         if operation == "lit":
-            return {"op": "lit", "value": self._literal(node.args[0], where)}
+            literal = self._literal(node.args[0], where, compared_with)
+            return {"op": "lit", "value": literal}
         if operation == "wrong":
             self._report_once(
                 f"{where}: expected a rule expression, got {node.args[0]!r}"
@@ -229,13 +241,26 @@ class Rules(Schemas):
                 "relation": relation_ir,
                 "predicate": self._expr(predicate, inner, where, inner_level),
             }
+        compared_with = self._compared_type(node)
         return {
             "op": operation,
             "args": [
-                self._expr(argument, scope, where, inner_level)
+                self._expr(argument, scope, where, inner_level, compared_with)
                 for argument in node.args
             ],
         }
+
+    def _compared_type(self, node: Node) -> Any:
+        """The type that the right side of a comparison with a property has.
+
+        For `in`, a list of the type of the property. `None` for anything else.
+        """
+        if not node.args or node.args[0].op != "prop":
+            return None
+        declared = self._field_type(*node.args[0].args)
+        if node.op == "in":
+            return types.GenericAlias(list, (declared,))
+        return declared
 
 
 def _levels_to_arguments(node: Node) -> int:

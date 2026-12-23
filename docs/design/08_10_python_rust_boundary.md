@@ -217,6 +217,10 @@ Required properties are not checked here. That is the lint
   use. If every member value of the enum is an `int`, the values are the
   numbers. Otherwise the numbers are the positions of the members in the
   definition.
+- A member of a `StrEnum` or an `IntEnum` is an enum value like any other, in
+  conditions, categories, kinds and rating schemes. It is only written as a
+  plain value if the property it is given to or compared with is declared as
+  `str`, `int` or `float`, or as a list of these.
 - A value is a tagged object: `{"type": "bool", "value": true}`, and likewise
   for `int`, `float`, `str`, `none`, `ref` (an element or asset ID, with the
   `kind` `element` or `asset`, because the two have separate ID namespaces),

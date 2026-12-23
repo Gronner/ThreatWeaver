@@ -375,10 +375,24 @@ class Schemas(Collecting):
             }
         return invalid
 
-    def _literal(self, value: Any, where: str) -> IR:
-        """Encode a literal in an expression by its own type."""
+    def _literal(self, value: Any, where: str, compared_with: Any = None) -> IR:
+        """Encode a literal in an expression by its own type.
+
+        A member of a `StrEnum` or an `IntEnum` is a member of its enum, unless the
+        literal is compared with a property of a plain type. `compared_with` is
+        the declared type of that property.
+        """
         if value is None:
             return {"type": "none"}
+        if isinstance(value, Enum) and not (
+            isinstance(value, (str, int, float)) and _is_plain(compared_with)
+        ):
+            self._enum(type(value))
+            return {
+                "type": "enum",
+                "id": self._type_id_of(type(value)),
+                "variant": value.name,
+            }
         if isinstance(value, bool):
             return {"type": "bool", "value": value}
         if isinstance(value, int):
@@ -390,17 +404,11 @@ class Schemas(Collecting):
             return {"type": "float", "value": value}
         if isinstance(value, str):
             return {"type": "str", "value": value}
-        if isinstance(value, Enum):
-            self._enum(type(value))
-            return {
-                "type": "enum",
-                "id": self._type_id_of(type(value)),
-                "variant": value.name,
-            }
         if isinstance(value, (list, tuple)):
+            item_type = _item_type(compared_with)
             return {
                 "type": "list",
-                "items": [self._literal(item, where) for item in value],
+                "items": [self._literal(item, where, item_type) for item in value],
             }
         self._report_once(f"{where}: unsupported literal {value!r}")
         return {"type": "invalid"}
@@ -429,6 +437,28 @@ class Schemas(Collecting):
             )
             return []
         return items
+
+
+def _without_none(declared_type: Any) -> Any:
+    """`T` of an optional type `T | None`, or the type itself."""
+    if typing.get_origin(declared_type) in (typing.Union, types.UnionType):
+        inner = [arg for arg in typing.get_args(declared_type) if arg is not type(None)]
+        if len(inner) == 1:
+            return inner[0]
+    return declared_type
+
+
+def _is_plain(declared_type: Any) -> bool:
+    """Whether a type is `str`, `int` or `float`, also an optional one."""
+    return _without_none(declared_type) in (str, int, float)
+
+
+def _item_type(declared_type: Any) -> Any:
+    """`T` of `list[T]`, also of an optional one, else `None`."""
+    declared_type = _without_none(declared_type)
+    if typing.get_origin(declared_type) is not list:
+        return None
+    return typing.get_args(declared_type)[0]
 
 
 def _is_constant(annotation: Any) -> bool:
