@@ -279,7 +279,7 @@ class Objects(Schemas):
         }
 
     def _component_ref(self, component: Component | None) -> str | None:
-        return None if component is None else self._owner_id(component)
+        return None if component is None else self._full_id(component)
 
     def _assumption(self, assumption: Assumption) -> IR:
         subject = f"assumption '{self.assumption_ids[object_id(assumption)]}'"

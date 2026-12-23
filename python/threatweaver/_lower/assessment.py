@@ -82,7 +82,7 @@ class Assessments(Schemes):
             return self._manual_threat_id(reference.manual, subject)
         rule, element = reference.rule, reference.element
         assert rule is not None and element is not None
-        element_id = self._element_path_id(element)
+        element_id = self._full_id(element)
         threat_id = f"{rule.id}@{element_id}"
         # Messages name the entry by the ID it would have.
         if subject == "":
@@ -105,9 +105,7 @@ class Assessments(Schemes):
     def _manual_threat_id(self, threat: ManualThreat, subject: str) -> str:
         """The threat ID of a manual threat, which must be part of the model."""
         element = threat.element
-        element_id = (
-            self._element_path_id(element) if isinstance(element, Element) else ""
-        )
+        element_id = self._full_id(element) if isinstance(element, Element) else ""
         # A wrong ID was reported when the IDs were assigned.
         full_id = self.manual_threat_ids.get(object_id(threat))
         if full_id is None:
@@ -211,23 +209,15 @@ class Assessments(Schemes):
         wrong item is reported once.
         """
         found: list[str] = []
-        # By message, so a wrong item's own `__eq__` never runs.
-        reported: set[str] = set()
         for assumption in as_items(assumptions):
-            if isinstance(assumption, Assumption) and (
-                object_id(assumption) in self.assumption_ids
-            ):
-                found.append(self.assumption_ids[object_id(assumption)])
-                continue
             if not isinstance(assumption, Assumption):
-                problem = f"{subject}: {assumption!r} is not an assumption"
-            else:
-                problem = (
+                self._report_once(f"{subject}: {assumption!r} is not an assumption")
+            elif object_id(assumption) not in self.assumption_ids:
+                self._report_once(
                     f"{subject}: assumption '{assumption.id}' is not part of the model"
                 )
-            if problem not in reported:
-                reported.add(problem)
-                self.problems.append(problem)
+            else:
+                found.append(self.assumption_ids[object_id(assumption)])
         return sorted(found)
 
     def _controls(self, controls: Any, subject: str) -> list[str]:

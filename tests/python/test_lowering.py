@@ -821,6 +821,16 @@ def test_an_id_that_is_not_a_string_is_a_problem_not_a_crash() -> None:
     assert "Component(4) has an ID that is not a string: 4" in found
 
 
+def test_a_wrong_component_id_is_reported_once_not_for_each_path_built_from_it() -> (
+    None
+):
+    parts = [Process(name, name.upper()) for name in ("a", "b", "c")]
+    component = Component(5, "Five", elements=parts)  # pyright: ignore[reportArgumentType]
+    assert lowering_problems(Model("m", "M", components=[component])) == [
+        "Component(5) has an ID that is not a string: 5"
+    ]
+
+
 def test_a_subclass_of_the_bound_schema_is_not_accepted() -> None:
     class Narrower(webshop.WebAppProps):
         pass

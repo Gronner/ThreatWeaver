@@ -31,9 +31,7 @@ class Schemes(Schemas):
         if given is not None:
             if isinstance(given, RatingScheme):
                 return given
-            if not self.scheme_reported:
-                self.scheme_reported = True
-                self.problems.append(f"{given!r} is not a rating scheme")
+            self._report_once(f"{given!r} is not a rating scheme")
             return simple
         own = self._profile_scheme()
         return simple if own is None else own
@@ -46,11 +44,7 @@ class Schemes(Schemas):
         scheme = profile.rating_scheme
         if isinstance(scheme, RatingScheme):
             return scheme
-        if not self.profile_scheme_reported:
-            self.profile_scheme_reported = True
-            self.problems.append(
-                f"profile '{profile.id}': {scheme!r} is not a rating scheme"
-            )
+        self._report_once(f"profile '{profile.id}': {scheme!r} is not a rating scheme")
         return None
 
     def _rating_scheme(self) -> IR:
@@ -200,7 +194,6 @@ class Schemes(Schemas):
             return {"type": "int", "value": result}
         if isinstance(result, Scale):
             return self._literal(result, here)
-        problem = f"{here}: {result!r} is not a number or a scale member"
-        if problem not in self.problems:  # The same value in many cells.
-            self.problems.append(problem)
+        # The same value can be in many cells.
+        self._report_once(f"{here}: {result!r} is not a number or a scale member")
         return {"type": "invalid"}
