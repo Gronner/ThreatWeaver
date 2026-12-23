@@ -322,7 +322,8 @@ orphan, or an eliminated threat if its treatment is `Eliminate`.
 
 Lowering reports the problems that need the Python objects:
 
-- an assessment that was created for another model;
+- an assessment that was created for another model, also for another object with
+  the same ID (a model that was built twice);
 - a rule, element or manual threat object, a control or an assumption that isn't
   part of the model;
 - a rule object that isn't in the model's profile, also if the model has none;

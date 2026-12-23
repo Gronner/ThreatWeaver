@@ -8,7 +8,7 @@ from enum import Enum
 from typing import Any, cast
 
 import three_rules
-from helpers import analysis_problems, lowering_problems
+from helpers import analysis_problems, duplicate_id, lowering_problems
 from threatweaver import (
     Analysis,
     Assessment,
@@ -212,7 +212,7 @@ def test_two_different_manual_threats_with_one_id_are_a_problem() -> None:
             ManualThreat("x", "One", element=plain.api),
             ManualThreat("x", "Two", element=element),
         ]
-        assert lowering_problems(plain.model) == ["duplicate manual threat ID 'x'"]
+        assert lowering_problems(plain.model) == [duplicate_id("manual threat", "x")]
 
 
 def test_something_that_is_not_a_manual_threat_is_reported_once() -> None:
@@ -657,7 +657,7 @@ def test_two_manual_threats_with_one_id_in_one_component_are_a_problem() -> None
             ManualThreat("x", "X", element=second),
         ],
     )
-    assert lowering_problems(plain) == ["duplicate manual threat ID 'c/x'"]
+    assert lowering_problems(plain) == [duplicate_id("manual threat", "c/x")]
 
 
 def test_one_stray_manual_threat_named_in_two_entries_is_reported_per_entry() -> None:

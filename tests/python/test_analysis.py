@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from helpers import analysis_problems
+from helpers import analysis_problems, duplicate_id
 from threatweaver import (
     Analysis,
     Asset,
@@ -103,7 +103,7 @@ def test_lowering_problems_come_first(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(_core, "analyze", not_called)
     model = Model("m", "M", elements=[Process("a", "A"), Process("a", "B")])
-    assert analysis_problems(model) == ["duplicate element ID 'a'"]
+    assert analysis_problems(model) == [duplicate_id("element", "a")]
 
 
 class ScoreProps(ProcessProps):

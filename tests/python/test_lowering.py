@@ -15,7 +15,14 @@ import pytest
 
 import three_rules
 import webshop
-from helpers import ROOT, check_golden, lowering_problems, problems_of
+from helpers import (
+    ROOT,
+    TWIN,
+    check_golden,
+    duplicate_id,
+    lowering_problems,
+    problems_of,
+)
 from threatweaver import (
     Accept,
     Assessment,
@@ -154,7 +161,7 @@ def test_the_same_component_twice_gets_distinct_prefixes() -> None:
 
 def test_two_different_elements_with_the_same_id_are_an_error() -> None:
     model = Model("m", "M", elements=[Process("x", "One"), Process("x", "Two")])
-    assert lowering_problems(model) == ["duplicate element ID 'x'"]
+    assert lowering_problems(model) == [duplicate_id("element", "x")]
 
 
 def test_reusing_the_same_object_is_fine() -> None:
@@ -174,7 +181,7 @@ def test_a_component_id_clashes_with_an_element_id() -> None:
     model = Model(
         "m", "M", elements=[Process("c", "P")], components=[Component("c", "C")]
     )
-    assert lowering_problems(model) == ["duplicate element ID 'c'"]
+    assert lowering_problems(model) == [duplicate_id("element", "c")]
 
 
 def test_duplicate_assets_boundaries_and_rules_are_errors() -> None:
@@ -192,9 +199,9 @@ def test_duplicate_assets_boundaries_and_rules_are_errors() -> None:
         profile=Profile("p", rules=rules),
     )
     found = lowering_problems(model)
-    assert "duplicate asset ID 'd'" in found
-    assert "duplicate boundary ID 'x'" in found
-    assert "duplicate rule ID 'r'" in found
+    assert duplicate_id("asset", "d") in found
+    assert duplicate_id("boundary", "x") in found
+    assert duplicate_id("rule", "r") in found
 
 
 def test_all_problems_are_reported_together() -> None:
@@ -932,8 +939,8 @@ def test_asset_problems_name_the_asset() -> None:
 
 def test_the_error_message_lists_every_problem() -> None:
     error = ModelError(["one", "two"])
-    assert str(error) == "2 problems in the model:\n  - one\n  - two"
-    assert str(ModelError(["one"])).startswith("1 problem in the model:")
+    assert str(error) == "2 problems found:\n  - one\n  - two"
+    assert str(ModelError(["one"])).startswith("1 problem found:")
 
 
 # -- type IDs, shared rules and cycles -----------------------------------------
@@ -1075,11 +1082,11 @@ def test_the_same_rule_object_twice_is_one_rule_but_two_objects_clash() -> None:
     assert [r["id"] for r in ir["rules"]] == ["r"]
     twin = Rule(id="r", target=Process, title="other")
     found = lowering_problems(Model("m", "M", profile=Profile("p", rules=[rule, twin])))
-    assert found == ["duplicate rule ID 'r'"]
+    assert found == [duplicate_id("rule", "r")]
     # Repeating the first object adds nothing, the other one clashes each time.
     rules = [rule, twin, rule, twin]
     found = lowering_problems(Model("m", "M", profile=Profile("p", rules=rules)))
-    assert found == ["duplicate rule ID 'r'"] * 2
+    assert found == [duplicate_id("rule", "r")] * 2
 
 
 def test_an_entry_for_a_copy_of_a_rule_of_the_profile() -> None:
@@ -1089,7 +1096,7 @@ def test_an_entry_for_a_copy_of_a_rule_of_the_profile() -> None:
     assessment = Assessment(model)
     assessment.threat(copy, api).not_applicable("No.")
     assert lowering_problems(model, assessment) == [
-        "assessment entry 'r@api': rule 'r' is not in the profile 'p'"
+        "assessment entry 'r@api': rule 'r' is not in the profile 'p'" + TWIN
     ]
 
 
@@ -1286,7 +1293,7 @@ def test_two_controls_with_the_same_id_are_a_problem() -> None:
     first = Process("a", "A", controls=[Control("tls", "One")])
     second = Process("b", "B", controls=[Control("tls", "Two")])
     assert lowering_problems(Model("m", "M", elements=[first, second])) == [
-        "duplicate control ID 'tls'"
+        duplicate_id("control", "tls")
     ]
 
 

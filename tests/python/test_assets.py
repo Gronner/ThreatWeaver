@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from helpers import lowering_problems
+from helpers import duplicate_id, lowering_problems
 from threatweaver import (
     Analysis,
     Asset,
@@ -162,7 +162,7 @@ def test_two_different_assets_with_one_id_are_a_problem() -> None:
     customer, api = endpoints()
     order = Flow("f-order", "Order", customer, api, assets=[second])
     model = Model("m", "M", flows=[order], assets=[first])
-    assert lowering_problems(model) == ["duplicate asset ID 'reputation'"]
+    assert lowering_problems(model) == [duplicate_id("asset", "reputation")]
 
 
 # -- wrong items ---------------------------------------------------------------

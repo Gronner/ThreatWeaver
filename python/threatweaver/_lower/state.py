@@ -27,6 +27,10 @@ from threatweaver.rules import ManualThreat
 
 IR = dict[str, Any]
 
+TWIN_IN_THE_MODEL = (
+    "it has another object with this ID, use the same object in both places"
+)
+
 DEEPEST_LEVEL = 127
 """How deep the JSON parser of the core lets objects and arrays be nested."""
 
@@ -121,6 +125,8 @@ class State:
         self.control_ids: dict[int, str] = {}
         self.assumption_ids: dict[int, str] = {}
         self.manual_threat_ids: dict[int, str] = {}
+        # (kind, full ID) -> the first object of the model that has it
+        self._named: dict[tuple[str, str], object] = {}
         self.schemas: dict[type[Any], IR | None] = {}
         self.enums: dict[type[Enum], IR] = {}
         self._hints: dict[type[Any], dict[str, Any]] = {}
@@ -145,6 +151,17 @@ class State:
         """
         if problem not in self.problems:
             self.problems.append(problem)
+
+    def _twin(self, kind: str, full_id: str) -> str:
+        """The end of a message about an object that isn't part of the model.
+
+        A part of a model that is built twice, e.g. by calling a function twice,
+        has objects with the same IDs. The message would be hard to understand
+        without that. Components share the kind `element`.
+        """
+        if (kind, full_id) not in self._named:
+            return ""
+        return f" ({TWIN_IN_THE_MODEL})"
 
     def _readable(self, text: str, where: str, what: str) -> str:
         """The text, checked that it can be written as UTF-8 for the core.

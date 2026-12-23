@@ -10,7 +10,7 @@ from typing import Any
 
 from threatweaver._fields import as_items, object_id, wrong_item
 from threatweaver._lower.scheme import Schemes
-from threatweaver._lower.state import IR
+from threatweaver._lower.state import IR, TWIN_IN_THE_MODEL
 from threatweaver.assessment import (
     Accept,
     Assessment,
@@ -24,7 +24,7 @@ from threatweaver.assessment import (
 )
 from threatweaver.model import Assumption, Control, Element, Model
 from threatweaver.rating import Rated, Rating, Residual, Scale
-from threatweaver.rules import ManualThreat
+from threatweaver.rules import ManualThreat, Rule
 
 
 class Assessments(Schemes):
@@ -45,10 +45,16 @@ class Assessments(Schemes):
             )
             return []
         if assessment.model is not self.model:
-            self.problems.append(
-                f"the assessment was created for model '{assessment.model.id}',"
-                f" not for '{self.model.id}'"
-            )
+            if assessment.model.id == self.model.id:
+                self.problems.append(
+                    "the assessment was created for another model object with the same"
+                    f" ID '{self.model.id}'. Create the model once and use it for both"
+                )
+            else:
+                self.problems.append(
+                    f"the assessment was created for model '{assessment.model.id}',"
+                    f" not for '{self.model.id}'"
+                )
             return []
         entries = [self._entry(entry) for entry in assessment.entries]
         # Sorted, so the IR doesn't depend on the order of the calls.
@@ -110,6 +116,7 @@ class Assessments(Schemes):
         if object_id(element) not in self.element_ids:
             self.problems.append(
                 f"{subject}: element '{element_id}' is not part of the model"
+                f"{self._twin('element', element_id)}"
             )
         if profile is None and self.model.profile is not None:
             pass  # Something else than a profile, which is reported.
@@ -118,8 +125,14 @@ class Assessments(Schemes):
                 f"{subject}: rule '{rule.id}' is not in a profile, the model has none"
             )
         elif object_id(rule) not in self._profile_rules:
+            has_twin = any(
+                isinstance(other, Rule) and other.id == rule.id
+                for other in profile.rules
+            )
+            twin = f" ({TWIN_IN_THE_MODEL})" if has_twin else ""
             self.problems.append(
-                f"{subject}: rule '{rule.id}' is not in the profile '{profile.id}'"
+                f"{subject}: rule '{rule.id}' is not in the profile"
+                f" '{profile.id}'{twin}"
             )
         return threat_id
 
@@ -137,6 +150,7 @@ class Assessments(Schemes):
         if object_id(threat) not in self.manual_threat_ids:
             self.problems.append(
                 f"{subject}: manual threat '{threat.id}' is not part of the model"
+                f"{self._twin('manual threat', full_id)}"
             )
         return threat_id
 
@@ -248,6 +262,7 @@ class Assessments(Schemes):
             elif object_id(assumption) not in self.assumption_ids:
                 self._report_once(
                     f"{subject}: assumption '{assumption.id}' is not part of the model"
+                    f"{self._twin('assumption', assumption.id)}"
                 )
             else:
                 found.append(self.assumption_ids[object_id(assumption)])
@@ -263,6 +278,7 @@ class Assessments(Schemes):
                 self._report_once(
                     f"{subject}: control '{control.id}' is not attached to any"
                     " element of the model"
+                    f"{self._twin('control', self._full_id(control))}"
                 )
             else:
                 found.append(self.control_ids[object_id(control)])

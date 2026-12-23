@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 import threatweaver.profiles.simple
-from helpers import analysis_problems, problems_of
+from helpers import TWIN, analysis_problems, duplicate_id, problems_of
 from threatweaver import (
     Accept,
     Assessment,
@@ -781,4 +781,108 @@ def test_a_step_used_twice_at_each_level_is_reported_at_once() -> None:
     steps = nested(max_of_twice, 2000)
     assert analysis_problems(schemed("level", steps)) == [
         "rating scheme 's', value: the steps are nested too deeply, simplify them"
+    ]
+
+
+# -- a model that is built twice ------------------------------------------------------
+
+
+class LinkedProps(ProcessProps):
+    uses: Prop[Process] = prop()
+
+
+class Linked(Process[LinkedProps]):
+    pass
+
+
+class Built:
+    """What a function that builds a model makes anew each time it is called."""
+
+    def __init__(self) -> None:
+        self.rule = Rule(id="r", target=Process, title="t")
+        self.control = Control("c", "C")
+        self.element = Process("p", "P", controls=[self.control])
+        self.component = Component("k", "K", elements=[Process("inner", "I")])
+        self.boundary = Boundary("b", "B", [self.element])
+        self.assumption = Assumption("a", "A")
+        self.threat = ManualThreat("t", "T", element=self.element)
+        self.arguments: dict[str, Any] = {
+            "profile": Profile("x", rules=[self.rule]),
+            "elements": [self.element],
+            "components": [self.component],
+            "boundaries": [self.boundary],
+            "assumptions": [self.assumption],
+            "threats": [self.threat],
+        }
+        self.model = Model("m", "M", **self.arguments)
+
+
+def test_an_assessment_of_the_same_model_built_twice_says_so() -> None:
+    assert analysis_problems(Built().model, Assessment(Built().model)) == [
+        "the assessment was created for another model object with the same ID 'm'."
+        " Create the model once and use it for both"
+    ]
+
+
+def test_an_element_built_twice_is_two_objects_with_one_id() -> None:
+    first, second = Built(), Built()
+    model = Model("m", "M", elements=[first.element], boundaries=[second.boundary])
+    assert duplicate_id("element", "p") in analysis_problems(model)
+
+
+def test_an_object_of_the_other_build_has_a_twin_in_the_model() -> None:
+    first, second = Built(), Built()
+    assessment = Assessment(first.model)
+    treatment = Mitigate(
+        "M",
+        residual=RESIDUAL,
+        controls=[second.control],
+        assumptions=[second.assumption],
+    )
+    assessment.threat(second.rule, second.element).rate(RATING).treat(treatment)
+    assessment.threat(second.threat).not_applicable("No.")
+    assert analysis_problems(first.model, assessment) == [
+        f"{ENTRY}: element 'p' is not part of the model{TWIN}",
+        f"{ENTRY}: rule 'r' is not in the profile 'x'{TWIN}",
+        f"{ENTRY}: control 'c' is not attached to any element of the model{TWIN}",
+        f"{ENTRY}: assumption 'a' is not part of the model{TWIN}",
+        f"assessment entry 't@p': manual threat 't' is not part of the model{TWIN}",
+    ]
+
+
+def test_references_inside_a_model_name_the_twin_too() -> None:
+    first, second = Built(), Built()
+    inner: Any = second.component.elements[0]
+    related = [second.element, second.component, second.boundary, second.control]
+    arguments: dict[str, Any] = {
+        **first.arguments,
+        "elements": [first.element, Linked("l", "L", LinkedProps(uses=inner))],
+        "assumptions": [Assumption("a", "A", relates_to=related)],
+        "threats": [ManualThreat("t", "T", element=inner)],
+    }
+    model = Model("m", "M", **arguments)
+    assert analysis_problems(model) == [
+        f"'l' property 'uses': Process('inner') is not part of the model{TWIN}",
+        f"assumption 'a': element 'p' is not part of the model{TWIN}",
+        f"assumption 'a': component 'k' is not part of the model{TWIN}",
+        f"assumption 'a': boundary 'b' is not part of the model{TWIN}",
+        f"assumption 'a': control 'c' is not part of the model{TWIN}",
+        f"manual threat 'k/t': element 'k/inner' is not part of the model{TWIN}",
+    ]
+
+
+def test_an_owned_control_of_a_component_built_twice_names_the_twin() -> None:
+    def build() -> tuple[Component, Control]:
+        control = Control("c", "C")
+        element = Process("p", "P", controls=[control])
+        return Component("k", "K", elements=[element], controls=[control]), control
+
+    component, _ = build()
+    _, stray = build()
+    model = Model(
+        "m", "M", components=[component], elements=[Process("q", "Q", controls=[stray])]
+    )
+    assert analysis_problems(model) == [
+        duplicate_id("control", "k/c"),
+        f"control 'c' belongs to component 'k', which isn't part of the model{TWIN}",
     ]

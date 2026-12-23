@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from helpers import duplicate_id
 from threatweaver import (
     Analysis,
     Assessment,
@@ -235,9 +236,9 @@ def test_u3_three_duplicate_ids_and_a_dangling_reference_in_one_run() -> None:
         analyze(model)
     assert sorted(raised.value.problems) == [
         "assumption 'vpn-only': element 'backend' is not part of the model",
-        "duplicate asset ID 'order-data'",
-        "duplicate control ID 'tls'",
-        "duplicate element ID 'api'",
+        duplicate_id("asset", "order-data"),
+        duplicate_id("control", "tls"),
+        duplicate_id("element", "api"),
     ]
     for problem in raised.value.problems:
         assert problem in str(raised.value)

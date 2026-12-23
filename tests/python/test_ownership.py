@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from helpers import analysis_problems, lowering_problems
+from helpers import analysis_problems, duplicate_id, lowering_problems
 from threatweaver import (
     Asset,
     Component,
@@ -79,10 +79,10 @@ def test_without_ownership_the_second_instance_has_duplicate_ids() -> None:
     paris, _ = locker("locker-paris", owned=False)
     found = lowering_problems(Model("m", "M", components=[berlin, paris]))
     assert sorted(found) == [
-        "duplicate asset ID 'command'",
-        "duplicate asset ID 'injury'",
-        "duplicate control ID 'lock-auth'",
-        "duplicate control ID 'lock-signing'",
+        duplicate_id("asset", "command"),
+        duplicate_id("asset", "injury"),
+        duplicate_id("control", "lock-auth"),
+        duplicate_id("control", "lock-signing"),
     ]
 
 

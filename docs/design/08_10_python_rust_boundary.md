@@ -38,7 +38,9 @@ component instances, and reports as `ModelError` (all problems at once):
 
 - two different objects with the same ID in the same kind (element or
   component, asset, boundary, control, assumption, manual threat, rule). Using
-  the same object twice is fine;
+  the same object twice is fine. An object that isn't part of the model, but has
+  a twin with the same ID there, gets a message that says so. Both happen when a
+  part of a model is built twice;
 - two different classes with the same type ID, and IDs that aren't strings;
 - a control or an asset that two components own, and a `/` in the local ID of
   an owned one (the front end adds the component path, 8.3);
