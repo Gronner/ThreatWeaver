@@ -641,9 +641,9 @@ def test_the_risk_level_is_layered_like_the_levels() -> None:
     assert untreated(level_only, LintConfig(on.levels)) == [(DISCLOSURE,)]
 
 
-def test_an_extended_profile_keeps_the_lint_defaults() -> None:
+def test_a_derived_profile_keeps_the_lint_defaults() -> None:
     profile = Profile("p", lints=LintConfig({Lint.FLOW_WITHOUT_DATA: LintLevel.DENY}))
-    assert profile.extended("q").lints == profile.lints
+    assert profile.derive("q").lints == profile.lints
 
 
 def test_layers_can_be_combined_per_lint() -> None:

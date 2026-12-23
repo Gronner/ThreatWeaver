@@ -1,4 +1,4 @@
-"""Profiles: `derive`, `extended` and the template (chapter 8.7).
+"""Profiles: `derive` and the template (chapter 8.7).
 
 The tests use the three rules of `three_rules.py`, so they don't depend on the
 rule set of the built-in profiles.
@@ -91,7 +91,7 @@ def rule_ids(profile: Profile[Any]) -> list[str]:
     return [rule.id for rule in profile.rules]
 
 
-# -- add and extended ----------------------------------------------------------
+# -- add -----------------------------------------------------------------------
 
 
 def test_derive_adds_rules_after_those_of_the_parent() -> None:
@@ -102,14 +102,8 @@ def test_derive_adds_rules_after_those_of_the_parent() -> None:
     assert base.rules == three_rules.RULES  # the parent is unchanged
 
 
-def test_extended_is_derive_with_add() -> None:
-    base = parent()
-    extended = base.extended("x", AUDIT)
-    derived = base.derive("x", add=[AUDIT])
-    assert extended.rules == derived.rules
-    assert extended.rating_scheme is derived.rating_scheme
-    assert extended.lints == derived.lints
-    assert extended.template == derived.template
+def test_derive_is_the_only_way_to_add_rules() -> None:
+    assert not hasattr(Profile, "extended")
 
 
 def test_derive_keeps_scheme_lints_and_template() -> None:

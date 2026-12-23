@@ -462,7 +462,6 @@ def check_the_scheme_picks_the_rating_class() -> None:
     assert_type(Profile("p", rating_scheme=other_scheme), Profile[OtherRating])
     base = Profile("p", rating_scheme=other_scheme)
     assert_type(base.derive("q"), Profile[OtherRating])
-    assert_type(base.extended("q"), Profile[OtherRating])
     assert_type(base.derive("q", rating_scheme=KEEP), Profile[OtherRating])
     assert_type(base.derive("q", rating_scheme=None), Profile[SimpleRating])
     assert_type(base.derive("q", rating_scheme=cvss40_scheme), Profile[Cvss40Rating])

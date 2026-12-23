@@ -89,7 +89,7 @@ the work package that closes the gap.
 | SR-GEN-03 | done | `Rule.id`, `src/ids.rs`; `webshop.rs::id_syntax_is_checked` | | |
 | SR-GEN-04 | done | `Threat.affected_assets` (carried, stored and named assets); `webshop.rs::threats_carry_their_rule_data_and_affected_assets`, `assets.rs::the_threat_lists_carried_stored_and_named_assets_once_and_sorted` | | |
 | SR-GEN-05 | done | `profiles/generic.py` (15 rules, STRIDE per element), `Profile.derive` to extend or replace; `test_generic_profile.py::test_the_generic_profile_has_the_15_rules_in_order`, `::test_the_web_shop_has_the_13_expected_threats`, `test_profiles.py::test_replace_puts_the_new_rule_in_the_place_of_the_old_one` | | |
-| SR-GEN-06 | done | `Rule`, `ManualThreat`, `Profile.extended`; `test_manual_threats.py::test_manual_threats_work_without_a_profile` | | |
+| SR-GEN-06 | done | `Rule`, `ManualThreat`, `Profile.derive`; `test_manual_threats.py::test_manual_threats_work_without_a_profile` | | |
 | SR-GEN-07 | done | controls never hide threats; `Threat.controls` and `Threat.relevant_controls`; `test_control_kinds.py::test_the_relevant_controls_of_a_rule_with_a_category`, `control_kinds.rs::a_control_is_relevant_if_one_of_its_kinds_is_addressed` | | |
 | SR-GEN-07.1 | done | the engine never reads controls; `assessment.rs::a_control_may_come_from_another_element` | | |
 | SR-GEN-07.2 | done | control states planned/implemented; `assessment.rs::an_unverified_mitigation_makes_the_control_planned` | | |

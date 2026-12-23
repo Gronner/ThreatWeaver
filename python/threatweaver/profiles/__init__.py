@@ -278,11 +278,3 @@ class Profile(Generic[RatingT]):
             lints=base if lints is None else lints.over(base),
             template=new_template,
         )
-
-    def extended(self, id: str, *rules: Rule[Any]) -> Profile[RatingT]:
-        """A new profile with the rules of this one plus `rules`.
-
-        It keeps the rating scheme, the lint defaults and the template. It is
-        `derive(id, add=rules)`.
-        """
-        return self.derive(id, add=rules)

@@ -8,24 +8,25 @@ Proposed
 
 ## Context
 
-[ADR-0013](0013-profiles-on-a-standard-agnostic-core.md) says that a profile
-can be derived from another by extending or overriding parts of it, but the
-library only had `Profile.extended`, which adds rules. Replacing or removing a
-rule meant copying the rule list by hand, and a duplicate ID showed up late as
-a problem in the core. The `generic` profile had three rules whose IDs were
-chosen for the M0 example (`STRIDE.T.flow-tampering`) and don't follow one
-scheme, while SR-GEN-05 asks for STRIDE per element. Users also need to know
-what they can rely on when they pin a version: the threat IDs of their
-assessments are the IDs of these rules.
+[ADR-0013](0013-profiles-on-a-standard-agnostic-core.md) says that a profile can
+be derived from another by extending or overriding parts of it, but the library
+only had a method that adds rules. Replacing or removing a rule meant copying
+the rule list by hand, and a duplicate ID showed up late as a problem in the
+core. The `generic` profile had three rules whose IDs were chosen for the M0
+example (`STRIDE.T.flow-tampering`) and don't follow one scheme, while SR-GEN-05
+asks for STRIDE per element. Users also need to know what they can rely on when
+they pin a version: the threat IDs of their assessments are the IDs of these
+rules.
 
 ## Decision
 
 - **`Profile.derive`** takes `add`, `replace`, `remove`, `rating_scheme`,
   `lints` and `template`. It returns a new profile and raises one `ModelError`
   with all problems (an unknown ID to replace or remove, an ID that exists to
-  add, an ID named twice). `extended` stays as `derive(add=...)`. A derived
-  profile is a profile, so the IR doesn't change. Replacing keeps the rule's
-  ID and its place; assessment entries refer to the ID.
+  add, an ID named twice). It is the only way to derive, also for adding
+  rules only (`derive(add=...)`). A derived profile is a profile, so the IR
+  doesn't change. Replacing keeps the rule's ID and its place; assessment
+  entries refer to the ID.
 - **The rule set of `generic` is STRIDE per element**, 15 rules, after
   Shostack's chart. Rules without a condition are reminders, one threat per
   element of their type. Conditions use the assets an element carries or

@@ -132,7 +132,7 @@ def model_of(version: Version, **keywords: Any) -> Model[Any]:
     return Model(
         "shop",
         "Web shop",
-        profile=three_rules.profile.extended("shop", no_audit_logging),
+        profile=three_rules.profile.derive("shop", add=[no_audit_logging]),
         rating_scheme=version.scheme_module.scheme,
         flows=[f_order, f_confirm],
         boundaries=[internet, cloud],

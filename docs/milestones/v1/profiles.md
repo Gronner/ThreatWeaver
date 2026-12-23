@@ -63,9 +63,9 @@ Decided by the maintainer on 2026-12-21:
    property schemas and asset types stay classes that the profile's package
    exports.
 7. **`Profile.derive`** with `add`, `replace`, `remove`, `rating_scheme`,
-   `lints` and `template`, and `extended` stays as the short form of
-   `derive(add=...)`. A mistake is a `ModelError` raised by `derive`, listing
-   all problems. The IR doesn't change, since a derived profile is a profile.
+   `lints` and `template`. A mistake is a `ModelError` raised by `derive`,
+   listing all problems. The IR doesn't change, since a derived profile is a
+   profile.
 8. **Both built-in profiles set `untreated-risk-above` to `warn`**, with the
    threshold `RiskLevel.HIGH`. CVSS v4.0 and the simple scheme share the scale
    `RiskLevel`, so the threshold fits both.
@@ -143,9 +143,6 @@ class Profile[R]:
 
     def derive(self, id: str, *, add=(), replace=(), remove=(),
                rating_scheme=KEEP, lints=None, template=KEEP) -> Profile: ...
-
-    def extended(self, id: str, *rules: Rule[Any]) -> Profile[R]:
-        return self.derive(id, add=rules)
 ```
 
 - **`derive`** returns a new profile and leaves the parent alone. The steps
@@ -460,8 +457,8 @@ exactly and problems word for word.
 
 ### Deriving profiles
 
-14. `derive("x", add=[r])` has the rules of the parent and `r` last;
-    `extended("x", r)` gives an equal profile. The parent is unchanged.
+14. `derive("x", add=[r])` has the rules of the parent and `r` last. The
+    parent is unchanged.
 15. `replace=[r]` puts `r` where the rule with its ID was. The model's
     threats use `r`. The parent's object in an entry is the problem `...:
     rule 'STRIDE.T.flow' is not in the profile 'pickup'`, its string ID works.
@@ -559,7 +556,7 @@ Each step is green on its own (`just lint`, `just test`).
    and `test_assessment.py` 15). `webshop.md` says that the fixture has its
    own rules. No behavior changes. The only golden change is the profile line
    of `tests/data/report/plain.txt`, since the report prints the profile ID.
-3. **`profile-derive`**: `Profile.derive`, `extended` on top of it, `Keep`,
+3. **`profile-derive`**: `Profile.derive`, `Keep`,
    `template` on `Profile`, the merge of lints, `test_profiles.py` (variations
    14 to 22) and the typing checks (`test_typing.py`).
    Files: `profiles/__init__.py`, `lints.py` (`LintConfig.on_scale`),
