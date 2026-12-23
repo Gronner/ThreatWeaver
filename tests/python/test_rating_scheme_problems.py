@@ -220,6 +220,38 @@ def test_a_repeated_wrong_lookup_value_is_reported_once() -> None:
     assert len(found) == 1, found
 
 
+class NumberScale(int, Scale):
+    """A scale whose members are also numbers."""
+
+    LOW = 1
+    HIGH = 2
+
+
+def test_members_that_are_also_numbers_are_the_levels_of_a_scheme() -> None:
+    table: Any = {
+        RiskLevel.NONE: NumberScale.LOW,
+        RiskLevel.LOW: NumberScale.LOW,
+        RiskLevel.MEDIUM: NumberScale.HIGH,
+        RiskLevel.HIGH: NumberScale.HIGH,
+        RiskLevel.CRITICAL: NumberScale.HIGH,
+    }
+    scheme = composed_scheme(
+        "x",
+        rating=SimpleRating,
+        residual=SimpleResidual,
+        levels=NumberScale,
+        level=Lookup("level", table),
+    )
+    model = shop(rating_scheme=scheme)
+    assessment = Assessment(model)
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
+        SimpleRating(level=RiskLevel.HIGH)
+    )
+    rating = analyze(model, assessment).threat(TAMPERING).rating
+    assert rating is not None
+    assert rating.level is NumberScale.HIGH
+
+
 # -- vector strings ---------------------------------------------------------------
 
 

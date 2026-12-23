@@ -190,10 +190,10 @@ class Schemes(Schemas):
 
     def _result(self, result: Any, here: str) -> IR:
         """A number or a scale member in a table or a bound."""
-        if isinstance(result, int) and not isinstance(result, bool):
-            return {"type": "int", "value": result}
         if isinstance(result, Scale):
             return self._literal(result, here)
+        if isinstance(result, int) and not isinstance(result, bool):
+            return {"type": "int", "value": result}
         # The same value can be in many cells.
         self._report_once(f"{here}: {result!r} is not a number or a scale member")
         return {"type": "invalid"}

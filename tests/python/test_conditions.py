@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Callable, Sequence
+from enum import Enum, IntEnum, StrEnum
 from typing import Any
 
 import pytest
@@ -11,6 +12,7 @@ import pytest
 from helpers import analysis_problems, lowering_problems
 from threatweaver import (
     Asset,
+    Control,
     Expr,
     Flow,
     FlowProps,
@@ -109,6 +111,147 @@ def test_an_integer_given_to_a_float_property_is_not_rounded() -> None:
     assert outcome(ValueProps.ratio > LIMIT, ratio=LIMIT + 1) is True
     assert outcome(ValueProps.ratio == LIMIT + 1, ratio=LIMIT + 1) is True
     assert outcome(ValueProps.ratios == integers, ratios=[LIMIT + 1]) is False
+
+
+# -- enums whose members are also strings or numbers -------------------------------
+
+
+class Color(StrEnum):
+    RED = "red"
+    BLUE = "blue"
+
+
+class Size(IntEnum):
+    SMALL = 10
+    LARGE = 20
+
+
+class Shape(str, Enum):  # noqa: UP042
+    ROUND = "round"
+    FLAT = "flat"
+
+
+class MixedEnumProps(ProcessProps):
+    color: Prop[Color] = prop(default=Color.RED)
+    size: Prop[Size] = prop(default=Size.SMALL)
+    shape: Prop[Shape] = prop(default=Shape.ROUND)
+    maybe: Prop[Color | None] = prop(default=None)
+    colors: Prop[list[Color]] = prop(default=[Color.RED])
+    text: Prop[str] = prop(default="red")
+    maybe_text: Prop[str | None] = prop(default="red")
+    texts: Prop[list[str]] = prop(default=["red"])
+    number: Prop[int] = prop(default=10)
+    ratio: Prop[float] = prop(default=10.0)
+
+
+class MixedEnumProcess(Process[MixedEnumProps]):
+    pass
+
+
+def mixed_outcome(when: Expr[bool], **values: Any) -> bool:
+    rule = Rule(id="r", target=MixedEnumProcess, title="T", when=when)
+    process = MixedEnumProcess("p", "P", MixedEnumProps(**values))
+    model = Model("m", "M", elements=[process], profile=Profile("q", rules=[rule]))
+    return len(analyze(model).threats) == 1
+
+
+@pytest.mark.parametrize(
+    ("when", "matching", "other"),
+    [
+        (MixedEnumProps.color == Color.RED, Color.RED, Color.BLUE),
+        (Color.RED == MixedEnumProps.color, Color.RED, Color.BLUE),  # noqa: SIM300
+        (MixedEnumProps.color != Color.RED, Color.BLUE, Color.RED),
+        (MixedEnumProps.color.is_(Color.RED), Color.RED, Color.BLUE),
+        (MixedEnumProps.color.in_([Color.RED]), Color.RED, Color.BLUE),
+        (MixedEnumProps.color >= Color.BLUE, Color.BLUE, Color.RED),
+    ],
+)
+def test_a_member_of_a_str_enum_is_a_member(
+    when: Expr[bool], matching: Color, other: Color
+) -> None:
+    assert mixed_outcome(when, color=matching)
+    assert not mixed_outcome(when, color=other)
+
+
+@pytest.mark.parametrize(
+    ("when", "matching", "other"),
+    [
+        (MixedEnumProps.size == Size.LARGE, Size.LARGE, Size.SMALL),
+        (Size.LARGE == MixedEnumProps.size, Size.LARGE, Size.SMALL),  # noqa: SIM300
+        (MixedEnumProps.size >= Size.LARGE, Size.LARGE, Size.SMALL),
+        (Size.LARGE <= MixedEnumProps.size, Size.LARGE, Size.SMALL),  # noqa: SIM300
+        (MixedEnumProps.size < Size.LARGE, Size.SMALL, Size.LARGE),
+        (MixedEnumProps.size.in_([Size.LARGE]), Size.LARGE, Size.SMALL),
+    ],
+)
+def test_a_member_of_an_int_enum_is_a_member(
+    when: Expr[bool], matching: Size, other: Size
+) -> None:
+    assert mixed_outcome(when, size=matching)
+    assert not mixed_outcome(when, size=other)
+
+
+def test_other_places_of_a_member_with_a_plain_value() -> None:
+    assert mixed_outcome(MixedEnumProps.color == Color.RED)  # the default
+    assert mixed_outcome(MixedEnumProps.shape == Shape.ROUND)
+    assert mixed_outcome(MixedEnumProps.maybe == Color.BLUE, maybe=Color.BLUE)
+    assert mixed_outcome(MixedEnumProps.colors == [Color.RED])
+    assert not mixed_outcome(MixedEnumProps.colors == [Color.RED], colors=[Color.BLUE])
+
+
+@pytest.mark.parametrize(
+    ("when", "values"),
+    [
+        (MixedEnumProps.text == Color.BLUE, {"text": "blue"}),
+        (Color.BLUE == MixedEnumProps.text, {"text": "blue"}),  # noqa: SIM300
+        (MixedEnumProps.text.in_([Color.BLUE, "green"]), {"text": "blue"}),
+        (MixedEnumProps.text == "blue", {"text": Color.BLUE}),
+        (MixedEnumProps.maybe_text == Color.BLUE, {"maybe_text": "blue"}),
+        (MixedEnumProps.texts == [Color.BLUE], {"texts": ["blue"]}),
+        (MixedEnumProps.number == Size.LARGE, {"number": 20}),
+        (MixedEnumProps.number >= Size.LARGE, {"number": 20}),
+        (Size.LARGE <= MixedEnumProps.number, {"number": 20}),  # noqa: SIM300
+        (MixedEnumProps.number.in_([Size.LARGE, 7]), {"number": 20}),
+        (MixedEnumProps.number == 20, {"number": Size.LARGE}),
+        (MixedEnumProps.ratio >= Size.LARGE, {"ratio": 20.0}),
+        (MixedEnumProps.ratio == 20.0, {"ratio": Size.LARGE}),
+    ],
+)
+def test_a_member_still_compares_with_a_property_of_its_plain_type(
+    when: Expr[bool], values: dict[str, Any]
+) -> None:
+    assert not mixed_outcome(when)
+    assert mixed_outcome(when, **values)
+
+
+def test_a_plain_value_is_no_member() -> None:
+    plain: Any = "red"
+    rule = Rule(
+        id="r", target=MixedEnumProcess, title="T", when=MixedEnumProps.color == plain
+    )
+    assert analysis_problems(Model("m", "M", profile=Profile("q", rules=[rule]))) == [
+        f"rule 'r': can't compare enum {__name__}.Color with str"
+    ]
+
+
+def test_a_category_and_control_kinds_may_have_plain_values() -> None:
+    rule = Rule(
+        id="r",
+        target=Process,
+        title="T",
+        category=Color.RED,
+        addressed_by=[Color.BLUE, Size.SMALL],
+    )
+    control = Control("c", "C", kinds=[Size.SMALL])
+    model = Model(
+        "m",
+        "M",
+        elements=[Process("p", "P", controls=[control])],
+        profile=Profile("q", rules=[rule]),
+    )
+    (threat,) = analyze(model).threats
+    assert threat.category is Color.RED
+    assert [view.kinds for view in threat.relevant_controls] == [(Size.SMALL,)]
 
 
 # -- an optional bool that is None ----------------------------------------------
