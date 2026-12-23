@@ -225,6 +225,9 @@ class Schemas(Collecting):
                 if not math.isfinite(value):
                     self._report_once(f"{where}: {value!r} is not a finite number")
                     return True, {"type": "invalid"}
+                if float(value) != value and -(2**63) <= value < 2**63:
+                    # A float would round the integer. The core takes both.
+                    return True, {"type": "int", "value": value}
                 return True, {"type": "float", "value": float(value)}
             return invalid
         if declared_type is str:
