@@ -19,8 +19,9 @@ before 1.0 (work package 7) is done.
 
 What is left, planned in the [v1 milestone](milestones/v1/README.md):
 
-1. A user guide, and API documentation generated for Python and Rust.
-2. Release candidates and 1.0, with the stability policy. The milestone document
+1. The fixes of the review before the documentation (work package 13).
+2. A user guide, and API documentation generated for Python and Rust.
+3. Release candidates and 1.0, with the stability policy. The milestone document
    is deleted before the release.
 
 ## Maintenance with a deadline
@@ -58,6 +59,10 @@ What is left, planned in the [v1 milestone](milestones/v1/README.md):
 | Automatic element IDs | Revisit user-provided element IDs, e.g. generated or derived IDs, or assisted renaming that re-keys assessment entries. | User-provided IDs for now ([ADR-0006](adr/0006-user-provided-element-ids-with-component-namespaces.md)). |
 | Additional report formats | Formats other than PDF (e.g. HTML). | PDF only for now ([ADR-0014](adr/0014-pdf-reports-with-embedded-typst.md)). |
 | Bundled plotting package | Vendor lilaq, so that custom templates can plot without copying packages. | Left out of v1: six packages, pre-1.0, and the default report draws its own charts ([ADR-0030](adr/0030-report-templates-from-facts-and-blocks.md)). Until then, template authors copy it into their template directory ([chapter 8.9](design/08_09_reporting.md#other-typst-packages)). To be reconsidered if they ask for it. |
+| Links in custom templates | The blocks link the ID of a threat to its details. A block checks whether the details are in the report and shows plain text otherwise, so every template can use it. An argument turns the links on, off by default, so that only templates that want them pay for the lookup per ID. | In v1, only the default report has links, and a template must have both sections. To be measured on a large model. If the details are in the report twice, one of them has to be chosen. |
+| Overview of open risks | A short list of the open threats with the highest risk at the start of the report, and one row for all unassessed threats in the lint table. | Found in the review before 1.0. Threats are sorted by element, so an open critical one doesn't stand out. |
+| Reason for undecided threats | Name the value that is missing, e.g. "asset 'orders' has no value for 'availability'". | Found in the review before 1.0. The engine has to carry the reason through the evaluation. |
+| Faster templates and suggestions | Build the template variables once per element instead of once per threat, and speed up the suggestions for orphans after a large rename. | Found in the review before 1.0. The target of P1 is met without it ([chapter 10](design/10_quality_requirements.md#measuring-p1)). |
 | Free-threaded Python wheels | Separate wheels for free-threaded CPython builds (3.13t and newer), which can't use abi3 wheels. | [ADR-0015](adr/0015-python-3-12-and-abi3-wheels.md). |
 | pyrefly as type checker | Test the typing with pyrefly instead of, or next to, pyright. It is fast, and the typing prototype of the rating classes passes it with the same errors as pyright. | pyright is the checker we test with; mypy and pyrefly are best effort ([ADR-0004](adr/0004-typed-extensible-property-schemas.md)). |
 | Licensing review | Reconsider copyleft (e.g. AGPL) or dual licensing to protect against proprietary integration without contribution. Dual licensing would require contributor agreements, ideally introduced before significant outside contributions. | Apache-2.0 for now ([ADR-0016](adr/0016-apache-2-0-license.md)). |
