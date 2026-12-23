@@ -212,18 +212,22 @@ target of 0.5 s and the manual check before a release.
 - A user guide in Markdown (SR-USE-03, chapter 2): getting started, concepts
   (model, rules, assessment, rating, lints, report), how-tos (element types,
   rules, rating schemes, profiles, templates, lints in CI), built on the v1
-  example. Its examples run as tests. The how-to for templates composes a
-  report from the building blocks (work package 12) and has a section on
-  using other Typst packages, e.g. for plots (decision 7, 8.9): copy the package
-  and everything it imports into the template directory, change the
-  `@preview/...` imports to paths in that directory, and mind the license of
-  the package.
+  example. Its examples run as tests. The how-to for templates composes a report
+  from the building blocks (work package 12) and has a section on using other
+  Typst packages, e.g. for plots (decision 7, 8.9): copy the package and
+  everything it imports into the template directory, change the `@preview/...`
+  imports to paths in that directory, and mind the license of the package. The
+  how-to for rating schemes shows what to do about the finding
+  `lint-config-not-applicable`, which a scheme with its own level scale gets on
+  a built-in profile: `Model(lints=LintConfig(untreated_risk_above=...))`.
 - A Python API reference generated from the docstrings and stubs
   (SR-USE-02.1) with Sphinx (decision 1). Missing docstrings are written
   first.
 - Rust API documentation with `cargo doc` for contributors (SR-USE-02.2), with
   the `missing_docs` lint.
 - A docs build in CI, and versioned docs on GitHub Pages (decision 6).
+- `AGENTS.md` stays untracked until this package is done. Then decide whether it
+  becomes part of the repository.
 
 ### 9. Release 1.0
 
