@@ -201,7 +201,7 @@ the work package that closes the gap.
 
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
-| SR-PERF-01 | partial | parallel evaluation with the GIL released (`src/engine.rs`, `src/bindings.rs`); `just bench` with the [results](benchmarks.md#results); `test_benchmark_workload.py`, `test_benchmarks.py` | 2,000 elements with 500 rules take 0.6 s. Set and check the P1 target after refactoring. | 7 |
+| SR-PERF-01 | done | parallel evaluation with the GIL released (`src/engine.rs`, `src/bindings.rs`); `just bench` with the [results](benchmarks.md#results); `test_benchmark_workload.py`, `test_benchmarks.py` | 2,000 elements with 500 rules take 0.30 s, within the [target](../../design/10_quality_requirements.md#measuring-p1) of 0.5 s. | 7 |
 
 ### Distribution and licensing (DIST)
 
@@ -229,7 +229,7 @@ the work package that closes the gap.
 | E1 | done | `test_acceptance.py::test_e1_a_key_store_is_a_data_store_with_properties_of_its_own`, `rules.rs::a_rule_matches_subtypes_of_its_target_but_not_parents` | | 5 |
 | E2 | done | `test_rating_schemes.py::test_the_report_shows_the_matrix_and_the_marked_changes`, `::test_a_custom_template_reads_the_matrix`; `test_report.py::test_a_custom_template` | | 1 |
 | A1 | done | `test_rating_schemes.py::test_the_report_shows_the_matrix_and_the_marked_changes`, `test_v1_examples.py::test_the_locker_shop_reports` (the original and changed factors with their rationales, and the residual level) | | 1 |
-| P1 | partial | `just bench analyze` with the [results](benchmarks.md#results); `test_benchmark_workload.py::test_analysis`, `test_benchmarks.py::test_counts` | The median is 0.6 s, within the goal of a few seconds. The numerical target and its check follow the refactoring. | 7 |
+| P1 | done | `just bench analyze` with the [results](refactoring.md#benchmark-after-session-4); `test_benchmark_workload.py::test_analysis`, `test_benchmarks.py::test_counts` | The median is 0.30 s, the target 0.5 s. Checked by hand before each release (chapter 10), not in CI. | 7 |
 | O1 | done | `just test-wheel-container` runs the whole suite, reports included, in containers without network (`scripts/test_wheel.py --offline`), which refuses to run next to Rust, Graphviz or TeX; `test_workflows.py::test_the_container_tests_run_without_network`, `test_scripts.py::test_offline_is_refused_with_a_network`, `::test_offline_is_refused_next_to_a_tool_users_dont_need`; 0.1.0-rc.1 installed from PyPI into a fresh environment and run by hand | Shown on Linux only; the macOS and Windows runners have a network and build tools. | 5 |
 
 ## Work packages
@@ -350,8 +350,7 @@ observations for work package 7 without choosing optimizations or a target.
 
 **Done** (December 2026): the workloads, the `just bench` recipe, the report
 measurements and the [results](benchmarks.md#results), flamegraphs and fixes for
-the two dominant costs they showed. SR-PERF-01 and P1 stay partial until work
-package 7 sets and checks the target.
+the two dominant costs they showed. Work package 7 set the target.
 
 ### 5. Acceptance tests
 
@@ -404,8 +403,9 @@ for the properties of assets (8.2).
 Capture a baseline with `just bench` right before changing the code (it also
 measures the charts of work package 11 for the first time) and include
 observations from [work package 4](benchmarks.md) in the assessment. Repeat the
-measurements after refactoring. Set the numerical P1 target in chapter 10, add a
-manual check against it and record the result for SR-PERF-01 and P1.
+measurements after refactoring. Done: P1 went from 0.585 to 0.302 s
+([results](refactoring.md#benchmark-after-session-4)), and chapter 10 has the
+target of 0.5 s and the manual check before a release.
 
 ### 8. User documentation
 

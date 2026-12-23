@@ -1,6 +1,6 @@
 # Work package 7: refactoring
 
-**Status: decided on 2026-12-23, sessions 1 to 3 done.** All findings except C5
+**Status: decided on 2026-12-23, sessions 1 to 4 done.** All findings except C5
 are applied, in the five sessions [below](#sessions).
 
 The baseline is `wp7`, measured on 2026-12-22 at revision `73ac37f2` on the
@@ -230,7 +230,7 @@ Session 5 also deletes this document, once its decisions have moved.
 | 1 | Done. The [numbers of tests](#tests-before-and-after-session-1) differ by one |
 | 2 | Done. The [numbers of tests](#tests-before-and-after-session-2) differ by 20 |
 | 3 | Done. The [numbers of tests](#tests-before-and-after-session-3) differ by 65 |
-| 4 | B1 to B5 and C6 are done, the benchmark and A4 are open. The [numbers of tests](#tests-before-and-after-session-4) differ by 23 |
+| 4 | Done. P1 takes 0.302 instead of 0.585 s ([benchmark](#benchmark-after-session-4)). The [numbers of tests](#tests-before-and-after-session-4) differ by 23 |
 | 5 | Open |
 
 ### Tests before and after session 1
@@ -320,3 +320,42 @@ Session 5 also deletes this document, once its decisions have moved.
 - Found and left alone: `any` and `all` don't stop at the item that decides, and
   a property without `Prop[T]` in its annotation is reported again for each
   object that sets it.
+
+### Benchmark after session 4
+
+`just bench --baseline wp7` ran once on December 23, 2026 at revision
+`56ab0ab8`, in 12 minutes. Medians of ten samples, 24 Rayon threads unless
+noted. The baseline is older than session 3, so the differences include it.
+
+| Operation | `wp7` | After | Change |
+|---|---:|---:|---:|
+| Public call, 25 services | 0.085 s | 0.046 s | −46.2% |
+| Public call, 50 services | 0.156 s | 0.087 s | −44.3% |
+| Public call, 100 services | 0.279 s | 0.159 s | −43.0% |
+| **Public call, 200 services (P1)** | **0.585 s** | **0.302 s** | **−48.4%** |
+| Public call, 200 services, 1 thread | 0.800 s | 0.623 s | −22.1% |
+| Public call, 400 services | 1.108 s | 0.626 s | −43.5% |
+| Python: lower | 68.3 ms | 44.4 ms | −34.9% |
+| Python: encode as JSON | 10.6 ms | 10.7 ms | +1.2% |
+| Core: parse | 17.9 ms | 19.1 ms | +6.6% |
+| Core: validate | 389.5 ms | 165.4 ms | −57.5% |
+| Core: evaluate the rules | 61.9 ms | 51.8 ms | −16.4% |
+| Core: evaluate the rules, 1 thread | 329.7 ms | 251.8 ms | −23.6% |
+| Core: merge | 0.85 ms | 0.87 ms | +2.4% |
+| Core: lint | 1.25 ms | 1.28 ms | +2.0% |
+| Core: complete analysis | 493.9 ms | 236.5 ms | −52.1% |
+
+| Report | 100 nodes | Change | 2,000 nodes | Change |
+|---|---:|---:|---:|---:|
+| `Analysis.report()` | 0.844 s | −0.1% | 5.227 s | −0.1% |
+| Prepare data and world | 2.3 ms | +2.5% | 171.3 ms | +8.9% |
+| Typst layout | 0.768 s | −0.8% | 3.910 s | −1.4% |
+| PDF export | 43.8 ms | +0.8% | 0.830 s | +3.1% |
+
+- B1 and B4 both affect validation, B3 and B4 both affect evaluation. This run
+  doesn't separate them.
+- B2 has no effect here, since the workload has no assumptions. Its gain is the
+  size of the result (see above).
+- Two phases of the large report are slower by more than the noise. The cause
+  isn't known: in `src/report`, only the format version changed outside the
+  tests. The whole report didn't get slower.
