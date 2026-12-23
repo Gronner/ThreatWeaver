@@ -52,5 +52,5 @@ set the old one's status to *Superseded by ...*.
 | [0027](0027-releases-on-pypi-with-trusted-publishing.md) | Releases on PyPI with trusted publishing | Accepted |
 | [0028](0028-cvss-scores-from-the-cvss-crate.md) | CVSS scores from the cvss crate | Accepted |
 | [0029](0029-derived-profiles-and-the-generic-rule-set.md) | Derived profiles and the generic rule set | Accepted |
-| [0030](0030-report-templates-from-facts-and-blocks.md) | Report templates from facts and blocks | Proposed |
-| [0031](0031-performance-target-checked-by-hand.md) | A performance target that is checked by hand | Proposed |
+| [0030](0030-report-templates-from-facts-and-blocks.md) | Report templates from facts and blocks | Accepted |
+| [0031](0031-performance-target-checked-by-hand.md) | A performance target that is checked by hand | Accepted |
