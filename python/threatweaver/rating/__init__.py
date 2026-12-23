@@ -261,7 +261,8 @@ class MatrixResidual[L: Scale, I: Scale](Residual[MatrixRating[L, I]]):
     impact: Factor[I] | None = None
 
 
-def _member_name(member: object) -> str:
+def member_name(member: object) -> str:
+    """A member as in the source, `Scale.MEMBER`. Anything else as Python shows it."""
     return (
         f"{type(member).__name__}.{member.name}"
         if isinstance(member, Scale)
@@ -296,14 +297,8 @@ def matrix[L: Scale, I: Scale](
         impact_count = len(impact)
         given_cells = cast("Mapping[Any, Any]", cells)
         for row, given_row in given_cells.items():
-            if not isinstance(row, Scale):
-                continue  # Lowering reports a key that is no member of a scale.
             if not isinstance(row, likelihood):
-                problems.append(
-                    f"{prefix}: the row {_member_name(row)} is not a member of"
-                    f" {likelihood.__name__}"
-                )
-                continue
+                continue  # Lowering reports the key of a table.
             if isinstance(given_row, str):
                 continue
             try:
@@ -312,19 +307,19 @@ def matrix[L: Scale, I: Scale](
                 continue
             if len(row_cells) != impact_count:
                 problems.append(
-                    f"{prefix}: the row of {_member_name(row)} has {len(row_cells)}"
+                    f"{prefix}: the row of {member_name(row)} has {len(row_cells)}"
                     f" cells, {impact.__name__} has {impact_count} members"
                 )
             for cell in row_cells:
                 if isinstance(cell, Scale) and not isinstance(cell, levels):
                     problems.append(
-                        f"{prefix}: the cell {_member_name(cell)} in the row of"
-                        f" {_member_name(row)} is not a member of {levels.__name__}"
+                        f"{prefix}: the cell {member_name(cell)} in the row of"
+                        f" {member_name(row)} is not a member of {levels.__name__}"
                     )
         for member in likelihood:
             if member not in cells:
                 problems.append(
-                    f"{prefix}: the row of {_member_name(member)} is missing"
+                    f"{prefix}: the row of {member_name(member)} is missing"
                 )
     level = Matrix(
         "likelihood", "impact", cells=cast("Mapping[Scale, Sequence[Result]]", cells)
