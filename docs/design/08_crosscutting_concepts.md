@@ -2435,14 +2435,14 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
     layer order were checked the same way.
 - Manual threats are tested on the same levels. In `tests/integration/`,
   `manual_threats.rs` edits the golden IR (every validation problem, the threats
-  they produce, the sort order, the order of the IR), `manual_threat_results.rs`
-  covers the merge (statuses, duplicates in both directions, orphans with their
-  reasons, eliminations) and `lints.rs` the findings on them.
-  `tests/python/test_manual_threats.py` runs a small model through lowering
-  and the public API (also an element inside a component and the three ways
-  to name a threat), and `test_manual_threat_lints.py` the lints. The report
-  tests build the report with and without manual threats, since Typst only
-  reports errors in the branches that run. Each test was checked by mutation.
+  they produce, the sort order, the order of the IR) and covers the merge
+  (statuses, duplicates in both directions, orphans with their reasons,
+  eliminations), and `lints.rs` tests the findings on them.
+  `tests/python/test_manual_threats.py` runs a small model through lowering and
+  the public API (also an element inside a component and the three ways to name
+  a threat), and `test_manual_threat_lints.py` the lints. The report tests build
+  the report with and without manual threats, since Typst only reports errors in
+  the branches that run. Each test was checked by mutation.
 - Rating schemes are tested on the same levels, along the worked example
   ([docs/milestones/v1/rating-schemes.md](../milestones/v1/rating-schemes.md)):
   - The combination vocabulary has unit tests in the core per step (results,

@@ -113,7 +113,7 @@ the work package that closes the gap.
 | SR-ASM-06 | done | eliminations; `assessment.rs::an_elimination_survives_its_threat_and_other_entries_do_not`, `test_report.py::test_the_assessment_branches_of_the_default_template` | | |
 | SR-ASM-07 | done | `Mitigate(controls=...)`; `assessment.rs::one_verified_mitigation_is_enough_to_implement_a_control` | | |
 | SR-ASM-08 | done | `assumptions=` on all treatments; `test_assumptions.py::test_every_treatment_kind_flags_a_threat_that_relies_on_an_invalid_one` | | |
-| SR-ASM-08.1 | done | `TreatmentView.assumptions`; `assumption_results.rs` | | |
+| SR-ASM-08.1 | done | `TreatmentView.assumptions`; `assumptions.rs` | | |
 | SR-ASM-08.2 | done | flag and lint; `test_assumptions.py::test_an_eliminated_threat_carries_the_flag` | | |
 | SR-ASM-09 | done | derived status; `assessment.rs::the_status_follows_the_entry_when_the_threat_is_generated` | | |
 | SR-ASM-11 | done | `Analysis.orphans`; `assessment.rs::a_renamed_element_orphans_its_entry_with_a_suggestion` | | |
@@ -179,7 +179,7 @@ the work package that closes the gap.
 | SR-RPT-03 | done | sections `threats`, `details`, `eliminated` | | |
 | SR-RPT-03.1 | done | `test_report.py::test_the_web_shop_report_is_a_pdf` | | |
 | SR-RPT-03.2 | done | `test_report.py::test_hostile_text_in_descriptions_and_the_assessment` | Ratings with several factors are covered by `test_rating_schemes.py` and `test_cvss.py` (report tests). | |
-| SR-RPT-03.3 | done | `test_report.py::test_the_assessment_branches_of_the_default_template`, `::test_the_report_lists_the_assumptions_and_what_relies_on_them`; relevant controls, affected assets and pairs: `test_report_wp2.py`, the golden texts in `tests/data/report/` | | |
+| SR-RPT-03.3 | done | `test_report.py::test_the_assessment_branches_of_the_default_template`, `::test_the_report_lists_the_assumptions_and_what_relies_on_them`; relevant controls, affected assets and pairs: `::test_relevant_controls_come_before_the_others`, `::test_a_named_asset_is_an_affected_asset_of_the_threat`, `::test_the_flows_of_a_pair_follow_each_other_and_name_the_counterpart`, the golden texts in `tests/data/report/` | | |
 | SR-RPT-04 | done | `blocks/status.typ`; `test_report.py::test_the_status_section_counts_complete_closed_and_open_threats`, `test_v1_examples.py::test_example_a_reports` (the "Treated, not verified" and "Verified" rows); progress bar, bars and heat maps in `charts.typ`: `report/tests.rs::the_heat_maps_count_the_threats_per_cell_before_and_after_treatment`, `report/tests.rs::bars_are_as_long_as_their_part_of_all_threats` | | 5, 11 |
 | SR-RPT-05 | done | `template=`, `fonts=`, `language=` | | |
 | SR-RPT-05.1 | done | custom template directory in `src/report/world.rs`; `test_report.py::test_a_custom_template`; a block for each part of the report in `blocks/`: `report/tests/blocks.rs::a_block_alone_has_no_other_heading_and_no_page_break`, `report/tests/blocks.rs::the_details_show_the_threats_the_filter_selects` | | 12 |
