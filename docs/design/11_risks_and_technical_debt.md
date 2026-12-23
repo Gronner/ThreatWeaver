@@ -26,9 +26,6 @@ The code was assessed and refactored before 1.0. These items are left:
 - **A few functions are long** (`Component.__init__`, `Profile.derive`,
   `Scheme::resolve` and `merge`). They stay on purpose, since no defect is
   behind them.
-- **`any` and `all` don't stop at the item that decides**, unlike `&` and `|`
-  (8.4). The result is the same. It only costs time if elements have many
-  assets.
 - **Some tables of the lowering compare classes by equality** (`schemas`,
   `_hints` and `enums` in `_lower/state.py`). If a metaclass makes two asset
   classes equal, the second one has no schema in the IR and a valid model is
