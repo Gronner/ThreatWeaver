@@ -71,6 +71,12 @@ component instances, and reports as `ModelError` (all problems at once):
   declare, with the nearest declared name (8.2);
 - values that don't match the declared type of their property, and floats that
   aren't finite (`inf`, `nan` can't be written as JSON);
+- integers that don't fit into the 64 bits the core has for them: the value of
+  an `int` property, of an enum member, and in a rating scheme. A `float`
+  property and a condition also take a larger integer that a float holds exactly
+  (`2**64`, but not `2**64 + 1`);
+- texts with half of a surrogate pair (`"\ud800"`), which isn't valid Unicode
+  and can't be written as JSON for the core;
 - a rule that uses a property, relation or derived value its target type
   doesn't have ([ADR-0023](../adr/0023-rules-target-the-type-declaring-their-properties.md));
 - a string where a list of strings is expected, e.g.
@@ -233,7 +239,9 @@ Required properties are not checked here. That is the lint
   `target` type ID.
 - A float is written with the digits that Python needs to read it back
   unchanged, and the core reads the same number. An integer given to a `float`
-  property is written as a float, or as an `int` if a float would round it.
+  property is written as a float, or as an `int` if a float would round it. An
+  integer in a condition is written as an `int`, or as a float if it needs more
+  than 64 bits.
 - Integers and floats are compared by their exact values, in `==`, `>=` and `in`
   alike. The core doesn't convert an integer to a float, which would round it
   above 2^53.

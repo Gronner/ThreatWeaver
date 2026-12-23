@@ -250,12 +250,15 @@ class Objects(Schemas):
     def _component(self, component: Component) -> IR:
         parent = component.parent
         component_id = self.component_ids[object_id(component)]
+        where = f"component '{component_id}'"
         return {
             "id": component_id,
-            **self._names(component, f"component '{component_id}'"),
+            **self._names(component, where),
             "parent": None if parent is None else self.component_ids[object_id(parent)],
             "ports": {
-                name: self.element_ids[object_id(port)]
+                self._readable(name, where, "the name of a port"): self.element_ids[
+                    object_id(port)
+                ]
                 for name, port in sorted(component.ports.items())
                 if object_id(port) in self.element_ids
             },

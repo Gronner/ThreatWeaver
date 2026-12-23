@@ -123,7 +123,7 @@ class Collecting(State):
         if not isinstance(obj.id, str):
             self._report_once(f"{obj!r} has an ID that is not a string: {obj.id!r}")
             return str(obj.id)
-        return obj.id
+        return self._readable(obj.id, repr(obj), "the ID")
 
     def _text(self, value: Any, where: str, what: str) -> str:
         """A text of the user. Anything but a string is a problem.
@@ -131,7 +131,7 @@ class Collecting(State):
         `where` names the object, `what` its text (`the name`).
         """
         if isinstance(value, str):
-            return value
+            return self._readable(value, where, what)
         self._report_once(f"{where}: {what} must be a string, got {value!r}")
         return ""
 

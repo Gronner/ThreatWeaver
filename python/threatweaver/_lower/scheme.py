@@ -57,6 +57,9 @@ class Schemes(Schemas):
                     f"rating scheme {scheme.id!r}: the {name} must be a string,"
                     f" got {getattr(scheme, name)!r}"
                 )
+            else:
+                where = f"rating scheme {scheme.id!r}"
+                self._readable(getattr(scheme, name), where, f"the {name}")
         where = f"rating scheme '{scheme.id}'"
         self.problems.extend(scheme.problems)
         named: list[tuple[str, Any]] = []
@@ -116,7 +119,8 @@ class Schemes(Schemas):
         """
         here = f"{where}, {place}"
         if isinstance(step, str):
-            return {"op": "factor", "name": step}, _as_scale(factors.get(step))
+            name = self._readable(step, here, "the name of a factor")
+            return {"op": "factor", "name": name}, _as_scale(factors.get(step))
         if isinstance(step, (Sum, Max, Min)):
             arguments = [
                 self._step(argument, where, place, factors)
@@ -217,6 +221,7 @@ class Schemes(Schemas):
         bounds: list[tuple[int, Any]] = []
         for bound, result in cast("Mapping[Any, Any]", at_least).items():
             if isinstance(bound, int) and not isinstance(bound, bool):
+                self._integer(bound, f"{here}, a bound")
                 bounds.append((bound, result))
             else:
                 self.problems.append(f"{here}: the bound {bound!r} is not an integer")
@@ -227,7 +232,7 @@ class Schemes(Schemas):
         if isinstance(result, Scale):
             return self._literal(result, here)
         if isinstance(result, int) and not isinstance(result, bool):
-            return {"type": "int", "value": result}
+            return self._integer(result, here)
         # The same value can be in many cells.
         self._report_once(f"{here}: {result!r} is not a number or a scale member")
         return {"type": "invalid"}

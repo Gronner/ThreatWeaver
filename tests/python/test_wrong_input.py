@@ -7,6 +7,7 @@ problem of the IR.
 from __future__ import annotations
 
 from collections.abc import Callable
+from enum import Enum
 from typing import Any
 
 import pytest
@@ -24,12 +25,16 @@ from threatweaver import (
     DataStore,
     Eliminate,
     Flow,
+    FlowProps,
     LintConfig,
+    LintLevel,
     ManualThreat,
     Mitigate,
     Model,
     Process,
+    ProcessProps,
     Profile,
+    Prop,
     RiskLevel,
     Rule,
     SimpleRating,
@@ -37,6 +42,15 @@ from threatweaver import (
     Treatment,
     Verification,
     analyze,
+    prop,
+)
+from threatweaver.rating import (
+    Lookup,
+    Scale,
+    SimpleResidual,
+    Step,
+    Thresholds,
+    composed_scheme,
 )
 
 RULE = Rule(id="r", target=Process, title="t")
@@ -413,3 +427,296 @@ def test_a_duplicate_without_arguments_is_a_type_error() -> None:
 def test_an_asset_is_no_list_of_assets() -> None:
     asset: Any = Asset("a", "A")
     assert flow_problems(asset) == ["'f': expected a list of assets, got Asset('a')"]
+
+
+# -- integers beyond 64 bits --------------------------------------------------------
+
+
+class NumberProps(ProcessProps):
+    count: Prop[int] = prop()
+    counts: Prop[list[int]] = prop()
+    ratio: Prop[float] = prop()
+
+
+class Numbered(Process[NumberProps]):
+    pass
+
+
+def numbered(when: Any = None, **values: Any) -> Model[Any]:
+    rule = Rule(id="r", target=Numbered, title="t", when=when)
+    return Model(
+        "m",
+        "M",
+        elements=[Numbered("p", "P", NumberProps(**values))],
+        profile=Profile("x", rules=[rule]),
+    )
+
+
+def matches(when: Any, **values: Any) -> bool:
+    return len(analyze(numbered(when, **values)).threats) == 1
+
+
+LARGEST, SMALLEST = 2**63 - 1, -(2**63)
+
+
+@pytest.mark.parametrize("value", [LARGEST, SMALLEST])
+def test_the_64_bit_integers_are_exact(value: int) -> None:
+    assert matches(NumberProps.count == value, count=value)
+    assert matches(NumberProps.ratio == value, ratio=value)
+    assert not matches(
+        NumberProps.count == value, count=value - (1 if value > 0 else -1)
+    )
+
+
+@pytest.mark.parametrize(
+    ("value", "digits"),
+    [
+        (LARGEST + 1, "9223372036854775808"),
+        (SMALLEST - 1, "-9223372036854775809"),
+        (10**400, "with 1329 bits"),
+        (10**5000, "with 16610 bits"),
+    ],
+    ids=["one more", "one less", "large", "too long to print"],
+)
+def test_an_integer_property_has_64_bits(value: int, digits: str) -> None:
+    problem = f"the integer {digits} doesn't fit into 64 bits"
+    assert analysis_problems(numbered(count=value)) == [
+        f"'p' property 'count': {problem}"
+    ]
+    assert analysis_problems(numbered(counts=[1, value])) == [
+        f"'p' property 'counts': {problem}"
+    ]
+
+
+INEXACT = [
+    (LARGEST + 2, "9223372036854775809"),
+    (-(2**64) - 1, "-18446744073709551617"),
+    (10**400, "with 1329 bits"),
+]
+
+
+@pytest.mark.parametrize(
+    ("value", "digits"), INEXACT, ids=["positive", "negative", "large"]
+)
+def test_a_float_property_is_never_rounded(value: int, digits: str) -> None:
+    problem = (
+        f"the integer {digits} doesn't fit into 64 bits, and a float can't hold it"
+        " exactly"
+    )
+    assert analysis_problems(numbered(ratio=value)) == [
+        f"'p' property 'ratio': {problem}"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("value", "digits"), INEXACT, ids=["positive", "negative", "large"]
+)
+def test_an_integer_in_a_condition_is_never_rounded(value: int, digits: str) -> None:
+    expected = [
+        f"rule 'r': the integer {digits} doesn't fit into 64 bits, and a float can't"
+        " hold it exactly"
+    ]
+    assert analysis_problems(numbered(NumberProps.count == value)) == expected
+    assert analysis_problems(numbered(NumberProps.ratio < value)) == expected
+    assert analysis_problems(numbered(NumberProps.count.in_([1, value]))) == expected
+
+
+def test_a_large_integer_that_a_float_holds_exactly_is_accepted() -> None:
+    assert matches(NumberProps.ratio == 2**64, ratio=2**64)
+    assert matches(NumberProps.ratio == 2.0**64, ratio=2**64)
+    assert matches(NumberProps.ratio.in_([2**64]), ratio=2**64)
+    assert matches(NumberProps.count < 2**64, count=LARGEST)
+    assert not matches(NumberProps.count == 2**63, count=LARGEST)
+
+
+def test_a_wrong_value_that_can_not_be_printed_is_a_problem() -> None:
+    model = numbered(count=[10**5000])
+    assert analysis_problems(model) == [
+        "'p' property 'count': expected int, got a value of the type list that can't be"
+        " printed"
+    ]
+
+
+class Huge(Enum):
+    ONE = 1
+    LARGE = 2**64
+
+
+class HugeProps(ProcessProps):
+    size: Prop[Huge] = prop()
+
+
+class HugeProcess(Process[HugeProps]):
+    pass
+
+
+def test_the_value_of_an_enum_member_has_64_bits() -> None:
+    model = Model("m", "M", elements=[HugeProcess("p", "P", HugeProps(size=Huge.ONE))])
+    assert analysis_problems(model) == [
+        f"enum '{__name__}.Huge', LARGE: the integer 18446744073709551616 doesn't fit"
+        " into 64 bits"
+    ]
+
+
+class HugeScale(Scale):
+    LOW = 0
+    HIGH = 2**63
+
+
+def schemed(level: Step, value: Step | None = None, **more: Any) -> Model[Any]:
+    arguments: dict[str, Any] = {"levels": RiskLevel, **more}
+    scheme = composed_scheme(
+        "s",
+        rating=SimpleRating,
+        residual=SimpleResidual,
+        level=level,
+        value=value,
+        **arguments,
+    )
+    return Model("m", "M", rating_scheme=scheme)
+
+
+def test_the_numbers_of_a_rating_scheme_have_64_bits() -> None:
+    problem = "the integer 9223372036854775808 doesn't fit into 64 bits"
+    table: dict[Scale, int] = dict.fromkeys(RiskLevel, 2**63)
+    assert analysis_problems(schemed("level", Lookup("level", table))) == [
+        f"rating scheme 's', value: {problem}"
+    ]
+    bounds = Thresholds("level", below=RiskLevel.LOW, at_least={2**63: RiskLevel.HIGH})
+    assert analysis_problems(schemed(bounds)) == [
+        f"rating scheme 's', level, a bound: {problem}"
+    ]
+    levels = Lookup("level", dict.fromkeys(RiskLevel, HugeScale.LOW))
+    assert analysis_problems(schemed(levels, levels=HugeScale)) == [
+        f"enum '{__name__}.HugeScale', HIGH: {problem}"
+    ]
+
+
+# -- texts that aren't Unicode --------------------------------------------------------
+
+HALF: Any = "x\ud800"
+"""What Python makes of a file name that isn't UTF-8, for example."""
+
+NO_CHARACTER = "contains '\\ud800', which is no character but half of a surrogate pair"
+
+
+def entry_with(record: Callable[[Any], object]) -> list[str]:
+    model = small_model()
+    assessment = Assessment(model)
+    record(assessment)
+    return analysis_problems(model, assessment)
+
+
+@pytest.mark.parametrize(
+    ("problems", "expected"),
+    [
+        (
+            lambda: element_problems(Process, description=HALF),
+            "'q': the description",
+        ),
+        (
+            lambda: analysis_problems(Model("m", "M", elements=[Process(HALF, "P")])),
+            "Process('x\\ud800'): the ID",
+        ),
+        (lambda: control_problems(evidence=[HALF]), "control 'c': evidence"),
+        (
+            lambda: analysis_problems(
+                Model(
+                    "m",
+                    "M",
+                    components=[
+                        Component(
+                            "c",
+                            "C",
+                            elements=[(q := Process("q", "Q"))],
+                            ports={HALF: q},
+                        )
+                    ],
+                )
+            ),
+            "component 'c': the name of a port",
+        ),
+        (
+            lambda: analysis_problems(
+                Model(
+                    "m",
+                    "M",
+                    flows=[Flow("f", "F", P, P, props=FlowProps(protocol=HALF))],
+                )
+            ),
+            "'f' property 'protocol': the text",
+        ),
+        (
+            lambda: analysis_problems(
+                Model(
+                    "m",
+                    "M",
+                    profile=Profile(
+                        "x",
+                        rules=[
+                            Rule(
+                                id="r",
+                                target=Flow,
+                                title="t",
+                                when=FlowProps.protocol == HALF,
+                            )
+                        ],
+                    ),
+                )
+            ),
+            "rule 'r': a text of the condition",
+        ),
+        (
+            lambda: entry_with(lambda a: a.threat(f"r@{HALF}").not_applicable("No.")),
+            "assessment entry 'r@x\\ud800': the threat ID",
+        ),
+        (
+            lambda: entry_with(
+                lambda a: a.threat(RULE, P).rate(
+                    SimpleRating(level=RiskLevel.HIGH.because(HALF))
+                )
+            ),
+            f"{ENTRY}, rating, factor 'level': the rationale",
+        ),
+        (
+            lambda: entry_with(
+                lambda a: (
+                    a.threat(RULE, P)
+                    .rate(RATING)
+                    .treat(Transfer("T"))
+                    .verify(Verification(["e"], date=HALF))
+                )
+            ),
+            f"{ENTRY}, verification: the date",
+        ),
+        (
+            lambda: analysis_problems(
+                small_model(lints=LintConfig({HALF: LintLevel.WARN}))
+            ),
+            "lint 'x\\ud800': the ID",
+        ),
+    ],
+)
+def test_a_text_that_is_not_unicode_is_a_problem(
+    problems: Callable[[], list[str]], expected: str
+) -> None:
+    assert problems() == [f"{expected} {NO_CHARACTER}"]
+
+
+def test_the_texts_of_a_rating_scheme_are_checked() -> None:
+    scheme = composed_scheme(
+        HALF,
+        rating=SimpleRating,
+        residual=SimpleResidual,
+        levels=RiskLevel,
+        level="level",
+    )
+    found = analysis_problems(Model("m", "M", rating_scheme=scheme))
+    assert found == [f"rating scheme 'x\\ud800': the id {NO_CHARACTER}"]
+    assert analysis_problems(schemed(HALF)) == [
+        f"rating scheme 's', level: the name of a factor {NO_CHARACTER}"
+    ]
+
+
+def test_other_characters_outside_the_basic_plane_are_accepted() -> None:
+    assert analyze(Model("m", "M \U0001f512", elements=[P])).threats == ()
