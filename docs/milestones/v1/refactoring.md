@@ -1,6 +1,6 @@
 # Work package 7: refactoring
 
-**Status: decided on 2026-12-23, not started.** All findings except C5 are
+**Status: decided on 2026-12-23, session 1 done.** All findings except C5 are
 applied, in the five sessions [below](#sessions).
 
 The baseline is `wp7`, measured on 2026-12-22 at revision `73ac37f2` on the
@@ -227,4 +227,18 @@ Session 5 also deletes this document, once its decisions have moved.
 
 | Session | Status |
 |---|---|
-| 1 to 5 | Open |
+| 1 | Done. The [numbers of tests](#tests-before-and-after-session-1) differ by one |
+| 2 to 5 | Open |
+
+### Tests before and after session 1
+
+| | Before | After | Difference |
+|---|---:|---:|---|
+| Rust | 512 | 513 | One new test: the core rejects IR without `kinds`, `evidence` or `addressed_by` (C7) |
+| Python | 1,029 | 1,029 | None |
+
+- 20 of the 188 Rust unit tests moved to the integration tests
+  (`assessment_problems.rs`). They checked the validation of the assessment
+  through `analyze`, so they need the same helpers.
+- One Rust test and 12 Python tests have new names that say what they check (D3,
+  D5, C7). Every other name is unchanged.
