@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import importlib.machinery
 import json
 import sys
@@ -675,6 +676,94 @@ def test_properties_set_after_construction_are_lowered() -> None:
     flow.props.encrypted = True
     values = by_id(lower(Model("m", "M", flows=[flow]))["elements"])["f"]["props"]
     assert values == {"encrypted": {"type": "bool", "value": True}}
+
+
+def test_misspelled_properties_are_problems_that_name_the_element() -> None:
+    given = FlowProps(encryptd=True)  # pyright: ignore[reportCallIssue]
+    assigned = FlowProps(protocol="https")
+    assigned.authentcated = True  # pyright: ignore[reportAttributeAccessIssue]
+    a, b = Process("a", "A"), Process("b", "B")
+    b.props.colour = "red"  # pyright: ignore[reportAttributeAccessIssue]
+    flows = [Flow("f", "F", a, b, props=given), Flow("g", "G", a, b, props=assigned)]
+    component = Component("c", "C", flows=flows)
+    assert sorted(lowering_problems(Model("m", "M", components=[component]))) == [
+        "'c/b': ProcessProps has no property 'colour'",
+        "'c/f': FlowProps has no property 'encryptd' (did you mean 'encrypted'?)",
+        "'c/g': FlowProps has no property 'authentcated'"
+        " (did you mean 'authenticated'?)",
+    ]
+
+
+def test_every_misspelled_property_is_reported_with_the_wrong_values() -> None:
+    props = TaggedProps(nmaes=["x"], colr="x", names=3)  # pyright: ignore[reportCallIssue]
+    node = TaggedProcess("t", "T", props)
+    assert lowering_problems(Model("m", "M", elements=[node, node])) == [
+        "'t': TaggedProps has no property 'colr' (did you mean 'color'?)",
+        "'t': TaggedProps has no property 'nmaes' (did you mean 'names'?)",
+        "'t' property 'names': expected list[str], got 3",
+    ]
+
+
+def test_misspelled_properties_shared_by_two_elements_are_reported_for_both() -> None:
+    shared = FlowProps(encryptd=True)  # pyright: ignore[reportCallIssue]
+    a, b = Process("a", "A"), Process("b", "B")
+    flows = [Flow(name, "F", a, b, props=shared) for name in ("f", "g")]
+    hint = "FlowProps has no property 'encryptd' (did you mean 'encrypted'?)"
+    assert sorted(lowering_problems(Model("m", "M", flows=flows))) == [
+        f"'f': {hint}",
+        f"'g': {hint}",
+    ]
+
+
+def test_misspelled_properties_of_the_wrong_schema_are_reported_too() -> None:
+    props: Any = FlowProps(encryptd=True)  # pyright: ignore[reportCallIssue]
+    assert lowering_problems(Model("m", "M", elements=[Process("p", "P", props)])) == [
+        "'p': properties are a FlowProps, but Process takes ProcessProps",
+        "'p': FlowProps has no property 'encryptd' (did you mean 'encrypted'?)",
+    ]
+
+
+def test_a_private_name_given_to_the_constructor_is_a_misspelled_property() -> None:
+    props = FlowProps(_encrypted=True)  # pyright: ignore[reportCallIssue]
+    flow = Flow("f", "F", Process("a", "A"), Process("b", "B"), props=props)
+    assert lowering_problems(Model("m", "M", flows=[flow])) == [
+        "'f': FlowProps has no property '_encrypted' (did you mean 'encrypted'?)"
+    ]
+
+
+class NotedProps(ProcessProps):
+    """Properties with attributes that aren't properties."""
+
+    note: Prop[str] = prop(default="none")
+    tags: Prop[list[str]] = prop(default=[])
+    forgotten: bool = False
+
+    def __init__(self, **values: Any) -> None:
+        super().__init__(**values)
+        self._reads = 0
+
+    @functools.cached_property
+    def length(self) -> int:
+        return len(self.note)
+
+
+class NotedProcess(Process[NotedProps]):
+    pass
+
+
+def test_what_a_schema_keeps_for_itself_is_no_misspelled_property() -> None:
+    props = NotedProps(note="abc")
+    props._reads += props.length  # pyright: ignore[reportPrivateUsage]
+    props.tags.append("x")  # stores the copy of the default
+    ir = lower(Model("m", "M", elements=[NotedProcess("n", "N", props)]))
+    assert set(by_id(ir["elements"])["n"]["props"]) == {"note", "tags"}
+
+
+def test_a_field_that_is_not_annotated_with_prop_is_no_property() -> None:
+    node = NotedProcess("n", "N", NotedProps(forgotten=True))
+    assert lowering_problems(Model("m", "M", elements=[node])) == [
+        "'n': NotedProps has no property 'forgotten'"
+    ]
 
 
 def test_an_optional_with_a_value_encodes_the_value() -> None:

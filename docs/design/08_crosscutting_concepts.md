@@ -210,9 +210,8 @@ are affected assets of every threat on `f-brake`. The standards define their
 own scales and impact categories, so the profiles for ISO/SAE 21434 and
 IEC 62443 ship their own subclasses. The core ships none.
 
-A property the class doesn't have (`Asset("a", "A", colour=...)`) raises
-`TypeError` when the asset is created, as for a property schema: type checkers
-catch it, and it is not a collected model problem. The typing base class of
+A property the class doesn't have (`Asset("a", "A", colour=...)`) is a problem
+that names the asset, as for a property schema (8.2). The typing base class of
 `Asset` is not part of the IR; the schema of an asset has the asset classes
 in its `mro`, ending in `Asset`.
 
@@ -268,6 +267,17 @@ class KeyStore(DataStore[KeyStoreProps]):
   (`dataclass_transform`), so `KeyStoreProps(hsm_backed="yes")` is a type error.
   All parameters are optional, because a missing required property is a lint
   finding, not a construction error.
+- A misspelled property is a type error, both in the constructor and in an
+  assignment. Without a type checker (or through `setattr` or `**values`), it
+  raises nothing when it is set. Lowering reports it with the element or asset
+  that has it and the nearest declared property: `'f-order': FlowProps has no
+  property 'encryptd' (did you mean 'encrypted'?)`. The property it was meant to
+  be stays unset. Lowering compares the public attributes of the object with
+  its declared fields, so attributes that aren't properties, also a field
+  annotated `T` instead of `Prop[T]`, are problems. Private attributes
+  (`_name`) and a `cached_property` of a subclass are fine. A schema object that
+  belongs to no element isn't checked, and one that two elements share is
+  reported for both.
 - Reading an unset property on an instance raises `AttributeError`. A schema
   instance tells with `is_set(name)` whether a property has a value or a
   default.
@@ -2009,6 +2019,8 @@ component instances, and reports as `ModelError` (all problems at once):
 - an element type whose schema doesn't derive from the schema of its parent
   type, e.g. `class OddFlow(Flow[Unrelated])`. Type checkers catch this, Python
   doesn't;
+- properties that the schema of an element or the class of an asset doesn't
+  declare, with the nearest declared name (8.2);
 - values that don't match the declared type of their property, and floats that
   aren't finite (`inf`, `nan` can't be written as JSON);
 - a rule that uses a property, relation or derived value its target type
@@ -2335,7 +2347,6 @@ that call in the same way, except `Flow.pair_with`, which stops at the first:
 | `Flow(pair=...)` and `Flow.pair_with` with the flow itself or if one of the two is already paired with another flow | `ModelError` |
 | `Profile(template=...)` with something that isn't a path, `Profile.derive` and `Profile.extended` with rules that don't fit | `ModelError` |
 | `from_vector` and `residual_from_vector` of the CVSS ratings | `ModelError` |
-| A property schema or an asset with a property it doesn't declare | `TypeError` |
 | A `Prop` declared on a class that is neither a property schema nor an asset | `TypeError` when the class is defined |
 | A rule expression used as a truth value (`and`, `not`, `if`) | `TypeError` |
 | `Assessment.threat` with anything but a threat ID string, a manual threat, or a rule and an element, and `Entry.duplicate_of` with anything else before the justification. Whether the threat exists isn't checked here (8.5). | `TypeError` |
@@ -2351,9 +2362,7 @@ The checks don't cover every wrong type, since type checkers find those before
 the model runs. Some wrong types raise the error Python gives for them, such as
 an `AttributeError` or a `TypeError`, instead of a `ModelError`: a component as
 the endpoint of a flow, for example, or a `bool` as the condition of a rule.
-Others only fail when the core parses the IR, with a message that names no ID. A
-misspelled property that is assigned to an existing schema object
-(`props.encryptd = True`) isn't reported at all.
+Others only fail when the core parses the IR, with a message that names no ID.
 
 ### Reports
 

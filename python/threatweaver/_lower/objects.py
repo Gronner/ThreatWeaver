@@ -22,6 +22,7 @@ from threatweaver.model import (
     Flow,
     element_schema,
 )
+from threatweaver.props import Props
 
 
 class Objects(Schemas):
@@ -166,7 +167,9 @@ class Objects(Schemas):
                     f"'{element_id}': properties are a {type(props).__name__}, but"
                     f" {type(element).__name__} takes {schema.__name__}"
                 )
-            else:
+            if isinstance(props, Props):
+                self._check_names(props, f"'{element_id}'")
+            if type(props) is schema:
                 values = self._values(props, f"'{element_id}'")
         component = element.component
         boundary = boundary_of.get(object_id(element))
@@ -252,7 +255,9 @@ class Objects(Schemas):
 
     def _asset(self, asset: Asset) -> IR:
         asset_id = self.asset_ids[object_id(asset)]
+        subject = f"asset '{asset_id}'"
         self._schema(type(asset))
+        self._check_names(asset, subject, ("id", "name", "description"))
         return {
             "id": asset_id,
             "name": asset.name,
@@ -264,7 +269,7 @@ class Objects(Schemas):
             ],
             "component": self._component_ref(asset.component),
             "schema": self._type_id_of(type(asset)),
-            "props": self._values(asset, f"asset '{asset_id}'"),
+            "props": self._values(asset, subject),
         }
 
     def _control(self, control: Control) -> IR:

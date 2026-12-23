@@ -10,6 +10,7 @@ from threatweaver import (
     Analysis,
     Asset,
     Assumption,
+    Component,
     DataStore,
     Expr,
     ExternalEntity,
@@ -97,9 +98,23 @@ def test_the_typing_base_class_is_not_part_of_the_ir() -> None:
     assert "threatweaver.model.AssetBase" not in by_id
 
 
-def test_a_property_the_class_does_not_have_is_rejected() -> None:
-    with pytest.raises(TypeError, match="no property colour"):
-        Asset("a", "A", colour=Level.LOW)  # pyright: ignore[reportCallIssue]
+def test_a_property_the_class_does_not_have_is_a_problem() -> None:
+    given = Asset("a", "A", integritty=Level.LOW)  # pyright: ignore[reportCallIssue]
+    assigned = SafetyAsset("b", "B", severity=Severity.SEVERE)
+    assigned.colour = Level.LOW  # pyright: ignore[reportAttributeAccessIssue]
+    owned = Asset("c", "C", component="x")  # pyright: ignore[reportCallIssue]
+    component = Component("web", "Web", assets=[owned])
+    process = Process("p", "P", assets=[given, given])
+    model = Model(
+        "m", "M", elements=[process], assets=[assigned], components=[component]
+    )
+    assert sorted(lowering_problems(model)) == [
+        "asset 'a': Asset has no property 'integritty' (did you mean 'integrity'?)",
+        "asset 'b': SafetyAsset has no property 'colour'",
+        # `component` is an attribute of an asset, but no property.
+        "asset 'web/c': Asset has no property 'component'",
+    ]
+    assert owned.component is component
 
 
 def test_the_old_data_asset_is_gone() -> None:
