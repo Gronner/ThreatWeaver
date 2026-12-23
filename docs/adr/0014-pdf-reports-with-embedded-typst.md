@@ -164,5 +164,5 @@ and render the SVG, and the template would embed the image.
   notices (Graphviz is under EPL-2.0).
 - Typst brings its own dependency tree, including crates that are unmaintained
   or have open advisories (see [chapter
-  8.13](../design/08_crosscutting_concepts.md#813-dependency-audit-and-sbom)).
+  8.13](../design/08_13_dependency_audit_and_sbom.md#813-dependency-audit-and-sbom)).
 - Other output formats (e.g. HTML) are not supported in v1.
