@@ -84,7 +84,7 @@ class Case:
             if view == "lints"
             else self.public()
         )
-        if view in vars(result):
+        if "_" + view in vars(result):
             raise ValueError(f"already cached: {view}")
         return result
 
@@ -188,7 +188,7 @@ def prepare(size: int, output: str, packages: str) -> tuple[Case, str, str, str]
     check_paths(Path(packages))
     case = Case(size)
     result = case.public()
-    if "lints" not in vars(result) or "threats" in vars(result):
+    if "_lints" not in vars(result) or "_threats" in vars(result):
         raise ValueError("unexpected default analyze boundary")
     case.verify(result, ROWS[size])
     handle = vars(result)["_handle"]
