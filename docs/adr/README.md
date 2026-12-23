@@ -4,7 +4,7 @@ This directory contains ThreatWeaver's architecture decision records (ADRs).
 They use the format described by Michael Nygard in
 [Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions).
 [Chapter 9](../design/09_architecture_decisions.md) of the architecture
-documentation gives an overview.
+documentation links here.
 
 ## Writing a new ADR
 
@@ -12,8 +12,7 @@ documentation gives an overview.
    free number.
 2. Fill in context, decision and consequences, and set the status to
    *Proposed*.
-3. Add the ADR to the index below and to chapter 9 of the architecture
-   documentation.
+3. Add the ADR to the index below.
 4. Once agreed, set the status to *Accepted*.
 
 Until version 1.0 is released, accepted ADRs may be amended in place. From
