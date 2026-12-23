@@ -193,7 +193,7 @@ the work package that closes the gap.
 |----|--------|----------|-----|----|
 | SR-USE-01 | done | `analyze`, `LintError`, `Analysis.report`; `test_v1_examples.py::test_an_example_runs_as_a_script` | | 5 |
 | SR-USE-02 | missing | | No generated API documentation, no docs build. | 8 |
-| SR-USE-02.1 | missing | docstrings on 57 of 62 exported names and 34 of 44 public methods | No rendered reference; the four `*Props` base classes have no docstrings; `RatingScheme` isn't public yet (WP1). | 8 |
+| SR-USE-02.1 | missing | docstrings on 61 of the 65 classes and functions `threatweaver` exports, and on 39 of their 43 public methods and properties | No rendered reference; the four built-in schemas (`FlowProps` and the like) have no docstrings. | 8 |
 | SR-USE-02.2 | missing | `//!` docs on every Rust module, `///` on about 130 of 203 `pub` items | No `cargo doc` build and no `missing_docs` lint. | 8 |
 | SR-USE-03 | missing | | No user guide. | 8 |
 

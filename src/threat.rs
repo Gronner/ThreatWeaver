@@ -52,7 +52,8 @@ pub struct Threat {
     pub title: String,
     /// The description of the rule, rendered for the element.
     pub description: String,
-    /// The assets a flow carries or a data store holds, sorted.
+    /// The assets a flow carries or a data store holds and the ones the element
+    /// names, each once and sorted by ID.
     pub affected_assets: Vec<String>,
     pub references: Vec<String>,
     /// The condition depends on a value that is missing: a property that is

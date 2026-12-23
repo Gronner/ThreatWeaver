@@ -73,7 +73,7 @@ impl Schemas {
         self.schemas.get(id).map(|resolved| &resolved.definition)
     }
 
-    /// Whether `schema` is `of` or derives from it.
+    /// Whether `schema` is `ancestor` or derives from it.
     pub fn is_schema(&self, schema: &str, ancestor: &str) -> bool {
         self.schemas
             .get(schema)

@@ -9,6 +9,7 @@ become members of the enums that were lowered, and dates become `date`s.
 from __future__ import annotations
 
 import datetime
+import functools
 import json
 import os
 from collections.abc import Sequence
@@ -435,123 +436,107 @@ class Analysis:
         self._handle = handle
         self._enums = enums
         self._template = template
-        self._threats: tuple[Threat, ...] | None = None
-        self._eliminated: tuple[EliminatedThreat, ...] | None = None
-        self._orphans: tuple[Orphan, ...] | None = None
-        self._assumptions: tuple[AssumptionView, ...] | None = None
-        self._lints: tuple[LintFinding, ...] | None = None
 
-    @property
+    @functools.cached_property
     def threats(self) -> tuple[Threat, ...]:
         """All threats, sorted by element ID and then by rule ID."""
-        if self._threats is None:
-            enums = self._enums
-            assumptions = self._assumptions_by_id()
-            self._threats = tuple(
-                Threat(
-                    id=record["id"],
-                    rule_id=record["rule_id"],
-                    manual=record["manual"],
-                    element_id=record["element_id"],
-                    category=None
-                    if record["category"] is None
-                    else _member(record["category"], enums),
-                    title=record["title"],
-                    description=record["description"],
-                    affected_assets=tuple(record["affected_assets"]),
-                    references=tuple(record["references"]),
-                    undecided=record["undecided"],
-                    status=Status(record["status"]),
-                    controls=tuple(
-                        _control(control, enums) for control in record["controls"]
-                    ),
-                    relevant_controls=tuple(
-                        _control(control, enums)
-                        for control in record["relevant_controls"]
-                    ),
-                    relies_on_invalid_assumption=record["relies_on_invalid_assumption"],
-                    triage=_triage(record["triage"]),
-                    rating=_rating(record["rating"], enums),
-                    treatment=_treatment(record["treatment"], enums, assumptions),
-                    residual=_rating(record["residual"], enums),
-                    verification=_verification(record["verification"]),
-                )
-                for record in json.loads(self._handle.threats_json())
+        enums = self._enums
+        assumptions = self._assumptions_by_id()
+        return tuple(
+            Threat(
+                id=record["id"],
+                rule_id=record["rule_id"],
+                manual=record["manual"],
+                element_id=record["element_id"],
+                category=None
+                if record["category"] is None
+                else _member(record["category"], enums),
+                title=record["title"],
+                description=record["description"],
+                affected_assets=tuple(record["affected_assets"]),
+                references=tuple(record["references"]),
+                undecided=record["undecided"],
+                status=Status(record["status"]),
+                controls=tuple(
+                    _control(control, enums) for control in record["controls"]
+                ),
+                relevant_controls=tuple(
+                    _control(control, enums) for control in record["relevant_controls"]
+                ),
+                relies_on_invalid_assumption=record["relies_on_invalid_assumption"],
+                triage=_triage(record["triage"]),
+                rating=_rating(record["rating"], enums),
+                treatment=_treatment(record["treatment"], enums, assumptions),
+                residual=_rating(record["residual"], enums),
+                verification=_verification(record["verification"]),
             )
-        return self._threats
+            for record in json.loads(self._handle.threats_json())
+        )
 
-    @property
+    @functools.cached_property
     def eliminated(self) -> tuple[EliminatedThreat, ...]:
         """The `Eliminate` entries whose threat isn't generated, sorted like threats."""
-        if self._eliminated is None:
-            enums = self._enums
-            assumptions = self._assumptions_by_id()
-            self._eliminated = tuple(
-                EliminatedThreat(
-                    id=record["id"],
-                    rule_id=record["rule_id"],
-                    element_id=record["element_id"],
-                    rating=_rating(record["rating"], enums),
-                    treatment=cast(
-                        "TreatmentView",
-                        _treatment(record["treatment"], enums, assumptions),
-                    ),
-                    residual=_rating(record["residual"], enums),
-                    verification=_verification(record["verification"]),
-                    relies_on_invalid_assumption=record["relies_on_invalid_assumption"],
-                )
-                for record in json.loads(self._handle.eliminated_json())
+        enums = self._enums
+        assumptions = self._assumptions_by_id()
+        return tuple(
+            EliminatedThreat(
+                id=record["id"],
+                rule_id=record["rule_id"],
+                element_id=record["element_id"],
+                rating=_rating(record["rating"], enums),
+                treatment=cast(
+                    "TreatmentView",
+                    _treatment(record["treatment"], enums, assumptions),
+                ),
+                residual=_rating(record["residual"], enums),
+                verification=_verification(record["verification"]),
+                relies_on_invalid_assumption=record["relies_on_invalid_assumption"],
             )
-        return self._eliminated
+            for record in json.loads(self._handle.eliminated_json())
+        )
 
-    @property
+    @functools.cached_property
     def orphans(self) -> tuple[Orphan, ...]:
         """The entries that name no threat, sorted like threats."""
-        if self._orphans is None:
-            self._orphans = tuple(
-                Orphan(
-                    threat_id=record["threat_id"],
-                    reason=OrphanReason(record["reason"]),
-                    message=record["message"],
-                    suggestions=tuple(record["suggestions"]),
-                )
-                for record in json.loads(self._handle.orphans_json())
+        return tuple(
+            Orphan(
+                threat_id=record["threat_id"],
+                reason=OrphanReason(record["reason"]),
+                message=record["message"],
+                suggestions=tuple(record["suggestions"]),
             )
-        return self._orphans
+            for record in json.loads(self._handle.orphans_json())
+        )
 
-    @property
+    @functools.cached_property
     def assumptions(self) -> tuple[AssumptionView, ...]:
         """Every assumption of the model, sorted by ID."""
-        if self._assumptions is None:
-            self._assumptions = tuple(
-                _assumption(record)
-                for record in json.loads(self._handle.assumptions_json())
-            )
-        return self._assumptions
+        return tuple(
+            _assumption(record)
+            for record in json.loads(self._handle.assumptions_json())
+        )
 
     def _assumptions_by_id(self) -> Assumptions:
         return {view.id: view for view in self.assumptions}
 
-    @property
+    @functools.cached_property
     def lints(self) -> tuple[LintFinding, ...]:
         """The lint findings, sorted by lint ID, then by the IDs they name.
 
         Lints at level `allow` aren't evaluated and have no findings.
         """
-        if self._lints is None:
-            self._lints = tuple(
-                LintFinding(
-                    lint=Lint(record["lint"]),
-                    level=LintLevel(record["level"]),
-                    message=record["message"],
-                    elements=tuple(record["elements"]),
-                    assets=tuple(record["assets"]),
-                    assumptions=tuple(record["assumptions"]),
-                    threats=tuple(record["threats"]),
-                )
-                for record in json.loads(self._handle.lints_json())
+        return tuple(
+            LintFinding(
+                lint=Lint(record["lint"]),
+                level=LintLevel(record["level"]),
+                message=record["message"],
+                elements=tuple(record["elements"]),
+                assets=tuple(record["assets"]),
+                assumptions=tuple(record["assumptions"]),
+                threats=tuple(record["threats"]),
             )
-        return self._lints
+            for record in json.loads(self._handle.lints_json())
+        )
 
     def threat(self, threat_id: str) -> Threat:
         """The threat with this ID. Raises `KeyError` if there is none."""

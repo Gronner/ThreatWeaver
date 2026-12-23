@@ -98,8 +98,8 @@ def test_uncached(view: str) -> None:
     first = case.prepare(view)
     second = case.prepare(view)
     assert first is not second
-    assert vars(first)["_" + view] is None
-    assert (vars(first)["_lints"] is None) == (view == "lints")
+    assert view not in vars(first)
+    assert ("lints" not in vars(first)) == (view == "lints")
     value = getattr(first, view)
     measure.cached(first, view, value)
     with pytest.raises(ValueError, match="cached"):
