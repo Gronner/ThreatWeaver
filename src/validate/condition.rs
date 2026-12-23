@@ -57,6 +57,20 @@ impl ConditionType {
         matches!(self, Self::Int | Self::Float)
     }
 
+    /// The type of the items of a list that has items of both types, or `None`
+    /// if they don't fit. What one type leaves open, the other one decides, at
+    /// every depth: a list of `[]` and `[1]` holds lists of int. Of two number
+    /// types, the first one stays.
+    fn merge(&self, other: &Self) -> Option<Self> {
+        match (self, other) {
+            (Self::Any, known) | (known, Self::Any) => Some(known.clone()),
+            (Self::List(left_item), Self::List(right_item)) => left_item
+                .merge(right_item)
+                .map(|item| Self::List(Box::new(item))),
+            (left, right) => left.fits(right).then(|| left.clone()),
+        }
+    }
+
     /// Whether values of the types can be equal.
     fn fits(&self, other: &Self) -> bool {
         match (self, other) {
@@ -455,14 +469,13 @@ impl Checker<'_> {
                     if value_type == ConditionType::None {
                         continue;
                     }
-                    if item_type == ConditionType::Any {
-                        item_type = value_type;
-                    } else if !item_type.fits(&value_type) {
-                        self.problems.push(format!(
+                    match item_type.merge(&value_type) {
+                        Some(merged) => item_type = merged,
+                        None => self.problems.push(format!(
                             "{subject}: a list mixes {} and {}",
                             item_type.describe(),
                             value_type.describe()
-                        ));
+                        )),
                     }
                 }
                 ConditionType::List(Box::new(item_type))

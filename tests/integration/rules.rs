@@ -777,6 +777,93 @@ fn a_list_literal_may_start_with_none() {
     );
 }
 
+/// The model of `base` with a property `nested` of `t.P`: a list of lists of
+/// lists of int, with this value.
+fn with_nested(value: Value) -> Value {
+    let mut ir = base(json!({"nested": value}), &[]);
+    let list = |item: Value| json!({"type": "list", "item": item});
+    ir["schemas"][2]["fields"].as_array_mut().unwrap().push(
+        json!({"name": "nested", "type": list(list(list(json!({"type": "int"})))),
+               "required": false}),
+    );
+    ir
+}
+
+#[test]
+fn the_type_of_a_nested_list_literal_does_not_depend_on_its_order() {
+    let list = |items: &[Value]| json!({"type": "list", "items": items});
+    let text = || json!({"type": "str", "value": "x"});
+    let none = || json!({"type": "none"});
+    let one = || list(&[list(&[list(&[integer(1)])])]);
+    let check = |operand: Value| {
+        let when = operation("eq", &[property("nested"), literal(operand)]);
+        with_rule(with_nested(one()), PROCESS, "t.P", when)
+    };
+    // An empty list, or one of nothing but none, says nothing about its items.
+    for (open, typed) in [
+        (list(&[]), list(&[list(&[text()])])),
+        (list(&[list(&[])]), list(&[list(&[text()])])),
+        (list(&[list(&[none()])]), list(&[list(&[text()])])),
+    ] {
+        for items in [[open.clone(), typed.clone()], [typed, open]] {
+            assert_eq!(
+                problems(&check(list(&items))),
+                ["rule 'r': can't compare list of list of list of int with \
+                  list of list of list of str"],
+                "{items:?}"
+            );
+        }
+    }
+    // Inside a single item, too.
+    let inner = list(&[list(&[list(&[]), list(&[text()])])]);
+    assert_eq!(problems(&check(inner)).len(), 1);
+}
+
+#[test]
+fn a_nested_list_literal_that_mixes_types_is_a_problem_after_an_empty_list() {
+    let list = |items: &[Value]| json!({"type": "list", "items": items});
+    let text = list(&[json!({"type": "str", "value": "x"})]);
+    let number = list(&[integer(1)]);
+    let operand = list(&[list(&[list(&[]), number, text])]);
+    let when = operation("eq", &[property("nested"), literal(operand)]);
+    let ir = with_rule(with_nested(list(&[])), PROCESS, "t.P", when);
+    assert_eq!(
+        problems(&ir),
+        ["rule 'r': a list mixes list of int and list of str"]
+    );
+}
+
+#[test]
+fn a_list_literal_may_mix_ints_and_floats() {
+    use Outcome::*;
+    let list = |items: &[Value]| json!({"type": "list", "items": items});
+    let float = || json!({"type": "float", "value": 2.5});
+    for items in [[integer(1), float()], [float(), integer(1)]] {
+        for (name, value, expected) in [
+            ("n", integer(1), Threat),
+            ("n", integer(2), None),
+            ("x", float(), Threat),
+        ] {
+            let when = operation("in", &[property(name), literal(list(&items))]);
+            assert_eq!(on_process(json!({name: value}), when), expected);
+        }
+        // The first number names the type in a message.
+        let when = operation("in", &[property("s"), literal(list(&items))]);
+        let first = items[0]["type"].as_str().unwrap();
+        assert_eq!(
+            problems(&with_rule(base(json!({}), &[]), PROCESS, "t.P", when)),
+            [format!("rule 'r': can't look for str in a list of {first}")]
+        );
+    }
+    let nested = list(&[list(&[list(&[integer(1)]), list(&[float()])])]);
+    let when = operation("eq", &[property("nested"), literal(nested)]);
+    let value = list(&[list(&[list(&[integer(1)])])]);
+    assert_eq!(
+        outcome(&with_rule(with_nested(value), PROCESS, "t.P", when), "p"),
+        None
+    );
+}
+
 #[test]
 fn a_derived_value_of_a_type_the_target_does_not_have_is_reported_once() {
     let crosses = json!({"op": "derived", "owner": FLOW, "name": "crosses_boundary"});
