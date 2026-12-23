@@ -9,7 +9,17 @@ if TYPE_CHECKING:
     from threatweaver.analysis import Analysis, LintFinding
 
 
-class ModelError(Exception):
+class ThreatWeaverError(Exception):
+    """Base class of the exceptions that ThreatWeaver raises on its own.
+
+    `except ThreatWeaverError` catches an invalid model, a report that can't be
+    generated and denied lint findings. The subclasses say which one it is and
+    carry the details. Misuse of the API in Python code (a `TypeError`, an unknown
+    port) isn't part of it.
+    """
+
+
+class ModelError(ThreatWeaverError):
     """The model is invalid. Carries every problem found, not just the first."""
 
     def __init__(self, problems: Sequence[str]) -> None:
@@ -21,7 +31,7 @@ class ModelError(Exception):
         )
 
 
-class ReportError(Exception):
+class ReportError(ThreatWeaverError):
     """The report couldn't be generated. Carries every problem found.
 
     A problem in a custom template names the file, line and column.
@@ -37,7 +47,7 @@ class ReportError(Exception):
         )
 
 
-class LintError(Exception):
+class LintError(ThreatWeaverError):
     """Lints at level `deny` have findings. Carries all of them.
 
     `findings` are the findings at level `deny`. `analysis` is the complete
