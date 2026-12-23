@@ -80,7 +80,7 @@ Important interfaces:
 This level covers the blocks whose inside isn't obvious from the tables in 5.2:
 the lowering in the front end, and the analysis pipeline, the rating and the
 report in the core. Chapter
-[8.11](08_crosscutting_concepts.md#811-error-handling-and-diagnostics) describes
+[8.11](08_11_error_handling_and_diagnostics.md#811-error-handling-and-diagnostics) describes
 what happens when one of them finds a problem.
 
 ### 5.3.1 Lowering

@@ -627,8 +627,7 @@ fn the_headings_of_the_threats_have_the_level_of_the_argument() {
 /// The names in the table of the blocks in chapter 8.9, and whether they are
 /// marked with a "P" for `palette`.
 fn documented_blocks() -> Vec<(String, bool)> {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/design/08_crosscutting_concepts.md");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/design/08_09_reporting.md");
     let text = fs::read_to_string(path).unwrap();
     let table = text
         .split_once("| Block | | Content | Without data |")
