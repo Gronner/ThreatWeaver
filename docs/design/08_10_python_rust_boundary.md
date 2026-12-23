@@ -220,6 +220,8 @@ Required properties are not checked here. That is the lint
   as property values, not in conditions. A field type is `{"type": "bool"}`,
   `enum` with an `id`, `list` and `optional` with an `item`, or `ref` with a
   `target` type ID.
+- A float is written with the digits that Python needs to read it back
+  unchanged, and the core reads the same number.
 - Scales are lowered into `enums` like any other enum. Their member values are
   the weights.
 - In an assessment entry, `triage`, `rating`, `treatment` and `verification` are

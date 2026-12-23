@@ -310,6 +310,29 @@ fn ints_and_floats_compare_by_value() {
 }
 
 #[test]
+fn neighboring_floats_are_told_apart() {
+    use Outcome::*;
+    let float = |value: f64| json!({"type": "float", "value": value});
+    let below_one = 0.999_999_999_999_999_9;
+    for (value, operand, less, equal) in [
+        (below_one, 1.0, Threat, None),
+        (1.0, below_one, None, None),
+        (below_one, below_one, None, Threat),
+        (-below_one, -1.0, None, None),
+        (5e-324, 0.0, None, None),
+    ] {
+        let on_value = |name: &str| {
+            on_process(
+                json!({"x": float(value)}),
+                operation(name, &[property("x"), literal(float(operand))]),
+            )
+        };
+        assert_eq!(on_value("lt"), less, "{value} < {operand}");
+        assert_eq!(on_value("eq"), equal, "{value} == {operand}");
+    }
+}
+
+#[test]
 fn strings_compare_and_order_lexically() {
     use Outcome::*;
     let str_props = json!({"s": {"type": "str", "value": "https"}});
