@@ -24,6 +24,12 @@ _STRIDE_KINDS: dict[Stride, ControlKind] = {
 }
 """The kind of the property each STRIDE category violates."""
 
+_DEEPEST_LEVEL = 127
+"""How deep the JSON parser of the core lets objects and arrays be nested."""
+
+_CONDITION_LEVEL = 4
+"""The level of a condition, inside the document, the rules and its rule."""
+
 
 @dataclass(frozen=True)
 class _Scope:
@@ -72,14 +78,17 @@ class Rules(Schemas):
         schema = self._element_schemas[target]
         self._schema(schema)
         category = rule.category
+        when = None if rule.when is None else condition(rule.when)
+        if when is not None and not _fits(when):
+            when = _balanced(when)
         return {
             "id": rule_id,
             "category": None if category is None else self._literal(category, where),
             "target": self._type_id_of(target),
             "schema": self._type_id_of(schema),
             "when": None
-            if rule.when is None
-            else self._expr(condition(rule.when), _Scope(target, schema), where),
+            if when is None
+            else self._expr(when, _Scope(target, schema), where, _CONDITION_LEVEL),
             "title": self._text(rule.title, where, "the title"),
             "description": self._text(rule.description, where, "the description"),
             "addressed_by": self._addressed_by(rule.addressed_by, category, where),
@@ -122,8 +131,18 @@ class Rules(Schemas):
 
     # ---------------------------------------------------------- expressions
 
-    def _expr(self, node: Node, scope: _Scope, where: str) -> IR:
+    def _expr(self, node: Node, scope: _Scope, where: str, level: int) -> IR:
+        """`level` is how deep the node is nested in the JSON of the IR."""
         operation = node.op
+        inner_level = level + _levels_to_arguments(node)
+        if level > _DEEPEST_LEVEL or (
+            operation == "lit" and not _literal_fits(node.args[0], inner_level)
+        ):
+            self._report_once(
+                f"{where}: the condition is nested too deeply, simplify it or split"
+                " the rule"
+            )
+            return {"op": "invalid"}
         if operation == "lit":
             return {"op": "lit", "value": self._literal(node.args[0], where)}
         if operation == "wrong":
@@ -147,12 +166,13 @@ class Rules(Schemas):
             return {"op": "prop", "schema": self._type_id_of(owner), "name": name}
         if operation == "pair":
             relation, predicate = node.args
-            relation_ir = self._expr(relation, scope, where)
+            # Only its owner is in the IR, so it isn't nested deeper.
+            relation_ir = self._expr(relation, scope, where, level)
             inner = _Scope(Flow, FlowProps, in_pair=True)
             return {
                 "op": "pair",
                 "owner": relation_ir["owner"],
-                "predicate": self._expr(predicate, inner, where),
+                "predicate": self._expr(predicate, inner, where, inner_level),
             }
         if operation in ("rel", "derived"):
             owner, name = node.args
@@ -174,7 +194,7 @@ class Rules(Schemas):
             }
         if operation == "of_type":
             relation, cls = node.args
-            relation_ir = self._expr(relation, scope, where)
+            relation_ir = self._expr(relation, scope, where, inner_level)
             if not _is_asset_class(cls):
                 name = cls.__name__ if isinstance(cls, type) else repr(cls)
                 self.problems.append(f"{where}: '{name}' is not an asset class")
@@ -187,7 +207,7 @@ class Rules(Schemas):
             }
         if operation in ("any", "all"):
             relation, predicate = node.args
-            relation_ir = self._expr(relation, scope, where)
+            relation_ir = self._expr(relation, scope, where, inner_level)
             item = _rel_item(relation)
             if item is None:
                 # `of_type` has reported its class already.
@@ -204,12 +224,101 @@ class Rules(Schemas):
             return {
                 "op": operation,
                 "relation": relation_ir,
-                "predicate": self._expr(predicate, inner, where),
+                "predicate": self._expr(predicate, inner, where, inner_level),
             }
         return {
             "op": operation,
-            "args": [self._expr(argument, scope, where) for argument in node.args],
+            "args": [
+                self._expr(argument, scope, where, inner_level)
+                for argument in node.args
+            ],
         }
+
+
+def _levels_to_arguments(node: Node) -> int:
+    """How much deeper the arguments of a node are nested in the JSON of the IR.
+
+    The arguments of most operations are in a list, which is a level of its own.
+    """
+    return 1 if node.op in ("lit", "pair", "of_type", "any", "all") else 2
+
+
+def _fits(condition: Node) -> bool:
+    """Whether the core can read the condition as it is.
+
+    Without recursion, since a condition can be nested deeper than Python allows.
+    """
+    pending = [(condition, _CONDITION_LEVEL)]
+    while pending:
+        node, level = pending.pop()
+        inner_level = level + _levels_to_arguments(node)
+        if level > _DEEPEST_LEVEL:
+            return False
+        if node.op == "lit" and not _literal_fits(node.args[0], inner_level):
+            return False
+        pending.extend(
+            (argument, inner_level)
+            for argument in node.args
+            if isinstance(argument, Node)
+        )
+    return True
+
+
+def _literal_fits(value: Any, level: int) -> bool:
+    """Whether the core can read a value that is nested this deep, with its items."""
+    pending = [(value, level)]
+    while pending:
+        value, level = pending.pop()
+        is_list = isinstance(value, (list, tuple))
+        # The items are in an array, which is a level of its own.
+        if level + is_list > _DEEPEST_LEVEL:
+            return False
+        if is_list:
+            pending.extend((item, level + 2) for item in value)
+    return True
+
+
+def _balanced(node: Node, depth: int = 0) -> Node:
+    """The condition with each chain of `&` or of `|` as a balanced tree.
+
+    `a & b & c & d` is nested once per operator, `(a & b) & (c & d)` only as deep
+    as the logarithm of the length. The operands keep their order, so the left
+    ones are still evaluated first. Nesting without chains can stay too deep. Below
+    the deepest level nothing is changed, since lowering stops there.
+    """
+    if depth > _DEEPEST_LEVEL:
+        return node
+    if node.op in ("and", "or"):
+        operands = [_balanced(operand, depth + 1) for operand in _operands(node)]
+        return _tree(node.op, operands)
+    return Node(
+        node.op,
+        tuple(
+            _balanced(argument, depth + 1) if isinstance(argument, Node) else argument
+            for argument in node.args
+        ),
+    )
+
+
+def _operands(chain: Node) -> list[Node]:
+    """The operands of a chain of one operator, from left to right."""
+    found: list[Node] = []
+    pending = [chain]
+    while pending:
+        node = pending.pop()
+        if node.op == chain.op:
+            pending.extend(reversed(node.args))
+        else:
+            found.append(node)
+    return found
+
+
+def _tree(operation: str, operands: list[Node]) -> Node:
+    if len(operands) == 1:
+        return operands[0]
+    middle = (len(operands) + 1) // 2
+    left, right = operands[:middle], operands[middle:]
+    return Node(operation, (_tree(operation, left), _tree(operation, right)))
 
 
 def _is_asset_class(cls: object) -> bool:
