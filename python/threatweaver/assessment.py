@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from dataclasses import KW_ONLY, dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, Self, overload
 
+from threatweaver._fields import as_strings
 from threatweaver.model import Assumption, Control, Element
 from threatweaver.rating import RatingT, Residual
 from threatweaver.rules import ManualThreat, Rule
@@ -33,6 +34,18 @@ __all__ = [
 ]
 
 
+def _copy_sequences(record: object, *names: str) -> None:
+    """Copy the sequences of a frozen object, since an iterator has its items once.
+
+    A tuple stays, which keeps the object hashable. A `str` and anything that has
+    no items stays, too, and lowering reports it.
+    """
+    for name in names:
+        value = getattr(record, name, ())
+        if not isinstance(value, tuple):
+            object.__setattr__(record, name, as_strings(value))
+
+
 @dataclass(frozen=True, slots=True)
 class Treatment(Generic[RatingT]):
     """Base of the treatments. The rationale comes first (ADR-0011).
@@ -47,6 +60,9 @@ class Treatment(Generic[RatingT]):
 
     rationale: str
     kind: ClassVar[str]
+
+    def __post_init__(self) -> None:
+        _copy_sequences(self, "references", "assumptions", "controls")
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,6 +125,9 @@ class Verification:
     evidence: Sequence[str]
     date: datetime.date | None = None
     by: str | None = None
+
+    def __post_init__(self) -> None:
+        _copy_sequences(self, "evidence")
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,7 +212,7 @@ class Entry(Generic[RatingT]):
         The other threat is an ID string, a manual threat, or a rule and an
         element as for `Assessment.threat`.
         """
-        *target, justification = arguments
+        *target, justification = arguments or ("",)  # none raise below
         self.triages.append(Triage("duplicate", justification, _reference(target)))
         return self
 
@@ -207,6 +226,9 @@ class Assessment(Generic[RatingT]):
     def __init__(self, model: Model[RatingT]) -> None:
         self.model = model
         self.entries: list[Entry[RatingT]] = []
+
+    def __repr__(self) -> str:
+        return f"Assessment({self.model!r})"
 
     @overload
     def threat[E: Element[Any]](

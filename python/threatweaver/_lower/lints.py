@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from threatweaver._lower.scheme import Schemes
 from threatweaver._lower.state import IR
-from threatweaver.lints import LintConfig, LintLevel
+from threatweaver.lints import LintConfig, LintLevel, lints_problem
 from threatweaver.rating import Scale
 
 if TYPE_CHECKING:
@@ -19,16 +19,21 @@ class Lints(Schemes):
 
     def _lints(self) -> IR:
         """The lint levels: profile, then model, then the analysis call."""
-        profile = self.model.profile
-        layers = [
-            ("profile", None if profile is None else profile.lints),
-            ("model", self.model.lints),
-            ("call", self.lint_config),
+        profile = self.profile
+        layers: list[tuple[str, str, LintConfig | None]] = [
+            ("model", f"model '{self.model.id}'", self.model.lints),
+            ("call", "analyze", self.lint_config),
         ]
+        if profile is not None:
+            layers.insert(0, ("profile", f"profile '{profile.id}'", profile.lints))
         config = LintConfig()
         threshold_layer = "profile"
-        for name, layer in layers:
+        for name, where, layer in layers:
             if layer is not None:
+                problem = lints_problem(layer)
+                if problem is not None:
+                    self.problems.append(f"{where}: {problem}")
+                    continue
                 config = layer.over(config)
                 if layer.untreated_risk_above is not None:
                     threshold_layer = name
@@ -40,7 +45,7 @@ class Lints(Schemes):
                 )
                 continue
             levels[str(lint)] = level.value
-        if profile is not None:
+        if profile is not None and isinstance(profile.lints, LintConfig):
             self._check_profile_threshold(profile)
         threshold: IR | None = None
         member = config.untreated_risk_above

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from threatweaver._expr import Node, condition
-from threatweaver._fields import Rel, object_id
+from threatweaver._fields import Rel, object_id, wrong_item
 from threatweaver._lower.schemas import Schemas
 from threatweaver._lower.state import IR
 from threatweaver.model import Asset, ControlKind, Element, Flow
@@ -50,14 +50,16 @@ class Rules(Schemas):
     """Lowers rules, their expression trees and manual threats."""
 
     def _rules(self) -> list[IR]:
-        profile = self.model.profile
+        profile = self.profile
         if profile is None:
             return []
         seen: dict[str, Rule[Any]] = {}
         lowered: list[IR] = []
         for rule in profile.rules:
             if not isinstance(rule, Rule):
-                self._report_once(f"profile '{profile.id}': {rule!r} is not a rule")
+                self._report_once(
+                    f"profile '{profile.id}': {wrong_item(rule, 'a rule')}"
+                )
                 continue
             rule_id = self._local_id(rule)
             other = seen.get(rule_id)

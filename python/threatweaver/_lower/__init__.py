@@ -18,12 +18,13 @@ one lowering, and `_Lowering` puts them together and runs them in order.
 from __future__ import annotations
 
 from enum import Enum
+from typing import cast
 
 from threatweaver._lower.assessment import Assessments
 from threatweaver._lower.lints import Lints
 from threatweaver._lower.objects import Objects
 from threatweaver._lower.rules import Rules
-from threatweaver._lower.state import IR, type_id
+from threatweaver._lower.state import IR, as_profile, type_id
 from threatweaver.assessment import Assessment
 from threatweaver.errors import ModelError
 from threatweaver.lints import LintConfig
@@ -55,6 +56,14 @@ def lower_with_enums(
     The front end needs them to turn the enum values of a result (factors,
     levels, categories, control kinds) back into the members it lowered.
     """
+    given = cast("object", model)
+    if not isinstance(given, Model):
+        hint = (
+            " (the model is the first argument, the assessment the second)"
+            if isinstance(given, Assessment)
+            else ""
+        )
+        raise ModelError([f"the model must be a Model, got {given!r}{hint}"])
     lowering = _Lowering(model, assessment, lints)
     ir = lowering.run()
     return ir, {enum["id"]: cls for cls, enum in lowering.enums.items()}
@@ -122,7 +131,14 @@ class _Lowering(Objects, Rules, Assessments, Lints):
 
     def _header(self) -> IR:
         """The texts of the model, and the ID of its profile."""
-        model, profile = self.model, self.model.profile
+        model, profile = self.model, self.profile
+        if profile is None and model.profile is not None:
+            nearest = as_profile(getattr(model.profile, "profile", None))
+            hint = "" if nearest is None else " (did you mean its 'profile'?)"
+            self.problems.append(
+                f"model '{model.id}': the profile must be a Profile, got"
+                f" {model.profile!r}{hint}"
+            )
         return {
             "model": {
                 "id": self._text(model.id, "model", "the ID"),

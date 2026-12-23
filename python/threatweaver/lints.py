@@ -7,9 +7,11 @@ are read from `Analysis.lints`.
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
+from typing import cast
 
 from threatweaver.rating import Scale
 
@@ -86,8 +88,10 @@ class LintConfig:
 
     def __post_init__(self) -> None:
         # A plain copy, so that the config doesn't change with the caller's
-        # dict, and stays picklable (a mapping proxy isn't).
-        object.__setattr__(self, "levels", dict(self.levels))
+        # dict, and stays picklable (a mapping proxy isn't). Something else is
+        # kept, and reported where the configuration is used.
+        with contextlib.suppress(TypeError, ValueError):
+            object.__setattr__(self, "levels", dict(self.levels))
 
     def on_scale(self, levels: type[Scale]) -> LintConfig:
         """This configuration for a rating scheme with the level scale `levels`.
@@ -120,3 +124,13 @@ class LintConfig:
                 else base.untreated_risk_above
             ),
         )
+
+
+def lints_problem(value: object) -> str | None:
+    """What is wrong with a lint configuration as a whole, else `None`."""
+    if not isinstance(value, LintConfig):
+        return f"the lints must be a LintConfig, got {value!r}"
+    levels = cast("object", value.levels)
+    if not isinstance(levels, Mapping):
+        return f"the levels of the lints must be a mapping, got {levels!r}"
+    return None

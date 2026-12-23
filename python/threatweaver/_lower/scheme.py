@@ -39,7 +39,7 @@ class Schemes(Schemas):
 
     def _profile_scheme(self) -> RatingScheme[Any, Any] | None:
         """The scheme of the profile, reported once if it is no scheme."""
-        profile = self.model.profile
+        profile = self.profile
         if profile is None:
             return None
         scheme = profile.rating_scheme

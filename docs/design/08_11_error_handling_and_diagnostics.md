@@ -71,7 +71,7 @@ that call in the same way, except `Flow.pair_with`, which stops at the first:
 
 | Call | Raises |
 |------|--------|
-| `Component(...)` with wrong items, members that belong to another component, or ports that aren't part of it, aren't elements or have a name that isn't a string | `ModelError` |
+| `Component(...)` with wrong items or something else than a list, members that belong to another component, or ports that aren't part of it, aren't elements or have a name that isn't a string | `ModelError` |
 | `Flow(pair=...)` and `Flow.pair_with` with something that isn't a flow, with the flow itself or if one of the two is already paired with another flow | `ModelError` |
 | `Profile(template=...)` with something that isn't a path, `Profile.derive` with rules that don't fit | `ModelError` |
 | `from_vector` and `residual_from_vector` of the CVSS ratings | `ModelError` |
@@ -87,12 +87,14 @@ that call in the same way, except `Flow.pair_with`, which stops at the first:
 `matrix(...)` and `composed_scheme(...)` don't raise. They keep their problems
 on the scheme, and lowering reports them (8.6).
 
-A wrong type for an ID, a text, a condition, an endpoint or an item of a list is
-a problem that names its object. The checks don't cover every wrong type, since
-type checkers find those before the model runs. The rest raises the error Python
-gives for it, an `AttributeError` or a `TypeError`: a number where a list is
-expected (`controls=5`), for example, or something else than a `Profile` or a
-`LintConfig` as the profile or the lint levels of a model.
+An argument of a wrong type is a problem that names its object, although type
+checkers find most of these mistakes before the model runs. This holds for the
+constructors of the model, the rules, the profiles and the assessment, for the
+methods of an entry except the references to threats (above), and for `analyze`
+itself. Something else than a list, also a single object, is one problem
+(`'orders/api': expected a list of controls, got Control('tls')`). A module that
+was given instead of the profile in it, or an assessment instead of the model,
+gets a hint.
 
 ## Reports
 

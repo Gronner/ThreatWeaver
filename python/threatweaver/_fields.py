@@ -27,15 +27,49 @@ type StrPath = str | os.PathLike[str]
 object_id = builtins.id
 
 
+class NotAList:
+    """Stands for something that was given instead of a list, as its only item.
+
+    Lowering reports it like a wrong item, with the object it was given to.
+    """
+
+    def __init__(self, value: object) -> None:
+        self.value = value
+
+    def __repr__(self) -> str:
+        return repr(self.value)
+
+
 def as_items[T](values: Iterable[T]) -> list[T]:
     """The items of a sequence argument, as a new list.
 
     `Sequence[X]` accepts a `str`. pyright rejects it, and at runtime a string
     is kept as one item, so lowering reports it once and not per character.
+    Anything that has no items becomes one `NotAList`.
     """
-    if isinstance(values, str):
-        return [cast("T", values)]
-    return list(values)
+    items = try_items(values)
+    return [cast("T", NotAList(values))] if items is None else items
+
+
+def as_strings(values: Sequence[str]) -> Sequence[str]:
+    """The strings of a sequence argument, as a new list.
+
+    A bare `str` and anything that has no items is kept as given, so that
+    lowering can reject it (`_strings`).
+    """
+    items = None if isinstance(values, str) else try_items(values)
+    return values if items is None else items
+
+
+def wrong_item(item: object, kind: str, kinds: str | None = None) -> str:
+    """The problem of an item that isn't of the `kind` (`a control`).
+
+    `kinds` is the plural, if it isn't the noun of `kind` with an `s`.
+    """
+    if isinstance(item, NotAList):
+        plural = f"{kind.partition(' ')[2]}s" if kinds is None else kinds
+        return f"expected a list of {plural}, got {item!r}"
+    return f"{item!r} is not {kind}"
 
 
 def try_items(values: object) -> list[Any] | None:
