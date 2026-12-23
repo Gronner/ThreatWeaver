@@ -166,8 +166,8 @@ find where the time goes, and `just bench` to measure it.
 - **Clearing Typst's cache** takes at most 6% of a report. Without it, the
   memory would stay in use between reports.
 - **The IR is parsed in two stages**: the text into a JSON value, whose version
-  is checked, and then the value into the types of the IR. Without the first
-  stage, IR of another version would be reported as a syntax error. Both stages
-  together take 19.1 ms for P1.
+  is checked, and then the value into the types of the IR. Checking the version
+  first ensures that an unsupported version is reported as such, even when its
+  structure differs. Both stages together take 19.1 ms for P1.
 - **`report::data` goes through some lists several times.** Preparing the data
   is about 3% of the large report.
