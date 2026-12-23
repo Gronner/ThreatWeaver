@@ -430,9 +430,19 @@ class WronglyAnnotated(Process[WronglyAnnotatedProps]):
     pass
 
 
-def test_fields_must_be_annotated_with_prop() -> None:
-    # Once, however many objects of the class set the property.
-    values = [WronglyAnnotatedProps(flag=True) for _ in range(3)]
+@pytest.mark.parametrize(
+    "values",
+    [
+        pytest.param([WronglyAnnotatedProps()], id="no object sets the property"),
+        pytest.param(
+            [WronglyAnnotatedProps(flag=True) for _ in range(3)],
+            id="three objects set the property",
+        ),
+    ],
+)
+def test_fields_must_be_annotated_with_prop(
+    values: list[WronglyAnnotatedProps],
+) -> None:
     elements = [WronglyAnnotated(f"w{i}", "W", props) for i, props in enumerate(values)]
     where = f"{type_id(WronglyAnnotatedProps)}.flag"
     assert lowering_problems(Model("m", "M", elements=elements)) == [
