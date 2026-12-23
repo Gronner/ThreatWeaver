@@ -2446,6 +2446,8 @@ warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
     Static misuse is tested in `test_typing.py`, where a wrong call carries a
     rule-specific `# pyright: ignore[...]`. An ignore that has no error to
     suppress fails the check.
+- `tests/python/test_readme.py` runs the example of the README and compares its
+  output with the one in the README.
 - Lints are tested on three levels:
   - `tests/integration/lints.rs` edits the golden IR, one variation per lint.
     For each lint it checks the registry and the default level, what it finds

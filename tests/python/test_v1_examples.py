@@ -14,10 +14,7 @@ from __future__ import annotations
 
 import datetime
 import json
-import os
 import shutil
-import subprocess
-import sys
 from collections import Counter
 from decimal import Decimal
 from pathlib import Path
@@ -28,7 +25,7 @@ import pytest
 import web_shop_cvss
 
 import threatweaver
-from helpers import ROOT, check_golden, pages_of, text_of
+from helpers import ROOT, check_golden, pages_of, run_python, text_of
 from threatweaver import (
     Analysis,
     Assessment,
@@ -374,22 +371,6 @@ def test_the_default_flow_tampering_rule_needs_a_boundary() -> None:
     tampering = sorted(t.id for t in analysis.threats if t.rule_id == "STRIDE.T.flow")
     assert tampering == ["STRIDE.T.flow@f-order", "STRIDE.T.flow@sync-berlin-response"]
     assert len(analysis.threats) == 36
-
-
-def run_python(directory: Path, *arguments: str) -> str:
-    """The standard output of the Python of the tests, started in `directory`."""
-    environment = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-    # The installed package must be found without help from the caller.
-    environment.pop("PYTHONPATH", None)
-    result = subprocess.run(
-        [sys.executable, *arguments],
-        cwd=directory,
-        env=environment,
-        capture_output=True,
-        encoding="utf-8",
-    )
-    assert result.returncode == 0, result.stderr
-    return result.stdout
 
 
 # SR-USE-01
