@@ -284,6 +284,25 @@ fn a_duplicate_of_a_misspelled_target_is_orphaned_and_the_threat_stays_identifie
 }
 
 #[test]
+fn an_orphaned_duplicate_does_not_suggest_its_own_threat() {
+    // The first target has the rule of the entry, the second one its element.
+    let on_no_element = DISCLOSURE.replace("@f-order", "@f-ordr");
+    for (target, suggestions) in [
+        (on_no_element.as_str(), json!([])),
+        ("STRIDE.I.nothing@f-order", json!([TAMPERING])),
+    ] {
+        let mut ir = golden();
+        let duplicate = entry(&mut ir, DISCLOSURE);
+        duplicate["rating"] = Value::Null;
+        duplicate["triage"] = json!({"kind": "duplicate", "of": target, "justification": "Same."});
+        let found = orphans(&run(&ir));
+        assert_eq!(found[0]["threat_id"], DISCLOSURE);
+        assert_eq!(found[0]["reason"], "unknown_duplicate_target");
+        assert_eq!(found[0]["suggestions"], suggestions, "{target}");
+    }
+}
+
+#[test]
 fn a_duplicate_of_the_right_target_is_triaged() {
     let mut ir = golden();
     let duplicate = entry(&mut ir, DISCLOSURE);

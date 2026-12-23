@@ -877,3 +877,15 @@ def test_problems_are_collected_not_stopped_at_the_first() -> None:
 def test_the_simple_scheme_is_the_scheme_of_the_example_profile() -> None:
     assert web_shop.profile is not None
     assert web_shop.profile.rating_scheme is simple
+
+
+def test_an_orphaned_duplicate_still_gets_three_suggestions() -> None:
+    rule = Rule(id="r", target=Process, title="t")
+    elements = [Process(id, "P") for id in ("a", "b", "c", "d")]
+    model = Model("m", "M", elements=elements, profile=Profile("p", rules=[rule]))
+    assessment = Assessment(model)
+    # All four are one edit away from `x`, and the entry is about the first.
+    assessment.threat("r@a").duplicate_of("r@x", "Same.")
+    (orphan,) = analyze(model, assessment).orphans
+    assert orphan.reason is OrphanReason.UNKNOWN_DUPLICATE_TARGET
+    assert orphan.suggestions == ("r@b", "r@c", "r@d")
