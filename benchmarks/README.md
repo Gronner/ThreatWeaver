@@ -51,11 +51,13 @@ them. The name of a baseline can't be used twice.
 |-------|------------|
 | `analyze` | In Python: building the model, lowering, encoding as JSON, the public call `analyze(model, assessment)`, the first read of `threats` and of `lints`, and all of it together. In the core: parsing, validation, rule evaluation, merge, lints, and the complete analysis |
 | `scaling` | The public call for 25, 50, 100, 200 and 400 services |
-| `report` | `Analysis.report()`, and its phases: preparing the data, Typst layout and PDF export. The run also records the pages, the bytes and, on Linux, the peak memory |
+| `report` | `Analysis.report()`, and its phases: preparing the data, Typst layout and PDF export. The run also records the pages, the bytes and, on Linux, the peak memory of a process that makes one report |
 
 - The public call has its default options. It reads the findings of the lints,
   to raise for denied ones, but it doesn't read the threats.
-- Building the inputs, checking the results and freeing them don't count.
+- Checking the results and freeing them doesn't count. Building the inputs only
+  counts in the two operations that are about it: building the model, and all of
+  it together.
 - Every case checks its result: the counts of the tables below, the same threats
   and findings for every number of threads, and the same PDF from the phases as
   from the public call.
@@ -63,9 +65,11 @@ them. The name of a baseline can't be used twice.
 
 The program is written in Rust, embeds the Python interpreter and uses Criterion
 for both languages. `run.py` builds everything and starts one process for each
-size and number of threads. `main.rs` has the cases, `measure.py` the operations
-in Python and `workload.py` the models. The feature `bench-report` gives access
-to the phases of the report. It is off in every wheel.
+size and number of threads. A report has two for each size: one checks the PDF
+and records its pages, bytes and peak memory, the other one measures the times.
+`main.rs` has the cases, `measure.py` the operations in Python and `workload.py`
+the models. The feature `bench-report` gives access to the phases of the report.
+It is off in every wheel.
 
 ## The workloads
 
@@ -161,7 +165,9 @@ find where the time goes, and `just bench` to measure it.
   Typst's own code: tables, text shaping, hashing.
 - **Clearing Typst's cache** takes at most 6% of a report. Without it, the
   memory would stay in use between reports.
-- **The IR is parsed twice**, first for its version. That takes at most 18 ms
-  for P1, and the message about a wrong version depends on it.
+- **The IR is parsed in two stages**: the text into a JSON value, whose version
+  is checked, and then the value into the types of the IR. Without the first
+  stage, IR of another version would be reported as a syntax error. Both stages
+  together take 19.1 ms for P1.
 - **`report::data` goes through some lists several times.** Preparing the data
   is about 3% of the large report.

@@ -96,12 +96,12 @@ shows what the row says.
 | SR-ASM-01.3 | done | `tests/python/webshop.py` has both | |
 | SR-ASM-02 | done | `Entry.rate`, `Entry.treat`; `tests/python/test_assessment.py::test_the_views_of_the_mitigated_threat` | |
 | SR-ASM-03 | done | `Triage`; `tests/python/test_assessment.py::test_triage_records_its_kind_and_target` | |
-| SR-ASM-03.1 | done | `Entry.not_applicable`; `tests/integration/assessment_problems.rs::empty_text_is_a_problem` | |
+| SR-ASM-03.1 | done | `Entry.not_applicable`; `tests/integration/assessment.rs::the_triage_and_the_rating_are_in_the_result`, `tests/integration/assessment_problems.rs::empty_text_is_a_problem` | |
 | SR-ASM-03.2 | done | `Entry.duplicate_of`; `tests/python/test_assessment.py::test_a_duplicate_of_the_right_target_is_triaged` | |
 | SR-ASM-04 | done | `Entry.treat`; `tests/python/test_assessment.py::test_treatments_have_a_kind_and_keyword_fields` | |
-| SR-ASM-04.1 | done | `Accept`, `Mitigate`, `Transfer`, `Eliminate`; `tests/integration/assessment.rs::a_transfer_without_a_residual_keeps_the_rating` | |
+| SR-ASM-04.1 | done | `Accept`, `Mitigate`, `Transfer`, `Eliminate`; `tests/python/test_assessment.py::test_treatment_views_keep_their_rationale_and_references` (all four), `tests/integration/assessment.rs::a_transfer_without_a_residual_keeps_the_rating` | |
 | SR-ASM-04.2 | done | required rationale; `tests/integration/assessment_problems.rs::empty_text_is_a_problem` | |
-| SR-ASM-05 | done | residuals, `src/rating.rs`; `tests/integration/assessment.rs::the_mitigation_has_a_computed_residual_and_keeps_its_verification`, `tests/integration/rating_schemes.rs::a_matrix_gives_the_level_and_the_residual_changes_one_factor` | |
+| SR-ASM-05 | done | residuals, `src/rating.rs`; `tests/integration/assessment.rs::the_mitigation_has_a_computed_residual_and_keeps_its_verification`, `tests/integration/rating_schemes.rs::an_elimination_with_a_residual_is_computed_like_any_other`, `tests/integration/assessment.rs::a_transfer_without_a_residual_keeps_the_rating` (also with one), `tests/integration/rating_schemes.rs::a_matrix_gives_the_level_and_the_residual_changes_one_factor` | |
 | SR-ASM-06 | done | eliminations; `tests/integration/assessment.rs::an_elimination_survives_its_threat_and_other_entries_do_not`, `tests/python/test_report.py::test_the_assessment_branches_of_the_default_template` | |
 | SR-ASM-07 | done | `Mitigate(controls=...)`; `tests/integration/assessment.rs::one_verified_mitigation_is_enough_to_implement_a_control` | |
 | SR-ASM-08 | done | `assumptions=` on all treatments; `tests/python/test_assumptions.py::test_every_treatment_kind_flags_a_threat_that_relies_on_an_invalid_one` | |
@@ -111,7 +111,7 @@ shows what the row says.
 | SR-ASM-11 | done | `Analysis.orphans`; `tests/integration/assessment.rs::a_renamed_element_orphans_its_entry_with_a_suggestion` | |
 | SR-ASM-11.1 | done | `tests/integration/assessment.rs::a_duplicate_of_a_misspelled_target_is_orphaned_and_the_threat_stays_identified` | |
 | SR-ASM-12 | done | `references` on treatments, `evidence` on assumptions; `tests/python/test_assessment.py::test_treatment_views_keep_their_rationale_and_references` | |
-| SR-ASM-13 | done | `Verification`; `tests/integration/assessment_problems.rs::verification_needs_evidence_and_a_valid_date` | |
+| SR-ASM-13 | done | `Verification`; `tests/python/test_assessment.py::test_the_views_of_the_mitigated_threat`, `tests/integration/assessment_problems.rs::verification_needs_evidence_and_a_valid_date` | |
 
 ## Rating (RAT)
 
@@ -133,7 +133,7 @@ shows what the row says.
 | SR-RAT-08 | done | `composed_scheme(...)` and the vocabulary; `tests/integration/rating_schemes.rs::a_custom_scheme_gives_a_level_and_a_risk_value`, `tests/python/test_rating_schemes.py::test_a_custom_scheme_has_a_level_and_a_value`, `tests/python/test_rating_schemes.py::test_a_factor_that_nothing_uses_is_reported_by_the_core`, `tests/python/test_rating_schemes.py::test_broken_steps_are_reported_by_the_core`, `tests/python/test_rating_schemes.py::test_a_sum_that_could_overflow_is_reported_by_the_core`, `tests/python/test_rating_schemes.py::test_rating_and_residual_classes_are_checked` | |
 | SR-RAT-09 | done | `Model(rating_scheme=...)`; `tests/python/test_rating.py::test_a_model_rates_with_its_own_scheme_first`, `tests/python/test_lints.py::test_a_profile_threshold_on_the_scale_of_a_replaced_scheme_is_reported`, `tests/python/test_lints.py::test_a_threshold_that_is_not_enabled_is_no_finding`, `tests/python/test_lints.py::test_a_threshold_of_the_wrong_scale_from_the_model_is_a_problem`, `tests/python/test_lints.py::test_a_threshold_on_the_scale_of_the_scheme_runs_the_lint`, `tests/python/test_lints.py::test_a_profile_threshold_that_does_not_fit_its_own_scheme_is_a_problem` | |
 | SR-RAT-10 | done | residual recomputed from changed factors, `changed` marks; `tests/integration/rating_schemes.rs::a_matrix_gives_the_level_and_the_residual_changes_one_factor`, `tests/integration/rating_schemes.rs::the_threats_of_the_report_data_carry_values_and_changed_factors`, `tests/python/test_rating_schemes.py::test_the_report_shows_the_matrix_and_the_marked_changes` | |
-| SR-RAT-11 | done | `Scale.because`, lint `factor-without-rationale`; `tests/python/test_rating.py::test_because_pairs_a_member_with_its_rationale` | |
+| SR-RAT-11 | done | `Scale.because`, lint `factor-without-rationale`; `tests/python/test_rating.py::test_because_pairs_a_member_with_its_rationale`, `tests/python/test_assessment.py::test_the_views_of_the_mitigated_threat` (in the rating and in the residual) | |
 | SR-RAT-12 | done | generic `Profile`, `Model`, `Assessment`; `tests/python/test_typing.py::check_the_scheme_picks_the_rating_class`, `tests/python/test_typing.py::check_a_cvss_rating_of_another_version_is_rejected`, `tests/python/test_typing.py::check_another_scheme_is_rejected`, `tests/python/test_typing.py::check_a_matrix_is_typed_by_its_scales`, `tests/python/test_typing.py::check_a_custom_scheme_is_typed_by_its_classes` (pyright) | Checked with pyright; mypy and pyrefly are best effort. |
 
 ## Profiles (PRF)
