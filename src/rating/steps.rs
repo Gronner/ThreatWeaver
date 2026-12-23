@@ -498,33 +498,22 @@ fn result(result: &StepResult, schemas: &Schemas) -> Option<Evaluated> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
-    use crate::ir::{Bound, LookupEntry, MatrixRow};
+    use crate::ir::{Bound, LookupEntry, MatrixRow, parse};
+    use crate::testing::minimal;
 
     fn schemas() -> Schemas {
-        let ir = crate::ir::parse(
-            &serde_json::json!({
-                "ir_version": 7,
-                "model": {"id": "m", "name": "M", "description": ""},
-                "profile": null,
-                "enums": [
-                    {"id": "e.Size", "variants": [
-                        {"name": "SMALL", "value": 1}, {"name": "LARGE", "value": 5},
-                        {"name": "MEDIUM", "value": 3}]},
-                    {"id": "e.Other", "variants": [{"name": "ONE", "value": 2}]},
-                    {"id": "e.Level", "variants": [
-                        {"name": "LOW", "value": 0}, {"name": "HIGH", "value": 1}]}],
-                "schemas": [], "components": [], "boundaries": [], "assets": [],
-                "controls": [], "assumptions": [], "elements": [], "rules": [],
-                "manual_threats": [],
-                "rating_scheme": {"id": "s", "kind": "composed", "levels": "e.Level",
-                                  "factors": [], "level": null, "value": null},
-                "assessment": [],
-                "lints": {"levels": {}, "untreated_risk_above": null}
-            })
-            .to_string(),
-        )
-        .unwrap();
+        let mut ir = minimal();
+        ir["enums"] = json!([
+            {"id": "e.Size", "variants": [
+                {"name": "SMALL", "value": 1}, {"name": "LARGE", "value": 5},
+                {"name": "MEDIUM", "value": 3}]},
+            {"id": "e.Other", "variants": [{"name": "ONE", "value": 2}]},
+            {"id": "e.Level", "variants": [
+                {"name": "LOW", "value": 0}, {"name": "HIGH", "value": 1}]}]);
+        let ir = parse(&ir.to_string()).unwrap();
         Schemas::build(&ir, &mut Vec::new())
     }
 

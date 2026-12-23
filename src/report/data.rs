@@ -846,9 +846,10 @@ mod tests {
 
     use super::*;
     use crate::report::testing::{
-        analysis_of, generated, golden, locker_shop, with_assumptions, with_manual_threats,
+        analysis_of, generated, locker_shop, with_assumptions, with_manual_threats,
         with_ownership_and_kinds,
     };
+    use crate::testing::golden;
 
     fn data_of(ir: &Value) -> Value {
         serde_json::to_value(build(&analysis_of(ir))).unwrap()

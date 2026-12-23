@@ -342,7 +342,8 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::report::testing::{analysis_of, generated, golden};
+    use crate::report::testing::{analysis_of, generated};
+    use crate::testing::golden;
 
     fn diagram_of(ir: &Value) -> Diagram {
         diagram(&analysis_of(ir).model, &HashMap::new())
