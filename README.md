@@ -47,6 +47,76 @@ implemented in Rust.
 - **A Rust core** (via [PyO3](https://pyo3.rs)) handles validation, rule
   evaluation, rating, checks and reporting.
 
+## Example
+
+A web shop with one asset, analyzed with the default STRIDE rules:
+
+```python
+from threatweaver import Asset, DataStore, ExternalEntity, Flow, FlowProps
+from threatweaver import Level, Model, Process, analyze
+from threatweaver.profiles import generic
+
+orders = Asset("orders", "Orders", confidentiality=Level.HIGH, integrity=Level.HIGH)
+
+customer = ExternalEntity("customer", "Customer")
+shop = Process("shop", "Web shop")
+database = DataStore("db", "Order database", data=[orders])
+
+encrypted, plain = FlowProps(encrypted=True), FlowProps(encrypted=False)
+place = Flow("f-place", "Place order", customer, shop, data=[orders], props=encrypted)
+store = Flow("f-store", "Store order", shop, database, data=[orders], props=plain)
+
+model = Model("web-shop", "Web shop", profile=generic.profile, flows=[place, store])
+
+analysis = analyze(model)
+print(analysis.text())
+for finding in analysis.lints:
+    print(finding)
+analysis.report("web-shop.pdf")
+```
+
+It writes the report to `web-shop.pdf` and prints the threats and the findings of
+the checks:
+
+```text
+STRIDE.R.external-entity@customer: identified
+STRIDE.S.external-entity@customer: identified
+STRIDE.D.data-store@db: identified (undecided: a value is missing)
+STRIDE.I.data-store@db: identified
+STRIDE.R.data-store@db: identified
+STRIDE.T.data-store@db: identified
+STRIDE.D.flow@f-place: identified (undecided: a value is missing)
+STRIDE.D.flow@f-store: identified (undecided: a value is missing)
+STRIDE.I.flow@f-store: identified
+STRIDE.D.process@shop: identified
+STRIDE.E.process@shop: identified
+STRIDE.I.process@shop: identified
+STRIDE.R.process@shop: identified
+STRIDE.S.process@shop: identified
+STRIDE.T.process@shop: identified
+warn unassessed-threat: threat 'STRIDE.D.data-store@db' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.D.flow@f-place' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.D.flow@f-store' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.D.process@shop' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.E.process@shop' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.I.data-store@db' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.I.flow@f-store' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.I.process@shop' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.R.data-store@db' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.R.external-entity@customer' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.R.process@shop' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.S.external-entity@customer' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.S.process@shop' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.T.data-store@db' is identified: the assessment has no valid entry for it
+warn unassessed-threat: threat 'STRIDE.T.process@shop' is identified: the assessment has no valid entry for it
+```
+
+`f-store` isn't encrypted and carries confidential data, so it has the threat
+`STRIDE.I.flow@f-store`. `f-place` is encrypted and doesn't have it. A threat is
+*undecided* if a value its rule needs is missing, here the `availability` of the
+orders. Larger examples, with components, rules of their own and an assessment,
+are in [examples/](examples/README.md).
+
 ## Concepts
 
 | Concept         | Purpose                                                                         |

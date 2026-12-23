@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import io
 import os
+import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -72,6 +73,25 @@ def write_template(directory: Path, main: str, **files: str) -> Path:
     for name, text in files.items():
         (directory / name).write_text(text, encoding="utf-8")
     return directory
+
+
+# -- scripts -------------------------------------------------------------------
+
+
+def run_python(directory: Path, *arguments: str) -> str:
+    """The standard output of the Python of the tests, started in `directory`."""
+    environment = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    # The installed package must be found without help from the caller.
+    environment.pop("PYTHONPATH", None)
+    result = subprocess.run(
+        [sys.executable, *arguments],
+        cwd=directory,
+        env=environment,
+        capture_output=True,
+        encoding="utf-8",
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout
 
 
 # -- files ---------------------------------------------------------------------
