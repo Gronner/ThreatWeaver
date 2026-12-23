@@ -1,4 +1,4 @@
-## 8.7 Profiles
+# 8.7 Profiles
 
 A profile bundles element types, property schemas, asset types, rules, a rating
 scheme, lint defaults and report templates
@@ -28,7 +28,7 @@ in `examples/` use `generic`, one of them with a profile derived from it.
   The profile's lint threshold `untreated_risk_above` then may not fit the
   model's level scale (8.8).
 
-### The rule set of `generic`
+## The rule set of `generic`
 
 The rules follow STRIDE per element: external entity S and R, process S, T, R,
 I, D and E, data store T, R, I and D, data flow T, I and D (Hernan, Lambert,
@@ -79,7 +79,7 @@ reminder.
   threshold `RiskLevel.HIGH`. `RiskLevel` is the level scale of the simple
   scheme and of CVSS (8.6), so it fits both.
 
-### Deriving and overriding
+## Deriving and overriding
 
 Users can create their own profiles, or start from an existing profile and
 override parts of it:
@@ -123,7 +123,7 @@ profile = generic.profile.derive(
 - The result is an ordinary `Profile` and lowers like one: derivation adds
   nothing to the IR (8.10).
 
-### The template
+## The template
 
 A profile with a `template` has a report template that `Analysis.report` uses
 when it is given no `template=` of its own. An explicit `template=` wins, so

@@ -1,4 +1,4 @@
-## 8.11 Error Handling and Diagnostics
+# 8.11 Error Handling and Diagnostics
 
 ThreatWeaver tells apart what is wrong with the input, which stops an analysis,
 and what the analysis found out, which is part of its result:
@@ -10,7 +10,7 @@ and what the analysis found out, which is part of its result:
 - **Undecided threats** (8.4) and **orphaned entries** (8.5) are results, too.
   They are no errors, and lints can report them.
 
-### Exceptions
+## Exceptions
 
 | Exception | Raised by | Carries |
 |-----------|-----------|---------|
@@ -34,7 +34,7 @@ The core has two exceptions of its own, `ValidationError` and `ReportError` in
 `threatweaver.analysis` translates them into the public ones and hides the
 originals from the traceback.
 
-### Stages of an analysis
+## Stages of an analysis
 
 `analyze` stops after the first stage that finds problems. Later stages rely on
 what earlier ones checked (5.3), so their messages would be follow-ups.
@@ -62,7 +62,7 @@ string is one problem, not another one for each element whose path contains it.
 A wrong item that is listed twice is one problem, too, also in the constructor
 of `Component`.
 
-### Mistakes that raise at once
+## Mistakes that raise at once
 
 Constructors mostly store what they are given, and lowering reports what is
 wrong with it, so that one run shows as many mistakes as possible. These raise
@@ -93,7 +93,7 @@ gives for it, an `AttributeError` or a `TypeError`: a number where a list is
 expected (`controls=5`), for example, or something else than a `Profile` or a
 `LintConfig` as the profile or the lint levels of a model.
 
-### Reports
+## Reports
 
 Report generation (8.9) checks the language, the template directory and the
 fonts first and raises all their problems together. Then it runs the template.
@@ -105,7 +105,7 @@ dropped.
 The core returns the PDF, and `Analysis.report` writes it. An error while
 writing is therefore the `OSError` of Python and not a `ReportError`.
 
-### Panics
+## Panics
 
 A panic in the core is a bug in ThreatWeaver or in a library it uses, never the
 answer to wrong input. The `expect` calls in the core state what they assume:

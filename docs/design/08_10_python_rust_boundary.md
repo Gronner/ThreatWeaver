@@ -1,4 +1,4 @@
-## 8.10 Python/Rust Boundary
+# 8.10 Python/Rust Boundary
 
 - The Python front end holds no analysis logic. It builds the IR and calls the
   core **once** per analysis. The core keeps the result and returns an opaque
@@ -26,7 +26,7 @@
   `raise_on_deny` is false. Raising is the only thing the front end does with
   the findings. It doesn't check anything itself.
 
-### Lowering and the IR
+## Lowering and the IR
 
 `threatweaver._lower.lower(model, assessment=None, lints=None)` converts a
 model, its profile, the assessment and the lint levels into the IR (version 7),
@@ -166,12 +166,12 @@ Required properties are not checked here. That is the lint
 | `model`, `profile` | ID, name and description of the model, ID of the profile |
 | `enums` | Enums used by schemas or expressions: `id` and `variants` (`name`, numeric `value`) |
 | `schemas` | Property schemas: `id`, `mro` (the schema and its bases in Python's method resolution order, nearest first) and own `fields` (`name`, `type`, `required`, optional `default`). Inherited fields are looked up in the `mro`, so the nearest declaration wins, including its default. |
-| `components` | Component instances by full ID: `parent` and `ports` (name to element ID) |
-| `boundaries` | `id`, `name`, `parent` |
-| `assets` | Assets: full `id`, `component` (the ID of the owning component, or `null`), `types`, `schema`, `props` |
+| `components` | Component instances: full `id`, `name`, `description`, `parent` and `ports` (name to element ID) |
+| `boundaries` | `id`, `name`, `description`, `parent` |
+| `assets` | Assets: full `id`, `name`, `description`, `component` (the ID of the owning component, or `null`), `types`, `schema`, `props` |
 | `controls` | Full `id`, `name`, `description`, `component` (as for assets), `kinds` (enum values, sorted) and `evidence` (in the user's order) |
 | `assumptions` | `id`, `name`, `description`, `status` (`unvalidated`, `validated` or `invalid`, a string checked by validation), the IDs it relates to split by namespace (`elements` with components, `boundaries`, `assets`, `controls`) and `evidence` |
-| `elements` | DFD elements and flows: full `id`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`, `controls` and `assets` (IDs, the named assets only). Flows add `flow`: `source`, `destination`, `data` and `pair`. Data stores add `store`: `data`. |
+| `elements` | DFD elements and flows: full `id`, `name`, `description`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`, `controls` and `assets` (IDs, the named assets only). Flows add `flow`: `source`, `destination`, `data` and `pair`. Data stores add `store`: `data`. |
 | `rules` | `id`, `category` (an enum value), `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `addressed_by` (enum values, sorted, with the STRIDE default filled in by the front end, 8.4), `references` |
 | `manual_threats` | Manual threats: `id` (the full ID, with the component path), `element` (the full ID of its target), `title`, `description` (both plain text), `category` (an enum value or `null`), `addressed_by` (as for rules) and `references`, sorted by ID |
 | `rating_scheme` | `id`, `kind` (`composed`, `cvss-3.1` or `cvss-4.0`), `levels` (the enum ID of the level scale), `factors` (`name` and `scale`, an enum ID, in the order of the rating class's fields), `level` and `value` (combination steps, or `null`). Never `null`: a model without a scheme of its own rates with the simple scheme. |
@@ -191,28 +191,16 @@ Required properties are not checked here. That is the lint
   "enum", "id": ..., "variant": ...}`), as values are elsewhere in the IR.
 - A CVSS scheme has `level` and `value` set to `null`. Its `factors` must be
   the core's fixed list for the version, with the generated scales.
-- Version 2 added `controls`, `rating_scheme` and `assessment`. Like the other
-  keys, they are always present (`[]` or `null`), so a model analyzed without
-  an assessment has `"assessment": []`. Front end and core ship in one wheel,
-  so a version bump costs nothing, and a core that doesn't know the new keys
-  says so instead of failing on them.
-- Version 3 added `lints`. Like the other keys, it is always present
-  (`{"levels": {}, "untreated_risk_above": null}` if nothing is configured).
-  The defaults of the lints live in the core only.
-- Version 4 added `assumptions` and the `assumptions` of every treatment kind.
-  Both are always present (`[]` if there are none).
-- Version 5 added `manual_threats`, always present (`[]` if there are none).
-- Version 6 replaced the kind `simple` by `composed` with `factors`, `level`
-  and `value`, added the kinds `cvss-3.1` and `cvss-4.0`, made
-  `rating_scheme` always present, and added `layer` to
-  `untreated_risk_above`.
-- Version 7 made `assets` hold all assets (there is no separate data asset
-  schema), added `component` to assets and controls, `kinds` and `evidence` to
-  controls, `assets` to elements (always present, `[]` if the element names
-  none), `addressed_by` to rules, the expression nodes `pair` and `of_type`,
-  `rel` over `Element.assets` and `Element.affected_assets`, `is_set` over `rel`
-  for `Flow.pair`, and `addressed_by` to manual threats. `kinds`, `evidence` and
-  `addressed_by` are always present (`[]` if there are none).
+- The front end always writes every key, also an empty one (`[]` or `null`).
+  Only `flow` and `store` of an element and the `default` of a field are left
+  out if there is none. A model analyzed without an assessment has
+  `"assessment": []`, and without a lint configuration `{"levels": {},
+  "untreated_risk_above": null}`. The defaults of the lints live in the core
+  only.
+- The core understands one IR version. Front end and core ship in one wheel, so
+  a version bump costs nothing
+  ([ADR-0002](../adr/0002-python-modeling-front-end-with-rust-core.md)). Any
+  change of the format raises the version.
 - IDs of types and schemas are `module.QualName` of the Python class. Lists are
   sorted by ID, so the IR is deterministic. A script run as `python model.py`
   has the module name `__main__`. Its classes get the module name of the file

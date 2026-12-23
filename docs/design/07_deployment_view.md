@@ -89,10 +89,10 @@ threatweaverlib-<version>.dist-info/
   every bundled component.
 - Measured on Linux x86_64 with the release profile of `Cargo.toml` (fat LTO,
   `opt-level = "s"`, `3` for the WebAssembly interpreter) and Rust 1.100.1: the
-  `manylinux_2_28` wheel is 15.8 MB, the `musllinux_1_2` wheel 15.7 MB (M0:
-  1.4 MB), the native module 35.0 MB. Almost all of the growth is Typst's own
-  code. `scripts/check_dist.py` rejects a wheel above 25 MB, which would most
-  likely bundle something by accident.
+  `manylinux_2_28` wheel is 15.8 MB, the `musllinux_1_2` wheel 15.7 MB (1.4 MB
+  without Typst), the native module 35.0 MB. Almost all of the growth is Typst's
+  own code. `scripts/check_dist.py` rejects a wheel above 25 MB, which would
+  most likely bundle something by accident.
 - A directory with a custom template and extra fonts is the only data the user
   supplies at run time (8.9).
 - The Typst packages are virtual: Typst finds them under `@preview/diagraph`

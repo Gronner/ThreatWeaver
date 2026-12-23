@@ -1,4 +1,4 @@
-## 8.6 Rating Schemes
+# 8.6 Rating Schemes
 
 Every rating scheme turns a set of **factors** into a **risk level** on an
 ordered scale (e.g. none, low, medium, high, critical). The lowest level stands
@@ -37,7 +37,7 @@ itself
 - Ratings in reports always show the input factors, with their rationales, next
   to the results.
 
-### Scales, rating classes and rationale
+## Scales, rating classes and rationale
 
 Factor scales are real Python enums (subclasses of `enum.Enum`) defined in the
 Python front end, for built-in and custom schemes alike. Scales of data-based
@@ -106,7 +106,7 @@ residual = risk.residual(
   runtime, which custom schemes need. Defining the scales in Python avoids both
   problems and keeps them visible to type checkers without stubs.
 
-### Levels
+## Levels
 
 ```python
 class RiskLevel(Scale):
@@ -132,7 +132,7 @@ class RiskLevel(Scale):
 - The rating views type `level` as `Scale`, because custom schemes bring their
   own level scales.
 
-### The simple scheme
+## The simple scheme
 
 The simple scheme is the scheme of the `simple` profile (8.7) and of a model
 without a profile. Its single factor is the risk level itself:
@@ -161,7 +161,7 @@ a.threat(generic.tampering_flow, f_order).rate(
   `RiskLevel`, whose level is that factor (`level="level"`) and which has no
   risk value.
 
-### The matrix scheme
+## The matrix scheme
 
 A profile author, or a user, configures a likelihood × impact matrix with
 `matrix(...)`:
@@ -202,7 +202,7 @@ profile = Profile("shop", rules=[...], rating_scheme=risk)
   row (`rating scheme 'shop.risk-4x4': the row of Likelihood.RARE has 3 cells,
   Impact has 4 members`). The core checks the step again like any other.
 
-### Custom schemes and the combination vocabulary
+## Custom schemes and the combination vocabulary
 
 A custom scheme is a rating class, a residual class, a level scale and a tree of
 combination steps for the level and, optionally, the risk value:
@@ -291,7 +291,7 @@ The steps, evaluated in the core with integers only, so nothing is rounded:
   be used several times, as `risk_value` above is used by `level` and `value`.
   Lowering writes it out at each place.
 
-### CVSS
+## CVSS
 
 The CVSS schemes rate with the Base metrics of CVSS v3.1 and v4.0. The core
 computes the score with the `cvss` crate, maps it to a level and produces the
@@ -403,7 +403,7 @@ Cvss40Rating.residual_from_vector("PR:H/AT:P", rationales={"PR": "..."})
   the fixed factors. The core checks that the factors and their scales match
   its table and that the level scale is `RiskLevel` (8.10).
 
-### Residuals and eliminations
+## Residuals and eliminations
 
 - A residual starts from the original factors and replaces the ones it gives:
   `SimpleRating.residual()` keeps the level, `residual(level=...)` replaces it.
@@ -420,7 +420,7 @@ Cvss40Rating.residual_from_vector("PR:H/AT:P", rationales={"PR": "..."})
 - The core doesn't check that a residual is lower than the rating. The lint
   `residual-above-rating` does (8.8).
 
-### Typing
+## Typing
 
 `Profile`, `Model`, `Assessment` and the entries are generic over the rating
 class of their scheme, and a scheme object over its rating and residual

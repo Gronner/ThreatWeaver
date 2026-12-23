@@ -1,4 +1,4 @@
-## 8.3 Identifiers
+# 8.3 Identifiers
 
 | Kind | Format | Source |
 |------|--------|--------|
