@@ -387,3 +387,16 @@ def test_an_undefined_name_in_an_if_is_a_problem() -> None:
     assert analysis_problems(model) == [
         "rule 'X.typo': title: undefined value (on 'p')"
     ]
+
+
+@pytest.mark.parametrize(
+    "view", ["threats", "eliminated", "orphans", "assumptions", "lints"]
+)
+def test_the_views_are_read_only_and_built_once(view: str) -> None:
+    analysis = analyze(web_shop)
+    with pytest.raises(AttributeError):
+        setattr(analysis, view, ())
+    first = getattr(analysis, view)
+    with pytest.raises(AttributeError):
+        setattr(analysis, view, ())
+    assert getattr(analysis, view) is first

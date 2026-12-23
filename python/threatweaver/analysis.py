@@ -437,9 +437,13 @@ class Analysis:
         self._enums = enums
         self._template = template
 
-    @functools.cached_property
+    @property
     def threats(self) -> tuple[Threat, ...]:
         """All threats, sorted by element ID and then by rule ID."""
+        return self._threats
+
+    @functools.cached_property
+    def _threats(self) -> tuple[Threat, ...]:
         enums = self._enums
         assumptions = self._assumptions_by_id()
         return tuple(
@@ -473,9 +477,13 @@ class Analysis:
             for record in json.loads(self._handle.threats_json())
         )
 
-    @functools.cached_property
+    @property
     def eliminated(self) -> tuple[EliminatedThreat, ...]:
         """The `Eliminate` entries whose threat isn't generated, sorted like threats."""
+        return self._eliminated
+
+    @functools.cached_property
+    def _eliminated(self) -> tuple[EliminatedThreat, ...]:
         enums = self._enums
         assumptions = self._assumptions_by_id()
         return tuple(
@@ -495,9 +503,13 @@ class Analysis:
             for record in json.loads(self._handle.eliminated_json())
         )
 
-    @functools.cached_property
+    @property
     def orphans(self) -> tuple[Orphan, ...]:
         """The entries that name no threat, sorted like threats."""
+        return self._orphans
+
+    @functools.cached_property
+    def _orphans(self) -> tuple[Orphan, ...]:
         return tuple(
             Orphan(
                 threat_id=record["threat_id"],
@@ -508,9 +520,13 @@ class Analysis:
             for record in json.loads(self._handle.orphans_json())
         )
 
-    @functools.cached_property
+    @property
     def assumptions(self) -> tuple[AssumptionView, ...]:
         """Every assumption of the model, sorted by ID."""
+        return self._assumptions
+
+    @functools.cached_property
+    def _assumptions(self) -> tuple[AssumptionView, ...]:
         return tuple(
             _assumption(record)
             for record in json.loads(self._handle.assumptions_json())
@@ -519,12 +535,16 @@ class Analysis:
     def _assumptions_by_id(self) -> Assumptions:
         return {view.id: view for view in self.assumptions}
 
-    @functools.cached_property
+    @property
     def lints(self) -> tuple[LintFinding, ...]:
         """The lint findings, sorted by lint ID, then by the IDs they name.
 
         Lints at level `allow` aren't evaluated and have no findings.
         """
+        return self._lints
+
+    @functools.cached_property
+    def _lints(self) -> tuple[LintFinding, ...]:
         return tuple(
             LintFinding(
                 lint=Lint(record["lint"]),
