@@ -12,7 +12,7 @@ import pytest
 
 import three_rules
 import webshop
-from helpers import ROOT, check_golden, lowering_problems
+from helpers import ROOT, check_golden, lowering_problems, problems_of
 from threatweaver import (
     Assessment,
     Asset,
@@ -1239,4 +1239,98 @@ def test_a_wrong_rule_in_a_profile_is_a_problem() -> None:
     assert lowering_problems(model) == [
         "profile 'p': 3 is not a rule",
         "profile 'p': 'xy' is not a rule",
+    ]
+
+
+def shop_with(**lists: Any) -> Model:
+    """A model of one process, with `lists` as further arguments of `Model`."""
+    return Model("m", "M", elements=[Process("p", "P")], **lists)
+
+
+STRAY = Process("stray", "Stray")
+
+
+@pytest.mark.parametrize(
+    ("model", "problem"),
+    [
+        (
+            Model("m", "M", elements=cast("Any", ["x", "x"])),
+            "'x' is not a model element",
+        ),
+        (shop_with(assumptions=["x", "x"]), "'x' is not an assumption"),
+        (
+            shop_with(boundaries=[Boundary("b", "B", cast("Any", ["x", "x"]))]),
+            "'x' is not a model element",
+        ),
+        (
+            Model(
+                "m", "M", elements=[Process("q", "Q", controls=cast("Any", ["x", "x"]))]
+            ),
+            "'q': 'x' is not a control",
+        ),
+        (
+            shop_with(
+                assumptions=[Assumption("a", "A", relates_to=cast("Any", ["x", "x"]))]
+            ),
+            "assumption 'a': 'x' is not a model element",
+        ),
+        (
+            shop_with(assumptions=[Assumption("a", "A", relates_to=[STRAY, STRAY])]),
+            "assumption 'a': element 'stray' is not part of the model",
+        ),
+        (
+            shop_with(profile=Profile("r", rules=cast("Any", ["x", "x"]))),
+            "profile 'r': 'x' is not a rule",
+        ),
+    ],
+    ids=[
+        "elements",
+        "assumptions",
+        "boundary",
+        "controls",
+        "relates_to",
+        "relates_to-stray",
+        "rules",
+    ],
+)
+def test_a_wrong_item_listed_twice_is_reported_once(model: Model, problem: str) -> None:
+    assert lowering_problems(model) == [problem]
+
+
+@pytest.mark.parametrize(
+    ("control", "problem"),
+    [
+        ("x", "'x' is not a control"),
+        (
+            Control("tls", "TLS"),
+            "control 'tls' is not attached to any element of the model",
+        ),
+    ],
+)
+def test_a_wrong_control_of_a_mitigation_listed_twice_is_reported_once(
+    control: Any, problem: str
+) -> None:
+    model = shop_with()
+    assessment = Assessment(model)
+    assessment.threat("r@p").rate(SimpleRating(level=RiskLevel.HIGH)).treat(
+        Mitigate(
+            "Encrypted.",
+            controls=[control, control],
+            residual=SimpleRating.residual(level=RiskLevel.LOW),
+        )
+    )
+    assert lowering_problems(model, assessment) == [
+        f"assessment entry 'r@p': {problem}"
+    ]
+
+
+def test_a_wrong_item_of_a_component_listed_twice_is_reported_once() -> None:
+    owned = Process("a", "A")
+    Component("first", "First", elements=[owned])
+    found = problems_of(
+        lambda: Component("c", "C", elements=cast("Any", ["x", "x", owned, owned]))
+    )
+    assert found == [
+        "component 'c': 'x' is not an element",
+        "'a' already belongs to component 'first' and can't also belong to 'c'",
     ]

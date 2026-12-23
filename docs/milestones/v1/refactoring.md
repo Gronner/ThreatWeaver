@@ -228,7 +228,7 @@ Session 5 also deletes this document, once its decisions have moved.
 | Session | Status |
 |---|---|
 | 1 | Done. The [numbers of tests](#tests-before-and-after-session-1) differ by one |
-| 2 | Done. The [numbers of tests](#tests-before-and-after-session-2) differ by two |
+| 2 | Done. The [numbers of tests](#tests-before-and-after-session-2) differ by twelve |
 | 3 to 5 | Open |
 
 ### Tests before and after session 1
@@ -249,10 +249,15 @@ Session 5 also deletes this document, once its decisions have moved.
 | | Before | After | Difference |
 |---|---:|---:|---|
 | Rust | 513 | 514 | One new test: an unknown kind of treatment in the IR gives a problem that lists the known kinds (C3) |
-| Python | 1,029 | 1,030 | One new test: a component whose ID isn't a string is one problem, not another one for each element (A3) |
+| Python | 1,029 | 1,040 | Eleven new cases: a component whose ID isn't a string is one problem, not another one for each element (A3), and ten for wrong items that are listed twice |
 
 - No test was renamed or moved, and no golden file changed. The PDFs of both
   examples, with and without their assessment, have the same bytes as before.
+- Wrong items listed twice were reported twice in the `elements` and
+  `assumptions` of `Model`, the children of a boundary, `controls`,
+  `relates_to`, the rules of a profile and `Component(...)`. Found in the
+  review, and fixed with the same helper (in the constructor of `Component` on
+  its own list).
 - "Report once" now compares with all problems found so far, not only with those
   of the same call. Two assessment entries for one threat that name the same
   wrong assumption therefore give one message instead of two equal ones, and so

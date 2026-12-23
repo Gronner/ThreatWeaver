@@ -61,7 +61,7 @@ class Collecting(State):
                     if obj.pair is not None:
                         pending.append(obj.pair)
             else:
-                self.problems.append(f"{obj!r} is not a model element")
+                self._report_once(f"{obj!r} is not a model element")
         for asset in self.model.assets:
             if isinstance(asset, Asset):
                 collected.assets[object_id(asset)] = asset
@@ -71,7 +71,7 @@ class Collecting(State):
             if isinstance(assumption, Assumption):
                 collected.assumptions[object_id(assumption)] = assumption
             else:
-                self.problems.append(f"{assumption!r} is not an assumption")
+                self._report_once(f"{assumption!r} is not an assumption")
         for threat in self.model.threats:
             if isinstance(threat, ManualThreat):
                 collected.manual_threats[object_id(threat)] = threat
@@ -143,7 +143,7 @@ class Collecting(State):
                 if isinstance(control, Control):
                     self.collected.controls[object_id(control)] = control
                 else:
-                    self.problems.append(
+                    self._report_once(
                         f"'{self.element_ids[object_id(element)]}': {control!r}"
                         " is not a control"
                     )
