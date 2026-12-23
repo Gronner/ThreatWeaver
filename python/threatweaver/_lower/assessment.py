@@ -1,0 +1,266 @@
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportUnnecessaryIsInstance=false
+"""The assessment entries, and the threats, controls and assumptions they name."""
+
+from __future__ import annotations
+
+import datetime
+import json
+from typing import Any
+
+from threatweaver._fields import as_items, object_id
+from threatweaver._lower.scheme import Schemes
+from threatweaver._lower.state import IR
+from threatweaver.assessment import (
+    Accept,
+    Eliminate,
+    Entry,
+    Mitigate,
+    ThreatReference,
+    Transfer,
+    Triage,
+    Verification,
+)
+from threatweaver.model import Assumption, Control, Element
+from threatweaver.rating import Rated, Rating, Residual, Scale
+from threatweaver.rules import ManualThreat
+
+
+class Assessments(Schemes):
+    """Lowers the entries. Ratings are checked against the rating scheme."""
+
+    def _assessment(self) -> list[IR]:
+        assessment = self.assessment
+        if assessment is None:
+            return []
+        if assessment.model is not self.model:
+            self.problems.append(
+                f"the assessment was created for model '{assessment.model.id}',"
+                f" not for '{self.model.id}'"
+            )
+            return []
+        entries = [self._entry(entry) for entry in assessment.entries]
+        # Sorted, so the IR doesn't depend on the order of the calls.
+        return sorted(
+            entries,
+            key=lambda entry: (entry["threat"], json.dumps(entry, sort_keys=True)),
+        )
+
+    def _entry(self, entry: Entry) -> IR:
+        threat_id = self._threat_id(entry.threat, "")
+        subject = f"assessment entry '{threat_id}'"
+        for name, calls in (
+            ("rated", entry.ratings),
+            ("treated", entry.treatments),
+            ("verified", entry.verifications),
+            ("triaged", entry.triages),
+        ):
+            if len(calls) > 1:
+                self.problems.append(f"{subject}: {name} twice")
+        return {
+            "threat": threat_id,
+            "triage": self._triage(entry.triages[0], subject)
+            if entry.triages
+            else None,
+            "rating": self._rating(entry.ratings[0], subject, "rating")
+            if entry.ratings
+            else None,
+            "treatment": self._treatment(entry.treatments[0], subject)
+            if entry.treatments
+            else None,
+            "verification": self._verification(entry.verifications[0], subject)
+            if entry.verifications
+            else None,
+        }
+
+    # ------------------------------------------------ references to threats
+
+    def _threat_id(self, reference: ThreatReference, subject: str) -> str:
+        """The threat ID of a reference. `subject` starts the problem messages."""
+        if reference.id is not None:
+            return reference.id
+        if reference.manual is not None:
+            return self._manual_threat_id(reference.manual, subject)
+        rule, element = reference.rule, reference.element
+        assert rule is not None and element is not None
+        element_id = self._element_path_id(element)
+        threat_id = f"{rule.id}@{element_id}"
+        # Messages name the entry by the ID it would have.
+        if subject == "":
+            subject = f"assessment entry '{threat_id}'"
+        profile = self.model.profile
+        if object_id(element) not in self.element_ids:
+            self.problems.append(
+                f"{subject}: element '{element_id}' is not part of the model"
+            )
+        if profile is None:
+            self.problems.append(
+                f"{subject}: rule '{rule.id}' is not in a profile, the model has none"
+            )
+        elif not any(rule is other for other in profile.rules):
+            self.problems.append(
+                f"{subject}: rule '{rule.id}' is not in the profile '{profile.id}'"
+            )
+        return threat_id
+
+    def _manual_threat_id(self, threat: ManualThreat, subject: str) -> str:
+        """The threat ID of a manual threat, which must be part of the model."""
+        element = threat.element
+        element_id = (
+            self._element_path_id(element) if isinstance(element, Element) else ""
+        )
+        # A wrong ID was reported when the IDs were assigned.
+        full_id = self.manual_threat_ids.get(object_id(threat))
+        if full_id is None:
+            full_id = self._manual_full_id(threat, str(threat.id))
+        threat_id = f"{full_id}@{element_id}"
+        if subject == "":
+            subject = f"assessment entry '{threat_id}'"
+        if object_id(threat) not in self.manual_threat_ids:
+            self.problems.append(
+                f"{subject}: manual threat '{threat.id}' is not part of the model"
+            )
+        return threat_id
+
+    # ------------------------------------------------------------ decisions
+
+    def _triage(self, triage: Triage, subject: str) -> IR:
+        result: IR = {"kind": triage.kind}
+        if triage.kind == "duplicate":
+            assert triage.of is not None
+            result["of"] = self._threat_id(triage.of, f"{subject}, duplicate target")
+        result["justification"] = triage.justification
+        return result
+
+    def _rating(self, value: Any, subject: str, role: str) -> IR | None:
+        """A rating or a residual. `role` is `rating` or `residual`."""
+        scheme = self._scheme()
+        base = Rating if role == "rating" else Residual
+        label = "a rating" if role == "rating" else "a residual"
+        if not isinstance(value, base):
+            self.problems.append(
+                f"{subject}: {type(value).__name__} is not {label} of the"
+                f" scheme '{scheme.id}'"
+            )
+            return None
+        expected = scheme.rating if role == "rating" else scheme.residual
+        if type(value) is not expected:
+            self.problems.append(
+                f"{subject}: {type(value).__name__} is not {label} of the"
+                f" scheme '{scheme.id}'"
+            )
+            return None
+        factors: IR = {}
+        for name, given in sorted(value.factors().items()):
+            rationale: str | None = None
+            member = given
+            if isinstance(given, Rated):
+                member, rationale = given.value, given.rationale
+                if rationale is not None and not isinstance(rationale, str):
+                    self.problems.append(
+                        f"{subject}, {role}, factor '{name}': the rationale must be"
+                        f" a string, got {rationale!r}"
+                    )
+                    rationale = None
+            scale = scheme.factors.get(name)
+            if scale is None:
+                valid = isinstance(member, Scale)
+                wanted = "a member of a Scale"
+            else:
+                valid = isinstance(member, scale)
+                wanted = scale.__name__
+            if not valid:
+                self.problems.append(
+                    f"{subject}, {role}, factor '{name}': expected {wanted}, got"
+                    f" {member!r}"
+                )
+                continue
+            factors[name] = {
+                "value": self._literal(member, subject),
+                "rationale": rationale,
+            }
+        return {"factors": factors}
+
+    def _treatment(self, treatment: object, subject: str) -> IR | None:
+        if not isinstance(treatment, (Accept, Mitigate, Transfer, Eliminate)):
+            self.problems.append(f"{subject}: {treatment!r} is not a treatment")
+            return None
+        result: IR = {"kind": treatment.kind, "rationale": treatment.rationale}
+        if isinstance(treatment, Mitigate):
+            result["residual"] = self._rating(treatment.residual, subject, "residual")
+            result["controls"] = self._controls(treatment.controls, subject)
+        elif isinstance(treatment, (Transfer, Eliminate)):
+            if isinstance(treatment, Eliminate):
+                result["change_reference"] = treatment.change_reference
+            result["residual"] = (
+                None
+                if treatment.residual is None
+                else self._rating(treatment.residual, subject, "residual")
+            )
+        result["references"] = self._strings(
+            treatment.references, f"{subject}, treatment", "references"
+        )
+        result["assumptions"] = self._assumption_references(
+            treatment.assumptions, subject
+        )
+        return result
+
+    def _assumption_references(self, assumptions: Any, subject: str) -> list[str]:
+        """The IDs of assumptions of the model, sorted.
+
+        An assumption listed twice stays twice, so the core reports it. Each
+        wrong item is reported once.
+        """
+        found: list[str] = []
+        # By message, so a wrong item's own `__eq__` never runs.
+        reported: set[str] = set()
+        for assumption in as_items(assumptions):
+            if isinstance(assumption, Assumption) and (
+                object_id(assumption) in self.assumption_ids
+            ):
+                found.append(self.assumption_ids[object_id(assumption)])
+                continue
+            if not isinstance(assumption, Assumption):
+                problem = f"{subject}: {assumption!r} is not an assumption"
+            else:
+                problem = (
+                    f"{subject}: assumption '{assumption.id}' is not part of the model"
+                )
+            if problem not in reported:
+                reported.add(problem)
+                self.problems.append(problem)
+        return sorted(found)
+
+    def _controls(self, controls: Any, subject: str) -> list[str]:
+        """The IDs of controls attached to elements of the model, sorted."""
+        found: list[str] = []
+        for control in as_items(controls):
+            if not isinstance(control, Control):
+                self.problems.append(f"{subject}: {control!r} is not a control")
+            elif object_id(control) not in self.control_ids:
+                self.problems.append(
+                    f"{subject}: control '{control.id}' is not attached to any"
+                    " element of the model"
+                )
+            else:
+                found.append(self.control_ids[object_id(control)])
+        return sorted(found)
+
+    def _verification(self, verification: Verification, subject: str) -> IR:
+        where = f"{subject}, verification"
+        given = verification.date
+        date: str | None
+        if given is None or isinstance(given, str):
+            # A string is left to the core, which checks the format.
+            date = given
+        elif isinstance(given, datetime.date):
+            date = datetime.date.isoformat(given)
+        else:
+            self.problems.append(
+                f"{where}: the date must be a datetime.date, got {given!r}"
+            )
+            date = None
+        return {
+            "evidence": self._strings(verification.evidence, where, "evidence"),
+            "date": date,
+            "by": verification.by,
+        }
