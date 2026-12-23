@@ -137,6 +137,8 @@ def check_instances_hold_plain_values() -> None:
     assert_type(request_response("i", "I", entity, api), RequestResponse)
     assert_type(request_response("i", "I", entity, api).request, Flow[Any])
 
+    request_response("i", "I", entity, api, assets=[api])  # pyright: ignore[reportArgumentType]
+
     assert_type(DataStore("db", "DB").props, DataStoreProps)
     assert_type(entity.props, ExternalEntityProps)
     assert_type(Process("p", "P").props, ProcessProps)
