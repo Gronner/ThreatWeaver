@@ -230,12 +230,12 @@ request, response = request_response(
 The request runs from `customer` to `api` and has the ID `order-request` and the
 name "Order (request)". The response runs the other way, from `api` to
 `customer`, with the ID `order-response` and the name "Order (response)". The
-parameters are `data`, `response_data`, `props`, `response_props`, `controls`,
-`response_controls` and `description` (for both). The result is a named tuple
-with the fields `request` and `response`. Both flows are passed to `Model` or
-`Component` like any flow. `Flow(..., pair=other)` and `Flow.pair_with` still
-pair two flows that exist already, with IDs the user chose. The flows keep
-their own IDs, properties and threats
+parameters are `data`, `response_data`, `props`, `response_props`, `assets`,
+`response_assets`, `controls`, `response_controls` and `description` (for both).
+The result is a named tuple with the fields `request` and `response`. Both flows
+are passed to `Model` or `Component` like any flow. `Flow(..., pair=other)` and
+`Flow.pair_with` still pair two flows that exist already, with IDs the user
+chose. The flows keep their own IDs, properties and threats
 ([ADR-0019](../adr/0019-one-way-flows-with-request-response-pairing.md)).
 
 ## 8.2 Typed Property System

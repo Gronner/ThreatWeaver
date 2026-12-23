@@ -69,6 +69,8 @@ def test_every_keyword_goes_to_the_right_flow() -> None:
     receipt = Asset("receipt", "Receipt")
     signing = Control("signing", "Signing")
     audit = Control("audit", "Audit")
+    safety = Asset("safety", "Safety")
+    privacy = Asset("privacy", "Privacy")
     request_props = FlowProps(protocol="https")
     response_props = FlowProps(protocol="grpc")
     request, response = request_response(
@@ -82,6 +84,8 @@ def test_every_keyword_goes_to_the_right_flow() -> None:
         response_props=response_props,
         controls=[signing],
         response_controls=[audit],
+        assets=[safety],
+        response_assets=[privacy],
         description="The ordering interaction",
     )
     assert request.data == [order]
@@ -90,6 +94,10 @@ def test_every_keyword_goes_to_the_right_flow() -> None:
     assert response.props is response_props
     assert request.controls == [signing]
     assert response.controls == [audit]
+    assert request.assets == [safety]
+    assert response.assets == [privacy]
+    assert request.affected_assets == [order, safety]
+    assert response.affected_assets == [receipt, privacy]
     assert request.description == "The ordering interaction"
     assert response.description == "The ordering interaction"
 
@@ -98,9 +106,16 @@ def test_the_response_has_nothing_unless_it_is_given() -> None:
     customer, api = endpoints()
     order = Asset("order", "Order")
     request, response = request_response(
-        "order", "Order", customer, api, data=[order], props=FlowProps(protocol="x")
+        "order",
+        "Order",
+        customer,
+        api,
+        data=[order],
+        assets=[order],
+        props=FlowProps(protocol="x"),
     )
     assert response.data == []
+    assert response.assets == []
     assert response.controls == []
     assert response.props is not request.props
     assert not response.props.is_set("protocol")

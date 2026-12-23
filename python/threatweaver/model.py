@@ -344,6 +344,8 @@ def request_response(
     response_data: Sequence[Asset] = (),
     props: FlowProps | None = None,
     response_props: FlowProps | None = None,
+    assets: Sequence[Asset] = (),
+    response_assets: Sequence[Asset] = (),
     controls: Sequence[Control] = (),
     response_controls: Sequence[Control] = (),
     description: str = "",
@@ -353,8 +355,8 @@ def request_response(
     The request runs from `source` to `destination` and has the ID
     `<id>-request` and the name `<name> (request)`. The response runs the
     other way, with `<id>-response` and `<name> (response)`. The parameters
-    with the prefix `response_` are for the response, `data`, `props` and
-    `controls` for the request, and the description is for both. The flows
+    with the prefix `response_` are for the response, `data`, `props`, `assets`
+    and `controls` for the request, and the description is for both. The flows
     keep their own IDs, properties and threats (ADR-0019).
     """
     request = Flow(
@@ -365,6 +367,7 @@ def request_response(
         data=data,
         props=props,
         description=description,
+        assets=assets,
         controls=controls,
     )
     response = Flow(
@@ -375,6 +378,7 @@ def request_response(
         data=response_data,
         props=response_props,
         description=description,
+        assets=response_assets,
         controls=response_controls,
         pair=request,
     )
