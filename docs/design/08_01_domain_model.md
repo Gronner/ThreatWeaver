@@ -1,4 +1,4 @@
-## 8.1 Domain Model
+# 8.1 Domain Model
 
 ```text
 Model ──┬── Element (a DFD element; has id, name, description, props, controls, assets)
@@ -88,7 +88,7 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
   and are not templates. Like any threat, a manual threat is assessed through
   its threat ID (8.5), and it is never *undecided*.
 
-### Building a model
+## Building a model
 
 Elements are plain values. A `Model` is built from the flows and elements
 passed to it. Everything reachable from those (flow endpoints, carried and
@@ -122,7 +122,7 @@ model = Model(
 )
 ```
 
-### Components
+## Components
 
 A component is a namespaced group of elements and flows, usually returned by an
 ordinary Python function. Ports expose selected inner elements so outer flows
@@ -176,14 +176,14 @@ owns (`ota-eu/signing`, `ota-eu/image`). Components can be nested.
   `Model(controls=)`. Objects without an owner keep their local ID and must be
   unique in the whole model.
 
-### Assets
+## Assets
 
 `Asset(id, name, *, confidentiality=None, integrity=None, availability=None,
 description="")` is a plain class. The three levels say how much the security
 property matters for the asset. They are optional, and an unset one is unknown
-in rules (ADR-0005). The `generic` profile's rules read `confidentiality` for
-now. A subclass adds typed properties, as a property schema does (8.2), and
-rules read them with `of_type` (8.4):
+in rules (ADR-0005). The rules of the `generic` profile read all three (8.7). A
+subclass adds typed properties, as a property schema does (8.2), and rules read
+them with `of_type` (8.4):
 
 ```python
 class Severity(Enum):
@@ -211,7 +211,7 @@ that names the asset, as for a property schema (8.2). The typing base class of
 `Asset` is not part of the IR; the schema of an asset has the asset classes
 in its `mro`, ending in `Asset`.
 
-### Request/response pairs
+## Request/response pairs
 
 `request_response` creates both flows of an interaction and pairs them:
 

@@ -1,4 +1,4 @@
-## 8.2 Typed Property System
+# 8.2 Typed Property System
 
 Property schemas are Python classes. Their fields are typed descriptors that
 behave differently depending on how they're accessed

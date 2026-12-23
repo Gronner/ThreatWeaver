@@ -1,4 +1,4 @@
-## 8.5 Assessment and Threat Lifecycle
+# 8.5 Assessment and Threat Lifecycle
 
 The assessment is a separate object that references threats by ID. Users may
 write it in the same file as the model
@@ -31,7 +31,7 @@ a.threat("STRIDE.S.external-entity@sensor").not_applicable(
 analysis = analyze(model, a)
 ```
 
-### Referencing threats
+## Referencing threats
 
 An entry names its threat in one of three ways. All give the same threat ID, so
 the IR doesn't depend on the form.
@@ -55,7 +55,7 @@ the IR doesn't depend on the form.
 Neither form can check that the rule actually produces the threat. That's only
 known after evaluation, and it's what orphan detection reports.
 
-### Entries
+## Entries
 
 `a.threat(...)` returns the entry for one threat. Its methods record a decision
 and return the entry, so calls can be chained:
@@ -133,7 +133,7 @@ and return the entry, so calls can be chained:
   entry. Two entries for the same threat, e.g. one by objects and one by
   string, are a problem.
 
-### Derived status
+## Derived status
 
 The core derives the status of every threat from its entry. Users never set
 it.
@@ -183,7 +183,7 @@ generated ──────────┴─ any other entry ─────�
   one has no field of its own: the controls of the element are listed with
   their state.
 
-### Orphans and eliminations
+## Orphans and eliminations
 
 An entry whose threat ID names no generated threat is *orphaned*, unless its
 treatment is `Eliminate`. Then the threat is *eliminated*. A `duplicate_of`
@@ -235,7 +235,7 @@ never re-keys entries itself.
 - The content of an orphaned entry is checked like any other, except the target
   of `duplicate_of`.
 
-### Results
+## Results
 
 The views on the `Analysis` handle are read-only Python objects. They only
 look up and format what the core computed: enum IDs become members of the
@@ -308,70 +308,76 @@ results over as JSON (`threats_json`, `eliminated_json`, `orphans_json`,
   threats whose treatment relies on an invalid assumption end with `(relies on
   an invalid assumption)`.
 
-### Problems
+## Problems
 
 Problems in the assessment are collected with all other problems and raised
-together as `ModelError` (8.10). Messages name the entry by its threat ID.
+together as `ModelError` (8.10).
 
-Lowering reports the problems that need the Python objects. A threat referenced
-by rule and element can't go stale through a rename, because the objects carry
-their current IDs. A rule or element object that doesn't resolve is therefore
-always a mistake, while the same threat written as a string is an orphan:
+A threat referenced by rule and element can't go stale through a rename, because
+the objects carry their current IDs. A rule or element object that doesn't
+resolve is therefore always a mistake, while the same threat written as a string
+is an orphan.
+
+Lowering reports the problems that need the Python objects:
+
+- an assessment that was created for another model;
+- a rule, element or manual threat object, a control or an assumption that isn't
+  part of the model;
+- a rule object that isn't in the model's profile, also if the model has none;
+- a method called twice on one entry;
+- a rating or residual class of another scheme (for a matrix: with a factor
+  scale that differs from the scheme's), and a factor value from another scale.
+  pyright reports the value, too;
+- something of the wrong type: a treatment or rating the front end doesn't know,
+  an item that isn't a `Control` or an `Assumption`, a date that is neither a
+  `datetime.date` nor a string, a string where a list of strings is expected;
+- a scale whose member values aren't integers, since they are the weights.
+
+The core reports the rest before the rules are evaluated:
+
+- a string that isn't a threat ID, also as the target of a duplicate, a
+  duplicate of itself, and two entries for one threat;
+- a combination that isn't a valid entry (see "Entries" above): an entry that
+  records nothing, a triage with anything else, a treatment or residual that
+  needs a rating and has none, a verification without a treatment, without
+  evidence or of `Accept`;
+- an empty text: a rationale, justification, change reference or evidence entry;
+- a date that isn't one;
+- factors that don't fit the scheme: unknown or missing ones, and values of
+  another scale;
+- an unknown control or assumption, and an assumption that one treatment lists
+  twice.
+
+The checks of the rating scheme are in 8.6, those of controls, assumptions and
+manual threats in 8.10.
+
+A duplicate of a duplicate needs the generated threats. It is only checked for
+entries whose threat and target are generated. The target counts as a duplicate
+if its own target is generated, too. Otherwise its entry is orphaned and its
+threat is *identified*. As with the model, problems found before evaluation stop
+the analysis there, so this check only runs if nothing was found before.
+
+### Messages
+
+The tests hold the exact texts. A message follows these rules (8.11 has the ones
+for all problems):
+
+- It starts with the entry it is about, by its threat ID: `assessment entry 'X':
+  ...`. The part of the entry follows, if there is one: `, rating`, `, residual`
+  or `, verification`, and then `, factor 'level'`.
+- It names what was given, and what was expected if that isn't obvious.
+- If the user wrote a Python object that is wrong, it shows the object as Python
+  does.
+- It says why, if the reason isn't obvious.
 
 | Problem | Message |
 |---------|---------|
-| The assessment was created for another model | `the assessment was created for model 'other', not for 'shop'` |
-| An element object that isn't part of the model | `assessment entry 'STRIDE.T.flow@f-old': element 'f-old' is not part of the model` |
-| A rule object that isn't in the model's profile | `assessment entry 'STRIDE.T.old-rule@f-order': rule 'STRIDE.T.old-rule' is not in the profile 'generic'` |
-| A method called twice on one entry | `assessment entry 'X': rated twice` (likewise `treated`, `verified`, `triaged`) |
-| A rating or residual class that doesn't belong to the model's scheme (for a matrix: a factor scale that differs from the scheme's) | `assessment entry 'X': MatrixRating is not a rating of the scheme 'threatweaver.rating.simple'`, `assessment entry 'X': Cvss31Residual is not a residual of the scheme 'threatweaver.rating.cvss40'` |
-| A factor value from another scale (pyright reports this too) | `assessment entry 'X', rating, factor 'level': expected RiskLevel, got <Level.HIGH: 3>` |
-| A control no element of the model has | `assessment entry 'X': control 'tls' is not attached to any element of the model` |
-| A string where a list of strings is expected (`Sequence[str]` accepts a `str`, so pyright doesn't catch it) | `assessment entry 'X', verification: evidence must be a list of strings, got 'TEST-42'` |
-| A scale whose member values aren't integers | `scale 'module.Name': the member values must be integers, they are the weights` |
-| Something that isn't a `Control` in `controls`, or a treatment or rating of a type the front end doesn't know | `'tls' is not a control` (for an element: `'orders/api': 'tls' is not a control`), `assessment entry 'X': <object> is not a treatment` |
-| A rule object in a model without a profile | `assessment entry 'X': rule 'R' is not in a profile, the model has none` |
-| A verification date that is neither a `datetime.date` nor a string | `assessment entry 'X', verification: the date must be a datetime.date, got 3` |
-| An assumption the model doesn't have, or something that isn't an `Assumption` in `assumptions` (each reported once) | `assessment entry 'X': assumption 'pki-managed' is not part of the model`, `assessment entry 'X': 'pki' is not an assumption` |
-| A manual threat the model doesn't have | `assessment entry 'supply-chain@api': manual threat 'supply-chain' is not part of the model` |
-
-The core reports the rest. These come before rule evaluation:
-
-| Problem | Message |
-|---------|---------|
-| Not a threat ID | `assessment entry 'X': not a threat ID, expected '<rule-id>@<element-id>'` |
 | Two entries for one threat | `duplicate assessment entry 'X'` |
-| An entry that records nothing | `assessment entry 'X': records nothing` |
-| Triage combined with anything else | `assessment entry 'X': triaged, so it can't also have a rating, treatment or verification` |
-| `Accept`, `Mitigate` or `Transfer` without a rating | `assessment entry 'X': 'mitigate' needs a rating` |
-| A residual without a rating | `assessment entry 'X': a residual needs a rating` |
-| Verification without treatment | `assessment entry 'X': verified, but not treated` |
+| A treatment without a rating | `assessment entry 'X': 'mitigate' needs a rating` |
 | Verification of `Accept` | `assessment entry 'X': 'accept' can't be verified, there is nothing to implement` |
-| Verification without evidence | `assessment entry 'X': the verification has no evidence` |
-| An invalid date | `assessment entry 'X': '2027-13-01' is not a date (YYYY-MM-DD)` |
-| Empty text | `assessment entry 'X': the rationale is empty` (likewise the justification, change reference, an evidence entry and `the rationale of factor 'level'`; in a residual: `assessment entry 'X', residual: the rationale of factor 'level' is empty`) |
-| Factors that don't fit the scheme (every model has one, 8.6) | `assessment entry 'X', rating: unknown factor 'impact' of scheme 'threatweaver.rating.simple'`, `... factor 'level' is missing` |
-| A factor value of the wrong scale or variant | `assessment entry 'X', rating, factor 'level': expected enum 'threatweaver.rating.RiskLevel', got 'threatweaver.props.Level'`, `... unknown variant 'HUGE'` |
-| An unknown control | `assessment entry 'X': unknown control 'tls'` |
-| An unknown assumption, or one listed twice by the treatment | `assessment entry 'X': unknown assumption 'pki-managed'`, `assessment entry 'X': assumption 'pki-managed' is listed twice` |
-| A duplicate of itself | `assessment entry 'X': is a duplicate of itself` |
-| A duplicate target that isn't a threat ID | `assessment entry 'X': duplicate of 'Y', which is not a threat ID, expected '<rule-id>@<element-id>'` |
-| A rating scheme the core doesn't know or that is invalid (the checks of the vocabulary and of the CVSS kinds are listed in 8.6) | `rating scheme 'S': unknown kind 'matrix'` (known: `composed`, `cvss-3.1`, `cvss-4.0`), `rating scheme 'S': unknown level scale 'E'`, `rating scheme 'S': the level scale 'E' has no variants`, `rating scheme 'S': the scale 'E' gives the variants 'A', 'B' the same weight 1`, `rating scheme 'S': factor 'impact' is used by neither the level nor the value` |
-| A control that an element lists but the model doesn't define, or a control ID with the wrong syntax | `element 'f-order': unknown control 'tls'`, `control 'Tls': IDs consist of lowercase letters, digits and '-'` |
-| An assumption ID with the wrong syntax, an unknown status, a related ID the model doesn't define, an empty evidence entry | `assumption 'Vpn': IDs consist of lowercase letters, digits and '-'`, `assumption 'vpn-only': unknown status 'maybe', expected unvalidated, validated or invalid`, `assumption 'vpn-only': unknown element 'backend'` (likewise boundary, asset and control), `assumption 'vpn-only': an evidence entry is empty` |
-| A manual threat ID with the wrong syntax, the ID of another manual threat or of a rule, an unknown target element, an empty title, a category that isn't an enum value | `manual threat 'a b': IDs consist of letters, digits, '.', '_' and '-'`, `manual threat 'api-risk': the ID must start with 'orders/', the component of its element` (or `the ID must have no component path` on a top-level element), `duplicate manual threat ID 'supply-chain'`, `manual threat 'X': a rule has this ID`, `manual threat 'X': unknown element 'api'`, `manual threat 'X': the title is empty`, `manual threat 'X': the category must be an enum value, got str` |
+| A factor value from another scale | `assessment entry 'X', rating, factor 'level': expected RiskLevel, got <Level.HIGH: 3>` |
+| Something that isn't a treatment | `assessment entry 'X': 3 is not a treatment` |
+| A date of the wrong type | `assessment entry 'X', verification: the date must be a datetime.date, got 3` |
 
-This one needs the generated threats and is only checked for entries whose
-threat and target are generated. The target counts as a duplicate if its own
-target is generated, too. Otherwise its entry is orphaned and its threat is
-*identified*:
-
-| Problem | Message |
-|---------|---------|
-| A duplicate of a duplicate | `assessment entry 'X': duplicate of 'Y', which is itself a duplicate of 'Z'` |
-
-As with the model, problems found before evaluation stop the analysis there.
-The checks after evaluation only run if nothing was found before.
-
-- Bulk assessment via selectors and rule versioning with a "needs re-review"
-  flag are postponed (see the [roadmap](../roadmap.md)).
+Bulk assessment via selectors and rule versioning with a "needs re-review" flag
+are postponed (see the [roadmap](../roadmap.md)).

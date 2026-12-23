@@ -1,4 +1,4 @@
-## 8.4 Rules and Threat Generation
+# 8.4 Rules and Threat Generation
 
 A rule consists of:
 
@@ -97,7 +97,7 @@ Evaluation:
 - Rules over multi-hop paths are postponed indefinitely (see the
   [roadmap](../roadmap.md)).
 
-### Relations and the counterpart
+## Relations and the counterpart
 
 Conditions navigate from the target to related objects:
 
@@ -124,19 +124,19 @@ Conditions navigate from the target to related objects:
   property of a matching asset is unknown, as everywhere (ADR-0005).
 - `Flow.pair` is a descriptor like the relations: on the class it is an
   expression with `where` and `is_set`, on an instance (`flow.pair`) it is the
-  counterpart flow or `None`, as today. `Flow.pair.where(predicate)` evaluates
-  a predicate on the counterpart of a paired flow. The predicate may use the
-  properties of `FlowProps`, but not those of a subtype's schema, since the type
-  of the counterpart isn't known when the rule is written. Every leaf inside
-  `where` refers to the counterpart, also derived values and relations:
-  `Flow.pair.where(Flow.crosses_boundary)` asks whether the counterpart
-  crosses a boundary, and `Flow.pair.where(Flow.data.any(...))` about the
-  assets it carries. A nested `pair` inside `where`, `where` or `is_set()`, is a
-  problem, since the counterpart of the counterpart is the flow itself. For an
-  unpaired flow the result is unknown, so by ADR-0005 the rule still produces a
-  threat unless the rest of its condition is false. `Flow.pair.is_set()` tells
-  whether the flow is paired, and is never unknown. Write the guard in front of
-  every `where`:
+  counterpart flow or `None`. `Flow.pair.where(predicate)` evaluates a predicate
+  on the counterpart of a paired flow. The predicate may use the properties of
+  `FlowProps`, but not those of a subtype's schema, since the type of the
+  counterpart isn't known when the rule is written. Every leaf inside `where`
+  refers to the counterpart, also derived values and relations:
+  `Flow.pair.where(Flow.crosses_boundary)` asks whether the counterpart crosses
+  a boundary, and `Flow.pair.where(Flow.data.any(...))` about the assets it
+  carries. A nested `pair` inside `where`, `where` or `is_set()`, is a problem,
+  since the counterpart of the counterpart is the flow itself. For an unpaired
+  flow the result is unknown, so by ADR-0005 the rule still produces a threat
+  unless the rest of its condition is false. `Flow.pair.is_set()` tells whether
+  the flow is paired, and is never unknown. Write the guard in front of every
+  `where`:
 
   ```python
   when=Flow.pair.is_set() & ~FlowProps.encrypted
@@ -146,7 +146,7 @@ Conditions navigate from the target to related objects:
   `pair` is only available on `Flow` (a problem for another target, like any
   relation).
 
-### Control kinds
+## Control kinds
 
 A `ControlKind` says which security property a control provides. The core
 ships six, the properties that STRIDE threats violate: `AUTHENTICATION`,
@@ -182,23 +182,23 @@ controls still never suppress threats
 ([ADR-0010](../adr/0010-controls-do-not-suppress-threats.md)), `Mitigate`
 references controls of any kind, and no lint compares the two.
 
-### Manual threats
+## Manual threats
 
 A manual threat becomes a threat after the rules were evaluated (06), one per
-`ManualThreat`, on its element. The user gives it a local ID; the front end
-puts the component path of its element in front (`supply-chain` on
-`ota-eu/api` becomes `ota-eu/supply-chain`), as for elements, so the same
-function can create it in two components. The core checks that the prefix
-matches the element. The threat has the ID `<manual-id>@<full-element-id>`,
-its title and description as written (no template is rendered), its category
-and references, an optional `addressed_by` (8.4, "Control kinds"), and the
-assets of its element as affected assets (the data of a flow or a data store and
-the named assets, like the threats of rules). It is never *undecided*. The
-threat view marks it with `manual`. Its `rule_id` is the ID of the manual
-threat, since rules and manual threats share one namespace of IDs (8.3). Threats
-are sorted as before, by element ID and then by that ID.
+`ManualThreat`, on its element. The user gives it a local ID; the front end puts
+the component path of its element in front (`supply-chain` on `ota-eu/api`
+becomes `ota-eu/supply-chain`), as for elements, so the same function can create
+it in two components. The core checks that the prefix matches the element. The
+threat has the ID `<manual-id>@<full-element-id>`, its title and description as
+written (no template is rendered), its category and references, an optional
+`addressed_by` (8.4, "Control kinds"), and the assets of its element as affected
+assets (the data of a flow or a data store and the named assets, like the
+threats of rules). It is never *undecided*. The threat view marks it with
+`manual`. Its `rule_id` is the ID of the manual threat, since rules and manual
+threats share one namespace of IDs (8.3). Like all threats, they are sorted by
+element ID and then by that ID.
 
-### Expression syntax
+## Expression syntax
 
 An expression has the type `Expr[T]`, where `T` is the type of the value it
 yields. A relation (`Flow.data`) is a `ListExpr[T]` of its objects, and

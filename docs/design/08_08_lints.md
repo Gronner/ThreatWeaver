@@ -1,4 +1,4 @@
-## 8.8 Lints (Checks)
+# 8.8 Lints (Checks)
 
 Lints are named checks over model and assessment. Each lint has a stable ID and
 a level: `allow`, `warn` or `deny`
@@ -43,7 +43,7 @@ Manual threats are threats like any other for the lints: `unassessed-threat`,
 `orphaned-assessment` and the others treat them the same way, and a finding
 names the threat and its element as usual. No lint is specific to them.
 
-### Levels
+## Levels
 
 - A level is `allow`, `warn` or `deny`. A lint at `allow` isn't evaluated at
   all, so it costs nothing and has no findings.
@@ -82,7 +82,7 @@ names the threat and its element as usual. No lint is specific to them.
   other problems. `untreated-risk-above` with a level other than `allow` and no
   risk level is a problem, too.
 
-### Findings and deny
+## Findings and deny
 
 - A finding carries the lint ID, its level, a message that names the IDs
   involved, and the IDs it concerns, split in `elements`, `assets` (they

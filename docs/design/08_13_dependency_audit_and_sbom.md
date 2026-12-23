@@ -1,4 +1,4 @@
-## 8.13 Dependency Audit and SBOM
+# 8.13 Dependency Audit and SBOM
 
 Third-party code is checked and inventoried in CI. The checks run on every pull
 request, so a broken audit or SBOM build shows up before merging.

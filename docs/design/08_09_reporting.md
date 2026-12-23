@@ -1,9 +1,9 @@
-## 8.9 Reporting
+# 8.9 Reporting
 
 Reports are PDFs compiled by an embedded Typst compiler
 ([ADR-0014](../adr/0014-pdf-reports-with-embedded-typst.md)).
 
-### Entry point
+## Entry point
 
 ```python
 analysis.report(
@@ -40,7 +40,7 @@ analysis.report(
   Typst reports for a template as `file:line:column: message`. A template
   can't panic the process.
 
-### Data model, diagram and template
+## Data model, diagram and template
 
 - The core builds a **report data model** from the analysis result it holds.
   It's passed to Typst as the virtual file `data.json` next to `main.typ`, and
@@ -64,20 +64,9 @@ analysis.report(
   | `rules` | The rules of the profile with category, target type, the unrendered title and description templates, references and how many threats each produced. Manual threats aren't rules and aren't listed here |
   | `diagram` | See below |
 
-  Version 2 added `lints`, version 3 `assumptions`, the assumptions of
-  treatments, `relies_on_invalid_assumption`, the `assumptions` of findings and
-  the assumption counts of `statistics`, version 4 `manual` on threats and
-  `statistics.manual`, version 5 the `kind`, `factors`, `has_value` and `matrix`
-  of `rating_scheme` and the `value` and `vector` of ratings, version 6 the
-  `kinds`, `evidence` and `component` of controls, the `component` of assets,
-  the `controls` and `assets` a component owns, the named `assets` of elements,
-  and `relevant_controls` and `affected_assets` of threats, version 7 the
-  `highest_level` of elements and the `colored_dot` and `edge_levels` of the
-  diagram, version 8 the `open` of threats and the `level_is_factor` of
-  `rating_scheme`. Since version 9, the `assumptions` of a treatment are IDs and
-  no longer copies of the entries in `assumptions`. The default template doesn't show `component`, since the ID
-  of a control or asset starts with the path of its owner, or `open`. Custom
-  templates can use them.
+  Any change of the shape raises `format_version`. The default template doesn't
+  show `component`, since the ID of a control or asset starts with the path of
+  its owner, or `open`. Custom templates can use them.
 - The core generates the **DOT** text of the overview diagram (boundaries as
   nested clusters, element types as shapes: box for external entities, ellipse
   for processes, cylinder for data stores, hexagon for other types, flows as
@@ -162,7 +151,7 @@ analysis.report(
   everything, and no external validator (veraPDF) is run, which is enough for
   the goals of v1.
 
-### Colors and charts
+## Colors and charts
 
 - No meaning is carried by color alone (SR-RPT-08): every colored thing also has
   its name or number as text.
@@ -222,7 +211,7 @@ analysis.report(
   `overview-diagram` read it, also in a custom template. Their argument
   `risk-colors` (`true` or `false`) wins over the option.
 
-### Building blocks
+## Building blocks
 
 A block is a function that shows one part of the report. Custom templates place
 it wherever they want, and the sections of the default template are built from
@@ -289,7 +278,6 @@ is a complete template made of them.
   `threats` of the report data and returns whether to show it. For the most
   common filter, each threat says whether it is `open`: neither complete
   (verified or accepted) nor closed by triage, as `statistics.open` counts them.
-  This is version 8 of the report data format.
 - `threat-table` fails for an element ID the model doesn't have, and the
   `ReportError` names it. Calling it in a loop over all elements is slow for a
   large model, since Typst hashes the arguments of every call, and a block gets
@@ -299,7 +287,7 @@ is a complete template made of them.
 - The names in the table, the sections, `report-style` and the palettes are the
   interface of the package. Everything else in it is internal and not exported.
 
-### Other Typst packages
+## Other Typst packages
 
 A template can import the bundled packages only, since a report never downloads
 anything. To use another package, e.g. lilaq for plots, copy it and every
