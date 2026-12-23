@@ -230,7 +230,8 @@ Session 5 also deletes this document, once its decisions have moved.
 | 1 | Done. The [numbers of tests](#tests-before-and-after-session-1) differ by one |
 | 2 | Done. The [numbers of tests](#tests-before-and-after-session-2) differ by 20 |
 | 3 | Done. The [numbers of tests](#tests-before-and-after-session-3) differ by 65 |
-| 4 and 5 | Open |
+| 4 | B1 to B5 and C6 are done, the benchmark and A4 are open. The [numbers of tests](#tests-before-and-after-session-4) differ by 14 |
+| 5 | Open |
 
 ### Tests before and after session 1
 
@@ -289,3 +290,31 @@ Session 5 also deletes this document, once its decisions have moved.
 - **First run (E7)**: an assessment without entries counts as none, so the IR
   stays at version 7. The finding names no threats, since the default template
   would print all their IDs in one cell.
+
+### Tests before and after session 4
+
+| | Before | After | Difference |
+|---|---:|---:|---|
+| Rust | 517 | 525 | Eight new tests: the size of a result whose threats share an assumption (B2), the elements of a type and a type that is repeated in a chain (B4), the order of the problems, plain text and one that is too long (B1), and all combinations of `&` and `|` and the side that isn't evaluated (B3) |
+| Python | 1,110 | 1,116 | Six new cases: three for the shared view of an assumption (B2), and three for a class that gets another property later, for schemas with the same name and for a copy of a rule (B5) |
+
+- No test was renamed or moved, and no golden file changed. After every change,
+  the PDFs of both examples, of a model whose treatments share assumptions and
+  of both report workloads had the same bytes as before. The threats and
+  findings of all benchmark sizes were the same, too.
+- 6,000 random variants of the golden IR gave the same results and problems in
+  the old and the new core, and so did the old and the new lowering for every
+  model that the Python tests build.
+- **B2**: with one assumption, the JSON of 1,600 threats has 1.5 MB instead of
+  33 MB.
+- **B1**: a template without placeholders can fail, too, since minijinja takes
+  fuel for each byte it writes. A text above about 6.4 MB runs out of it. But it
+  does so for every element, so one is enough to check.
+- **B5**: the caches live as long as one lowering. A cache for the whole process
+  would miss a property that a class gets later. `Schema._store` runs in the
+  constructor, outside of a lowering, and looks up only the names it is given.
+- **C6**: a `cached_property` accepts an assignment (`analysis.threats = ...`),
+  where the property before raised an `AttributeError`.
+- Found and left alone: `any` and `all` don't stop at the item that decides, and
+  a property without `Prop[T]` in its annotation is reported again for each
+  object that sets it.
