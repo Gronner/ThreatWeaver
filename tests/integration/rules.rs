@@ -86,6 +86,10 @@ fn base(props: Value, levels: &[Option<&str>]) -> Value {
             {"name": "lvl", "type": {"type": "enum", "id": "t.Level"}, "required": false},
             {"name": "o", "type": {"type": "optional", "item": {"type": "int"}},
              "required": false},
+            {"name": "ob", "type": {"type": "optional", "item": {"type": "bool"}},
+             "required": false},
+            {"name": "ol", "type": {"type": "optional", "item":
+                {"type": "list", "item": {"type": "int"}}}, "required": false},
             {"name": "dflt", "type": {"type": "bool"}, "required": false,
              "default": {"type": "bool", "value": true}}
         ]}
@@ -612,6 +616,65 @@ fn ordering_an_optional_that_is_none_is_undecided_but_it_is_set() {
     let is_none = operation("eq", &[property("o"), literal(json!({"type": "none"}))]);
     assert_eq!(on_process(none, is_none.clone()), Threat);
     assert_eq!(on_process(json!({"o": integer(5)}), is_none), None);
+}
+
+#[test]
+fn an_optional_bool_that_is_none_is_unknown_as_a_condition() {
+    use Outcome::*;
+    let on_none = |when: Value| on_process(json!({"ob": {"type": "none"}}), when);
+    let flag = || property("ob");
+    let truth = |value: bool| literal(boolean(value));
+    assert_eq!(on_none(flag()), Undecided);
+    assert_eq!(on_none(operation("not", &[flag()])), Undecided);
+    for (name, other, expected) in [
+        ("and", true, Undecided),
+        ("and", false, None),
+        ("or", true, Threat),
+        ("or", false, Undecided),
+    ] {
+        let left = operation(name, &[flag(), truth(other)]);
+        assert_eq!(on_none(left), expected, "none {name} {other}");
+        let right = operation(name, &[truth(other), flag()]);
+        assert_eq!(on_none(right), expected, "{other} {name} none");
+    }
+    // Equality and is_set are decided.
+    let is_none = operation("eq", &[flag(), literal(json!({"type": "none"}))]);
+    assert_eq!(on_none(is_none), Threat);
+    assert_eq!(on_none(operation("eq", &[flag(), truth(true)])), None);
+    assert_eq!(on_none(operation("is_set", &[flag()])), Threat);
+}
+
+#[test]
+fn nothing_is_known_about_a_list_that_is_none() {
+    use Outcome::*;
+    let is_in = || operation("in", &[property("n"), property("ol")]);
+    let props = |list: Value| json!({"n": integer(1), "ol": list});
+    assert_eq!(
+        on_process(props(json!({"type": "none"})), is_in()),
+        Undecided
+    );
+    let list = json!({"type": "list", "items": [integer(1)]});
+    assert_eq!(on_process(props(list), is_in()), Threat);
+}
+
+#[test]
+fn a_literal_none_is_no_condition() {
+    let none = || literal(json!({"type": "none"}));
+    for (when, expected) in [
+        (none(), "the condition must be a bool, got none"),
+        (operation("not", &[none()]), "'not' needs a bool, got none"),
+        (
+            operation("or", &[property("ob"), none()]),
+            "'or' needs a bool, got none",
+        ),
+        (
+            operation("and", &[none(), property("ob")]),
+            "'and' needs a bool, got none",
+        ),
+    ] {
+        let ir = with_rule(base(json!({}), &[]), PROCESS, "t.P", when);
+        assert_eq!(problems(&ir), [format!("rule 'r': {expected}")]);
+    }
 }
 
 #[test]

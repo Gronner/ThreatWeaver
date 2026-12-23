@@ -265,11 +265,12 @@ Required properties are not checked here. That is the lint
   for a manual threat). A threat carries `manual`, true for a manual threat
   (never undecided), and `undecided`
   if its condition was *unknown* because a value is missing: a property is
-  unset, or an optional one is `none` and the rule compares it by order (`>=`).
-  Reviewers can find threats that exist only because data is missing. Equality
-  with `none` is decided. `is_set` is `true` for a property that has a value or
-  default, including `none` of an optional one. `x in []` is `false` even if `x`
-  is unset.
+  unset, or an optional one is `none` and the rule compares it by order (`>=`)
+  or uses it as a condition (an optional bool on its own, below `~`, `&` and `|`
+  or as a predicate). Reviewers can find threats that exist only because data is
+  missing. Equality with `none` is decided. `is_set` is `true` for a property
+  that has a value or default, including `none` of an optional one. `x in []` is
+  `false` even if `x` is unset.
   The title and the description are rendered for the element.
 - A threat also carries its `status`, the `controls` of its element (`id`,
   `name`, `description`, `kinds`, `evidence`, `state`), `relevant_controls`

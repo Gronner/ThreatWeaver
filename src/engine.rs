@@ -2,9 +2,9 @@
 //!
 //! A rule's condition is evaluated in three-valued logic
 //! ([ADR-0005](../docs/adr/0005-declarative-rules-without-python-callables.md)).
-//! Anything that depends on an unset property is *unknown*. A rule produces a
-//! threat unless its condition is *false*, so a missing value never hides a
-//! threat.
+//! Anything that depends on an unset property is *unknown*, and so is an
+//! optional one that is `none` where a value is needed. A rule produces a threat
+//! unless its condition is *false*, so a missing value never hides a threat.
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -63,7 +63,7 @@ impl From<bool> for Truth {
 /// The result of evaluating a node.
 #[derive(Debug, Clone, PartialEq)]
 enum RuntimeValue {
-    /// Depends on an unset property.
+    /// Depends on a missing value.
     Unknown,
     Bool(bool),
     Int(i64),
@@ -226,9 +226,11 @@ fn evaluate(
 }
 
 impl Evaluator<'_> {
+    /// The truth value of a condition. An optional bool that is `none` says
+    /// nothing, like an unset one. Validation rejects the literal `none`.
     fn truth(&self, expr: &Expr, object: Object<'_>) -> EvalResult<Truth> {
         match self.value(expr, object)? {
-            RuntimeValue::Unknown => Ok(Truth::Unknown),
+            RuntimeValue::Unknown | RuntimeValue::None => Ok(Truth::Unknown),
             RuntimeValue::Bool(b) => Ok(b.into()),
             other => Err(format!("expected a bool, got {}", other.kind())),
         }
@@ -279,7 +281,7 @@ impl Evaluator<'_> {
             Expr::Ge { args } => self.ordering(args, object, |ordering| ordering.is_ge()),
             Expr::In { args } => {
                 let (needle, haystack) = self.value_pair(args, object)?;
-                if haystack == RuntimeValue::Unknown {
+                if matches!(haystack, RuntimeValue::Unknown | RuntimeValue::None) {
                     return Ok(RuntimeValue::Unknown);
                 }
                 let RuntimeValue::List(items) = haystack else {
@@ -729,8 +731,10 @@ mod tests {
     #[test]
     fn the_right_side_is_only_evaluated_if_the_left_one_does_not_decide() {
         // Not a bool, so evaluating it is an error. Validation rejects it.
-        let wrong = Expr::Lit { value: Value::None };
-        let error = || Err("expected a bool, got none".to_owned());
+        let wrong = Expr::Lit {
+            value: Value::Int { value: 1 },
+        };
+        let error = || Err("expected a bool, got int".to_owned());
         for (left, and, or) in [
             (Truth::True, error(), Ok(Truth::True)),
             (Truth::False, Ok(Truth::False), error()),

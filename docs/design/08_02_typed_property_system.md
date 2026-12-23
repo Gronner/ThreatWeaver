@@ -67,6 +67,7 @@ class KeyStore(DataStore[KeyStoreProps]):
 - A property without a value and without a default is *unset*. A rule
   condition that uses it is *unknown* (three-valued logic), and a rule produces
   a threat unless its condition is false. A missing value doesn't hide a threat,
-  and rules that don't use the property are unaffected. Conditions can test
+  and rules that don't use the property are unaffected. An optional bool that is
+  `None` has a value, but as a condition it is unknown, too. Conditions can test
   explicitly whether a property is set
   ([ADR-0005](../adr/0005-declarative-rules-without-python-callables.md)).

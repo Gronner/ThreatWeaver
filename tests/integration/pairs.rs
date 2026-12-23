@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use crate::common::{decided, golden, problems, threatened, undecided, with_rule};
+use crate::common::{decided, element, golden, item, problems, threatened, undecided, with_rule};
 
 const FLOW: &str = "threatweaver.model.Flow";
 const FLOW_PROPS: &str = "threatweaver.props.FlowProps";
@@ -82,6 +82,21 @@ fn unknown_properties_of_the_counterpart_stay_unknown() {
         threatened(&ir),
         [undecided("f-confirm"), undecided("f-order")]
     );
+}
+
+#[test]
+fn an_optional_bool_that_is_none_on_the_counterpart_is_unknown() {
+    let mut ir = on_flows(and(is_paired(), where_pair(encrypted())));
+    let fields = item(&mut ir, "schemas", FLOW_PROPS)["fields"]
+        .as_array_mut()
+        .unwrap();
+    let field = fields
+        .iter_mut()
+        .find(|field| field["name"] == "encrypted")
+        .unwrap();
+    field["type"] = json!({"type": "optional", "item": {"type": "bool"}});
+    element(&mut ir, "f-confirm")["props"]["encrypted"] = json!({"type": "none"});
+    assert_eq!(threatened(&ir), [undecided("f-order")]);
 }
 
 #[test]

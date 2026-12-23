@@ -326,7 +326,7 @@ class Threat:
     """The condition depends on a missing value, so the threat can't be ruled out.
 
     A property is missing if it is unset, or if an optional one is `None` and the
-    rule compares it by order.
+    rule compares it by order or uses it as a condition.
     """
     status: Status
     controls: tuple[ControlView, ...]

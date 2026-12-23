@@ -63,5 +63,5 @@
 | Typst | A typesetting system. ThreatWeaver embeds its compiler to produce PDF reports. |
 | Undecided threat | A threat produced because its rule's condition is *unknown*: a value it depends on is missing. It can't be ruled out, so it is reported and marked, to tell it from a threat whose condition is true. |
 | Unknown | The truth value of a condition that depends on a missing value (see *unset*). Conditions are evaluated in three-valued logic, and a rule produces a threat unless its condition is false (ADR-0005). |
-| Unset | A property that has neither a value nor a default. An optional property set to `none` has a value, but ordering comparisons with it are unknown as well. |
+| Unset | A property that has neither a value nor a default. An optional property set to `none` has a value, but ordering comparisons with it are unknown as well, and so is an optional bool that is `none` as a condition. |
 | Verification | Confirmation, with evidence references, that a treatment has been implemented. Moves a threat from *treated* to *verified*. |
