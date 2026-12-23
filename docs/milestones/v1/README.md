@@ -393,6 +393,7 @@ hand-written IR), in Python and Rust. The result is a list of findings with
 cost and benefit, and the maintainer picks the ones to do. Rules for the
 edits: one finding per change, every change green, the golden files and the
 report bytes as the safety net unless a finding changes them on purpose.
+The baseline and the findings are in [refactoring.md](refactoring.md).
 
 One change is already decided (by the maintainer, 2026-12-22), to meet scenario
 U1: a misspelled property is a problem that names the element, whether it is
