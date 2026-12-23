@@ -80,6 +80,7 @@ def write_template(directory: Path, main: str, **files: str) -> Path:
 def check_golden(path: Path, text: str) -> None:
     """Compare a text with a golden file, or write it if `UPDATE_GOLDEN` is set."""
     if os.environ.get("UPDATE_GOLDEN"):
+        path.parent.mkdir(exist_ok=True)
         path.write_text(text, encoding="utf-8")
     assert text == path.read_text(encoding="utf-8")
 
