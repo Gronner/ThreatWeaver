@@ -260,10 +260,7 @@ def test_example_a_reports(assessed: bool) -> None:
     assert "acme.risk-4x4" in text
     # The report data (`statistics`) isn't reachable from Python: these are its
     # numbers as the template prints them.
-    assert (
-        "Size: 7 elements, 9 flows, 3 trust boundaries, 7 data assets, 5 controls"
-        in text
-    )
+    assert "Size: 7 elements, 9 flows, 3 trust boundaries, 7 assets, 5 controls" in text
     assert (
         "37 threats: 36 identified by 17 rules, 1 added manually, "
         "2 of them only because a value is missing"

@@ -550,7 +550,7 @@ def test_predicates_are_checked_against_the_related_type() -> None:
         id="r",
         target=Flow,
         title="t",
-        when=Flow.data.any(~FlowProps.encrypted),  # a flow property on a data asset
+        when=Flow.data.any(~FlowProps.encrypted),  # a flow property on an asset
     )
     found = problems(Model("m", "M", profile=Profile("p", rules=[rule])))
     assert len(found) == 1

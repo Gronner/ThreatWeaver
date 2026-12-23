@@ -1619,8 +1619,8 @@ names the threat and its element as usual. No lint is specific to them.
 ### Findings and deny
 
 - A finding carries the lint ID, its level, a message that names the IDs
-  involved, and the IDs it concerns, split in `elements`, `assets` (data
-  assets have their own ID namespace), `assumptions` (likewise) and
+  involved, and the IDs it concerns, split in `elements`, `assets` (they
+  have their own ID namespace), `assumptions` (likewise) and
   `threats`. Each list is sorted.
   Findings about threats name the threat and its element. The element of an
   orphaned entry and of an eliminated threat that isn't generated can be gone
@@ -1913,7 +1913,7 @@ is a complete template made of them.
 | `boundary-table` | | The trust boundaries | "The model has no trust boundaries." |
 | `element-table` | | The elements except flows | "The model has no elements." |
 | `flow-table` | | The data flows, pairs next to each other | "The model has no data flows." |
-| `asset-table` | | The assets | "The model has no data assets." |
+| `asset-table` | | The assets | "The model has no assets." |
 | `progress` | P | How many threats are settled, complete, closed by triage and open, as a sentence and a bar | "No threats were identified." |
 | `status-chart` | P | The threats by status, with bars | "No threats were identified." |
 | `treatment-chart` | P | The threats by treatment, with bars | "No threats were identified." |

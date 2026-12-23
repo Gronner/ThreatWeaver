@@ -5,18 +5,11 @@ threats from typed, user-defined rules, rate and treat them, and produce a PDF
 report that traces every threat to its treatment. The library's core is
 implemented in Rust.
 
-> **Status: milestone M0, plus the PDF report, the lints, assumptions and manual
-> threats.** A vertical slice works: the Python front end, typed properties,
-> declarative rules with rendered titles, assessment with the simple rating
-> scheme, derived status and orphans, all reachable through
-> `analyze(model, assessment)`, and the PDF report through
-> `analysis.report("report.pdf")`. The lints run in `analyze` and are summarized
-> in the report. Assumptions, which treatments can rely on, and manual threats
-> are part of the model, the lints and the report. Further rating schemes are
-> not implemented. A first release candidate, 0.1.0-rc.1, is on PyPI as
-> `threatweaverlib`. The design documents describe the planned v1. See the
+> **Status: release candidate.** The features below work, from the model to the
+> PDF report. The documentation for users is still missing, and everything may
+> change before 1.0. The first release candidate, 0.1.0-rc.1, is on PyPI as
+> `threatweaverlib`; newer changes are only in this repository. See the
 > [roadmap](docs/roadmap.md) for what is done and what comes next.
-> Everything may still change before 1.0.
 
 ## Features
 

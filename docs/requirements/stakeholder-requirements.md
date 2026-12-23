@@ -46,7 +46,7 @@ architecture documentation in [`docs/design`](../design/README.md) and the
 | SR-MOD-05.1 | Trust boundaries shall be nestable containers for DFD elements and other trust boundaries. | Must |
 | SR-MOD-05.2 | The library shall derive from the model whether a flow crosses a trust boundary. The user shall not have to state it. | Must |
 | SR-MOD-06 | The user shall be able to model assets as separate model elements, including assets that don't appear in the data flow graph, such as user safety or firmware IP. | Must |
-| SR-MOD-07 | The user shall be able to model data assets and assign them to the flows that carry them and the data stores that store them. | Must |
+| SR-MOD-07 | The user shall be able to assign assets to the flows that carry them and the data stores that store them. | Must |
 | SR-MOD-08 | The user shall be able to define reusable components: groups of elements that can be instantiated several times within a model. | Must |
 | SR-MOD-09 | The user shall be able to define specialized DFD element types derived from the built-in ones (e.g. a key store derived from data store) that come with predefined typed properties. | Must |
 | SR-MOD-10 | The user shall be able to document assumptions as first-class model elements, including their validation status (unvalidated, validated or invalid) and the model elements they relate to. | Must |

@@ -15,7 +15,7 @@
     terms.item[Report date][#datetime.today().display("[year]-[month]-[day]")],
     terms.item[Profile][#if data.profile == none [–] else [#id-text(data.profile)]],
     terms.item[Rating scheme][#if scheme == none [none] else [#id-text(scheme.id), levels #scheme.levels.map(level => level.variant).join(", ")]],
-    terms.item[Size][#count(elements, "element", "elements"), #count(flows, "flow", "flows"), #count(boundary-count, "trust boundary", "trust boundaries"), #count(data.assets.len(), "data asset", "data assets"), #count(data.controls.len(), "control", "controls")],
+    terms.item[Size][#count(elements, "element", "elements"), #count(flows, "flow", "flows"), #count(boundary-count, "trust boundary", "trust boundaries"), #count(data.assets.len(), "asset", "assets"), #count(data.controls.len(), "control", "controls")],
     terms.item[Threats][#count(counts.threats, "threat", "threats")#if counts.manual > 0 [: #(counts.threats - counts.manual) identified by #count(data.rules.len(), "rule", "rules"), #counts.manual added manually] else [ identified by #count(data.rules.len(), "rule", "rules")]#if counts.undecided > 0 [, #counts.undecided of them only because a value is missing]],
     terms.item[Assumptions][#if data.assumptions.len() == 0 [none] else [#count(data.assumptions.len(), "assumption", "assumptions"): #counts.assumptions.unvalidated unvalidated, #counts.assumptions.validated validated, #counts.assumptions.invalid invalid]],
   )
@@ -46,7 +46,7 @@
 /// An assumption's status. An invalid one stands out.
 #let assumption-status(status) = if status == "invalid" { strong(status) } else { status }
 
-/// The IDs an assumption relates to: elements, boundaries, data assets and
+/// The IDs an assumption relates to: elements, boundaries, assets and
 /// controls.
 #let related-ids(assumption) = {
   let ids = (..assumption.elements, ..assumption.boundaries, ..assumption.assets, ..assumption.controls)

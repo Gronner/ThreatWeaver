@@ -489,7 +489,7 @@ fn flow_without_data(input: &Input) -> Vec<Draft> {
                 .is_some_and(|flow| flow.data.is_empty())
         })
         .map(|element| Draft {
-            message: format!("flow '{}' carries no data asset", element.id),
+            message: format!("flow '{}' carries no asset", element.id),
             elements: vec![element.id.clone()],
             ..Draft::default()
         })

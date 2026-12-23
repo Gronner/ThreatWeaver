@@ -106,7 +106,7 @@ def report(model: Model[Any]) -> tuple[Analysis, str]:
 
 def test_the_flows_of_a_pair_follow_each_other_and_name_the_counterpart() -> None:
     _, text = report(shop())
-    flows = between(text, "Data flows", "Data assets")
+    flows = between(text, "Data flows", "Assets")
     # By ID the pair is split by `f-debug`.
     ids = ("f-confirm", "f-order", "f-debug")
     positions = [flows.index(flow_id) for flow_id in ids]
@@ -118,7 +118,7 @@ def test_the_flows_of_a_pair_follow_each_other_and_name_the_counterpart() -> Non
 
 def test_without_a_pair_the_flows_have_no_column_and_keep_their_order() -> None:
     _, text = report(shop(with_pair=False))
-    flows = between(text, "Data flows", "Data assets")
+    flows = between(text, "Data flows", "Assets")
     assert "Paired with" not in flows
     ids = ("f-confirm", "f-debug", "f-order")
     positions = [flows.index(flow_id) for flow_id in ids]
@@ -127,7 +127,7 @@ def test_without_a_pair_the_flows_have_no_column_and_keep_their_order() -> None:
 
 def test_an_unpaired_flow_has_a_dash_in_the_column() -> None:
     _, text = report(shop())
-    flows = between(text, "Data flows", "Data assets")
+    flows = between(text, "Data flows", "Assets")
     after_debug = flows[flows.index("f-debug") :]
     assert "Paired with" in flows
     assert "\N{EN DASH}" in after_debug
@@ -146,7 +146,7 @@ def test_a_named_asset_is_an_affected_asset_of_the_threat() -> None:
 
 def test_the_asset_table_says_when_an_element_names_an_asset() -> None:
     _, text = report(shop())
-    assets = between(text, "Data assets", "Mitigation status")
+    assets = between(text, "Assets", "Mitigation status")
     assert "Carried, held or named by" in assets
     assert "Injury to a person" in assets
 
