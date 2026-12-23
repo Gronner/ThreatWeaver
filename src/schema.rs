@@ -197,30 +197,24 @@ mod tests {
     use crate::ir::parse;
     use crate::testing::minimal;
 
-    /// The minimal IR document with these enums and schemas.
-    fn build(enums: serde_json::Value, schemas: serde_json::Value) -> Schemas {
+    /// The minimal IR document, which has the enum `t.Level`, with these schemas.
+    fn build(schemas: serde_json::Value) -> Schemas {
         let mut ir = minimal();
-        ir["enums"] = enums;
         ir["schemas"] = schemas;
         Schemas::build(&parse(&ir.to_string()).unwrap(), &mut Vec::new())
     }
 
-    /// The enum `e.Level`, and the schema `a.Leaf` with the bases `a.Mid` and
-    /// `a.Base`.
+    /// The schema `a.Leaf` with the bases `a.Mid` and `a.Base`.
     fn three_schemas() -> Schemas {
-        build(
-            json!([{"id": "e.Level", "variants": [
-                {"name": "LOW", "value": 1}, {"name": "HIGH", "value": 3}]}]),
-            json!([
-                {"id": "a.Base", "mro": ["a.Base"], "fields": [
-                    {"name": "x", "type": {"type": "bool"}, "required": false,
-                     "default": {"type": "bool", "value": true}}]},
-                {"id": "a.Mid", "mro": ["a.Mid", "a.Base"], "fields": [
-                    {"name": "y", "type": {"type": "int"}, "required": false}]},
-                {"id": "a.Leaf", "mro": ["a.Leaf", "a.Mid", "a.Base"], "fields": [
-                    {"name": "x", "type": {"type": "str"}, "required": false}]}
-            ]),
-        )
+        build(json!([
+            {"id": "a.Base", "mro": ["a.Base"], "fields": [
+                {"name": "x", "type": {"type": "bool"}, "required": false,
+                 "default": {"type": "bool", "value": true}}]},
+            {"id": "a.Mid", "mro": ["a.Mid", "a.Base"], "fields": [
+                {"name": "y", "type": {"type": "int"}, "required": false}]},
+            {"id": "a.Leaf", "mro": ["a.Leaf", "a.Mid", "a.Base"], "fields": [
+                {"name": "x", "type": {"type": "str"}, "required": false}]}
+        ]))
     }
 
     #[test]
@@ -264,9 +258,9 @@ mod tests {
     #[test]
     fn enum_numbers() {
         let schemas = three_schemas();
-        assert_eq!(schemas.enum_number("e.Level", "HIGH"), Some(3));
-        assert_eq!(schemas.enum_number("e.Level", "EXTREME"), None);
-        assert_eq!(schemas.enum_number("e.Other", "HIGH"), None);
+        assert_eq!(schemas.enum_number("t.Level", "HIGH"), Some(3));
+        assert_eq!(schemas.enum_number("t.Level", "EXTREME"), None);
+        assert_eq!(schemas.enum_number("t.Other", "HIGH"), None);
     }
 
     #[test]
@@ -274,10 +268,10 @@ mod tests {
         let schemas = three_schemas();
         let no_refs = |_: RefKind, _: &str| None;
         let level = FieldType::Enum {
-            id: "e.Level".into(),
+            id: "t.Level".into(),
         };
         let high = Value::Enum {
-            id: "e.Level".into(),
+            id: "t.Level".into(),
             variant: "HIGH".into(),
         };
         assert!(schemas.check_value(&high, &level, &no_refs).is_ok());
@@ -288,14 +282,14 @@ mod tests {
             items: vec![
                 high.clone(),
                 Value::Enum {
-                    id: "e.Level".into(),
+                    id: "t.Level".into(),
                     variant: "NO".into(),
                 },
             ],
         };
         assert_eq!(
             schemas.check_value(&bad, &list, &no_refs),
-            Err("enum e.Level has no variant 'NO'".into())
+            Err("enum t.Level has no variant 'NO'".into())
         );
         let optional = FieldType::Optional {
             item: Box::new(FieldType::Int),
@@ -347,17 +341,14 @@ mod tests {
     fn fields_follow_the_given_mro_not_the_bases() {
         // Diamond(Left, Right) with Right redeclaring `tag`. Python's MRO is
         // Diamond, Left, Right, Base.
-        let schemas = build(
-            json!([]),
-            json!([
-                {"id": "Base", "mro": ["Base"], "fields": [
-                    {"name": "tag", "type": {"type": "bool"}, "required": false}]},
-                {"id": "Left", "mro": ["Left", "Base"], "fields": []},
-                {"id": "Right", "mro": ["Right", "Base"], "fields": [
-                    {"name": "tag", "type": {"type": "str"}, "required": false}]},
-                {"id": "Diamond", "mro": ["Diamond", "Left", "Right", "Base"], "fields": []}
-            ]),
-        );
+        let schemas = build(json!([
+            {"id": "Base", "mro": ["Base"], "fields": [
+                {"name": "tag", "type": {"type": "bool"}, "required": false}]},
+            {"id": "Left", "mro": ["Left", "Base"], "fields": []},
+            {"id": "Right", "mro": ["Right", "Base"], "fields": [
+                {"name": "tag", "type": {"type": "str"}, "required": false}]},
+            {"id": "Diamond", "mro": ["Diamond", "Left", "Right", "Base"], "fields": []}
+        ]));
         assert_eq!(
             schemas.field("Diamond", "tag").unwrap().field_type,
             FieldType::Str

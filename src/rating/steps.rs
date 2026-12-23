@@ -506,13 +506,14 @@ mod tests {
 
     fn schemas() -> Schemas {
         let mut ir = minimal();
-        ir["enums"] = json!([
-            {"id": "e.Size", "variants": [
+        ir["enums"].as_array_mut().unwrap().extend([
+            json!({"id": "e.Size", "variants": [
                 {"name": "SMALL", "value": 1}, {"name": "LARGE", "value": 5},
-                {"name": "MEDIUM", "value": 3}]},
-            {"id": "e.Other", "variants": [{"name": "ONE", "value": 2}]},
-            {"id": "e.Level", "variants": [
-                {"name": "LOW", "value": 0}, {"name": "HIGH", "value": 1}]}]);
+                {"name": "MEDIUM", "value": 3}]}),
+            json!({"id": "e.Other", "variants": [{"name": "ONE", "value": 2}]}),
+            json!({"id": "e.Level", "variants": [
+                {"name": "LOW", "value": 0}, {"name": "HIGH", "value": 1}]}),
+        ]);
         let ir = parse(&ir.to_string()).unwrap();
         Schemas::build(&ir, &mut Vec::new())
     }

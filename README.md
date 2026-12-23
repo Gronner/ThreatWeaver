@@ -31,8 +31,12 @@ implemented in Rust.
   eliminate, transfer), residual risk and verification of implemented
   treatments, written in Python next to the model. Each threat's status is
   derived automatically.
-- **Pluggable rating schemes** and **profiles** for standards such as
-  ISO/SAE 21434 or IEC 62443, on a standard-agnostic core.
+- **Pluggable rating schemes**: a simple scheme, risk matrices, CVSS v3.1 and
+  v4.0 (Base metrics), or your own.
+- **Profiles** bundle rules, a rating scheme, lint defaults and a report
+  template. The core is standard-agnostic, so you can define profiles for your
+  organization or a standard. Ready-made profiles for ISO/SAE 21434 and
+  IEC 62443 are planned after 1.0.
 - **Configurable checks** for unassessed threats, orphaned assessment entries,
   missing properties, invalid assumptions and modeling mistakes. They can fail
   CI runs.
