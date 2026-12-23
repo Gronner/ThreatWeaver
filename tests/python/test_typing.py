@@ -389,6 +389,11 @@ def check_misuse_is_rejected() -> None:
     _ = Flow.pair.where(FlowProps.protocol)  # pyright: ignore[reportArgumentType]
     if FlowProps.encrypted:  # pyright: ignore[reportGeneralTypeIssues]
         pass
+    # `and` and `or` aren't reported, they only raise.
+    _ = not Flow.pair  # pyright: ignore[reportGeneralTypeIssues]
+    _ = not Flow.data  # pyright: ignore[reportGeneralTypeIssues]
+    _ = Flow.pair == None  # noqa: E711  # pyright: ignore[reportUnnecessaryComparison]
+    _ = Flow.data == []  # pyright: ignore[reportUnnecessaryComparison]
 
     Process("p", "P", FlowProps())  # pyright: ignore[reportArgumentType]
     Asset("d", "D", confidentiality="high")  # pyright: ignore[reportArgumentType]

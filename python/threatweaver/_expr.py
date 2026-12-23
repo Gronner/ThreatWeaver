@@ -114,17 +114,47 @@ class Expr[T]:
         return Expr(Node("not", (self.node,)))
 
 
-class PairExpr:
+class _Related:
+    """Base of the expressions for related objects, which aren't values."""
+
+    __slots__ = ("node",)
+
+    _misuse = ""
+    """The message for a use as a value."""
+
+    def __init__(self, node: Node) -> None:
+        self.node = node
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self.node.op}, {self.node.args!r})"
+
+    def __bool__(self) -> Never:
+        # `Flow.pair and b` would silently drop the left side.
+        raise TypeError(self._misuse)
+
+    # `Flow.pair == None` would be `False`, and the rule never match. pyright
+    # reports such a comparison, but not if it sees an `__eq__`.
+    if not TYPE_CHECKING:
+
+        def __eq__(self, other: object) -> Never:
+            raise TypeError(self._misuse)
+
+        def __ne__(self, other: object) -> Never:
+            raise TypeError(self._misuse)
+
+    __hash__ = None  # pyright: ignore[reportAssignmentType]
+
+
+class PairExpr(_Related):
     """The counterpart of a paired flow, as `Flow.pair` is on the class.
 
     It has no value of its own: `where` asks something of the counterpart,
     `is_set` whether the flow is paired.
     """
 
-    __slots__ = ("node",)
+    __slots__ = ()
 
-    def __init__(self, node: Node) -> None:
-        self.node = node
+    _misuse = "a pair has no value of its own, use is_set() or where()"
 
     def where(self, predicate: Expr[bool]) -> Expr[bool]:
         """Evaluate the predicate on the counterpart.
@@ -139,13 +169,12 @@ class PairExpr:
         return Expr(Node("is_set", (self.node,)))
 
 
-class ListExpr[T]:
+class ListExpr[T](_Related):
     """An expression yielding the related objects of type `T`."""
 
-    __slots__ = ("node",)
+    __slots__ = ()
 
-    def __init__(self, node: Node) -> None:
-        self.node = node
+    _misuse = "a relation has no value of its own, use any() or all()"
 
     def any(self, predicate: Expr[bool]) -> Expr[bool]:
         """True if the predicate holds for at least one related object."""
