@@ -36,6 +36,7 @@
     [No threat matches the filter.]
   } else {
     let asset-name = namer(data.assets)
+    let assumption-text = assumption-texts(data.assumptions)
     let color = level-colors(data, palette)
     let level-is-factor = data.rating_scheme.level_is_factor
     for threat in threats {

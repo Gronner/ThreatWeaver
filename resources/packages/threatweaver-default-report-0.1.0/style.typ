@@ -128,8 +128,16 @@
   }
 }
 
-/// An assumption with its status. An invalid one stands out.
-#let assumption-text(assumption) = [#assumption.name (#if assumption.status == "invalid" [*invalid*] else [#assumption.status])]
+/// A function that gives the name of an assumption with its status, by its ID.
+/// An invalid one stands out. Create it once and not per threat, for the same
+/// reason as `namer`.
+#let assumption-texts(assumptions) = {
+  let lookup = by-id(assumptions)
+  id => {
+    let assumption = lookup.at(id)
+    [#assumption.name (#if assumption.status == "invalid" [*invalid*] else [#assumption.status])]
+  }
+}
 
 /// A short note in a framed box.
 #let notice(body) = block(

@@ -33,7 +33,7 @@ use crate::render::props;
 use crate::threat::{Category, Threat};
 
 /// The version of the shape of the data.
-pub const FORMAT_VERSION: u32 = 8;
+pub const FORMAT_VERSION: u32 = 9;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ReportData {
@@ -857,7 +857,7 @@ mod tests {
     #[test]
     fn the_model_and_its_scheme() {
         let data = data_of(&golden());
-        assert_eq!(data["format_version"], 8);
+        assert_eq!(data["format_version"], 9);
         assert_eq!(data["model"]["name"], "Web shop");
         assert_eq!(data["profile"], "shop");
         assert_eq!(data["rating_scheme"]["id"], "threatweaver.rating.simple");
@@ -1580,8 +1580,12 @@ mod tests {
             .unwrap();
         assert_eq!(tampering["relies_on_invalid_assumption"], true);
         assert_eq!(
-            ids(&tampering["treatment"]["assumptions"]),
-            ["pki-managed", "vpn-only"]
+            tampering["treatment"]["assumptions"],
+            json!(["pki-managed", "vpn-only"])
+        );
+        assert_eq!(
+            data["eliminated"][0]["treatment"]["assumptions"],
+            json!(["vpn-only"])
         );
         assert_eq!(data["eliminated"][0]["relies_on_invalid_assumption"], true);
         let finding = data["lints"]["findings"]

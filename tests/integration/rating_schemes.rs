@@ -514,7 +514,7 @@ fn report_data(ir: &Value) -> Value {
 #[test]
 fn the_report_data_of_the_simple_scheme_has_one_factor_and_no_matrix() {
     let data = report_data(&golden());
-    assert_eq!(data["format_version"], 8);
+    assert_eq!(data["format_version"], 9);
     let scheme = &data["rating_scheme"];
     assert_eq!(scheme["kind"], "composed");
     assert_eq!(scheme["has_value"], false);

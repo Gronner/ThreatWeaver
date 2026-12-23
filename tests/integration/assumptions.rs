@@ -5,8 +5,8 @@ use _core::analysis::Analysis;
 use serde_json::{Value, json};
 
 use crate::common::{
-    DISCLOSURE, STORE, TAMPERING, add_assumption, add_entry, assumption, assumptions, eliminated,
-    entry, golden, problems, run, threat_json, threats_json,
+    DISCLOSURE, STORE, TAMPERING, add_assumption, add_entry, add_manual, assumption, assumptions,
+    eliminated, entry, golden, manual, problems, run, threat_json, threats_json,
 };
 
 const GONE: &str = "STRIDE.I.unencrypted-flow@f-debug-port";
@@ -248,10 +248,51 @@ fn the_treatment_lists_the_assumptions_it_relies_on() {
     let analysis = run(&relying("invalid"));
     assert_eq!(
         threat_json(&analysis, TAMPERING)["treatment"]["assumptions"],
-        json!([{"id": "pki", "name": "PKI", "description": "", "status": "invalid",
-                "elements": ["f-order"], "boundaries": [], "assets": [],
-                "controls": [], "evidence": ["PKI-1"], "threats": [TAMPERING]}])
+        json!(["pki"])
     );
+    assert_eq!(
+        assumptions(&analysis),
+        [
+            json!({"id": "pki", "name": "PKI", "description": "", "status": "invalid",
+                "elements": ["f-order"], "boundaries": [], "assets": [],
+                "controls": [], "evidence": ["PKI-1"], "threats": [TAMPERING]})
+        ]
+    );
+}
+
+/// The web shop with `count` manual threats, whose treatments all rely on
+/// `pki`.
+fn sharing(count: usize) -> Value {
+    let mut ir = with_invalid();
+    for index in 0..count {
+        // Every ID has the same length, so every threat has the same size.
+        let id = format!("shared-{index:04}");
+        add_manual(&mut ir, manual(&id, "f-order"));
+        add_entry(&mut ir, accepted(&format!("{id}@f-order"), &["pki"]));
+    }
+    ir
+}
+
+#[test]
+fn the_result_grows_linearly_with_the_threats_that_share_an_assumption() {
+    let sizes = |count: usize| {
+        let analysis = run(&sharing(count));
+        let data = _core::report::data::build(&analysis);
+        [
+            analysis.threats_json().len(),
+            analysis.assumptions_json().len(),
+            serde_json::to_string(&data.threats).unwrap().len(),
+        ]
+    };
+    let (small, medium, large) = (sizes(20), sizes(40), sizes(80));
+    for part in 0..small.len() {
+        // Twice as many new threats add twice as much.
+        assert_eq!(
+            large[part] - medium[part],
+            2 * (medium[part] - small[part]),
+            "part {part}"
+        );
+    }
 }
 
 #[test]
@@ -262,13 +303,7 @@ fn one_invalid_assumption_among_valid_ones_flags_the_treatment() {
     let analysis = run(&ir);
     let tampering = threat_json(&analysis, TAMPERING);
     assert_eq!(tampering["relies_on_invalid_assumption"], true);
-    let ids: Vec<&Value> = tampering["treatment"]["assumptions"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|view| &view["id"])
-        .collect();
-    assert_eq!(ids, [&json!("pki"), &json!("vpn")]);
+    assert_eq!(tampering["treatment"]["assumptions"], json!(["pki", "vpn"]));
 }
 
 #[test]
@@ -319,7 +354,7 @@ fn an_eliminated_threat_relies_on_its_assumptions_too() {
     let gone = eliminated(&analysis);
     assert_eq!(gone.len(), 1);
     assert_eq!(gone[0]["relies_on_invalid_assumption"], true);
-    assert_eq!(gone[0]["treatment"]["assumptions"][0]["id"], "pki");
+    assert_eq!(gone[0]["treatment"]["assumptions"], json!(["pki"]));
     assert_eq!(assumptions(&analysis)[0]["threats"], json!([GONE]));
 }
 
@@ -444,8 +479,8 @@ fn every_treatment_kind_flags_the_threat_that_relies_on_an_invalid_assumption() 
         assert_eq!(tampering["treatment"]["kind"], kind);
         assert_eq!(tampering["relies_on_invalid_assumption"], true, "{kind}");
         assert_eq!(
-            tampering["treatment"]["assumptions"][0]["threats"],
-            json!([TAMPERING]),
+            tampering["treatment"]["assumptions"],
+            json!(["pki"]),
             "{kind}"
         );
         assert_eq!(assumptions(&analysis)[0]["threats"], json!([TAMPERING]));

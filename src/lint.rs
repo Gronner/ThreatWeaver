@@ -735,10 +735,8 @@ fn unvalidated_assumption(input: &Input) -> Vec<Draft> {
 fn treatment_relies_on_invalid_assumption(input: &Input) -> Vec<Draft> {
     let check = |id: &str, element_id: Option<&str>, treatment: &TreatmentResult| {
         let invalid: Vec<String> = treatment
-            .assumptions
-            .iter()
-            .filter(|assumption| assumption.status == AssumptionStatus::Invalid)
-            .map(|assumption| assumption.id.clone())
+            .invalid_assumptions(input.model)
+            .cloned()
             .collect();
         if invalid.is_empty() {
             return None;

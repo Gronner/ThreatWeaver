@@ -7,6 +7,7 @@
   if data.eliminated.len() == 0 {
     [No threat was eliminated.]
   } else {
+    let assumption-text = assumption-texts(data.assumptions)
     table(
       columns: (1.6fr, 2fr, 1fr, auto),
       table.header[Threat][Rationale][Change][Verified],
