@@ -257,7 +257,9 @@ acme = composed_scheme(
   Like `matrix(...)`, it is named after what it builds, which is also its kind
   in the IR (`composed`). Lowering reports a rating class that isn't a `Rating`
   subclass, a field that isn't a `Factor[S]`, residual fields that differ from
-  the rating's or have no default, and a step that isn't part of the vocabulary.
+  the rating's or have no default, a residual class that names another rating
+  class (`Residual[OtherRating]`, also with the same fields), and a step that
+  isn't part of the vocabulary.
 
 The steps, evaluated in the core with integers only, so nothing is rounded:
 

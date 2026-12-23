@@ -10,6 +10,7 @@ core. The simple scheme and the matrix are written in it.
 
 from __future__ import annotations
 
+import sys
 import types
 import typing
 from collections.abc import Mapping, Sequence
@@ -402,6 +403,17 @@ def _factors_of(
             f"{prefix}: the annotations of {residual_name} can't be resolved: {error}"
         )
         return factors, problems
+    other = _rating_of(residual_class)
+    # The residual of a base class fits, too: it changes the same factors.
+    if (
+        isinstance(other, type)
+        and issubclass(other, Rating)
+        and not issubclass(rating_class, other)
+    ):
+        problems.append(
+            f"{prefix}: {residual_name} is a residual of {other.__name__}, not of"
+            f" {rating_name}"
+        )
     residual_fields = {item.name: item for item in fields(cast("Any", residual_class))}
     for name, scale in factors.items():
         item = residual_fields.get(name)
@@ -426,6 +438,24 @@ def _factors_of(
                 f" {rating_name} doesn't have"
             )
     return factors, problems
+
+
+def _rating_of(residual: type[Residual[Any]]) -> object:
+    """The rating class that a residual class names, `R` of `Residual[R]`.
+
+    `None` if it names none, as `class MyResidual(Residual)`.
+    """
+    for cls in residual.__mro__:
+        for base in getattr(cls, "__orig_bases__", ()):
+            if typing.get_origin(base) is not Residual:
+                continue
+            (argument,) = typing.get_args(base)
+            if isinstance(argument, typing.ForwardRef):  # Residual["MyRating"]
+                module = sys.modules.get(cls.__module__)
+                argument = getattr(module, argument.__forward_arg__, None)
+            # A generic rating class, e.g. `MatrixRating[L, I]`.
+            return typing.get_origin(argument) or argument
+    return None
 
 
 def composed_scheme[R: Rating, X: Residual[Any]](
