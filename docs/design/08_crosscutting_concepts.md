@@ -2153,12 +2153,10 @@ Required properties are not checked here. That is the lint
 - Version 7 made `assets` hold all assets (there is no separate data asset
   schema), added `component` to assets and controls, `kinds` and `evidence` to
   controls, `assets` to elements (always present, `[]` if the element names
-  none, also in hand-written IR), `addressed_by` to rules, the expression
-  nodes `pair` and `of_type`, `rel` over `Element.assets` and
-  `Element.affected_assets`, `is_set` over `rel` for `Flow.pair`, and
-  `addressed_by` to manual threats. The front end always writes `kinds`,
-  `evidence` and `addressed_by`. The core reads a missing one as an empty list,
-  so hand-written IR may leave them out.
+  none), `addressed_by` to rules, the expression nodes `pair` and `of_type`,
+  `rel` over `Element.assets` and `Element.affected_assets`, `is_set` over `rel`
+  for `Flow.pair`, and `addressed_by` to manual threats. `kinds`, `evidence` and
+  `addressed_by` are always present (`[]` if there are none).
 - IDs of types and schemas are `module.QualName` of the Python class. Lists are
   sorted by ID, so the IR is deterministic. A script run as `python model.py`
   has the module name `__main__`. Its classes get the module name of the file

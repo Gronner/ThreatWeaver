@@ -573,7 +573,8 @@ fn attach_control(ir: &mut Value, element_id: &str, id: &str) {
         push(
             ir,
             "controls",
-            json!({"id": id, "name": id, "description": ""}),
+            json!({"id": id, "name": id, "description": "", "kinds": [], "evidence": [],
+                   "component": null}),
         );
     }
     element(ir, element_id)["controls"]

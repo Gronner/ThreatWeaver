@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use crate::common::{add_enum, golden, member, problems, rule, run};
+use crate::common::{add_enum, add_manual, golden, manual, member, problems, rule, run};
 
 const KIND: &str = "threatweaver.model.ControlKind";
 const OTHER: &str = "test.Other";
@@ -128,12 +128,33 @@ fn a_manual_threat_has_the_same_relevance() {
 }
 
 #[test]
-fn the_keys_may_be_missing_in_hand_written_ir() {
-    // Neither kinds nor evidence nor addressed_by: nothing is relevant.
+fn without_kinds_nothing_is_relevant() {
     assert!(relevant(&base()).is_empty());
 }
 
 // -- validation -------------------------------------------------------------
+
+#[test]
+fn the_keys_are_required() {
+    let mut ir = base();
+    add_manual(&mut ir, manual("m", "f-order"));
+    run(&ir);
+    for (list, key) in [
+        ("controls", "kinds"),
+        ("controls", "evidence"),
+        ("rules", "addressed_by"),
+        ("manual_threats", "addressed_by"),
+    ] {
+        let mut ir = ir.clone();
+        ir[list][0].as_object_mut().unwrap().remove(key);
+        let found = problems(&ir);
+        assert_eq!(found.len(), 1);
+        assert!(
+            found[0].contains(&format!("missing field `{key}`")),
+            "{list}: {found:?}"
+        );
+    }
+}
 
 #[test]
 fn an_unknown_kind_is_a_problem_of_the_control() {
