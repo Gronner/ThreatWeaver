@@ -437,11 +437,13 @@ impl Evaluator<'_> {
         evaluator.truth(predicate, object).map(truth_value)
     }
 
-    /// `any` (`true`) or `all` (`false`) over a relation of the target.
+    /// `any` (`true`) or `all` (`false`) over a relation of the target. Stops at
+    /// the first item that decides: a true one for `any`, a false one for `all`.
     fn quantify(&self, relation: &Expr, predicate: &Expr, any: bool) -> EvalResult<RuntimeValue> {
         // `any` is an or over the items and `all` an and, so unknown items
         // only decide the result if nothing else does.
         let mut result = if any { Truth::False } else { Truth::True };
+        let decisive = !result;
         for asset in self.related_assets(relation)? {
             let item = Object {
                 schema: &asset.schema,
@@ -453,6 +455,9 @@ impl Evaluator<'_> {
             } else {
                 result.and(value)
             };
+            if result == decisive {
+                break;
+            }
         }
         Ok(truth_value(result))
     }
@@ -578,7 +583,7 @@ mod tests {
 
     use super::*;
     use crate::ir::parse;
-    use crate::model::PROCESS;
+    use crate::model::{ASSET, ELEMENT, PROCESS};
     use crate::testing::minimal;
     use crate::validate::validate;
 
@@ -667,6 +672,93 @@ mod tests {
             (Truth::Unknown, error(), error()),
         ] {
             assert_eq!(connect(&side(left), &wrong), [and, or], "{left:?}");
+        }
+    }
+
+    /// Evaluate `any` and `all` over assets with these values of a property.
+    /// `None` is an asset without the property. Evaluating it is an error, and
+    /// validation rejects it.
+    fn quantify(items: &[Option<Truth>]) -> [EvalResult<Truth>; 2] {
+        let mut document = minimal();
+        document["schemas"] = json!([
+            {"id": "t.P", "mro": ["t.P"], "fields": []},
+            {"id": "t.Other", "mro": ["t.Other"], "fields": []},
+            {"id": "t.A", "mro": ["t.A"], "fields": [
+                {"name": "secret", "type": {"type": "bool"}, "required": false}]}]);
+        let ids: Vec<String> = (0..items.len()).map(|index| format!("a{index}")).collect();
+        document["assets"] = ids
+            .iter()
+            .zip(items)
+            .map(|(id, item)| {
+                let props = match item {
+                    Some(Truth::True) => json!({"secret": {"type": "bool", "value": true}}),
+                    Some(Truth::False) => json!({"secret": {"type": "bool", "value": false}}),
+                    Some(Truth::Unknown) | None => json!({}),
+                };
+                let schema = if item.is_some() { "t.A" } else { "t.Other" };
+                json!({"id": id, "name": "A", "description": "", "component": null,
+                    "types": [ASSET], "schema": schema, "props": props})
+            })
+            .collect();
+        document["elements"] = json!([{"id": "p", "name": "P", "description": "",
+            "types": [ELEMENT, PROCESS], "schema": "t.P", "props": {}, "component": null,
+            "boundary": null, "controls": [], "assets": ids}]);
+        let model = validate(parse(&document.to_string()).unwrap()).unwrap();
+        let element = model.element("p").unwrap();
+        let evaluator = Evaluator {
+            model: &model,
+            element,
+        };
+        let object = Object {
+            schema: &element.schema,
+            props: &element.props,
+        };
+        let relation = Box::new(Expr::Rel {
+            owner: ELEMENT.into(),
+            name: "assets".into(),
+        });
+        let predicate = Box::new(Expr::Prop {
+            schema: "t.A".into(),
+            name: "secret".into(),
+        });
+        let any = Expr::Any {
+            relation: relation.clone(),
+            predicate: predicate.clone(),
+        };
+        let all = Expr::All {
+            relation,
+            predicate,
+        };
+        [any, all].map(|expr| evaluator.truth(&expr, object))
+    }
+
+    #[test]
+    fn any_and_all_over_several_items() {
+        use Truth::{False, True, Unknown};
+        for (items, any, all) in [
+            (vec![], False, True),
+            (vec![True, True], True, True),
+            (vec![False, False], False, False),
+            (vec![False, True], True, False),
+            (vec![True, False], True, False),
+            (vec![Unknown, True], True, Unknown),
+            (vec![Unknown, False], Unknown, False),
+            (vec![Unknown, Unknown], Unknown, Unknown),
+        ] {
+            let given: Vec<_> = items.iter().copied().map(Some).collect();
+            assert_eq!(quantify(&given), [Ok(any), Ok(all)], "{items:?}");
+        }
+    }
+
+    #[test]
+    fn any_and_all_stop_at_the_item_that_decides() {
+        let error = || Err("property 'secret' of 't.A' is not part of 't.Other'".to_owned());
+        for (first, any, all) in [
+            (Truth::True, Ok(Truth::True), error()),
+            (Truth::False, error(), Ok(Truth::False)),
+            (Truth::Unknown, error(), error()),
+        ] {
+            assert_eq!(quantify(&[Some(first), None]), [any, all], "{first:?}");
         }
     }
 
