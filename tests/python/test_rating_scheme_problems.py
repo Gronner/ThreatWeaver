@@ -240,6 +240,87 @@ class PairResidual(Residual[PairRating]):
     other: Factor[Pair] | None = None
 
 
+class OtherRating(Rating):
+    """The factors of `PairRating`, but another rating class."""
+
+    pair: Factor[Pair]
+    other: Factor[Pair]
+
+
+class OtherResidual(Residual[OtherRating]):
+    pair: Factor[Pair] | None = None
+    other: Factor[Pair] | None = None
+
+
+class InheritedOtherResidual(OtherResidual):
+    pass
+
+
+class NamedPairResidual(Residual["PairRating"]):
+    pair: Factor[Pair] | None = None
+    other: Factor[Pair] | None = None
+
+
+class NamedOtherResidual(Residual["OtherRating"]):
+    pair: Factor[Pair] | None = None
+    other: Factor[Pair] | None = None
+
+
+class OpenResidual(Residual):
+    pair: Factor[Pair] | None = None
+    other: Factor[Pair] | None = None
+
+
+class AnyResidual(Residual[Any]):
+    pair: Factor[Pair] | None = None
+    other: Factor[Pair] | None = None
+
+
+class ExtendedPairRating(PairRating):
+    """The same factors, with a method of its own."""
+
+
+def residual_model(
+    residual: type[Residual[Any]], rating: type[Rating] = PairRating
+) -> Model[Any]:
+    scheme = composed_scheme(
+        "x",
+        rating=rating,
+        residual=residual,
+        levels=RiskLevel,
+        level=Lookup(Max("pair", "other"), RIGHT_TABLE),
+    )
+    return Model("m", "M", rating_scheme=scheme)
+
+
+@pytest.mark.parametrize(
+    "residual", [OtherResidual, InheritedOtherResidual, NamedOtherResidual]
+)
+def test_the_residual_of_another_rating_class_is_a_problem(
+    residual: type[Residual[Any]],
+) -> None:
+    assert lowering_problems(residual_model(residual)) == [
+        f"rating scheme 'x': {residual.__name__} is a residual of OtherRating, not of"
+        " PairRating"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("residual", "rating"),
+    [
+        (PairResidual, PairRating),
+        (NamedPairResidual, PairRating),
+        (OpenResidual, PairRating),
+        (AnyResidual, PairRating),
+        (PairResidual, ExtendedPairRating),
+    ],
+)
+def test_a_residual_that_fits_its_rating_class_is_accepted(
+    residual: type[Residual[Any]], rating: type[Rating]
+) -> None:
+    analyze(residual_model(residual, rating))
+
+
 LOW, HIGH = RiskLevel.LOW, RiskLevel.HIGH
 RIGHT_TABLE: dict[Scale, Scale] = {Pair.FIRST: LOW, Pair.SECOND: HIGH}
 WRONG_TABLE: dict[Scale, Scale] = {Twin.FIRST: LOW, Twin.SECOND: HIGH}
