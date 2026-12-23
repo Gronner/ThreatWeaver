@@ -202,7 +202,7 @@ pub struct AssumptionDefinition {
     pub name: String,
     pub description: String,
     /// `unvalidated`, `validated` or `invalid`. Checked by validation, so an
-    /// unknown status is a problem and not a syntax error.
+    /// unknown status is collected with the other problems.
     pub status: String,
     /// The IDs of the elements and components it relates to.
     pub elements: Vec<String>,
@@ -290,7 +290,7 @@ pub struct ManualThreatDefinition {
 pub struct RatingSchemeDefinition {
     pub id: String,
     /// `composed`, `cvss-3.1` or `cvss-4.0`. Checked by validation, so an
-    /// unknown kind is a problem and not a syntax error.
+    /// unknown kind is collected with the other problems.
     pub kind: String,
     /// The ID of the enum of the risk levels.
     pub levels: String,
@@ -636,8 +636,8 @@ impl Expr {
     }
 }
 
-/// Parse the IR. The version is checked first, so IR of another version is
-/// reported as such and not as a syntax error.
+/// Parse the IR. The version is checked first, so an unsupported version is
+/// reported as such, even when the structure differs.
 pub fn parse(text: &str) -> Result<Ir, Vec<String>> {
     let value: serde_json::Value = serde_json::from_str(text)
         .map_err(|error| vec![format!("the IR is not valid JSON: {error}")])?;
