@@ -65,13 +65,13 @@ the work package that closes the gap.
 | SR-PROP-03 | done | `prop(default=..., required=...)`, `src/schema.rs`; `test_lowering.py::test_schema_ir_describes_types_defaults_and_required` | | |
 | SR-PROP-03.1 | done | defaults; `test_props.py::test_default_applies_until_overridden`, `rules.rs::a_default_is_used_and_a_set_value_wins_over_it` | | |
 | SR-PROP-03.2 | done | lint `missing-required-property`; `test_lints.py::test_a_missing_required_property_is_denied_by_default` | | |
-| SR-PROP-04 | done | value checks in lowering and `src/validate.rs`; `webshop.rs::property_values_are_checked_against_the_schema` | | |
+| SR-PROP-04 | done | value checks in lowering (`_lower/schemas.py`) and `src/validate.rs`; `webshop.rs::property_values_are_checked_against_the_schema` | | |
 
 ### Identifiers (ID)
 
 | ID | Status | Evidence | Gap | WP |
 |----|--------|----------|-----|----|
-| SR-ID-01 | done | duplicate checks in `_lower.py`, `src/ids.rs`; `webshop.rs::duplicate_ids_are_reported_per_kind`, `::id_syntax_is_checked` | | |
+| SR-ID-01 | done | duplicate checks in `_lower/collect.py`, `src/ids.rs`; `webshop.rs::duplicate_ids_are_reported_per_kind`, `::id_syntax_is_checked` | | |
 | SR-ID-02 | done | component prefixes for elements, and for the controls and assets a component owns; `test_lowering.py::test_the_same_component_twice_gets_distinct_prefixes`, `test_ownership.py::test_without_ownership_the_second_instance_has_duplicate_ids`, `::test_an_owning_component_prefixes_its_controls_and_assets`, `ownership.rs::an_owned_control_has_the_path_of_its_component_in_front` | | |
 | SR-ID-03 | done | `src/ids.rs` `threat_id`; `test_assessment.py::test_threat_takes_a_rule_and_an_element_or_an_id` | | |
 | SR-ID-03.1 | done | `<rule-id>@<element-id>`; `test_analysis.py::test_a_threat_has_its_rule_data` | | |

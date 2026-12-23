@@ -53,7 +53,7 @@ Important interfaces:
 | `threatweaver.errors` | The public exceptions `ModelError`, `ReportError` and `LintError` (8.11). |
 | `threatweaver._fields` | Internal. The descriptors behind typed fields: `Prop` for properties, `Rel` and `Affected` for relations, `Counterpart` for the pair of a flow, `Derived` for values the core derives. On a class they give rule expressions, on an instance values. |
 | `threatweaver._expr` | Internal. The rule expressions (`Expr`, `ListExpr`, `PairExpr`), which build a tree of `Node` objects and evaluate nothing. |
-| `threatweaver._lower` | Internal. Converts the Python objects into the IR (5.3.1). `threatweaver.analysis.analyze` passes the IR to the native core. |
+| `threatweaver._lower` | Internal, a package. Converts the Python objects into the IR (5.3.1). `threatweaver.analysis.analyze` passes the IR to the native core. |
 | `threatweaver._core` | The native module (5.2.2). `_core.pyi` holds its hand-written type stubs. |
 
 ### 5.2.2 Native core
@@ -64,7 +64,7 @@ Important interfaces:
 | `ir` | The intermediate representation: elements with type chains, typed property values, flows, boundaries, assets, controls, assumptions, rules, rating scheme, assessment. Parsing and the version check. |
 | `schema` | Property schemas and enums: resolved fields in method resolution order, defaults, value checks against types. |
 | `model` | The indexed IR: elements, assets, components, boundaries. Relations and derived values the core resolves (`Flow.data`, `Flow.crosses_boundary`). |
-| `validate` | Model validation: ID syntax, unique IDs, references, boundary nesting, flow endpoints, values against schemas, the rules including the types of their conditions. |
+| `validate` | Model validation: ID syntax, unique IDs, references, boundary nesting, flow endpoints, values against schemas, the rules. `validate::condition` checks the types of rule conditions, `validate::assessment` the rating scheme and the assessment entries. |
 | `engine` | Rule expression evaluation over elements (parallel, three-valued), threat instantiation, manual threats. |
 | `render` | The titles and descriptions of rules: minijinja templates, compiled when the IR is indexed, checked by validation and rendered for each threat. |
 | `threat` | The threats, with category, affected assets and the `undecided` marker. |
@@ -108,6 +108,26 @@ The passes run in this order. Later ones look up what earlier ones found:
 | Lower the scheme | Converts the rating scheme of the model, its profile or the simple one, with its combination steps. |
 | Lower the assessment | Converts the entries, and resolves the threats, controls and assumptions they name. |
 | Lower the lint levels | Layers the configurations of profile, model and call. |
+
+The modules of the package follow the passes:
+
+| Module | Passes |
+|--------|--------|
+| `_lower` | The entry points, the IR version, the order of the passes and the finished document |
+| `_lower.state` | None. `State` is what the passes share: the problems, the collected objects and their IDs, the registered schemas and enums. |
+| `_lower.collect` | Collect, assign IDs |
+| `_lower.schemas` | None of its own (below). Property schemas, enums, and the encoding of values and literals |
+| `_lower.objects` | Check ports, resolve boundaries, lower the model |
+| `_lower.rules` | Lower the rules, with conditions and manual threats |
+| `_lower.scheme` | Lower the scheme |
+| `_lower.assessment` | Lower the assessment |
+| `_lower.lints` | Lower the lint levels |
+
+Each module except `_lower` holds one class with the methods of its passes. A
+class derives from the one whose methods it needs: `Collecting` from `State`,
+`Schemas` from `Collecting`, and the other passes from `Schemas`, those for the
+assessment and the lint levels by way of `Schemes`. `_lower` combines them into
+one class and runs it.
 
 Property schemas and enums have no pass of their own. They are registered when
 something in the model first uses them, so the IR holds only those in use. All
@@ -173,7 +193,7 @@ Which modules a stage uses, apart from `ir`, which all of them use:
 |--------|------|
 | `schema` | `ids` |
 | `model` | `ids`, `schema`, `rating`, `render` |
-| `render` | `model` |
+| `render` | `ids`, `model` |
 | `validate` | `ids`, `schema`, `model`, `render`, `rating`, `lint` |
 | `engine` | `ids`, `model`, `threat`, `assessment` |
 | `threat` | `assessment` |

@@ -2316,6 +2316,10 @@ same stage or in the next. In particular, a problem in lowering hides everything
 the core checks, such as the syntax of IDs, a manual threat with the ID of a
 rule, or two entries for one threat. This is accepted: a later run shows them.
 
+Lowering meets some mistakes several times, since several passes or repeated
+items lead to them. It reports these once: an ID of a component that isn't a
+string is one problem, not another one for each element whose path contains it.
+
 ### Mistakes that raise at once
 
 Constructors mostly store what they are given, and lowering reports what is
