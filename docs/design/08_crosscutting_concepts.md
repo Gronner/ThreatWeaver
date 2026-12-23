@@ -2011,7 +2011,16 @@ component instances, and reports as `ModelError` (all problems at once):
 - a control or asset that belongs to a component which isn't part of the model,
   a control that no element of the model has, and an `of_type` class that isn't
   an `Asset` subclass;
-- flow endpoints that aren't exposed as ports, or that are flows themselves;
+- flow endpoints that aren't exposed as ports, that are flows themselves, or
+  that aren't elements at all (`flow 'f-order': endpoint 'orders' is a
+  component, not a DFD element (connect the flow to one of its ports)`,
+  `flow 'f-order': endpoint 'api' is not a DFD element`);
+- texts that aren't strings: names, titles, descriptions, justifications,
+  rationales, change references and who verified a treatment (`'orders/api':
+  the name must be a string, got 5`);
+- a rule condition, or the predicate of `any`, `all` or `where`, that isn't an
+  expression (`rule 'X': expected a rule expression, got True`), and something
+  else than a list in `in_`;
 - an element in boundaries that don't contain each other, flows or boundaries
   in the wrong place, a boundary with two parents;
 - an element whose properties aren't exactly of the schema bound to its type
@@ -2343,8 +2352,8 @@ that call in the same way, except `Flow.pair_with`, which stops at the first:
 
 | Call | Raises |
 |------|--------|
-| `Component(...)` with wrong items, members that belong to another component, or ports that aren't part of it | `ModelError` |
-| `Flow(pair=...)` and `Flow.pair_with` with the flow itself or if one of the two is already paired with another flow | `ModelError` |
+| `Component(...)` with wrong items, members that belong to another component, or ports that aren't part of it, aren't elements or have a name that isn't a string | `ModelError` |
+| `Flow(pair=...)` and `Flow.pair_with` with something that isn't a flow, with the flow itself or if one of the two is already paired with another flow | `ModelError` |
 | `Profile(template=...)` with something that isn't a path, `Profile.derive` and `Profile.extended` with rules that don't fit | `ModelError` |
 | `from_vector` and `residual_from_vector` of the CVSS ratings | `ModelError` |
 | A `Prop` declared on a class that is neither a property schema nor an asset | `TypeError` when the class is defined |
@@ -2358,11 +2367,12 @@ that call in the same way, except `Flow.pair_with`, which stops at the first:
 `matrix(...)` and `composed_scheme(...)` don't raise. They keep their problems
 on the scheme, and lowering reports them (8.6).
 
-The checks don't cover every wrong type, since type checkers find those before
-the model runs. Some wrong types raise the error Python gives for them, such as
-an `AttributeError` or a `TypeError`, instead of a `ModelError`: a component as
-the endpoint of a flow, for example, or a `bool` as the condition of a rule.
-Others only fail when the core parses the IR, with a message that names no ID.
+A wrong type for an ID, a text, a condition, an endpoint or an item of a list is
+a problem that names its object. The checks don't cover every wrong type, since
+type checkers find those before the model runs. The rest raises the error Python
+gives for it, an `AttributeError` or a `TypeError`: a number where a list is
+expected (`controls=5`), for example, or something else than a `Profile` or a
+`LintConfig` as the profile or the lint levels of a model.
 
 ### Reports
 

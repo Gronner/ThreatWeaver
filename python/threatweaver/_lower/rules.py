@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from threatweaver._expr import Node
+from threatweaver._expr import Node, condition
 from threatweaver._fields import Rel, object_id
 from threatweaver._lower.schemas import Schemas
 from threatweaver._lower.state import IR
@@ -49,36 +49,38 @@ class Rules(Schemas):
             if not isinstance(rule, Rule):
                 self._report_once(f"profile '{profile.id}': {rule!r} is not a rule")
                 continue
-            other = seen.setdefault(rule.id, rule)
+            rule_id = self._local_id(rule)
+            other = seen.setdefault(rule_id, rule)
             if other is not rule:
-                self.problems.append(f"duplicate rule ID '{rule.id}'")
-            elif any(entry["id"] == rule.id for entry in lowered):
+                if isinstance(rule.id, str):
+                    self.problems.append(f"duplicate rule ID '{rule_id}'")
+            elif any(entry["id"] == rule_id for entry in lowered):
                 continue  # the same rule object listed twice
-            lowered.append(self._rule(rule))
+            lowered.append(self._rule(rule, rule_id))
         return sorted(lowered, key=lambda entry: entry["id"])
 
-    def _rule(self, rule: Rule[Any]) -> IR:
+    def _rule(self, rule: Rule[Any], rule_id: str) -> IR:
         target = rule.target
-        where = f"rule '{rule.id}'"
+        where = f"rule '{rule_id}'"
         if not (isinstance(target, type) and issubclass(target, Element)):
             self.problems.append(
                 f"{where}: the target {target!r} is not an element type"
             )
-            return {"id": rule.id}
+            return {"id": rule_id}
         self._check_schema_chain(target)
         schema = element_schema(target)
         self._schema(schema)
         category = rule.category
         return {
-            "id": rule.id,
+            "id": rule_id,
             "category": None if category is None else self._literal(category, where),
             "target": self._type_id_of(target),
             "schema": self._type_id_of(schema),
             "when": None
             if rule.when is None
-            else self._expr(rule.when.node, _Scope(target, schema), where),
-            "title": rule.title,
-            "description": rule.description,
+            else self._expr(condition(rule.when), _Scope(target, schema), where),
+            "title": self._text(rule.title, where, "the title"),
+            "description": self._text(rule.description, where, "the description"),
             "addressed_by": self._addressed_by(rule.addressed_by, category, where),
             "references": self._strings(rule.references, where, "references"),
         }
@@ -101,8 +103,8 @@ class Rules(Schemas):
         return {
             "id": threat_id,
             "element": element_id,
-            "title": threat.title,
-            "description": threat.description,
+            "title": self._text(threat.title, subject, "the title"),
+            "description": self._text(threat.description, subject, "the description"),
             "category": None if category is None else self._literal(category, subject),
             "addressed_by": self._addressed_by(threat.addressed_by, category, subject),
             "references": self._strings(threat.references, subject, "references"),
@@ -123,6 +125,16 @@ class Rules(Schemas):
         operation = node.op
         if operation == "lit":
             return {"op": "lit", "value": self._literal(node.args[0], where)}
+        if operation == "wrong":
+            self._report_once(
+                f"{where}: expected a rule expression, got {node.args[0]!r}"
+            )
+            return {"op": "invalid"}
+        if operation == "in" and not isinstance(node.args[1].args[0], tuple):
+            self._report_once(
+                f"{where}: in_ takes a list of values, got {node.args[1].args[0]!r}"
+            )
+            return {"op": "invalid"}
         if operation == "prop":
             owner, name = node.args
             self._schema(owner)

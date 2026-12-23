@@ -39,6 +39,8 @@ class Objects(Schemas):
         ):
             flow_path = self._component_path(flow.component)
             for endpoint in (flow.source, flow.destination):
+                if not isinstance(endpoint, Element):
+                    continue  # Reported with the flow.
                 end_path = self._component_path(endpoint.component)
                 shared = 0
                 while (
@@ -138,10 +140,10 @@ class Objects(Schemas):
 
     def _boundary(self, boundary: Boundary, parent: dict[int, int | None]) -> IR:
         parent_id = parent[object_id(boundary)]
+        boundary_id = self.boundary_ids[object_id(boundary)]
         return {
-            "id": self.boundary_ids[object_id(boundary)],
-            "name": boundary.name,
-            "description": boundary.description,
+            "id": boundary_id,
+            **self._names(boundary, f"boundary '{boundary_id}'"),
             "parent": None if parent_id is None else self.boundary_ids[parent_id],
         }
 
@@ -175,8 +177,7 @@ class Objects(Schemas):
         boundary = boundary_of.get(object_id(element))
         result: IR = {
             "id": element_id,
-            "name": element.name,
-            "description": element.description,
+            **self._names(element, f"'{element_id}'"),
             "types": self._element_types(type(element)),
             "schema": self._type_id_of(schema),
             "props": values,
@@ -223,26 +224,32 @@ class Objects(Schemas):
             }
         return result
 
-    def _endpoint(self, endpoint: Element[Any], flow_id: str) -> str:
+    def _endpoint(self, endpoint: Any, flow_id: str) -> str:
+        if isinstance(endpoint, Component):
+            self._report_once(
+                f"flow '{flow_id}': endpoint '{self._full_id(endpoint)}' is a"
+                " component, not a DFD element (connect the flow to one of its ports)"
+            )
+            return ""
+        if not isinstance(endpoint, Element):
+            self._report_once(
+                f"flow '{flow_id}': endpoint {endpoint!r} is not a DFD element"
+            )
+            return ""
         if isinstance(endpoint, Flow):
             self._report_once(
                 f"flow '{flow_id}': endpoint '{endpoint.id}' is a flow,"
                 " not a DFD element"
             )
             return ""
-        if object_id(endpoint) not in self.element_ids:
-            self.problems.append(
-                f"flow '{flow_id}': endpoint {endpoint!r} is not part of the model"
-            )
-            return ""
         return self.element_ids[object_id(endpoint)]
 
     def _component(self, component: Component) -> IR:
         parent = component.parent
+        component_id = self.component_ids[object_id(component)]
         return {
-            "id": self.component_ids[object_id(component)],
-            "name": component.name,
-            "description": component.description,
+            "id": component_id,
+            **self._names(component, f"component '{component_id}'"),
             "parent": None if parent is None else self.component_ids[object_id(parent)],
             "ports": {
                 name: self.element_ids[object_id(port)]
@@ -260,8 +267,7 @@ class Objects(Schemas):
         self._check_names(asset, subject, ("id", "name", "description"))
         return {
             "id": asset_id,
-            "name": asset.name,
-            "description": asset.description,
+            **self._names(asset, subject),
             "types": [
                 self._type_id_of(klass)
                 for klass in reversed(type(asset).__mro__)
@@ -276,8 +282,7 @@ class Objects(Schemas):
         subject = f"control '{self.control_ids[object_id(control)]}'"
         return {
             "id": self.control_ids[object_id(control)],
-            "name": control.name,
-            "description": control.description,
+            **self._names(control, subject),
             "kinds": self._kinds(control.kinds, subject),
             "evidence": self._strings(control.evidence, subject, "evidence"),
             "component": self._component_ref(control.component),
@@ -305,8 +310,7 @@ class Objects(Schemas):
                 related[found[0]].append(found[1])
         return {
             "id": self.assumption_ids[object_id(assumption)],
-            "name": assumption.name,
-            "description": assumption.description,
+            **self._names(assumption, subject),
             "status": status.value if isinstance(status, AssumptionStatus) else "",
             **{key: sorted(set(ids)) for key, ids in related.items()},
             "evidence": self._strings(assumption.evidence, subject, "evidence"),

@@ -30,6 +30,18 @@ def lit(value: object) -> Node:
     return Node("lit", (value,))
 
 
+def condition(value: object) -> Node:
+    """The node of a condition or predicate.
+
+    Anything but an expression becomes a `wrong` node, so that lowering can
+    report it with its rule. A relation is an expression in the wrong place,
+    which lowering and the core report.
+    """
+    if isinstance(value, (Expr, ListExpr, PairExpr)):
+        return value.node
+    return Node("wrong", (value,))
+
+
 def _operand(value: object) -> Node:
     if isinstance(value, Expr):
         return value.node
@@ -78,7 +90,11 @@ class Expr[T]:
         return Expr(Node("eq", (self.node, _operand(value))))
 
     def in_(self, values: Sequence[T]) -> Expr[bool]:
-        return Expr(Node("in", (self.node, lit(tuple(values)))))
+        try:
+            items: object = tuple(values)
+        except TypeError:
+            items = values  # not iterable, lowering reports it with the rule
+        return Expr(Node("in", (self.node, lit(items))))
 
     def is_set(self) -> Expr[bool]:
         """Whether the value is set (has a value or a default)."""
@@ -113,7 +129,7 @@ class PairExpr:
         The result is unknown for an unpaired flow, so guard it with
         `is_set()` where that matters (ADR-0005).
         """
-        return Expr(Node("pair", (self.node, predicate.node)))
+        return Expr(Node("pair", (self.node, condition(predicate))))
 
     def is_set(self) -> Expr[bool]:
         """Whether the flow is paired. Never unknown."""
@@ -130,11 +146,11 @@ class ListExpr[T]:
 
     def any(self, predicate: Expr[bool]) -> Expr[bool]:
         """True if the predicate holds for at least one related object."""
-        return Expr(Node("any", (self.node, predicate.node)))
+        return Expr(Node("any", (self.node, condition(predicate))))
 
     def all(self, predicate: Expr[bool]) -> Expr[bool]:
         """True if the predicate holds for every related object."""
-        return Expr(Node("all", (self.node, predicate.node)))
+        return Expr(Node("all", (self.node, condition(predicate))))
 
     def of_type[A: Asset](self, cls: type[A]) -> ListExpr[A]:
         """Keep the assets whose type chain contains `cls`, typed with it.

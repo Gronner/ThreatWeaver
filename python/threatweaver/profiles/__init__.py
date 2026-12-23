@@ -32,6 +32,11 @@ def _as_rule(item: object) -> Rule[Any] | None:
     return cast("Rule[Any]", item) if isinstance(item, Rule) else None
 
 
+def _rule_id(rule: Rule[Any]) -> str:
+    """The ID as a string (one that isn't is for lowering to report)."""
+    return str(rule.id)
+
+
 def _as_scheme(item: object) -> RatingScheme[Any, Any] | None:
     """The item if it is a rating scheme (a wrong one is for lowering to report)."""
     if isinstance(item, RatingScheme):
@@ -185,7 +190,7 @@ class Profile(Generic[RatingT]):
             if (rule := _as_rule(item)) is not None:
                 # The first of two rules with one ID counts. The parent is wrong
                 # then, and lowering reports the duplicate.
-                own.setdefault(rule.id, rule)
+                own.setdefault(_rule_id(rule), rule)
         named: list[str] = []
         removed: set[str] = set()
         replacements: dict[str, Rule[Any]] = {}
@@ -198,7 +203,7 @@ class Profile(Generic[RatingT]):
             if isinstance(item, str):
                 rule_id = item
             elif rule is not None:
-                rule_id = rule.id
+                rule_id = _rule_id(rule)
             else:
                 problems.append(f"{where}: remove: {item!r} is not a rule or a rule ID")
                 continue
@@ -216,20 +221,22 @@ class Profile(Generic[RatingT]):
             if (rule := _as_rule(item)) is None:
                 problems.append(f"{where}: replace: {item!r} is not a rule")
                 continue
-            named.append(rule.id)
-            if rule.id not in own:
-                problems.append(f"{where}: replace: {missing} '{rule.id}'")
+            rule_id = _rule_id(rule)
+            named.append(rule_id)
+            if rule_id not in own:
+                problems.append(f"{where}: replace: {missing} '{rule_id}'")
             else:
-                replacements[rule.id] = rule
+                replacements[rule_id] = rule
         for item in cast("list[Any]", as_items(add)):
             if (rule := _as_rule(item)) is None:
                 problems.append(f"{where}: add: {item!r} is not a rule")
                 continue
-            named.append(rule.id)
-            if rule.id in own:
+            rule_id = _rule_id(rule)
+            named.append(rule_id)
+            if rule_id in own:
                 problems.append(
                     f"{where}: add: the profile '{self.id}' already has a rule"
-                    f" '{rule.id}', use replace"
+                    f" '{rule_id}', use replace"
                 )
             else:
                 added.append(rule)
@@ -252,8 +259,8 @@ class Profile(Generic[RatingT]):
             own_rule = _as_rule(item)
             if own_rule is None:
                 rules.append(item)  # lowering reports it
-            elif own_rule.id not in removed:
-                rules.append(replacements.get(own_rule.id, own_rule))
+            elif _rule_id(own_rule) not in removed:
+                rules.append(replacements.get(_rule_id(own_rule), own_rule))
         rules.extend(added)
 
         base = self.lints

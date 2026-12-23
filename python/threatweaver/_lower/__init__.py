@@ -67,6 +67,7 @@ class _Lowering(Objects, Rules, Assessments, Lints):
     """All passes together."""
 
     def run(self) -> IR:
+        header = self._header()
         self._collect()
         self._assign_ids()
         self._check_ports()
@@ -101,15 +102,9 @@ class _Lowering(Objects, Rules, Assessments, Lints):
         lints = self._lints()
         if self.problems:
             raise ModelError(self.problems)
-        profile = self.model.profile
         return {
             "ir_version": IR_VERSION,
-            "model": {
-                "id": self.model.id,
-                "name": self.model.name,
-                "description": self.model.description,
-            },
-            "profile": None if profile is None else {"id": profile.id},
+            **header,
             "enums": sorted(self.enums.values(), key=lambda enum: enum["id"]),
             "schemas": sorted(
                 (schema for schema in self.schemas.values() if schema is not None),
@@ -126,6 +121,19 @@ class _Lowering(Objects, Rules, Assessments, Lints):
             "rating_scheme": scheme,
             "assessment": entries,
             "lints": lints,
+        }
+
+    def _header(self) -> IR:
+        """The texts of the model, and the ID of its profile."""
+        model, profile = self.model, self.model.profile
+        return {
+            "model": {
+                "id": self._text(model.id, "model", "the ID"),
+                **self._names(model, f"model '{model.id}'"),
+            },
+            "profile": None
+            if profile is None
+            else {"id": self._text(profile.id, "profile", "the ID")},
         }
 
 
