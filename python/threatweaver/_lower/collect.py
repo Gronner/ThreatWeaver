@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from threatweaver._fields import NotAList, object_id, shown, wrong_item
+from threatweaver._fields import NotAList, id_text, object_id, shown, wrong_item
 from threatweaver._lower.state import State
 from threatweaver.model import (
     Asset,
@@ -41,7 +41,7 @@ class Collecting(State):
                 for child in obj.children:
                     if isinstance(child, NotAList):
                         problem = wrong_item(child, "a model element")
-                        self._report_once(f"boundary '{obj.id}': {problem}")
+                        self._report_once(f"boundary '{id_text(obj.id)}': {problem}")
                     else:
                         pending.append(child)
             elif isinstance(obj, Component):
@@ -93,7 +93,7 @@ class Collecting(State):
         """Report something else than an object of the `kind` in a list of the model."""
         problem = wrong_item(item, kind)
         if isinstance(item, NotAList):
-            problem = f"model '{self.model.id}': {problem}"
+            problem = f"model '{id_text(self.model.id)}': {problem}"
         self._report_once(problem)
 
     def _add_component_tree(self, root: Component, pending: list[Any]) -> None:
@@ -124,7 +124,7 @@ class Collecting(State):
             self._report_once(
                 f"{shown(obj)} has an ID that is not a string: {shown(obj.id)}"
             )
-            return shown(obj.id)
+            return id_text(obj.id)
         return self._readable(obj.id, obj, "the ID")
 
     def _text(self, value: Any, where: str, what: str) -> str:

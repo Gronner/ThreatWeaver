@@ -10,20 +10,19 @@ from __future__ import annotations
 import contextlib
 import difflib
 import math
-import sys
 import types
 import typing
 from collections.abc import Container
 from enum import Enum
-from typing import Any, ClassVar, Final
+from typing import Any
 
+from threatweaver._annotations import is_constant, own_annotations, type_hints
 from threatweaver._expr import Expr
 from threatweaver._fields import (
     Prop,
     Schema,
     hidden_fields,
     object_id,
-    own_annotations,
     own_fields,
     shown,
     try_items,
@@ -33,7 +32,7 @@ from threatweaver._fields import (
 from threatweaver._lower.collect import Collecting
 from threatweaver._lower.state import IR
 from threatweaver.model import ASSET_ATTRIBUTES, Asset, AssetBase, Element
-from threatweaver.rating import Scale
+from threatweaver.rating import Scale, named_members
 
 
 class Schemas(Collecting):
@@ -65,7 +64,7 @@ class Schemas(Collecting):
     def _field_types(self, cls: type[Any]) -> dict[str, Any]:
         if cls not in self._hints:
             try:
-                self._hints[cls] = typing.get_type_hints(cls)
+                self._hints[cls] = type_hints(cls)
             except Exception as error:
                 self.problems.append(
                     f"can't resolve the annotations of {self._type_id_of(cls)}: {error}"
@@ -139,10 +138,10 @@ class Schemas(Collecting):
                 continue
             if hasattr(type(value), "__get__"):
                 continue  # A method, a property or the like.
-            if _is_constant(_outer_name(annotation, cls)):
+            if is_constant(annotation, cls):
                 continue  # Not resolved: its type doesn't matter.
             hint = self._field_types(cls).get(name)
-            if hint is None or _is_constant(hint):
+            if hint is None:
                 continue
             if typing.get_origin(hint) is not Prop:
                 self._report_annotation(cls, name)
@@ -291,10 +290,7 @@ class Schemas(Collecting):
         """
         if cls in self.enums:
             return
-        # Not `list(cls)`, which leaves out `NONE = 0` and `FULL = 3` of a `Flag`.
-        members = [
-            member for name, member in cls.__members__.items() if member.name == name
-        ]
+        members = named_members(cls)
         by_value = all(
             isinstance(member.value, int) and not isinstance(member.value, bool)
             for member in members
@@ -581,34 +577,6 @@ def _type_name(field_type: IR) -> str:
     if kind == "optional":
         return f"{_type_name(field_type['item'])} | None"
     return field_type.get("id") or field_type.get("target") or kind
-
-
-def _outer_name(annotation: Any, cls: type[Any]) -> Any:
-    """What the name before the `[` of an unresolved annotation stands for.
-
-    `ClassVar` for `"ClassVar[Table]"`, also if only type checkers know `Table`, or
-    if it is imported with another name. An annotation that isn't a text is
-    returned as it is. A name that is unknown here, too, counts as it is spelled.
-    """
-    if isinstance(annotation, typing.ForwardRef):
-        annotation = annotation.__forward_arg__
-    if not isinstance(annotation, str):
-        return annotation
-    found: Any = sys.modules.get(cls.__module__)
-    names = annotation.partition("[")[0].strip().split(".")
-    for name in names:
-        found = getattr(found, name, None)
-    if found is None:
-        return {"ClassVar": ClassVar, "Final": Final}.get(names[-1])
-    return found
-
-
-def _is_constant(hint: Any) -> bool:
-    """Whether an annotation makes a class attribute a constant."""
-    return any(
-        hint is constant or typing.get_origin(hint) is constant
-        for constant in (ClassVar, Final)
-    )
 
 
 def _describe(declared_type: Any) -> str:

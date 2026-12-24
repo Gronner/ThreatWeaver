@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from threatweaver._fields import object_id, shown, wrong_item
+from threatweaver._fields import id_text, object_id, shown, wrong_item
 from threatweaver._lower.schemas import Schemas
 from threatweaver._lower.state import IR
 from threatweaver.model import (
@@ -52,7 +52,9 @@ class Objects(Schemas):
                     exposed = {object_id(port) for port in component.ports.values()}
                     if object_id(endpoint) not in exposed:
                         flow_id = self.element_ids[object_id(flow)]
-                        end_id = self.element_ids.get(object_id(endpoint), endpoint.id)
+                        end_id = self.element_ids.get(
+                            object_id(endpoint), id_text(endpoint.id)
+                        )
                         component_id = self.component_ids[object_id(component)]
                         self._report_once(
                             f"flow '{flow_id}': endpoint '{end_id}' is not exposed"
@@ -74,7 +76,8 @@ class Objects(Schemas):
                     child_key = object_id(child)
                     if parent.get(child_key) not in (None, object_id(boundary)):
                         self._report_once(
-                            f"boundary '{child.id}' is a child of several boundaries"
+                            f"boundary '{id_text(child.id)}' is a child of several"
+                            " boundaries"
                         )
                     parent[child_key] = object_id(boundary)
                     continue
@@ -83,7 +86,8 @@ class Objects(Schemas):
                     members = child.all_elements()
                 elif isinstance(child, Flow):
                     self._report_once(
-                        f"boundary '{boundary.id}': flow '{child.id}' can't be a child"
+                        f"boundary '{id_text(boundary.id)}': flow"
+                        f" '{id_text(child.id)}' can't be a child"
                         " (flows cross boundaries, they aren't inside)"
                     )
                     continue
@@ -241,7 +245,7 @@ class Objects(Schemas):
             return ""
         if isinstance(endpoint, Flow):
             self._report_once(
-                f"flow '{flow_id}': endpoint '{endpoint.id}' is a flow,"
+                f"flow '{flow_id}': endpoint '{id_text(endpoint.id)}' is a flow,"
                 " not a DFD element"
             )
             return ""
@@ -340,7 +344,8 @@ class Objects(Schemas):
                 full_id = known.id if kind == "boundary" else self._full_id(known)
                 twin = self._twin("element" if kind == "component" else kind, full_id)
                 self._report_once(
-                    f"{subject}: {kind} '{known.id}' is not part of the model{twin}"
+                    f"{subject}: {kind} '{id_text(known.id)}' is not part of the"
+                    f" model{twin}"
                 )
                 return None
         self._report_once(f"{subject}: {wrong_item(obj, 'a model element')}")

@@ -27,6 +27,7 @@ from threatweaver._fields import (
     Schema,
     as_items,
     as_strings,
+    id_text,
     object_id,
     prop,
     shown,
@@ -311,14 +312,17 @@ class Flow(Element[FlowPropsT]):
         """Link this flow and `other` as request and response."""
         if not isinstance(cast("object", other), Flow):
             raise ModelError(
-                [f"flow '{self.id}': the pair {shown(other)} is not a flow"]
+                [f"flow '{id_text(self.id)}': the pair {shown(other)} is not a flow"]
             )
         if other is self:
-            raise ModelError([f"flow '{self.id}' can't be paired with itself"])
+            raise ModelError([f"flow '{id_text(self.id)}' can't be paired with itself"])
         for flow, counterpart in ((self, other), (other, self)):
             if flow._pair is not None and flow._pair is not counterpart:
                 raise ModelError(
-                    [f"flow '{flow.id}' is already paired with '{flow._pair.id}'"]
+                    [
+                        f"flow '{id_text(flow.id)}' is already paired with"
+                        f" '{id_text(flow._pair.id)}'"
+                    ]
                 )
         self._pair = other
         other._pair = self
@@ -471,7 +475,8 @@ class Component:
             self._ports = {} if ports is None else dict(ports)
         except (TypeError, ValueError):
             problems.append(
-                f"component '{id}': the ports must be a mapping of names to elements,"
+                f"component '{id_text(id)}': the ports must be a mapping of names to"
+                " elements,"
                 f" got {shown(ports)}"
             )
 
@@ -482,7 +487,9 @@ class Component:
                 if isinstance(item, cls):
                     right.append(item)
                 else:
-                    problems.append(f"component '{id}': {wrong_item(item, kind)}")
+                    problems.append(
+                        f"component '{id_text(id)}': {wrong_item(item, kind)}"
+                    )
             return right
 
         elements = checked(elements, Element, "an element")
@@ -494,8 +501,9 @@ class Component:
             for item in owned:
                 if item.component is not None:
                     problems.append(
-                        f"{kind} '{item.id}' already belongs to component"
-                        f" '{item.component.id}' and can't also belong to '{id}'"
+                        f"{kind} '{id_text(item.id)}' already belongs to component"
+                        f" '{id_text(item.component.id)}' and can't also belong to"
+                        f" '{id_text(id)}'"
                     )
 
         def claim(element: Element[Any], explicit: bool) -> None:
@@ -506,8 +514,9 @@ class Component:
                 claimed.append(element)
             elif explicit:
                 problems.append(
-                    f"'{element.id}' already belongs to component '{owner.id}'"
-                    f" and can't also belong to '{id}'"
+                    f"'{id_text(element.id)}' already belongs to component"
+                    f" '{id_text(owner.id)}'"
+                    f" and can't also belong to '{id_text(id)}'"
                 )
 
         own_flows: list[Flow[Any]] = []
@@ -532,8 +541,8 @@ class Component:
         for component in components:
             if component._parent is not None:
                 problems.append(
-                    f"component '{component.id}' already belongs to"
-                    f" '{component._parent.id}'"
+                    f"component '{id_text(component.id)}' already belongs to"
+                    f" '{id_text(component._parent.id)}'"
                 )
         members = {
             object_id(element) for element in claimed if not isinstance(element, Flow)
@@ -546,17 +555,19 @@ class Component:
         for port_name, port in self._ports.items():
             if not isinstance(cast("object", port_name), str):
                 problems.append(
-                    f"component '{id}': the name of a port must be a string,"
+                    f"component '{id_text(id)}': the name of a port must be a string,"
                     f" got {shown(port_name)}"
                 )
             if not isinstance(cast("object", port), Element):
                 problems.append(
-                    f"component '{id}': the port '{port_name}' exposes {shown(port)},"
+                    f"component '{id_text(id)}': the port '{id_text(port_name)}'"
+                    f" exposes {shown(port)},"
                     " which is not an element"
                 )
             elif object_id(port) not in members and object_id(port) not in nested:
                 problems.append(
-                    f"port '{port_name}' of component '{id}' exposes '{port.id}',"
+                    f"port '{id_text(port_name)}' of component '{id_text(id)}'"
+                    f" exposes '{id_text(port.id)}',"
                     " which isn't part of the component"
                 )
         if problems:
@@ -619,7 +630,9 @@ class Component:
         try:
             return self._ports[name]
         except KeyError:
-            raise KeyError(f"component '{self.id}' has no port '{name}'") from None
+            raise KeyError(
+                f"component '{id_text(self.id)}' has no port '{name}'"
+            ) from None
 
     def all_elements(self) -> Iterator[Element[Any]]:
         """DFD elements (without flows) of this component and nested ones."""

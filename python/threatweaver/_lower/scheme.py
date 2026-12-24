@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, cast
 
-from threatweaver._fields import as_items, shown, try_items
+from threatweaver._fields import as_items, id_text, shown, try_items
 from threatweaver._lower.schemas import Schemas
 from threatweaver._lower.state import DEEPEST_LEVEL, IR
 from threatweaver.rating import (
@@ -64,7 +64,7 @@ class Schemes(Schemas):
         if isinstance(scheme, RatingScheme):
             return scheme
         self._report_once(
-            f"profile '{profile.id}': {shown(scheme)} is not a rating scheme"
+            f"profile '{id_text(profile.id)}': {shown(scheme)} is not a rating scheme"
         )
         return None
 
@@ -80,7 +80,7 @@ class Schemes(Schemas):
             else:
                 where = f"rating scheme {shown(scheme.id)}"
                 self._readable(getattr(scheme, name), where, f"the {name}")
-        where = f"rating scheme '{scheme.id}'"
+        where = f"rating scheme '{id_text(scheme.id)}'"
         self.problems.extend(scheme.problems)
         named: list[tuple[str, Any]] = []
         if isinstance(scheme.factors, Mapping):
@@ -92,7 +92,9 @@ class Schemes(Schemas):
         factors: list[IR] = []
         # (factor name or None for the level scale, label, scale)
         labelled: list[tuple[str | None, str, Any]] = [(None, "levels", scheme.levels)]
-        labelled += [(name, f"factor '{name}'", scale) for name, scale in named]
+        labelled += [
+            (name, f"factor '{id_text(name)}'", scale) for name, scale in named
+        ]
         for name, label, scale in labelled:
             if not (isinstance(scale, type) and issubclass(scale, Scale)):
                 self.problems.append(

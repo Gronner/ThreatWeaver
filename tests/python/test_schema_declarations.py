@@ -596,6 +596,82 @@ def test_a_constant_may_be_annotated_with_another_name(
     analyze(only(element("p", "P")))
 
 
+class LimitedSwitchProps(LimitedProps):
+    """A property next to a constant of a type that only type checkers know."""
+
+    if TYPE_CHECKING:
+        from collections import OrderedDict
+
+    MORE: Constant[OrderedDict[str, int]]
+    on: Prop[bool] = prop(default=True)
+
+
+class LimitedSwitch(Process[LimitedSwitchProps]):
+    pass
+
+
+class BelowLimitedProps(LimitedSwitchProps):
+    size: Prop[int] = prop(default=3)
+
+
+class BelowLimited(LimitedSwitch, Process[BelowLimitedProps]):
+    pass
+
+
+def test_a_property_may_stand_next_to_a_constant_of_an_unknown_type() -> None:
+    rule = Rule(id="r", target=LimitedSwitch, title="t", when=LimitedSwitchProps.on)
+    size = Rule(
+        id="size", target=BelowLimited, title="t", when=BelowLimitedProps.size == 3
+    )
+    model = Model(
+        "m",
+        "M",
+        elements=[LimitedSwitch("a", "A"), BelowLimited("b", "B")],
+        profile=Profile("p", rules=[rule, size]),
+    )
+    assert [threat.id for threat in analyze(model).threats] == ["r@a", "r@b", "size@b"]
+
+
+class UnknownPropertyProps(LimitedProps):
+    if TYPE_CHECKING:
+        from fractions import Fraction
+
+    size: Prop[Fraction] = prop()
+
+
+class UnknownProperty(Process[UnknownPropertyProps]):
+    pass
+
+
+def test_the_type_of_a_property_must_be_known() -> None:
+    # The constant of the base class isn't what is wrong.
+    assert lowering_problems(only(UnknownProperty("p", "P"))) == [
+        f"can't resolve the annotations of {__name__}.UnknownPropertyProps: name"
+        " 'Fraction' is not defined"
+    ]
+
+
+def test_the_module_of_a_schema_loads_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    source = """
+from __future__ import annotations
+from threatweaver import Process, ProcessProps
+
+def __getattr__(name):
+    raise ImportError(name)
+
+class LazyProps(ProcessProps):
+    from typing import ClassVar
+    LIMIT: ClassVar[int] = 4
+
+class Lazy(Process[LazyProps]):
+    pass
+"""
+    module = types.ModuleType("lazy_schema")
+    monkeypatch.setitem(sys.modules, "lazy_schema", module)
+    exec(source, vars(module))
+    analyze(only(module.Lazy("p", "P")))
+
+
 @pytest.mark.skipif(
     sys.version_info < (3, 14), reason="the class definition itself raises"
 )

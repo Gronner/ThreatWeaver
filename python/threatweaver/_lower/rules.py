@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from threatweaver._expr import Node, condition
-from threatweaver._fields import Rel, object_id, shown, wrong_item
+from threatweaver._fields import Rel, id_text, object_id, shown, wrong_item
 from threatweaver._lower.collect import duplicate_id
 from threatweaver._lower.schemas import Schemas
 from threatweaver._lower.state import DEEPEST_LEVEL, IR
@@ -56,7 +56,7 @@ class Rules(Schemas):
         for rule in profile.rules:
             if not isinstance(rule, Rule):
                 self._report_once(
-                    f"profile '{profile.id}': {wrong_item(rule, 'a rule')}"
+                    f"profile '{id_text(profile.id)}': {wrong_item(rule, 'a rule')}"
                 )
                 continue
             rule_id = self._local_id(rule)

@@ -8,7 +8,7 @@ import functools
 import json
 from typing import Any
 
-from threatweaver._fields import as_items, object_id, shown, wrong_item
+from threatweaver._fields import as_items, id_text, object_id, shown, wrong_item
 from threatweaver._lower.scheme import Schemes
 from threatweaver._lower.state import IR, TWIN_IN_THE_MODEL
 from threatweaver.assessment import (
@@ -49,12 +49,14 @@ class Assessments(Schemes):
             if assessment.model.id == self.model.id:
                 self.problems.append(
                     "the assessment was created for another model object with the same"
-                    f" ID '{self.model.id}'. Create the model once and use it for both"
+                    f" ID '{id_text(self.model.id)}'. Create the model once and use"
+                    " it for both"
                 )
             else:
                 self.problems.append(
-                    f"the assessment was created for model '{assessment.model.id}',"
-                    f" not for '{self.model.id}'"
+                    "the assessment was created for model"
+                    f" '{id_text(assessment.model.id)}',"
+                    f" not for '{id_text(self.model.id)}'"
                 )
             return []
         entries = [self._entry(entry) for entry in assessment.entries]
@@ -109,7 +111,7 @@ class Assessments(Schemes):
         rule, element = reference.rule, reference.element
         assert rule is not None and element is not None
         element_id = self._full_id(element)
-        threat_id = f"{rule.id}@{element_id}"
+        threat_id = f"{id_text(rule.id)}@{element_id}"
         # Messages name the entry by the ID it would have.
         if subject == "":
             subject = f"assessment entry '{threat_id}'"
@@ -123,7 +125,8 @@ class Assessments(Schemes):
             pass  # Something else than a profile, which is reported.
         elif profile is None:
             self.problems.append(
-                f"{subject}: rule '{rule.id}' is not in a profile, the model has none"
+                f"{subject}: rule '{id_text(rule.id)}' is not in a profile, the model"
+                " has none"
             )
         elif object_id(rule) not in self._profile_rules:
             has_twin = any(
@@ -132,8 +135,8 @@ class Assessments(Schemes):
             )
             twin = f" ({TWIN_IN_THE_MODEL})" if has_twin else ""
             self.problems.append(
-                f"{subject}: rule '{rule.id}' is not in the profile"
-                f" '{profile.id}'{twin}"
+                f"{subject}: rule '{id_text(rule.id)}' is not in the profile"
+                f" '{id_text(profile.id)}'{twin}"
             )
         return threat_id
 
@@ -144,13 +147,14 @@ class Assessments(Schemes):
         # A wrong ID was reported when the IDs were assigned.
         full_id = self.manual_threat_ids.get(object_id(threat))
         if full_id is None:
-            full_id = self._manual_full_id(threat, str(threat.id))
+            full_id = self._manual_full_id(threat, id_text(threat.id))
         threat_id = f"{full_id}@{element_id}"
         if subject == "":
             subject = f"assessment entry '{threat_id}'"
         if object_id(threat) not in self.manual_threat_ids:
             self.problems.append(
-                f"{subject}: manual threat '{threat.id}' is not part of the model"
+                f"{subject}: manual threat '{id_text(threat.id)}' is not part of the"
+                " model"
                 f"{self._twin('manual threat', full_id)}"
             )
         return threat_id
@@ -175,14 +179,14 @@ class Assessments(Schemes):
         if not isinstance(value, base):
             self.problems.append(
                 f"{subject}: {type(value).__name__} is not {label} of the"
-                f" scheme '{scheme.id}'"
+                f" scheme '{id_text(scheme.id)}'"
             )
             return None
         expected = scheme.rating if role == "rating" else scheme.residual
         if type(value) is not expected:
             self.problems.append(
                 f"{subject}: {type(value).__name__} is not {label} of the"
-                f" scheme '{scheme.id}'"
+                f" scheme '{id_text(scheme.id)}'"
             )
             return None
         factors: IR = {}
@@ -262,7 +266,8 @@ class Assessments(Schemes):
                 )
             elif object_id(assumption) not in self.assumption_ids:
                 self._report_once(
-                    f"{subject}: assumption '{assumption.id}' is not part of the model"
+                    f"{subject}: assumption '{id_text(assumption.id)}' is not part of"
+                    " the model"
                     f"{self._twin('assumption', assumption.id)}"
                 )
             else:
@@ -277,7 +282,7 @@ class Assessments(Schemes):
                 self._report_once(f"{subject}: {wrong_item(control, 'a control')}")
             elif object_id(control) not in self.control_ids:
                 self._report_once(
-                    f"{subject}: control '{control.id}' is not attached to any"
+                    f"{subject}: control '{id_text(control.id)}' is not attached to any"
                     " element of the model"
                     f"{self._twin('control', self._full_id(control))}"
                 )
