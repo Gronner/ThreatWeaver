@@ -69,6 +69,9 @@ class Rule[E: Element[Any]]:
     `target` is the element type the rule applies to. It must be the type that
     declares every property `when` uses (ADR-0023). `title` and `description`
     are templates that the core renders.
+
+    Profiles share their rules, so don't change the attributes of a rule. Write a
+    new one with the same ID and pass it to `Profile.derive(replace=[...])`.
     """
 
     def __init__(
