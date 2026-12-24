@@ -10,7 +10,6 @@ core. The simple scheme and the matrix are written in it.
 
 from __future__ import annotations
 
-import sys
 import types
 import typing
 from collections.abc import Mapping, Sequence
@@ -20,7 +19,8 @@ from typing import Any, Generic, Self, cast, dataclass_transform
 
 from typing_extensions import TypeVar
 
-from threatweaver._fields import shown
+from threatweaver._annotations import look_up, module_names, type_hints
+from threatweaver._fields import id_text, shown
 
 __all__ = [
     "Factor",
@@ -268,9 +268,18 @@ def member_name(member: object) -> str:
     """A member as in the source, `Scale.MEMBER`. Anything else as Python shows it."""
     return (
         f"{type(member).__name__}.{member.name}"
-        if isinstance(member, Scale)
+        if isinstance(member, Scale) and member.name in type(member).__members__
         else shown(member)
     )
+
+
+def named_members[E: Enum](cls: type[E]) -> list[E]:
+    """The members that an enum class declares, in that order, without aliases.
+
+    These are the variants of the enum in the IR. Iterating a `Flag` class leaves
+    out `NONE = 0` and `FULL = 3`.
+    """
+    return [member for name, member in cls.__members__.items() if member.name == name]
 
 
 def matrix[L: Scale, I: Scale](
@@ -288,7 +297,7 @@ def matrix[L: Scale, I: Scale](
     the rows are reported when a model with the scheme is lowered.
     """
     problems: list[str] = []
-    prefix = f"rating scheme '{id}'"
+    prefix = f"rating scheme '{id_text(id)}'"
     # A scale that isn't one, cells that aren't a mapping, and a row that isn't
     # a sequence are reported once, when a model with the scheme is lowered.
     wrong_input: Any = cells
@@ -297,7 +306,7 @@ def matrix[L: Scale, I: Scale](
         isinstance(scale, type) and issubclass(scale, Scale) for scale in scales
     )
     if scales_fine and isinstance(wrong_input, Mapping):
-        impact_count = len(impact)
+        impact_count = len(named_members(impact))
         given_cells = cast("Mapping[Any, Any]", cells)
         for row, given_row in given_cells.items():
             if not isinstance(row, likelihood):
@@ -319,7 +328,7 @@ def matrix[L: Scale, I: Scale](
                         f"{prefix}: the cell {member_name(cell)} in the row of"
                         f" {member_name(row)} is not a member of {levels.__name__}"
                     )
-        for member in likelihood:
+        for member in named_members(likelihood):
             if member not in cells:
                 problems.append(
                     f"{prefix}: the row of {member_name(member)} is missing"
@@ -365,7 +374,7 @@ def _factors_of(
     scheme_id: str, rating: object, residual: object
 ) -> tuple[dict[str, type[Scale]], list[str]]:
     """The factors of a rating class, and what is wrong with it and its residual."""
-    prefix = f"rating scheme '{scheme_id}'"
+    prefix = f"rating scheme '{id_text(scheme_id)}'"
     problems: list[str] = []
     factors: dict[str, type[Scale]] = {}
     rating_name = getattr(rating, "__name__", None) or shown(rating)
@@ -376,11 +385,15 @@ def _factors_of(
     residual_fine = isinstance(residual, type) and issubclass(residual, Residual)
     if not residual_fine:
         problems.append(f"{prefix}: {residual_name} is not a Residual class")
-    if not rating_fine:
+    if rating is Rating:
+        problems.append(f"{prefix}: Rating has no factors, use a subclass of it")
+    if residual is Residual:
+        problems.append(f"{prefix}: Residual has no factors, use a subclass of it")
+    if not rating_fine or rating is Rating:
         return factors, problems
     rating_class = cast("type[Rating]", rating)
     try:
-        hints = typing.get_type_hints(rating_class)
+        hints = type_hints(rating_class)
     except Exception as error:
         problems.append(
             f"{prefix}: the annotations of {rating_name} can't be resolved: {error}"
@@ -395,11 +408,11 @@ def _factors_of(
             )
         else:
             factors[item.name] = scale
-    if not residual_fine:
+    if not residual_fine or residual is Residual:
         return factors, problems
     residual_class = cast("type[Residual[Any]]", residual)
     try:
-        residual_hints = typing.get_type_hints(residual_class)
+        residual_hints = type_hints(residual_class)
     except Exception as error:
         problems.append(
             f"{prefix}: the annotations of {residual_name} can't be resolved: {error}"
@@ -443,7 +456,7 @@ def _factors_of(
 
 
 def _rating_of(
-    residual: type[Any], given: Mapping[object, object] | None = None
+    residual: type[Any], given: Mapping[typing.TypeVar, object] | None = None
 ) -> object:
     """The rating class that a residual class names, `R` of `Residual[R]`.
 
@@ -459,7 +472,12 @@ def _rating_of(
             _resolved(argument, residual) for argument in typing.get_args(base)
         ]
         if given is not None:
-            arguments = [given.get(argument, argument) for argument in arguments]
+            arguments = [
+                given.get(argument)
+                if isinstance(argument, typing.TypeVar)
+                else argument
+                for argument in arguments
+            ]
         if origin is Residual:
             found = arguments[0] if arguments else None
             # A generic rating class, e.g. `MatrixRating[L, I]`.
@@ -476,17 +494,16 @@ def _rating_of(
 
 
 def _resolved(argument: object, cls: type[Any]) -> object:
-    """A type argument in the bases of `cls`. A name in quotes is looked up there."""
+    """A type argument in the bases of `cls`. A name in quotes is looked up there.
+
+    Only the name counts, without type arguments of its own. `None` if it is
+    unknown, or if the text is something else than a name.
+    """
     if not isinstance(argument, typing.ForwardRef):
         return argument
-    names = {parameter.__name__: parameter for parameter in cls.__type_params__}
-    module = sys.modules.get(cls.__module__)
-    known = {} if module is None else dict(vars(module))
-    try:
-        # As `typing.get_type_hints` does it for annotations.
-        return eval(argument.__forward_arg__, known, names)
-    except Exception:
-        return None
+    name = argument.__forward_arg__.partition("[")[0].strip()
+    parameters = {parameter.__name__: parameter for parameter in cls.__type_params__}
+    return look_up(name, parameters, module_names(cls))
 
 
 def composed_scheme[R: Rating, X: Residual[Any]](

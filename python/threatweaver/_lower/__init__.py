@@ -21,7 +21,7 @@ import types
 from enum import Enum
 from typing import cast
 
-from threatweaver._fields import shown
+from threatweaver._fields import id_text, shown
 from threatweaver._lower.assessment import Assessments
 from threatweaver._lower.lints import Lints
 from threatweaver._lower.objects import Objects
@@ -141,13 +141,13 @@ class _Lowering(Objects, Rules, Assessments, Lints):
             nearest = as_profile(names.get("profile"))
             hint = "" if nearest is None else " (did you mean its 'profile'?)"
             self.problems.append(
-                f"model '{model.id}': the profile must be a Profile, got"
+                f"model '{id_text(model.id)}': the profile must be a Profile, got"
                 f" {shown(model.profile)}{hint}"
             )
         return {
             "model": {
                 "id": self._text(model.id, "model", "the ID"),
-                **self._names(model, f"model '{model.id}'"),
+                **self._names(model, f"model '{id_text(model.id)}'"),
             },
             "profile": None
             if profile is None

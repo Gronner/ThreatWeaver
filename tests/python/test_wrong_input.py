@@ -817,6 +817,8 @@ TOO_LONG: Any = 10**5000
 
 LONG = "a value of the type int that can't be printed"
 
+LONG_RULE = Rule(id=TOO_LONG, target=Process, title="t")
+
 
 @pytest.mark.parametrize(
     ("problems", "expected"),
@@ -853,6 +855,85 @@ def test_a_value_that_is_too_long_to_print_is_a_problem(
     problems: Callable[[], list[str]], expected: str
 ) -> None:
     assert problems() == [expected]
+
+
+def entry_problems(record: Callable[[Assessment[Any]], object]) -> list[str]:
+    model = small_model()
+    assessment = Assessment(model)
+    record(assessment)
+    return analysis_problems(model, assessment)
+
+
+@pytest.mark.parametrize(
+    "problems",
+    [
+        lambda: problems_of(lambda: analyze(Model(TOO_LONG, "M"))),
+        lambda: analysis_problems(
+            small_model(profile=Profile(TOO_LONG, rules=[RULE, WRONG]))
+        ),
+        lambda: analysis_problems(
+            Model(
+                "m",
+                "M",
+                profile=Profile("x", rules=[LONG_RULE]),
+            )
+        ),
+        lambda: assumption_problems(relates_to=[Boundary(TOO_LONG, "B", [])]),
+        lambda: analysis_problems(
+            Model("m", "M", boundaries=[Boundary(TOO_LONG, "B", WRONG)])
+        ),
+        lambda: analysis_problems(
+            Model(
+                "m",
+                "M",
+                boundaries=[Boundary(TOO_LONG, "B", [Flow(TOO_LONG, "F", P, P)])],
+            )
+        ),
+        lambda: analysis_problems(
+            small_model(lints=LintConfig({TOO_LONG: LintLevel.WARN}))
+        ),
+        lambda: analysis_problems(small_model(lints=LintConfig({TOO_LONG: WRONG}))),
+        lambda: problems_of(lambda: Component(TOO_LONG, "C", elements=WRONG)),
+        lambda: problems_of(lambda: Component("c", "C", ports={TOO_LONG: P})),
+        lambda: problems_of(lambda: Flow(TOO_LONG, "F", P, P, pair=WRONG)),
+        lambda: problems_of(
+            lambda: Profile(TOO_LONG, rules=[]).derive(TOO_LONG, add=WRONG)
+        ),
+        lambda: problems_of(
+            lambda: Profile("x", rules=[]).derive("y", remove=[LONG_RULE])
+        ),
+        lambda: analysis_problems(
+            Model(
+                "m",
+                "M",
+                rating_scheme=composed_scheme(
+                    TOO_LONG,
+                    rating=WRONG,
+                    residual=SimpleResidual,
+                    levels=RiskLevel,
+                    level="level",
+                ),
+            )
+        ),
+        lambda: entry_problems(
+            lambda assessment: assessment.threat(LONG_RULE, P).not_applicable("No.")
+        ),
+        lambda: entry_problems(
+            lambda assessment: assessment.threat(
+                ManualThreat(TOO_LONG, "T", element=P)
+            ).not_applicable("No.")
+        ),
+        lambda: treatment_problems(Accept, assumptions=[Assumption(TOO_LONG, "A")]),
+        lambda: treatment_problems(
+            Mitigate, residual=RESIDUAL, controls=[Control(TOO_LONG, "C")]
+        ),
+        lambda: analysis_problems(small_model(), Assessment(Model(TOO_LONG, "M"))),
+    ],
+)
+def test_an_id_that_is_too_long_to_print_is_a_problem(
+    problems: Callable[[], list[str]],
+) -> None:
+    assert any("that can't be printed" in problem for problem in problems())
 
 
 def test_every_problem_can_be_printed() -> None:

@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from typing import cast
 
-from threatweaver._fields import shown
+from threatweaver._fields import id_text, shown
 from threatweaver.rating import Scale
 
 __all__ = ["Lint", "LintConfig", "LintLevel"]
@@ -106,9 +106,9 @@ class LintConfig:
             return self
         return LintConfig(
             {
-                str(lint): level
+                id_text(lint): level
                 for lint, level in self.levels.items()
-                if str(lint) != Lint.UNTREATED_RISK_ABOVE
+                if id_text(lint) != Lint.UNTREATED_RISK_ABOVE
             }
         )
 
@@ -116,8 +116,8 @@ class LintConfig:
         """This configuration layered over `base`: this one wins."""
         return LintConfig(
             {
-                **{str(lint): level for lint, level in base.levels.items()},
-                **{str(lint): level for lint, level in self.levels.items()},
+                **{id_text(lint): level for lint, level in base.levels.items()},
+                **{id_text(lint): level for lint, level in self.levels.items()},
             },
             untreated_risk_above=(
                 self.untreated_risk_above

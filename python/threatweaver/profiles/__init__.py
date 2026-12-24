@@ -9,7 +9,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Final, Generic, cast, overload
 
-from threatweaver._fields import StrPath, as_items, shown, wrong_item
+from threatweaver._fields import StrPath, as_items, id_text, shown, wrong_item
 from threatweaver.errors import ModelError
 from threatweaver.lints import LintConfig, lints_problem
 from threatweaver.rating import RatingScheme, RatingT, SchemeRatingT, SimpleRating
@@ -34,7 +34,7 @@ def _as_rule(item: object) -> Rule[Any] | None:
 
 def _rule_id(rule: Rule[Any]) -> str:
     """The ID as a string (one that isn't is for lowering to report)."""
-    return str(rule.id)
+    return id_text(rule.id)
 
 
 def _as_scheme(item: object) -> RatingScheme[Any, Any] | None:
@@ -65,7 +65,7 @@ def _template_path(
     if path is not None:
         return Path(path)
     problems.append(
-        f"profile '{profile_id}': the template {shown(template)} is not a path"
+        f"profile '{id_text(profile_id)}': the template {shown(template)} is not a path"
     )
     return None
 
@@ -197,8 +197,8 @@ class Profile(Generic[RatingT]):
         removed: set[str] = set()
         replacements: dict[str, Rule[Any]] = {}
         added: list[Rule[Any]] = []
-        where = f"profile '{id}'"
-        missing = f"the profile '{self.id}' has no rule"
+        where = f"profile '{id_text(id)}'"
+        missing = f"the profile '{id_text(self.id)}' has no rule"
 
         for item in cast("list[Any]", as_items(remove)):
             rule = _as_rule(item)
@@ -216,7 +216,7 @@ class Profile(Generic[RatingT]):
             elif rule is not None and own[rule_id] is not rule:
                 problems.append(
                     f"{where}: remove: the rule '{rule_id}' is not the rule of that"
-                    f" ID in the profile '{self.id}'"
+                    f" ID in the profile '{id_text(self.id)}'"
                 )
             else:
                 removed.add(rule_id)
@@ -238,7 +238,7 @@ class Profile(Generic[RatingT]):
             named.append(rule_id)
             if rule_id in own:
                 problems.append(
-                    f"{where}: add: the profile '{self.id}' already has a rule"
+                    f"{where}: add: the profile '{id_text(self.id)}' already has a rule"
                     f" '{rule_id}', use replace"
                 )
             else:

@@ -5,7 +5,7 @@ never a crash, and a validated scheme never drops a rating.
 from __future__ import annotations
 
 from enum import Flag
-from typing import Any, cast
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, cast
 
 import pytest
 
@@ -15,6 +15,7 @@ from helpers import analysis_problems, lowering_problems
 from test_cvss import V31, V40
 from threatweaver import (
     Assessment,
+    LintConfig,
     Model,
     ModelError,
     Profile,
@@ -465,6 +466,14 @@ class LaterSecond(HalfBound["two_ratings.SecondRating"]):
     pass
 
 
+class UnhashableArgument(GenericResidual[Annotated[int, []], two_ratings.FirstRating]):
+    pass
+
+
+class BelowUnhashableArgument(UnhashableArgument):
+    pass
+
+
 class UnknownName(Residual["NoSuchRating"]):  # pyright: ignore
     amount: Factor[two_ratings.Amount] | None = None
 
@@ -488,6 +497,7 @@ def amount_model(residual: type[Residual[Any]]) -> Model[Any]:
         QualifiedFirst,
         BoundFirst,
         LaterFirst,
+        BelowUnhashableArgument,
         # Nothing says which rating class these belong to.
         GenericResidual,
         UnknownName,
@@ -516,6 +526,52 @@ def test_another_rating_class_is_found_where_it_is_named(
         f"rating scheme 'x': {residual.__name__} is a residual of SecondRating, not of"
         " FirstRating"
     ]
+
+
+calls: list[str] = []
+
+
+def second_rating() -> type[Rating]:
+    calls.append("called")
+    return two_ratings.SecondRating
+
+
+class CallingResidual(Residual["second_rating()"]):
+    amount: Factor[two_ratings.Amount] | None = None
+
+
+def test_a_name_in_quotes_is_never_run() -> None:
+    analyze(amount_model(CallingResidual))
+    assert calls == []
+
+
+class TypedRating(Rating):
+    """A rating class with a constant of a type that only type checkers know."""
+
+    if TYPE_CHECKING:
+        from collections import OrderedDict
+
+    names: ClassVar[OrderedDict[str, str]]
+    pair: Factor[Pair]
+
+
+class TypedResidual(Residual[TypedRating]):
+    if TYPE_CHECKING:
+        from collections import OrderedDict
+
+    names: ClassVar[OrderedDict[str, str]]
+    pair: Factor[Pair] | None = None
+
+
+def test_the_type_of_a_constant_of_a_rating_class_is_not_resolved() -> None:
+    scheme = composed_scheme(
+        "x",
+        rating=TypedRating,
+        residual=TypedResidual,
+        levels=Pair,
+        level="pair",
+    )
+    analyze(Model("m", "M", rating_scheme=scheme))
 
 
 class OwnLookup(Lookup):
@@ -554,6 +610,92 @@ class TagsRating(Rating):
 
 class TagsResidual(Residual[TagsRating]):
     tags: Factor[Tags] | None = None
+
+
+class NamedTags(Scale, Flag):
+    NONE = 0
+    A = 1
+    B = 2
+    ALL = 3
+    BOTH = 3  # another name of `ALL`, not a member of its own
+
+
+@pytest.mark.parametrize("likelihood", [NamedTags, Pair])
+def test_a_matrix_has_rows_and_cells_for_the_named_flags(
+    likelihood: type[Scale],
+) -> None:
+    rows: list[Scale] = [
+        likelihood[name]
+        for name in (
+            ("NONE", "A", "B", "ALL")
+            if likelihood is NamedTags
+            else ("FIRST", "SECOND")
+        )
+    ]
+    scheme = matrix(
+        "x",
+        likelihood=likelihood,
+        impact=NamedTags,
+        cells={row: (LOW, LOW, LOW, HIGH) for row in rows},
+    )
+    model = shop(rating_scheme=scheme)
+    assessment = Assessment(model)
+    assessment.threat(three_rules.flow_tampering, f_order).rate(
+        scheme.rating(likelihood=rows[-1], impact=NamedTags.ALL)
+    )
+    rating = analyze(model, assessment).threat(TAMPERING).rating
+    assert rating is not None
+    assert rating.level is HIGH
+
+
+def test_a_matrix_misses_the_row_and_the_cells_of_a_named_flag() -> None:
+    scheme = matrix(
+        "x",
+        likelihood=NamedTags,
+        impact=NamedTags,
+        cells={
+            NamedTags.A: (LOW, LOW),
+            NamedTags.B: (LOW, LOW, LOW, LOW),
+            NamedTags.ALL: (LOW, LOW, LOW, LOW),
+        },
+    )
+    assert lowering_problems(Model("m", "M", rating_scheme=scheme)) == [
+        "rating scheme 'x': the row of NamedTags.A has 2 cells, NamedTags has 4"
+        " members",
+        "rating scheme 'x': the row of NamedTags.NONE is missing",
+    ]
+
+
+def test_a_threshold_without_a_name_is_a_problem() -> None:
+    scheme = composed_scheme(
+        "x", rating=TagsRating, residual=TagsResidual, levels=Tags, level="tags"
+    )
+    lints = LintConfig(untreated_risk_above=Tags(0))
+    model = Model("m", "M", rating_scheme=scheme, lints=lints)
+    assert lowering_problems(model) == [
+        "lint 'untreated-risk-above': <Tags: 0> is not a named member of Tags"
+    ]
+    profile = Profile("p", rules=[], lints=lints)
+    assert lowering_problems(Model("m", "M", profile=profile)) == [
+        "profile 'p': untreated_risk_above <Tags: 0> is not on the level scale"
+        " RiskLevel of its scheme 'threatweaver.rating.simple'",
+        "lint 'untreated-risk-above': <Tags: 0> is not a named member of Tags",
+    ]
+
+
+def test_the_base_classes_have_no_factors() -> None:
+    def problems(rating: type[Rating], residual: type[Residual[Any]]) -> list[str]:
+        scheme = composed_scheme(
+            "x", rating=rating, residual=residual, levels=RiskLevel, level=Sum("pair")
+        )
+        return list(scheme.problems)
+
+    assert problems(Rating, PairResidual) == [
+        "rating scheme 'x': Rating has no factors, use a subclass of it"
+    ]
+    assert problems(PairRating, Residual) == [
+        "rating scheme 'x': Residual has no factors, use a subclass of it"
+    ]
 
 
 def test_a_table_key_without_a_name_is_a_problem() -> None:

@@ -12,7 +12,6 @@ import copy
 import functools
 import inspect
 import os
-import sys
 from collections.abc import Container, Iterable, Mapping, Sequence
 from typing import Any, cast, overload
 
@@ -70,6 +69,14 @@ def shown(value: object) -> str:
         return repr(value)
     except Exception:
         return f"a value of the type {type(value).__name__} that can't be printed"
+
+
+def id_text(value: object) -> str:
+    """An ID or a name for a message. Anything but a string is a problem of its own."""
+    try:
+        return str(value)
+    except Exception:
+        return shown(value)
 
 
 def wrong_item(item: object, kind: str, kinds: str | None = None) -> str:
@@ -294,26 +301,6 @@ def all_fields(cls: type[Any]) -> dict[str, Prop[Any]]:
     for klass in reversed(cls.__mro__):
         fields.update(own_fields(klass))
     return fields
-
-
-def own_annotations(cls: type[Any]) -> dict[str, Any] | None:
-    """What `cls` itself annotates, unresolved: strings and types.
-
-    `typing.get_type_hints` resolves them. `None` if they can't be read. That
-    fails with the same error then.
-    """
-    if sys.version_info >= (3, 14):
-        import annotationlib
-
-        try:
-            # Names that can't be resolved don't raise.
-            return annotationlib.get_annotations(
-                cls, format=annotationlib.Format.FORWARDREF
-            )
-        except Exception:
-            # Anything else does, in every format, e.g. `Prop["Owner" | None]`.
-            return None
-    return inspect.get_annotations(cls)
 
 
 def hidden_fields(cls: type[Any]) -> list[tuple[str, type[Any], type[Any]]]:
