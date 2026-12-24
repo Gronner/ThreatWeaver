@@ -476,6 +476,14 @@ def cargo_version(version: str) -> Callable[[object], str]:
         ("0.1", None),
         ("0.1.0-rc1", None),
         ("0.1.0+local", None),
+        # Cargo refuses leading zeros, and other digits than 0 to 9.
+        ("01.0.0", None),
+        ("1.01.0", None),
+        ("1.0.01", None),
+        ("1.0.0-rc.01", None),
+        ("1.0.\u0661", None),
+        ("0.0.0-rc.0", "0.0.0rc0"),
+        ("10.20.30-rc.10", "10.20.30rc10"),
     ],
 )
 def test_release_tags_and_their_pep440_form(tag: str, version: str | None) -> None:
