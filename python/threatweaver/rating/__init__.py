@@ -19,7 +19,7 @@ from typing import Any, Generic, Self, cast, dataclass_transform
 
 from typing_extensions import TypeVar
 
-from threatweaver._annotations import look_up, module_names, type_hints
+from threatweaver._annotations import look_up, module_names
 from threatweaver._fields import id_text, shown
 
 __all__ = [
@@ -393,7 +393,7 @@ def _factors_of(
         return factors, problems
     rating_class = cast("type[Rating]", rating)
     try:
-        hints = type_hints(rating_class)
+        hints = typing.get_type_hints(rating_class)
     except Exception as error:
         problems.append(
             f"{prefix}: the annotations of {rating_name} can't be resolved: {error}"
@@ -412,7 +412,7 @@ def _factors_of(
         return factors, problems
     residual_class = cast("type[Residual[Any]]", residual)
     try:
-        residual_hints = type_hints(residual_class)
+        residual_hints = typing.get_type_hints(residual_class)
     except Exception as error:
         problems.append(
             f"{prefix}: the annotations of {residual_name} can't be resolved: {error}"

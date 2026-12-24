@@ -551,7 +551,7 @@ class Limited(Process[LimitedProps]):
     pass
 
 
-def test_the_type_of_a_constant_is_not_resolved() -> None:
+def test_without_a_property_the_type_of_a_constant_may_be_unknown() -> None:
     analyze(only(Limited("p", "P")))
 
 
@@ -599,12 +599,6 @@ def test_a_constant_may_be_annotated_with_another_name(
 
 
 class LimitedSwitchProps(LimitedProps):
-    """A property next to a constant of a type that only type checkers know."""
-
-    if TYPE_CHECKING:
-        from collections import OrderedDict
-
-    MORE: Constant[OrderedDict[str, int]]
     on: Prop[bool] = prop(default=True)
 
 
@@ -612,44 +606,10 @@ class LimitedSwitch(Process[LimitedSwitchProps]):
     pass
 
 
-class BelowLimitedProps(LimitedSwitchProps):
-    size: Prop[int] = prop(default=3)
-
-
-class BelowLimited(LimitedSwitch, Process[BelowLimitedProps]):
-    pass
-
-
-def test_a_property_may_stand_next_to_a_constant_of_an_unknown_type() -> None:
-    rule = Rule(id="r", target=LimitedSwitch, title="t", when=LimitedSwitchProps.on)
-    size = Rule(
-        id="size", target=BelowLimited, title="t", when=BelowLimitedProps.size == 3
-    )
-    model = Model(
-        "m",
-        "M",
-        elements=[LimitedSwitch("a", "A"), BelowLimited("b", "B")],
-        profile=Profile("p", rules=[rule, size]),
-    )
-    assert [threat.id for threat in analyze(model).threats] == ["r@a", "r@b", "size@b"]
-
-
-class UnknownPropertyProps(LimitedProps):
-    if TYPE_CHECKING:
-        from fractions import Fraction
-
-    size: Prop[Fraction] = prop()
-
-
-class UnknownProperty(Process[UnknownPropertyProps]):
-    pass
-
-
-def test_the_type_of_a_property_must_be_known() -> None:
-    # The constant of the base class isn't what is wrong.
-    assert lowering_problems(only(UnknownProperty("p", "P"))) == [
-        f"can't resolve the annotations of {__name__}.UnknownPropertyProps: name"
-        " 'Fraction' is not defined"
+def test_next_to_a_property_the_type_of_a_constant_must_be_known() -> None:
+    assert lowering_problems(only(LimitedSwitch("p", "P"))) == [
+        f"can't resolve the annotations of {__name__}.LimitedSwitchProps: name"
+        " 'OrderedDict' is not defined"
     ]
 
 

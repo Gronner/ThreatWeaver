@@ -1,7 +1,7 @@
-"""Reading the annotations of the user's classes.
+"""Reading the annotations of the user's classes without resolving them.
 
-`type_hints` resolves them with `typing.get_type_hints`, which evaluates them.
-`look_up` finds what is only needed by name, without evaluating anything.
+`typing.get_type_hints` resolves them, which evaluates them. `look_up` finds what
+is only needed by name, without evaluating anything.
 """
 
 from __future__ import annotations
@@ -22,8 +22,8 @@ _OUTER_NAME = re.compile(r"""[\s'"]*([\w.]+)\s*\[?(.*)""", re.DOTALL)
 def own_annotations(cls: type[Any]) -> dict[str, Any] | None:
     """What `cls` itself annotates, unresolved: strings and types.
 
-    `type_hints` resolves them. `None` if they can't be read. That fails with the
-    same error then.
+    `typing.get_type_hints` resolves them. `None` if they can't be read. That fails
+    with the same error then.
     """
     if sys.version_info >= (3, 14):
         import annotationlib
@@ -85,39 +85,3 @@ def is_constant(annotation: Any, cls: type[Any]) -> bool:
                 annotation is constant or typing.get_origin(annotation) is constant
                 for constant in _CONSTANTS.values()
             )
-
-
-def type_hints(cls: type[Any]) -> dict[str, Any]:
-    """`typing.get_type_hints`, but the type of a constant may be unknown.
-
-    A constant is left out then. Raises what `get_type_hints` raises if the type of
-    anything else is unknown.
-    """
-    try:
-        return typing.get_type_hints(cls)
-    except Exception:
-        annotations = [(klass, own_annotations(klass)) for klass in cls.__mro__]
-        if any(annotated is None for _, annotated in annotations):
-            raise
-    hints: dict[str, Any] = {}
-    for klass, annotated in reversed(annotations):
-        others: dict[str, Any] = {}
-        for name, annotation in (annotated or {}).items():
-            if is_constant(annotation, klass):
-                hints.pop(name, None)
-            else:
-                others[name] = annotation
-        # `get_type_hints` takes only a class with all its annotations.
-        stand_in = type(
-            klass.__name__,
-            (),
-            {
-                "__annotations__": others,
-                "__module__": klass.__module__,
-                "__type_params__": klass.__type_params__,
-            },
-        )
-        # The namespaces in the order that it uses itself for a class.
-        names = dict(vars(klass)), dict(module_names(klass))
-        hints.update(typing.get_type_hints(stand_in, *names))
-    return hints

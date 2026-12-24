@@ -16,7 +16,7 @@ from collections.abc import Container
 from enum import Enum
 from typing import Any
 
-from threatweaver._annotations import is_constant, own_annotations, type_hints
+from threatweaver._annotations import is_constant, own_annotations
 from threatweaver._expr import Expr
 from threatweaver._fields import (
     Prop,
@@ -64,7 +64,7 @@ class Schemas(Collecting):
     def _field_types(self, cls: type[Any]) -> dict[str, Any]:
         if cls not in self._hints:
             try:
-                self._hints[cls] = type_hints(cls)
+                self._hints[cls] = typing.get_type_hints(cls)
             except Exception as error:
                 self.problems.append(
                     f"can't resolve the annotations of {self._type_id_of(cls)}: {error}"
