@@ -86,6 +86,13 @@ analysis.report(
   measurements). A model without elements has the status `empty`. The key holds
   the counts and the limit, the DOT, and the texts for the diagram
   (`node_labels`, `cluster_labels`, `edge_labels`).
+- The diagram is as wide as the text, but at most 75 % as high as the page, so
+  that nothing of it is cut off and the heading and the legend stay with it.
+  A small one is enlarged at most 1.5 times. The names get smaller with the
+  number of elements below each other: in the default report, a hub with 12
+  services has names of about 8 pt, one with 20 about 5 pt. Larger diagrams have
+  to be zoomed in the PDF. In a custom template, the block `overview-diagram`
+  uses the width and height of the page or container it is in.
 - User text (names, rendered titles and descriptions) reaches Typst only as
   JSON data, so it's never parsed as markup and needs no escaping. The DOT
   holds no other text of the user than IDs with a checked syntax: element IDs,
