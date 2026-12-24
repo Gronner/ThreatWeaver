@@ -2,6 +2,8 @@
 
 | Kind | Format | Source |
 |------|--------|--------|
+| Model ID | Any text that isn't empty. It isn't part of any other ID | User-provided |
+| Profile ID | Any text. It isn't part of any other ID | Profile author |
 | Element ID (local) | `[a-z0-9][a-z0-9-]*` | User-provided |
 | Element ID (full) | Local IDs of the enclosing component instances and the element, joined by `/`, e.g. `ota-eu/api` | Derived |
 | Control ID (local) | Like a local element ID | User-provided |
