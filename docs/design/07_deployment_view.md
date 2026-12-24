@@ -287,7 +287,13 @@ maintainer releases a version like this:
 5. The maintainer approves the `pypi` environment. The workflow uploads the
    wheels and the source distribution to PyPI (with PEP 740 attestations), then
    the SBOM to Dependency-Track.
-6. The maintainer publishes the draft GitHub release.
+6. The maintainer publishes the draft GitHub release. Notes that aren't the
+   subject of a commit are added to the draft before that. `CHANGELOG.md` is
+   written anew for each version, so an edit there is lost.
+
+The section of a version in `CHANGELOG.md` covers everything since the last
+final version. A candidate lists the changes of the candidates before it again
+and replaces their section.
 
 Publishing jobs run only for pushed tags of this repository. A manual run never
 attests or creates a release, also not on a tag, and it publishes only to

@@ -51,5 +51,8 @@ commit_parsers = [
 filter_commits = true
 # Only version tags are releases (the M0 tag `0.0.1-m0` included).
 tag_pattern = "^[0-9]+\\.[0-9]+\\.[0-9]+"
+# A section covers everything since the last final version, so the tags of
+# pre-releases don't start one. The version given with `--tag` isn't affected.
+ignore_tags = "-(alpha|beta|rc)\\.[0-9]+$"
 topo_order = true
 sort_commits = "oldest"

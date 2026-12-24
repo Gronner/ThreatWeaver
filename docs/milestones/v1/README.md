@@ -235,10 +235,10 @@ example in the README doesn't run with 0.1.0-rc.1.
   build). If that is too slow, `detail-table` in `style.typ` can stop measuring
   its entries. Then a page can start with the details of a flow or control whose
   entry is on the page before, and the test for that goes.
-- Say in the release notes that a report can now need a font with `fonts=`. It
-  shows the properties of flows and the descriptions of flows and boundaries.
-  Before, it left them out, also if they had characters without a font, e.g.
-  emoji.
+- Say in the release notes (in the draft on GitHub, chapter 7.2) that a report
+  can now need a font with `fonts=`. It shows the properties of flows and the
+  descriptions of flows and boundaries. Before, it left them out, also if they
+  had characters without a font, e.g. emoji.
 
 ## Done when
 
