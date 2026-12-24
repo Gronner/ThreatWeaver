@@ -878,6 +878,41 @@ fn named(text: &str) -> Value {
     ir
 }
 
+/// The web shop example, with its assessment in CVSS v4.0.
+fn web_shop_cvss() -> Value {
+    serde_json::from_str(include_str!("../../tests/data/web_shop_cvss.ir.json")).unwrap()
+}
+
+#[test]
+fn the_note_about_cvss_is_a_sentence_of_its_own() {
+    let scope = scope_of(&web_shop_cvss());
+    assert!(
+        scope.contains("have a risk value. CVSS is owned by"),
+        "{scope}"
+    );
+}
+
+#[test]
+fn the_vector_follows_the_factors_without_an_empty_line() {
+    let ir = web_shop_cvss();
+    let calls = "#set page(height: auto)\n= Alone\n#threat-details(data)";
+    let (_, runs) = marks_of(&section_of("vector", &ir, calls));
+    let vectors: Vec<usize> = (0..runs.len())
+        .filter(|index| runs[*index].content.starts_with("Vector:"))
+        .collect();
+    assert!(!vectors.is_empty(), "{runs:#?}");
+    for index in vectors {
+        let above = runs[..index]
+            .iter()
+            .map(|run| run.y)
+            .filter(|y| *y < runs[index].y - 1.0)
+            .fold(0.0, f64::max);
+        // A line is about 13 pt high, and the space around a list about 6 pt.
+        let distance = runs[index].y - above;
+        assert!((10.0..22.0).contains(&distance), "{distance}");
+    }
+}
+
 /// The problem of characters that no font has.
 fn missing(characters: &str) -> String {
     format!(

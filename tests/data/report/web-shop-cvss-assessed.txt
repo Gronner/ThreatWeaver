@@ -22,7 +22,7 @@ Vulnerable availability NONE, LOW, HIGH
 Subsequent confidentiality NONE, LOW, HIGH
 Subsequent integrity NONE, LOW, HIGH
 Subsequent availability NONE, LOW, HIGH
-Ratings of this scheme have a risk value.CVSS is owned by FIRST.Org, Inc. (FIRST) and used by permission.
+Ratings of this scheme have a risk value. CVSS is owned by FIRST.Org, Inc. (FIRST) and used by permission.
 Web shop 1 / 13
 === page 2 ===
 2 System overview
@@ -223,10 +223,10 @@ Rating: HIGH (8.7)
 • Subsequent availability: NONE – No other system is blocked.
 Vector: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N
 Controls on the element: Signed orders (implemented)
-Web shop 7 / 13
-=== page 8 ===
 6.13 Data on Place order can be tampered with
 ID: STRIDE.T.flow@f-order
+Web shop 7 / 13
+=== page 8 ===
 Element: Place order f-order
 Category: Tampering
 Status: Verified

@@ -348,8 +348,7 @@ fn an_eliminated_threat_lists_the_factors_the_value_and_the_vector() {
     assert!(text.contains("; Likelihood: "), "{text}");
     assert!(text.contains("; Impact: "), "{text}");
 
-    let shop: Value =
-        serde_json::from_str(include_str!("../../../tests/data/web_shop_cvss.ir.json")).unwrap();
+    let shop = web_shop_cvss();
     let entry = shop["assessment"]
         .as_array()
         .unwrap()
