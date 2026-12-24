@@ -523,6 +523,21 @@ fn the_blocks_with_colors_take_a_palette() {
     }
 }
 
+#[test]
+fn progress_reserves_zero_and_a_hundred_percent_for_the_endpoints() {
+    for (settled, percent) in [(0, "0"), (1, "<1"), (249, ">99"), (250, "100")] {
+        let calls = format!(
+            "#progress((statistics: (threats: 250, complete: {settled}, \
+             closed_by_triage: 0, open: 250 - {settled})))"
+        );
+        let text = text_alone("progress", &nothing(), &calls);
+        assert!(
+            text.contains(&format!("{settled} of 250 threats ({percent} %)")),
+            "{text}"
+        );
+    }
+}
+
 const FULL_BAR: &str = "A full bar stands for the number of all threats (37).";
 
 #[test]
