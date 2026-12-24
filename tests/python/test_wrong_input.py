@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -419,6 +420,60 @@ def test_lint_levels_that_are_no_mapping_are_a_problem() -> None:
     assert analysis_problems(small_model(lints=LintConfig(wrong))) == [
         "model 'm': the levels of the lints must be a mapping, got 5"
     ]
+
+
+class LintLike:
+    """Looks like the ID of a lint in a message, but isn't a string."""
+
+    def __str__(self) -> str:
+        raise ValueError("no text")
+
+    def __repr__(self) -> str:
+        return "unassessed-threat"
+
+
+@pytest.mark.parametrize("key", [LintLike(), Path("unassessed-threat"), 5])
+def test_the_id_of_a_lint_must_be_a_string(key: Any) -> None:
+    lints = LintConfig({key: LintLevel.WARN})
+    problem = f"the ID of a lint must be a string, got {key!r}"
+    model = small_model(profile=Profile("x", rules=[RULE], lints=lints), lints=lints)
+    assert problems_of(lambda: analyze(model, lints=lints)) == [
+        f"profile 'x': {problem}",
+        f"model 'm': {problem}",
+        f"analyze: {problem}",
+    ]
+    profile = Profile("x", rules=[RULE])
+    assert problems_of(lambda: profile.derive("y", lints=lints)) == [
+        f"profile 'y': {problem}"
+    ]
+
+
+API: Any = Path("api")
+
+
+@pytest.mark.parametrize("ids", [(API, "api"), ("api", API)])
+def test_an_id_that_is_no_string_is_no_duplicate(ids: tuple[Any, Any]) -> None:
+    def named(*problems: str) -> list[str]:
+        return [
+            f"{problem} has an ID that is not a string: {API!r}" for problem in problems
+        ]
+
+    rules = [Rule(id=id, target=Process, title="t") for id in ids]
+    assert analysis_problems(small_model(profile=Profile("x", rules=rules))) == named(
+        f"Rule({API!r})"
+    )
+    elements = [Process(id, "P") for id in ids]
+    assert analysis_problems(Model("m", "M", elements=elements)) == named(
+        f"Process({API!r})"
+    )
+    # Two components with an element of the same ID, which is in both full IDs.
+    components = [Component(id, "C", elements=[Process("p", "P")]) for id in ids]
+    assert analysis_problems(Model("m", "M", components=components)) == named(
+        f"Component({API!r})"
+    )
+    threats = [ManualThreat("t", "T", element=each.elements[0]) for each in components]
+    model = Model("m", "M", components=components, threats=threats)
+    assert analysis_problems(model) == named(f"Component({API!r})")
 
 
 def test_a_duplicate_without_arguments_is_a_type_error() -> None:

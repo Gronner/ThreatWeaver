@@ -164,9 +164,17 @@ class Collecting(State):
     def _assign_ids(self) -> None:
         def register(kind: str, full_id: str, obj: Any, target: dict[int, str]) -> None:
             target[object_id(obj)] = full_id
-            other = self._named.setdefault((kind, full_id), obj)
-            # An ID that isn't a string has been reported already.
-            if other is not obj and isinstance(obj.id, str):
+            # An ID that isn't a string has been reported, and is no duplicate of
+            # one that looks the same. That holds for the IDs in its path, too.
+            owner = obj.element if isinstance(obj, ManualThreat) else obj
+            path = self._component_path(
+                owner.parent
+                if isinstance(owner, Component)
+                else getattr(owner, "component", None)
+            )
+            if not all(isinstance(part.id, str) for part in (*path, obj)):
+                return
+            if self._named.setdefault((kind, full_id), obj) is not obj:
                 self.problems.append(duplicate_id(kind, full_id))
 
         for component in self.collected.components.values():

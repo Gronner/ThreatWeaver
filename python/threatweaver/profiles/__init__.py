@@ -251,7 +251,7 @@ class Profile(Generic[RatingT]):
         for owner, config in ((self.id, self.lints), (id, lints)):
             problem = None if config is None else lints_problem(config)
             if problem is not None:
-                problems.append(f"profile '{owner}': {problem}")
+                problems.append(f"profile '{id_text(owner)}': {problem}")
         new_template = (
             self.template
             if isinstance(template, Keep)

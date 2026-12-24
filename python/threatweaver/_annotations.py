@@ -1,8 +1,7 @@
-"""Reading the annotations of the user's classes without running their code.
+"""Reading the annotations of the user's classes.
 
-`typing.get_type_hints` resolves all annotations of a class or none. What is only
-needed by name is looked up in the namespaces here: nothing is evaluated, and no
-`__getattr__` or descriptor runs.
+`type_hints` resolves them with `typing.get_type_hints`, which evaluates them.
+`look_up` finds what is only needed by name, without evaluating anything.
 """
 
 from __future__ import annotations
