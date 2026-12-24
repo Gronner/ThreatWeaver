@@ -68,7 +68,7 @@
 /// `INFORMATION_DISCLOSURE` as `Information disclosure`.
 #let nice(name) = {
   let words = lower(name).replace("_", " ")
-  if words.len() == 0 { words } else { upper(words.first()) + words.slice(1) }
+  if words.len() == 0 { words } else { upper(words.first()) + words.slice(words.first().len()) }
 }
 
 /// The last part of a type ID: `threatweaver.model.Flow` as `Flow`.
