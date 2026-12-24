@@ -99,7 +99,8 @@ component instances, and reports as `ModelError` (all problems at once):
   for `controls` and `assets` of elements, components and `Model`, `controls`
   of `Mitigate`, `assumptions` of treatments and of `Model`, `relates_to`, the
   children of a boundary, `data` of flows and data stores, the rules of a
-  profile, the manual threats of `Model` and the lists of `Model`;
+  profile, the manual threats of `Model` and the lists of `Model`. For `data`
+  and `assets` of elements, it also holds if they are assigned later;
 - items of the wrong type in `data` and `assets` (`'f-order': 3 is not an
   asset`), in the `kinds` of a control and the `addressed_by` of a rule (not
   members of an enum) and in the rules of a profile (`profile 'p': 3 is not a
