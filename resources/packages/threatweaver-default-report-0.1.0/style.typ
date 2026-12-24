@@ -99,12 +99,12 @@
 }
 
 /// `name`, with invisible places where a word that is wider than `width` can
-/// wrap: after `_`, `-`, `/`, `@` and `.`, or anywhere in a part that is still
-/// too wide. Needs a `context`.
+/// wrap: after a character that joins words, e.g. `_`, `-`, `/`, `@` or `=`, or
+/// anywhere in a part that is still too wide. Needs a `context`.
 #let wrappable(name, width) = {
   let fits(part) = measure(strong(part)).width <= width
   let break-up(word) = {
-    let parts = word.matches(regex("[^_/.@-]+[_/.@-]*|[_/.@-]+")).map(match => match.text)
+    let parts = word.matches(regex("[^_/.,:;=&?@-]+[_/.,:;=&?@-]*|[_/.,:;=&?@-]+")).map(match => match.text)
     parts.map(part => if fits(part) { part } else { part.clusters().join("\u{200b}") }).join("\u{200b}")
   }
   name.split(" ").map(word => if fits(word) { word } else { break-up(word) }).join(" ")
@@ -128,9 +128,10 @@
 /// wider than `width` wraps, if one is given.
 #let level-text(rating, color, width: none) = chip(color(rating.level.variant))[#if width == none [#rating.level.variant] else [#context wrappable(rating.level.variant, width)]#if rating.value != none [ (#rating.value)]]
 
-// Measure only long runs between natural breaks. Don't insert breaks between
-// symbols: a missing glyph can then report the break as missing too.
-#let long-token = regex("[\\p{Latin}\\p{Greek}\\p{Cyrillic}\\d._@]{8,}\\p{P}*")
+// Measure only long runs between natural breaks. A line breaks after a hyphen or
+// a slash, but not before a digit. Of the symbols, only those of ASCII belong to
+// a run: a missing glyph can report the break next to it as missing, too.
+#let long-token = regex("(?:[\\p{Latin}\\p{Greek}\\p{Cyrillic}\\d[!-~&&[^/-]]]|[/-]+\\d){8,}\\p{P}*")
 
 /// Only for cells with an assigned width, never an auto column. Leave natural
 /// breaks after slashes and hyphens alone. Extra breaks can survive PDF copy.
