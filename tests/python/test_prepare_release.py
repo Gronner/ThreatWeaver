@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
+import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -179,6 +181,20 @@ def test_a_failing_command_is_the_exit_code(
     assert prepare_release.main(["0.1.0"], root, fail, on_main) == 3
     assert (root / "Cargo.toml").read_text(encoding="utf-8") == CARGO_TOML
     assert "error: just changelog 0.1.0 failed" in capsys.readouterr().err
+
+
+def test_only_the_tags_of_pre_releases_are_ignored_in_the_changelog() -> None:
+    # Otherwise the section of a final version lacks what its candidates had, or
+    # is missing if nothing changed since the last one. git-cliff isn't there in
+    # the wheel tests, so this checks the pattern and not the changelog.
+    config = tomllib.loads((ROOT / "cliff.toml").read_text(encoding="utf-8"))["git"]
+    ignored = re.compile(config["ignore_tags"])
+    for label in check_dist.PRE_RELEASE:
+        for tag in (f"0.1.0-{label}.1", f"1.10.0-{label}.12"):
+            assert re.search(config["tag_pattern"], tag)
+            assert ignored.search(tag), tag
+    for tag in ("0.1.0", "1.0.0", "1.10.12", "0.0.1-m0"):
+        assert not ignored.search(tag), tag
 
 
 def test_the_section_is_found_like_the_release_notes_recipe_finds_it() -> None:

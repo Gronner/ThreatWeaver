@@ -52,7 +52,10 @@ publish nothing (dry run, the default).
   named after the tag. The maintainer publishes the GitHub release.
 - `CHANGELOG.md` is generated from the Conventional Commits with git-cliff
   (`just changelog <version>`) before the version bump is reviewed. The release
-  notes are its section of the release.
+  notes are its section of the release. A section covers everything since the
+  last final version. Tags of pre-releases don't start a section, so
+  `CHANGELOG.md` lists at most the newest pre-release, until the next version
+  replaces it.
 - Publishing jobs run only for tags of this repository, never for pull
   requests or forks.
 
