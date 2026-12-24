@@ -66,11 +66,15 @@ far the checks go").
 - 36: The message for a model that was built twice names the same ID as two
   different ones, and problems of the assessment are announced as "in the
   model".
-- 37: Small ones: a list default that holds model objects, a string assigned to
-  `flow.data` (reported per character), a flow as a port of its own component,
-  very long template expressions, an asset schema in hand-written IR that isn't
-  an `Asset`, and in reports a missing space, an empty line above the CVSS
-  vector and misleading messages for unknown packages and a byte order mark.
+- 37: Small ones, done with step 4: a list default that holds model objects, a
+  string or a single asset assigned to `flow.data`, the message for a flow as a
+  port of its own component, and in reports a missing space, an empty line above
+  the CVSS vector and the message for unknown packages. Not done:
+  - Template expressions with tens of thousands of operators crash the process,
+    but nobody writes them.
+  - An asset schema that isn't an `Asset` needs hand-written IR.
+  - A byte order mark in `main.typ` only shows if the file starts with markup,
+    and then the user sees it.
 - 38: A subclass that declares a property again with another type makes a rule
   on the base class fail in the engine (`can't order str and int`). Any other
   type is rejected when the schema is lowered, also a narrower one.
@@ -98,17 +102,27 @@ are marked as such in the commits.
   copied. `LintError` still can't be pickled, since it holds the analysis
   (ADR-0002), and chapter 8.11 says what to do instead.
 
-**Step 4: report.** With PDFs from before and after for the review.
+**Step 4: report.** With PDFs from before and after for the review. Part 1 is 7,
+8, 10 and 17, where a report fails or loses content. Each fix was assessed again
+and is the smallest one that solves the problem.
 
-- 7: A non-ASCII enum name makes the report fail.
-- 8: The diagram runs off the page. It is limited in height, too.
+- 7: A non-ASCII enum name makes the report fail. One line in the template.
+- 8: The diagram runs off the page. It is limited to 75 % of the height of the
+  page, too, and enlarged at most 1.5 times. Not done:
+  - Large diagrams get no landscape page and no other direction of the layout,
+    since that helps some graphs and harms others. Chapter 8.9 says how small
+    the names get.
 - 9: Table columns overlap.
 - 10: Eliminated threats lack the rationale of the rating, the residual, the
-  references, the evidence and the verifier (SR-RPT-03.2, SR-RPT-04).
+  references, the evidence and the verifier. The table gets them as lines below
+  the rationale of the treatment. Not done:
+  - More columns would overlap (9), and colored levels would need a `palette`
+    that existing templates don't pass.
 - 16: Elements with the same name can't be told apart. Names that occur more
   than once get the ID.
 - 17: Characters that no font has, e.g. emoji, give one problem that lists them
-  and names `fonts=`.
+  and names `fonts=`. They are found in the finished pages, since only the
+  template knows its fonts.
 - 18: "100 %" is shown only if nothing is open, "0 %" only if nothing is
   settled.
 - 19: The flow table lacks the description and the properties `encrypted`,
