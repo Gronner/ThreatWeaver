@@ -1,50 +1,61 @@
 // Eliminated threats and assessment entries that name no threat.
 #import "../style.typ": *
+#import "details.typ": rating-text, verification-text
 
-/// A rating or residual as plain text: the level and value, the factors with
-/// their rationale, and the vector. The levels have no color, since the table
-/// takes no `palette`. `level-is-factor` is the entry of the rating scheme: if
-/// the only factor is the level, it isn't repeated.
-#let plain-rating(rating, level-is-factor) = {
-  let factors = rating.factors
-  [#rating.level.variant#if rating.value != none [ (#rating.value)]]
-  if factors.len() == 1 and level-is-factor {
-    if factors.first().rationale != none [: #factors.first().rationale]
-  } else {
-    factors.map(factor => [; #nice(factor.name): #factor.variant#if factor.changed [ (changed)]#if factor.rationale != none [ – #factor.rationale]]).join()
+/// What an entry says besides the columns of the table. The levels have no color,
+/// since the table takes no `palette`.
+#let elimination-details(threat, level-is-factor) = {
+  let shown-rating(rating) = {
+    let head = strong[#rating.level.variant#if rating.value != none [ (#rating.value)]]
+    rating-text(rating, head, level-is-factor)
   }
-  if rating.vector != none [ \ Vector: #id-text(rating.vector)]
+  let items = ()
+  if threat.treatment.references.len() > 0 {
+    items.push(terms.item[References][#threat.treatment.references.join[, ]])
+  }
+  if threat.rating != none {
+    items.push(terms.item[Rating][#shown-rating(threat.rating)])
+  }
+  if threat.residual != none {
+    items.push(terms.item[Residual risk][#shown-rating(threat.residual)])
+  }
+  if threat.verification != none {
+    items.push(terms.item[Verification][#verification-text(threat.verification)])
+  }
+  items
 }
 
 /// The eliminated threats: the `Eliminate` entries whose threat is no longer
-/// generated, with everything the entry says.
+/// generated. The details have a row of their own below each, since the factors
+/// of a rating need the full width.
 #let eliminated-table(data) = {
   if data.eliminated.len() == 0 {
     [No threat was eliminated.]
   } else {
     let assumption-text = assumption-texts(data.assumptions)
-    let scheme = data.rating_scheme
-    let rating-text(rating) = plain-rating(rating, scheme.level_is_factor)
+    let level-is-factor = data.rating_scheme.level_is_factor
     table(
       columns: (1.6fr, 2fr, 1fr, auto),
       table.header[Threat][Rationale][Change][Verified],
-      ..data.eliminated.map(threat => (
-        id-text(threat.id),
-        [
-          #threat.treatment.rationale
-          #if threat.treatment.assumptions.len() > 0 [ \ Relies on: #threat.treatment.assumptions.map(assumption-text).join[, ]]
-          #if threat.treatment.references.len() > 0 [ \ References: #threat.treatment.references.join[, ]]
-          #if threat.rating != none [ \ Rating: #rating-text(threat.rating)]
-          #if threat.residual != none [ \ Residual risk: #rating-text(threat.residual)]
-          #if threat.verification != none [
-            \ Verification: #threat.verification.evidence.join[, ]
-            #if threat.verification.date != none [ \ Date: #threat.verification.date]
-            #if threat.verification.by != none [ \ By: #threat.verification.by]
-          ]
-        ],
-        if threat.treatment.change_reference == none [–] else [#threat.treatment.change_reference],
-        if threat.verification == none [no] else [yes],
-      )).flatten(),
+      ..data.eliminated.map(threat => {
+        let details = elimination-details(threat, level-is-factor)
+        let summary = (
+          id-text(threat.id),
+          [
+            #threat.treatment.rationale
+            #if threat.treatment.assumptions.len() > 0 [ \ Relies on: #threat.treatment.assumptions.map(assumption-text).join[, ]]
+          ],
+          if threat.treatment.change_reference == none [–] else [#threat.treatment.change_reference],
+          if threat.verification == none [no] else [yes],
+        )
+        if details.len() == 0 {
+          summary
+        } else {
+          // No line between the two rows, since they belong together.
+          summary.map(cell => table.cell(stroke: (bottom: none), cell))
+          (table.cell(colspan: 4, stroke: (top: none), terms(..details)),)
+        }
+      }).flatten(),
     )
   }
 }

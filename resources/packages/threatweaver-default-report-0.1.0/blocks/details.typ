@@ -1,12 +1,12 @@
 // The details of the threats.
 #import "../style.typ": *
 
-/// A rating or residual: the risk level and value with the rationale of its
-/// factors. A factor a treatment changed is marked. A residual without
-/// factors (an elimination) is the level alone. `level-is-factor` is the entry
-/// of the rating scheme: if the only factor is the level, it isn't repeated.
-#let rating-text(rating, color, level-is-factor) = {
-  let head = strong(level-text(rating, color))
+/// A rating or residual: the `head`, which shows the risk level and value, with
+/// the rationale of its factors. A factor a treatment changed is marked. A
+/// residual without factors (an elimination) is the head alone.
+/// `level-is-factor` is the entry of the rating scheme: if the only factor is
+/// the level, it isn't repeated.
+#let rating-text(rating, head, level-is-factor) = {
   let factors = rating.factors
   if factors.len() == 0 {
     head
@@ -20,6 +20,13 @@
   // A paragraph of its own. A line break after the list would be an empty line.
   if rating.vector != none [#parbreak()Vector: #id-text(rating.vector)]
 }
+
+/// The evidence, date and author of a verification.
+#let verification-text(verification) = [
+  Evidence: #verification.evidence.join[, ]
+  #if verification.date != none [ \ Date: #verification.date]
+  #if verification.by != none [ \ By: #verification.by]
+]
 
 /// A control with its state.
 #let control-text(control) = [#control.name (#control.state)]
@@ -40,6 +47,7 @@
     let assumption-text = assumption-texts(data.assumptions)
     let color = level-colors(data, palette)
     let level-is-factor = data.rating_scheme.level_is_factor
+    let shown-rating(rating) = rating-text(rating, strong(level-text(rating, color)), level-is-factor)
     for threat in threats {
       heading(level: level)[#if threat.title == "" [#threat.id] else [#threat.title]]
       let items = (
@@ -69,7 +77,7 @@
         ])
       }
       if threat.rating != none {
-        items.push(terms.item[Rating][#rating-text(threat.rating, color, level-is-factor)])
+        items.push(terms.item[Rating][#shown-rating(threat.rating)])
       }
       if threat.treatment != none {
         let treatment = threat.treatment
@@ -82,15 +90,10 @@
         ])
       }
       if threat.residual != none {
-        items.push(terms.item[Residual risk][#rating-text(threat.residual, color, level-is-factor)])
+        items.push(terms.item[Residual risk][#shown-rating(threat.residual)])
       }
       if threat.verification != none {
-        let verification = threat.verification
-        items.push(terms.item[Verification][
-          Evidence: #verification.evidence.join[, ]
-          #if verification.date != none [ \ Date: #verification.date]
-          #if verification.by != none [ \ By: #verification.by]
-        ])
+        items.push(terms.item[Verification][#verification-text(threat.verification)])
       }
       // The controls that address the threat first, then the other ones.
       let relevant = threat.relevant_controls

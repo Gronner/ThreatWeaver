@@ -312,6 +312,36 @@ const GONE: &str = "Threat Rationale Change Verified STRIDE.I.unencrypted-flow@f
                     Removed the debug port.";
 
 #[test]
+fn the_details_of_an_eliminated_threat_have_the_full_width() {
+    let shop = web_shop_cvss();
+    let entry = shop["assessment"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["rating"].is_object())
+        .expect("a rated threat");
+    let rating = entry["rating"].clone();
+    let ir = with_a_gone_threat(shop, rating, Value::Null, true);
+    let directory = alone("eliminated-width", "#eliminated-table(data)", 0);
+    let (_, runs) = marks_of(&document_of(&ir, &with_template(&directory)));
+    let start_of = |text: &str| {
+        runs.iter()
+            .find(|run| run.content.starts_with(text))
+            .unwrap_or_else(|| panic!("no {text}: {runs:#?}"))
+    };
+    // Below the ID and not in the column of the rationale.
+    let id = start_of("STRIDE.I.unencrypted-");
+    for detail in ["References", "Rating", "Residual risk", "Verification"] {
+        assert!((start_of(detail).x - id.x).abs() < 0.5, "{detail}");
+        assert!(start_of(detail).y > id.y, "{detail}");
+    }
+    // A factor per line.
+    let (vector, complexity) = (start_of("Attack vector"), start_of("Attack complexity"));
+    assert!((vector.x - complexity.x).abs() < 0.5);
+    assert!(complexity.y > vector.y + 8.0);
+}
+
+#[test]
 fn an_eliminated_threat_has_the_details_of_its_entry() {
     let ir = with_a_gone_threat(
         golden(),
@@ -321,10 +351,10 @@ fn an_eliminated_threat_has_the_details_of_its_entry() {
     );
     let text = text_alone("eliminated-details", &ir, "#eliminated-table(data)");
     let expected = format!(
-        "{GONE} References: SHOP-481, PENTEST-4 \
+        "{GONE} ADR-13 yes References: SHOP-481, PENTEST-4 \
          Rating: HIGH: Anyone in the office could read it. \
          Residual risk: LOW: Nothing listens there. \
-         Verification: PENTEST-11, TEST-201 Date: 2026-11-20 By: Red team ADR-13 yes"
+         Verification: Evidence: PENTEST-11, TEST-201 Date: 2026-11-20 By: Red team"
     );
     assert_eq!(compact(&text), compact(&expected), "{text}");
 }
@@ -334,7 +364,7 @@ fn an_eliminated_threat_without_details_has_no_empty_lines() {
     // Without a residual of its own, an elimination has the lowest level.
     let ir = with_a_gone_threat(golden(), Value::Null, Value::Null, false);
     let text = text_alone("eliminated-bare", &ir, "#eliminated-table(data)");
-    let expected = format!("{GONE} Residual risk: NONE ADR-13 no");
+    let expected = format!("{GONE} ADR-13 no Residual risk: NONE");
     assert_eq!(compact(&text), compact(&expected), "{text}");
 }
 
@@ -345,8 +375,8 @@ fn an_eliminated_threat_lists_the_factors_the_value_and_the_vector() {
     let rating = shop["assessment"][0]["rating"].clone();
     let ir = with_a_gone_threat(shop, rating, Value::Null, false);
     let text = text_alone("eliminated-matrix", &ir, "#eliminated-table(data)");
-    assert!(text.contains("; Likelihood: "), "{text}");
-    assert!(text.contains("; Impact: "), "{text}");
+    assert!(text.contains("• Likelihood: "), "{text}");
+    assert!(text.contains("• Impact: "), "{text}");
 
     let shop = web_shop_cvss();
     let entry = shop["assessment"]
@@ -363,14 +393,11 @@ fn an_eliminated_threat_lists_the_factors_the_value_and_the_vector() {
     let text = text_alone("eliminated-cvss", &ir, "#eliminated-table(data)");
     assert_eq!(text.matches("Vector: ").count(), 2, "{text}");
     // The factors the treatment changed are marked, as in the details.
-    let (rating, residual) = text.split_once("Residual risk: ").expect("a residual");
-    assert!(residual.contains(" (changed)"), "{text}");
-    assert!(!rating.contains(" (changed)"), "{text}");
+    let (rating, residual) = text.split_once("Residual risk").expect("a residual");
+    assert!(residual.contains("(changed)"), "{text}");
+    assert!(!rating.contains("(changed)"), "{text}");
     // The risk value.
-    assert!(
-        rating.contains("Rating: HIGH (") || rating.contains("Rating: CRITICAL ("),
-        "{text}"
-    );
+    assert!(compact(rating).contains("Rating:HIGH(8.7)"), "{text}");
 }
 
 #[test]
