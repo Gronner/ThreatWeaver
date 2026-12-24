@@ -15,8 +15,8 @@
     columns: if wrap { (110pt, 1fr, auto, 140pt) } else { (1.6fr, 3fr, auto, auto) },
     table.header[Rule or threat][Threat][Status][Risk],
     ..threats.map(threat => (
-      [#id-text(if wrap { context wrappable(threat.rule_id, 100pt) } else { threat.rule_id })#if threat.manual [ \ manual threat]],
-      if threat.title == "" [–] else [#threat.title],
+      fitted[#id-text(threat.rule_id)#if threat.manual [ \ manual threat]],
+      if threat.title == "" [–] else { fitted(threat.title) },
       [#nice(threat.status)#if threat.undecided [ (undecided)]],
       risk-text(threat, color, width: if wrap { 130pt - 2 * chip-inset }),
     )).flatten(),

@@ -22,13 +22,13 @@
     [The model has no trust boundaries.]
   } else {
     table(
-      columns: (auto, 1fr, 1fr, 2fr),
+      columns: (1.3fr, 1fr, 1fr, 2fr),
       table.header[ID][Name][Inside][Elements],
       ..data.boundaries.map(boundary => (
-        id-text(boundary.id),
-        boundary.name,
-        if boundary.parent == none [–] else [#boundary-name(boundary.parent)],
-        names-text(boundary.elements, element-name),
+        fitted(id-text(boundary.id)),
+        fitted(boundary.name),
+        if boundary.parent == none [–] else { fitted(boundary-name(boundary.parent)) },
+        fitted(names-text(boundary.elements, element-name)),
       )).flatten(),
     )
   }
@@ -42,14 +42,14 @@
     [The model has no elements.]
   } else {
     table(
-      columns: (auto, 1fr, auto, auto, 1.2fr),
+      columns: (1.5fr, 1fr, 1fr, 1fr, 1.2fr),
       table.header[ID][Name][Type][Boundary][Properties],
       ..nodes.map(element => (
-        id-text(element.id),
-        [#element.name#if element.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#element.description]]],
-        short-type(element.types.last()),
-        if element.boundary == none [–] else [#boundary-name(element.boundary)],
-        props-text(element.props),
+        fitted(id-text(element.id)),
+        fitted[#element.name#if element.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#element.description]]],
+        fitted(short-type(element.types.last())),
+        if element.boundary == none [–] else { fitted(boundary-name(element.boundary)) },
+        fitted(props-text(element.props)),
       )).flatten(),
     )
   }
@@ -65,7 +65,7 @@
     [The model has no data flows.]
   } else {
     // The two flows of a pair follow each other and name their counterpart.
-    // Without a pair the order is by ID, and there is no extra column.
+    // Without a pair the order is by ID.
     let paired = flows.any(flow => flow.flow.pair != none)
     let ordered = ()
     let seen = (:)
@@ -81,17 +81,21 @@
       }
     }
     table(
-      columns: if paired { (auto, 1fr, 1fr, 1fr, 1.2fr, 1fr, auto) } else { (auto, 1fr, 1fr, 1fr, 1.2fr, auto) },
-      table.header(..([ID], [Name], [From], [To], [Data], ..if paired { ([Paired with],) } else { () }, [Crosses boundary])),
-      ..ordered.map(flow => (
-        id-text(flow.id),
-        flow.name,
-        element-name(flow.flow.source),
-        element-name(flow.flow.destination),
-        names-text(flow.flow.data, asset-name),
-        ..if paired { (if flow.flow.pair == none [–] else [#element-name(flow.flow.pair)],) } else { () },
-        if flow.flow.crosses_boundary [yes] else [no],
-      )).flatten(),
+      columns: (1.5fr, 1fr, 1fr, auto),
+      table.header[Name and ID][From][To][Crosses boundary],
+      ..ordered.map(flow => {
+        let summary = (
+          fitted[#flow.name \ #id-text(flow.id)],
+          fitted(element-name(flow.flow.source)),
+          fitted(element-name(flow.flow.destination)),
+          if flow.flow.crosses_boundary [yes] else [no],
+        )
+        let details = ([*Data:* #names-text(flow.flow.data, asset-name)],)
+        if paired {
+          details.push([*Paired with:* #if flow.flow.pair == none [–] else [#element-name(flow.flow.pair)]])
+        }
+        with-details(summary, details)
+      }).flatten(),
     )
   }
 }
@@ -105,13 +109,13 @@
     [The model has no assets.]
   } else {
     table(
-      columns: (auto, 1fr, 1.2fr, 1.2fr),
+      columns: (1.3fr, 1fr, 1.2fr, 1.2fr),
       table.header[ID][Name][#if named [Carried, held or named by] else [Carried or held by]][Properties],
       ..data.assets.map(asset => (
-        id-text(asset.id),
-        [#asset.name#if asset.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#asset.description]]],
-        names-text(asset.elements, element-name),
-        props-text(asset.props),
+        fitted(id-text(asset.id)),
+        fitted[#asset.name#if asset.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#asset.description]]],
+        fitted(names-text(asset.elements, element-name)),
+        fitted(props-text(asset.props)),
       )).flatten(),
     )
   }

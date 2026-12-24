@@ -112,23 +112,29 @@ and is the smallest one that solves the problem.
   - Large diagrams get no landscape page and no other direction of the layout,
     since that helps some graphs and harms others. Chapter 8.9 says how small
     the names get.
-- 9: Table columns overlap.
+- 9: Limit column widths and give control and flow details a row of their own,
+  since even the locker shop has overlapping columns. Keep wrapping local to
+  tables so that threat IDs in the details stay easy to copy.
 - 10: Eliminated threats lack the rationale of the rating, the residual, the
   references, the evidence and the verifier. The table gets them in a row of
   the full width below each threat. Not done:
   - More columns would overlap (9), and colored levels would need a `palette`
     that existing templates don't pass.
-- 16: Elements with the same name can't be told apart. Names that occur more
-  than once get the ID.
+- 16: Add IDs to ambiguous table references and below duplicate node names,
+  since otherwise even the direction of a flow can be unclear. Leave edge and
+  cluster labels and threat titles alone to keep the diagram and headings short.
 - 17: Characters that no font has, e.g. emoji, give one problem that lists them
   and names `fonts=`. The list comes from the errors of Typst, since only the
   template knows its fonts.
-- 18: "100 %" is shown only if nothing is open, "0 %" only if nothing is
-  settled.
-- 19: The flow table lacks the description and the properties `encrypted`,
-  `authenticated` and `protocol`, the boundary table the description.
-- 34: A changed level of the simple scheme isn't marked as changed.
-- 29: The default report gets a table of contents that lists the chapters. Links
+- 18: Show "<1 %" or ">99 %" when rounding would suggest that none or all of
+  the threats are settled.
+- 19: Show flow and boundary descriptions and all set flow properties, since
+  custom properties can decide threats too. The usual font requirements apply
+  to the newly visible text. No component table just for descriptions.
+- 34: Don't mark a directly rated level as changed, since replacing a rationale
+  can leave the level unchanged.
+- 29: Document a chapter outline for custom templates instead of adding it by
+  default, since the PDF has bookmarks and the outline can cost a page. Links
   from the threat tables to the details are on the roadmap.
 
 **Step 5: new lints.**

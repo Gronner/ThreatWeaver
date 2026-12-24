@@ -34,25 +34,25 @@ customer Customer ExternalEntity Internet –
 orders/api Orders API WebApp Cloud audit_logging: no
 orders/db Orders database DataStore Cloud –
 3.3 Data flows
-ID Name From To Data Paired 
-with
-Crosses boundary
-f-confirm Confirm 
-order
-Orders API Customer Order data Place order yes
-f-order Place order Customer Orders API Card data, 
-Order data
-Confirm 
-order
-yes
-orders/f-store Store order Orders API Orders 
-database
-Order data – no
+Name and ID From To Crosses boundary
+Confirm order
+f-confirm
+Orders API Customer yes
+Data: Order data; Paired with: Place order
+Place order
+f-order
+Customer Orders API yes
+Data: Card data, Order data; Paired with: Confirm order
+Store order
+orders/f-store
+Orders API Orders database no
+Data: Order data; Paired with: –
 3.4 Assets
 ID Name Carried or held by Properties
 card-data Card data Place order confidentiality: HIGH
 order-data Order data Confirm order, Place order, 
-Orders database, Store order
+Orders database, Store 
+order
 confidentiality: MEDIUM
 Web shop 3 / 10
 === page 4 ===
@@ -144,13 +144,12 @@ Status: Identified
 Web shop 6 / 10
 === page 7 ===
 7 Controls
-ID Name State Attached to Mitigates
+ID Name State Attached to
 order-signing Signed orders
-The client signs each 
-order, and the API 
-checks the signature.
-Implemented Place order STRIDE.T.flow-
-tampering@f-order
+The client signs each order, and the 
+API checks the signature.
+Implemented Place order
+Mitigates: STRIDE.T.flow-tampering@f-order
 Web shop 7 / 10
 === page 8 ===
 8 Lint summary
@@ -204,7 +203,9 @@ Web shop 9 / 10
 Rule Category Target Threats References
 STRIDE.I.unencrypted-
 confidential-flow
-Information disclosure Flow 1 –
+Information 
+disclosure
+Flow 1 –
 STRIDE.R.no-audit-logging Repudiation WebApp 1 –
 STRIDE.S.external-entity Spoofing ExternalEntity 1 –
 STRIDE.T.flow-tampering Tampering Flow 1 –

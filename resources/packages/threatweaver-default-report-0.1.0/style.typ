@@ -86,12 +86,12 @@
 }
 
 /// `name`, with invisible places where a word that is wider than `width` can
-/// wrap: after `_`, `-`, `/` and `.`, and if a part is still too wide, anywhere
-/// in that part. Needs a `context`.
+/// wrap: after `_`, `-`, `/`, `@` and `.`, or anywhere in a part that is still
+/// too wide. Needs a `context`.
 #let wrappable(name, width) = {
   let fits(part) = measure(strong(part)).width <= width
   let break-up(word) = {
-    let parts = word.matches(regex("[^_/.-]+[_/.-]*|[_/.-]+")).map(match => match.text)
+    let parts = word.matches(regex("[^_/.@-]+[_/.@-]*|[_/.@-]+")).map(match => match.text)
     parts.map(part => if fits(part) { part } else { part.clusters().join("\u{200b}") }).join("\u{200b}")
   }
   name.split(" ").map(word => if fits(word) { word } else { break-up(word) }).join(" ")
@@ -114,6 +114,28 @@
 /// of the level. `color` is the function `level-colors` returns. A name that is
 /// wider than `width` wraps, if one is given.
 #let level-text(rating, color, width: none) = chip(color(rating.level.variant))[#if width == none [#rating.level.variant] else [#context wrappable(rating.level.variant, width)]#if rating.value != none [ (#rating.value)]]
+
+// Measure only long runs between natural breaks. Don't insert breaks between
+// symbols: a missing glyph can then report the break as missing too.
+#let long-token = regex("[\\p{Latin}\\p{Greek}\\p{Cyrillic}\\d._@]{8,}\\p{P}*")
+
+/// Only for cells with an assigned width, never an auto column. Leave natural
+/// breaks after slashes and hyphens alone. Extra breaks can survive PDF copy.
+#let fitted(body) = layout(space => {
+  show long-token: token => context wrappable(token.text, space.width)
+  body
+})
+
+/// Keep the facts that need more space below the summary, without a rule
+/// between the two rows.
+#let with-details(summary, details) = {
+  if details.len() == 0 {
+    summary
+  } else {
+    summary.map(cell => table.cell(stroke: (bottom: none), inset: (bottom: 2pt), cell))
+    (table.cell(colspan: summary.len(), stroke: (top: none), inset: (top: 2pt), fitted(details.join[; ])),)
+  }
+}
 
 /// The risk of a threat: its level and risk value, or the risk before and
 /// after treatment. `width` is the one of `level-text`.

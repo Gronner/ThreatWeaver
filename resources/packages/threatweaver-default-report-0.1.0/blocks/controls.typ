@@ -7,21 +7,28 @@
     [The model has no controls.]
   } else {
     let element-name = namer(data.elements)
-    // The columns for kinds and evidence are there if a control has any.
-    let kinds = data.controls.any(control => control.kinds.len() > 0)
-    let evidence = data.controls.any(control => control.evidence.len() > 0)
     table(
-      columns: (auto, 1fr, ..if kinds { (auto,) } else { () }, ..if evidence { (1fr,) } else { () }, auto, 1fr, 1.4fr),
-      table.header(..([ID], [Name], ..if kinds { ([Kinds],) } else { () }, ..if evidence { ([Evidence],) } else { () }, [State], [Attached to], [Mitigates])),
-      ..data.controls.map(control => (
-        id-text(control.id),
-        [#control.name#if control.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#control.description]]],
-        ..if kinds { (if control.kinds.len() == 0 [–] else [#control.kinds.map(kind => nice(kind.variant)).join[, ]],) } else { () },
-        ..if evidence { (if control.evidence.len() == 0 [–] else [#control.evidence.join[, ]],) } else { () },
-        nice(control.state),
-        if control.elements.len() == 0 [–] else [#control.elements.map(element-name).join[, ]],
-        if control.mitigates.len() == 0 [–] else [#control.mitigates.map(id-text).join[, ]],
-      )).flatten(),
+      columns: (1.55fr, 1.65fr, auto, 1.5fr),
+      table.header[ID][Name][State][Attached to],
+      ..data.controls.map(control => {
+        let summary = (
+          fitted(id-text(control.id)),
+          fitted[#control.name#if control.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#control.description]]],
+          nice(control.state),
+          if control.elements.len() == 0 [–] else { fitted(control.elements.map(element-name).join[, ]) },
+        )
+        let details = ()
+        if control.kinds.len() > 0 {
+          details.push([*Kinds:* #control.kinds.map(kind => nice(kind.variant)).join[, ]])
+        }
+        if control.evidence.len() > 0 {
+          details.push([*Evidence:* #control.evidence.join[, ]])
+        }
+        if control.mitigates.len() > 0 {
+          details.push([*Mitigates:* #control.mitigates.map(id-text).join[, ]])
+        }
+        with-details(summary, details)
+      }).flatten(),
     )
   }
 }

@@ -40,12 +40,12 @@
       ..data.eliminated.map(threat => {
         let details = elimination-details(threat, level-is-factor)
         let summary = (
-          id-text(threat.id),
-          [
+          fitted(id-text(threat.id)),
+          fitted[
             #threat.treatment.rationale
             #if threat.treatment.assumptions.len() > 0 [ \ Relies on: #threat.treatment.assumptions.map(assumption-text).join[, ]]
           ],
-          if threat.treatment.change_reference == none [–] else [#threat.treatment.change_reference],
+          if threat.treatment.change_reference == none [–] else { fitted(threat.treatment.change_reference) },
           if threat.verification == none [no] else [yes],
         )
         if details.len() == 0 {
@@ -70,9 +70,9 @@
       columns: (1.6fr, 2fr, 1.4fr),
       table.header[Entry][Reason][Did you mean],
       ..data.orphans.map(orphan => (
-        id-text(orphan.threat_id),
-        orphan.message,
-        if orphan.suggestions.len() == 0 [–] else [#orphan.suggestions.map(id-text).join[, ]],
+        fitted(id-text(orphan.threat_id)),
+        fitted(orphan.message),
+        if orphan.suggestions.len() == 0 [–] else { fitted(orphan.suggestions.map(id-text).join[, ]) },
       )).flatten(),
     )
   }

@@ -622,7 +622,7 @@ def test_enum_names_can_start_with_a_non_ascii_letter(place: str) -> None:
     text = text_of(analyze(model, assessment).report(creation_date=DATE))
     assert {
         "category": "Category: Überwachung",
-        "kind": "C Überwachung Implemented",
+        "kind": "Kinds: Überwachung",
         "factor": "Übel: ÖDE",
     }[place] in text
 
@@ -917,7 +917,7 @@ def test_the_flows_of_a_pair_follow_each_other_and_name_the_counterpart() -> Non
     assert "Confirm order" in flows[flows.index("f-order") : flows.index("f-debug")]
 
 
-def test_without_a_pair_the_flows_have_no_column_and_keep_their_order() -> None:
+def test_without_a_pair_the_flows_omit_the_counterpart_and_keep_their_order() -> None:
     text = report_text(detailed_shop(with_pair=False))
     flows = between(text, "Data flows", "Assets")
     assert "Paired with" not in flows
@@ -926,12 +926,12 @@ def test_without_a_pair_the_flows_have_no_column_and_keep_their_order() -> None:
     assert positions == sorted(positions)
 
 
-def test_an_unpaired_flow_has_a_dash_in_the_column() -> None:
+def test_an_unpaired_flow_has_a_dash_for_its_counterpart() -> None:
     text = report_text(detailed_shop())
     flows = between(text, "Data flows", "Assets")
     after_debug = flows[flows.index("f-debug") :]
     assert "Paired with" in flows
-    assert "\N{EN DASH}" in after_debug
+    assert "Paired with: \N{EN DASH}" in after_debug
 
 
 # -- named assets --------------------------------------------------------------
@@ -1006,7 +1006,7 @@ def test_the_controls_table_has_kinds_and_evidence() -> None:
     assert "DOC-31, AUDIT-2" in controls
 
 
-def test_without_kinds_and_evidence_the_controls_table_has_no_such_columns() -> None:
+def test_without_kinds_and_evidence_the_controls_omit_both_labels() -> None:
     plain = Model(
         "p",
         "P",

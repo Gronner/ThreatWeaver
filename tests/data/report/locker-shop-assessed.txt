@@ -47,110 +47,68 @@ Pickup shop 2 / 19
 3.1 Trust boundaries
 ID Name Inside Elements
 cloud Cloud – Orders API, Orders database
-field Field – Locker controller, Door lock, Locker controller, 
-Door lock
+field Field – Locker controller, Door lock, Locker 
+controller, Door lock
 internet Internet – Customer
 3.2 Elements
 ID Name Type Boundary Properties
 customer Customer ExternalEntity Internet –
-locker-berlin/controller Locker controller Process Field –
+locker-berlin/
+controller
+Locker controller Process Field –
 locker-berlin/lock Door lock ExternalEntity Field –
-locker-paris/controller Locker controller Process Field –
+locker-paris/
+controller
+Locker controller Process Field –
 locker-paris/lock Door lock ExternalEntity Field –
 orders/api Orders API WebApp Cloud audit_logging: no
 orders/db Orders database DataStore Cloud –
 3.3 Data flows
-ID Name From To Data Paired 
-with
-Crosses boundary
-f-confirm Confirm 
-order
-Orders 
-API
-Customer Order data Place 
-order
-yes
-f-order Place 
-order
-Customer Orders 
-API
-Card data, 
-Order data
-Confirm 
-order
-yes
-locker-berlin/f-unlock Unlock 
-door
-Locker 
-controller
-Door lock Unlock 
-command
-– no
-locker-paris/f-unlock Unlock 
-door
-Locker 
-controller
-Door lock Unlock 
-command
-– no
-orders/f-store Store 
-order
-Orders 
-API
-Orders 
-database
-Order data – no
-sync-berlin-request Locker 
-sync 
-(request)
-Orders 
-API
-Locker 
-controller
-Order data Locker 
-sync 
-(response)
-yes
-sync-berlin-response Locker 
-sync 
-(response)
-Locker 
-controller
-Orders 
-API
-Order data Locker 
-sync 
-(request)
-yes
-sync-paris-request Locker 
-sync 
-(request)
-Orders 
-API
-Locker 
-controller
-Order data Locker 
-sync 
-(response)
-yes
-sync-paris-response Locker 
-sync 
-(response)
-Locker 
-controller
-Orders 
-API
-Order data Locker 
-sync 
-(request)
-yes
-3.4 Assets
-ID Name Carried, held or named by Properties
-card-data Card data Place order confidentiality: HIGH, 
-integrity: HIGH
+Name and ID From To Crosses boundary
+Confirm order
+f-confirm
+Orders API Customer yes
+Data: Order data; Paired with: Place order
+Place order
+f-order
+Customer Orders API yes
+Data: Card data, Order data; Paired with: Confirm order
+Unlock door
+locker-berlin/f-unlock
+Locker controller Door lock no
+Data: Unlock command; Paired with: –
+Unlock door
+locker-paris/f-unlock
+Locker controller Door lock no
+Data: Unlock command; Paired with: –
+Store order
+orders/f-store
+Orders API Orders database no
+Data: Order data; Paired with: –
+Locker sync (request)
+sync-berlin-request
+Orders API Locker controller yes
+Data: Order data; Paired with: Locker sync (response)
+Locker sync (response)
+sync-berlin-response
+Locker controller Orders API yes
+Data: Order data; Paired with: Locker sync (request)
+Locker sync (request)
+sync-paris-request
+Orders API Locker controller yes
+Data: Order data; Paired with: Locker sync (response)
+Locker sync (response)
+sync-paris-response
+Locker controller Orders API yes
+Data: Order data; Paired with: Locker sync (request)
 Pickup shop 3 / 19
 === page 4 ===
-ID Name Carried, held or named by Properties
+3.4 Assets
+ID Name Carried, held or named 
+by
+Properties
+card-data Card data Place order confidentiality: HIGH, 
+integrity: HIGH
 locker-berlin/command Unlock command Unlock door availability: HIGH, 
 confidentiality: MEDIUM, 
 integrity: HIGH
@@ -331,7 +289,8 @@ Rule or threat Threat Status Risk
 STRIDE.T.process Locker controller can be tampered with Identified –
 5.7 Unlock door locker-paris/f-unlock
 Rule or threat Threat Status Risk
-SAFETY.unauthenticated-
+SAFETY.
+unauthenticated-
 safety-flow
 Unlock door accepts commands from anyone Identified (undecided) –
 STRIDE.D.flow Unlock door can be disrupted Identified –
@@ -647,45 +606,25 @@ Affected assets: Order data
 Pickup shop 13 / 19
 === page 14 ===
 7 Controls
-ID Name Kinds EvidenceState Attached 
-to
-Mitigates
-locker-berlin/lock-auth Lock 
-checks 
-the 
-controller's 
+ID Name State Attached to
+locker-berlin/lock-auth Lock checks the controller's 
 identity
-Authentication, Authorization DOC-31Implemented Unlock 
-door
-–
-locker-berlin/lock-signing Commands 
-carry 
-a 
-MAC
-Integrity – Implemented Unlock 
-door
-–
-locker-paris/lock-auth Lock 
-checks 
-the 
-controller's 
+Implemented Unlock door
+Kinds: Authentication, Authorization; Evidence: DOC-31
+locker-berlin/lock-
+signing
+Commands carry a MAC Implemented Unlock door
+Kinds: Integrity
+locker-paris/lock-auth Lock checks the controller's 
 identity
-Authentication, Authorization DOC-31Implemented Unlock 
-door
-–
-locker-paris/lock-signing Commands 
-carry 
-a 
-MAC
-Integrity – Implemented Unlock 
-door
-–
-order-signing Signed 
-orders
-Integrity – Implemented Place 
-order
-STRIDE.T.flow@f-
-order
+Implemented Unlock door
+Kinds: Authentication, Authorization; Evidence: DOC-31
+locker-paris/lock-
+signing
+Commands carry a MAC Implemented Unlock door
+Kinds: Integrity
+order-signing Signed orders Implemented Place order
+Kinds: Integrity; Mitigates: STRIDE.T.flow@f-order
 Pickup shop 14 / 19
 === page 15 ===
 8 Lint summary
@@ -924,20 +863,28 @@ Pickup shop 18 / 19
 === page 19 ===
 10 Rules used
 Rule Category Target Threats References
-SAFETY.unauthenticated-safety-
-flow
+SAFETY.unauthenticated-
+safety-flow
 Elevation of privilege Flow 1 –
 SHOP.flow-weaker-than-
 counterpart
-Information disclosure Flow 2 –
+Information 
+disclosure
+Flow 2 –
 SHOP.no-audit-logging Repudiation WebApp 1 –
 STRIDE.D.data-store Denial of service DataStore 0 –
 STRIDE.D.flow Denial of service Flow 3 –
 STRIDE.D.process Denial of service Process 3 –
 STRIDE.E.process Elevation of privilege Process 3 –
-STRIDE.I.data-store Information disclosure DataStore 0 –
-STRIDE.I.flow Information disclosure Flow 1 –
-STRIDE.I.process Information disclosure Process 3 –
+STRIDE.I.data-store Information 
+disclosure
+DataStore 0 –
+STRIDE.I.flow Information 
+disclosure
+Flow 1 –
+STRIDE.I.process Information 
+disclosure
+Process 3 –
 STRIDE.R.external-entity Repudiation ExternalEntity 3 –
 STRIDE.R.process Repudiation Process 3 –
 STRIDE.S.external-entity Spoofing ExternalEntity 3 –

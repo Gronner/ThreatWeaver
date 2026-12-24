@@ -7,14 +7,14 @@
     [The model has no rules.]
   } else {
     table(
-      columns: (2fr, 1.2fr, auto, auto, 1fr),
+      columns: (2fr, 1.2fr, 1fr, auto, 1fr),
       table.header[Rule][Category][Target][Threats][References],
       ..data.rules.map(rule => (
-        id-text(rule.id),
-        if rule.category == none [–] else [#nice(rule.category.variant)],
-        short-type(rule.target),
+        fitted(id-text(rule.id)),
+        if rule.category == none [–] else { fitted(nice(rule.category.variant)) },
+        fitted(short-type(rule.target)),
         [#rule.threats],
-        if rule.references.len() == 0 [–] else [#rule.references.join[, ]],
+        if rule.references.len() == 0 [–] else { fitted(rule.references.join[, ]) },
       )).flatten(),
     )
   }

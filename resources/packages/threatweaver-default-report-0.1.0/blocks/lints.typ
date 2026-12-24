@@ -47,9 +47,9 @@
       table.header[Level][Lint][Finding][Concerns],
       ..ordered.map(finding => (
         if finding.level == "deny" { chip(palette.deny, strong(finding.level)) } else { chip(palette.warn, finding.level) },
-        id-text(finding.lint),
-        finding.message,
-        concerns(finding),
+        fitted(id-text(finding.lint)),
+        fitted(finding.message),
+        fitted(concerns(finding)),
       )).flatten(),
     )
   }
