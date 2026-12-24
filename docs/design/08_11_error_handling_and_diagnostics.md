@@ -101,6 +101,24 @@ itself. Something else than a list, also a single object, is one problem
 was given instead of the profile in it, or an assessment instead of the model,
 gets a hint.
 
+## How far the checks go
+
+Wrong input that a user can plausibly write is a problem that names its object:
+a wrong type, swapped arguments, a missing or misspelled name, a value out of
+range. Input that has to be constructed to break the library may raise a raw
+Python error, for example an object whose `__repr__` raises, or an integer with
+thousands of digits. Some of it is a problem today, but that isn't promised.
+
+Two rules also hold for contrived input:
+
+- A valid model is never rejected.
+- Wrong input never changes a result silently.
+
+There is one known exception to the first rule. A constant is rejected if its
+annotation is in quotes and in parentheses and its type exists only under
+`TYPE_CHECKING` (`"(ClassVar[OrderedDict[str, int]])"`). Without the parentheses
+it is accepted, as long as the schema has no property of its own (8.2).
+
 ## Reports
 
 Report generation (8.9) checks the language, the template directory and the
