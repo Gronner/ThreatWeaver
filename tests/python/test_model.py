@@ -109,6 +109,18 @@ def test_a_port_must_expose_an_element_of_the_component() -> None:
         Component("c", "C", ports={"x": outside})
 
 
+def test_a_port_cant_expose_a_flow() -> None:
+    flow = Flow("f", "F", Process("a", "A"), Process("b", "B"))
+    # Whether it is part of the component or not.
+    for flows in ([flow], []):
+        with pytest.raises(ModelError) as raised:
+            Component("c", "C", flows=flows, ports={"x": flow})
+        assert raised.value.problems == [
+            "port 'x' of component 'c' exposes the flow 'f'"
+            " (a port is an element that flows connect to)"
+        ]
+
+
 def test_nested_components_can_expose_their_ports() -> None:
     inner_api = Process("api", "API")
     inner = Component("inner", "Inner", elements=[inner_api], ports={"api": inner_api})

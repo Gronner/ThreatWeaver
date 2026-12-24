@@ -564,6 +564,12 @@ class Component:
                     f" exposes {shown(port)},"
                     " which is not an element"
                 )
+            elif isinstance(port, Flow):
+                problems.append(
+                    f"port '{id_text(port_name)}' of component '{id_text(id)}'"
+                    f" exposes the flow '{id_text(port.id)}'"
+                    " (a port is an element that flows connect to)"
+                )
             elif object_id(port) not in members and object_id(port) not in nested:
                 problems.append(
                     f"port '{id_text(port_name)}' of component '{id_text(id)}'"
