@@ -190,6 +190,23 @@ def test_a_failing_command_is_the_exit_code(
     assert "error: just changelog 0.1.0 failed" in capsys.readouterr().err
 
 
+def test_a_failing_cargo_leaves_the_files_as_they_were(tmp_path: Path) -> None:
+    # Otherwise the next try finds the new version in Cargo.toml and refuses it
+    # as not newer. Cargo fails e.g. if its offline cache is empty.
+    root = repository(tmp_path)
+    before = {path.name: path.read_bytes() for path in root.iterdir()}
+    commands = Commands()
+
+    def fail(command: Sequence[str], cwd: Path) -> None:
+        commands(command, cwd)
+        if command[0] == "cargo":
+            raise subprocess.CalledProcessError(101, list(command))
+
+    assert prepare_release.main(["0.1.0"], root, fail, on_main) == 101
+    assert [command[0] for command in commands.recorded] == ["just", "cargo"]
+    assert {path.name: path.read_bytes() for path in root.iterdir()} == before
+
+
 def test_only_the_tags_of_pre_releases_are_ignored_in_the_changelog() -> None:
     # Otherwise the section of a final version lacks what its candidates had, or
     # is missing if nothing changed since the last one. git-cliff isn't there in
