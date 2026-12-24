@@ -1501,6 +1501,28 @@ def test_a_string_as_data_is_one_wrong_item() -> None:
     ]
 
 
+@pytest.mark.parametrize("name", ["data", "assets"])
+def test_assigning_something_else_than_a_list_is_one_problem(name: str) -> None:
+    store = DataStore("db", "DB")
+    flow = Flow("f", "F", Process("a", "A"), store)
+    setattr(flow, name, "uv")
+    setattr(store, name, Asset("orders", "Orders"))
+    assert lowering_problems(Model("m", "M", flows=[flow])) == [
+        "'f': 'uv' is not an asset",
+        "'db': expected a list of assets, got Asset('orders')",
+    ]
+
+
+def test_an_assigned_list_is_copied() -> None:
+    assets = [Asset("orders", "Orders")]
+    store = DataStore("db", "DB")
+    store.data = assets
+    assets.append(Asset("other", "Other"))
+    assert [asset.id for asset in store.data] == ["orders"]
+    store.data = (asset for asset in assets)  # pyright: ignore[reportAttributeAccessIssue]
+    assert [asset.id for asset in store.data] == ["orders", "other"]
+
+
 def test_a_string_as_the_rules_of_a_profile_is_one_wrong_item() -> None:
     profile = Profile("p", rules=cast("Any", "xy"))
     model = Model("m", "M", elements=[Process("a", "A")], profile=profile)

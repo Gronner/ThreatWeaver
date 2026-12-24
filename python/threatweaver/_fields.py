@@ -225,7 +225,7 @@ class Rel[T]:
         return obj.__dict__.get(self.name, [])
 
     def __set__(self, obj: object, value: Sequence[T]) -> None:
-        obj.__dict__[self.name] = list(value)
+        obj.__dict__[self.name] = as_items(value)
 
 
 class Affected[T](Rel[T]):
