@@ -933,11 +933,19 @@ fn the_vector_follows_the_factors_without_an_empty_line() {
     }
 }
 
-/// The problem of characters that no font has.
+/// The problem of characters that the fonts can't show.
 fn missing(characters: &str) -> String {
     format!(
-        "no font of the report has these characters: {characters} (hint: pass a font that \
-         has them with fonts=, or use pdf_ua=False, which shows a box in their place)"
+        "the fonts of the report can't show these characters: {characters} (hint: pass a \
+         font that has them with fonts=, or use pdf_ua=False, which shows a box in their place)"
+    )
+}
+
+/// The same for a custom template.
+fn missing_in_a_template(characters: &str) -> String {
+    format!(
+        "{} (hint: if the template sets fonts with fallback: false, it must name that font)",
+        missing(characters)
     )
 }
 
@@ -984,11 +992,42 @@ fn characters_without_a_font_hide_no_other_problem() {
     );
     let problems = generate(&analysis_of(&golden()), &with_template(&directory)).unwrap_err();
     assert_eq!(problems.len(), 2, "{problems:#?}");
-    assert_eq!(problems[0], missing("💳"));
+    assert_eq!(problems[0], missing_in_a_template("💳"));
     assert!(
         problems[1].contains("missing document title"),
         "{problems:#?}"
     );
+}
+
+#[test]
+fn missing_characters_in_a_pattern_are_in_the_list() {
+    let directory = Scratch::new("missing-pattern");
+    directory.write(
+        "main.typ",
+        "#set document(title: \"T\")\n💳\n\
+         #rect(width: 40pt, height: 40pt, fill: tiling(size: (20pt, 20pt))[支])\n",
+    );
+    let problems = generate(&analysis_of(&golden()), &with_template(&directory)).unwrap_err();
+    assert_eq!(problems, [missing_in_a_template("💳 支")]);
+}
+
+#[test]
+fn a_template_without_fallback_must_name_the_font() {
+    // Libertinus Serif has Hebrew letters, Source Sans 3 doesn't.
+    let directory = Scratch::new("fallback");
+    let write = |fonts: &str| {
+        directory.write(
+            "main.typ",
+            &format!("#set document(title: \"T\")\n#set text(font: {fonts}, fallback: false)\nש\n"),
+        );
+    };
+    let analysis = analysis_of(&golden());
+    write("\"Source Sans 3\"");
+    let problems = generate(&analysis, &with_template(&directory)).unwrap_err();
+    assert_eq!(problems, [missing_in_a_template("ש")]);
+    // The hint is true.
+    write("(\"Source Sans 3\", \"Libertinus Serif\")");
+    assert!(generate(&analysis, &with_template(&directory)).is_ok());
 }
 
 #[test]

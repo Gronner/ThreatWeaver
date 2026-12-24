@@ -18,7 +18,6 @@ use std::path::PathBuf;
 use typst::WorldExt;
 use typst::diag::{Severity, SourceDiagnostic};
 use typst::foundations::{Datetime, Smart};
-use typst::layout::{Frame, FrameItem};
 use typst::syntax::DiagSpanKind;
 use typst_layout::PagedDocument;
 use typst_pdf::{PdfOptions, PdfStandard, PdfStandards, Timestamp};
@@ -147,74 +146,55 @@ fn export(
         ..PdfOptions::default()
     };
     typst_pdf::pdf(document, &pdf_options).map_err(|errors| {
-        // PDF/UA doesn't allow characters that no font has. Typst reports each
-        // of them at each place of the template, which doesn't help the user:
-        // one problem lists them all.
-        let is_missing =
-            |error: &&SourceDiagnostic| error.message.contains("could not be displayed with font");
-        let missing = if errors.iter().any(|error| is_missing(&error)) {
-            missing_characters(document)
-        } else {
-            Vec::new()
-        };
-        // Text inside of an image isn't on the pages. Its errors stay as they are.
-        if missing.is_empty() {
-            return describe_all(world, errors.iter());
+        // PDF/UA doesn't allow characters that the fonts can't show. Typst
+        // reports each of them at each place of the template, which doesn't help
+        // the user: one problem lists them all, each once.
+        let mut characters: Vec<&str> = Vec::new();
+        let mut others = Vec::new();
+        for error in &errors {
+            match undisplayed_text(&error.message) {
+                Some(text) if characters.contains(&text) => {}
+                Some(text) => characters.push(text),
+                None => others.push(error),
+            }
         }
-        let others = errors.iter().filter(|error| !is_missing(error));
-        let mut problems = vec![describe_missing(&missing)];
-        problems.extend(describe_all(world, others));
+        let mut problems = Vec::new();
+        if !characters.is_empty() {
+            let custom_template = options.template_dir.is_some();
+            problems.push(describe_undisplayed(&characters, custom_template));
+        }
+        problems.extend(describe_all(world, others.into_iter()));
         problems
     })
 }
 
-/// The characters of the document that no font has, each once, in the order in
-/// which they appear. Only the finished pages know them, since a template can
-/// choose its fonts.
-fn missing_characters(document: &PagedDocument) -> Vec<char> {
-    fn collect(frame: &Frame, missing: &mut Vec<char>) {
-        for (_, item) in frame.items() {
-            match item {
-                FrameItem::Group(group) => collect(&group.frame, missing),
-                FrameItem::Text(text) => {
-                    // Glyph 0 stands for a character the font doesn't have.
-                    for glyph in text.glyphs.iter().filter(|glyph| glyph.id == 0) {
-                        for character in text.text[glyph.range()].chars() {
-                            if !missing.contains(&character) {
-                                missing.push(character);
-                            }
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-    let mut missing = Vec::new();
-    for page in document.pages() {
-        collect(&page.frame, &mut missing);
-    }
-    missing
+/// The text in Typst's message about a text that its font can't show, mostly a
+/// single character. Typst writes marks and joiners, which can't be seen alone,
+/// as an escape. `None` for any other message.
+fn undisplayed_text(message: &str) -> Option<&str> {
+    let (_, rest) = message.split_once("the text `\"")?;
+    let (text, _) = rest.split_once("\"` could not be displayed with font")?;
+    Some(text)
 }
 
-/// The problem that lists the characters no font has, up to 20 of them.
-fn describe_missing(characters: &[char]) -> String {
+/// The problem that lists what the fonts can't show, up to 20 characters.
+fn describe_undisplayed(characters: &[&str], custom_template: bool) -> String {
     const SHOWN: usize = 20;
-    // A mark or a joiner alone can't be seen, so it's written as an escape.
-    let shown: Vec<String> = characters
-        .iter()
-        .take(SHOWN)
-        .map(|character| character.escape_debug().to_string())
-        .collect();
+    let shown = characters[..characters.len().min(SHOWN)].join(" ");
     let more = match characters.len().saturating_sub(SHOWN) {
         0 => String::new(),
         rest => format!(" and {rest} more"),
     };
-    format!(
-        "no font of the report has these characters: {}{more} (hint: pass a font that has \
-         them with fonts=, or use pdf_ua=False, which shows a box in their place)",
-        shown.join(" ")
-    )
+    let mut problem = format!(
+        "the fonts of the report can't show these characters: {shown}{more} (hint: pass a \
+         font that has them with fonts=, or use pdf_ua=False, which shows a box in their place)"
+    );
+    if custom_template {
+        problem.push_str(
+            " (hint: if the template sets fonts with fallback: false, it must name that font)",
+        );
+    }
+    problem
 }
 
 fn is_language_code(code: &str) -> bool {

@@ -121,7 +121,7 @@ and is the smallest one that solves the problem.
 - 16: Elements with the same name can't be told apart. Names that occur more
   than once get the ID.
 - 17: Characters that no font has, e.g. emoji, give one problem that lists them
-  and names `fonts=`. They are found in the finished pages, since only the
+  and names `fonts=`. The list comes from the errors of Typst, since only the
   template knows its fonts.
 - 18: "100 %" is shown only if nothing is open, "0 %" only if nothing is
   settled.
