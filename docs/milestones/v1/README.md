@@ -114,8 +114,8 @@ and is the smallest one that solves the problem.
     the names get.
 - 9: Table columns overlap.
 - 10: Eliminated threats lack the rationale of the rating, the residual, the
-  references, the evidence and the verifier. The table gets them as lines below
-  the rationale of the treatment. Not done:
+  references, the evidence and the verifier. The table gets them in a row of
+  the full width below each threat. Not done:
   - More columns would overlap (9), and colored levels would need a `palette`
     that existing templates don't pass.
 - 16: Elements with the same name can't be told apart. Names that occur more
