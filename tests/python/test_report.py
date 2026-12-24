@@ -6,6 +6,7 @@ import datetime
 import importlib.util
 import threading
 import time
+from enum import Enum
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
@@ -18,6 +19,7 @@ from helpers import read_pdf, text_of, write_template
 from threatweaver import (
     Accept,
     Analysis,
+    Assessment,
     Asset,
     Assumption,
     AssumptionStatus,
@@ -50,6 +52,14 @@ from threatweaver import (
     Verification,
     analyze,
     prop,
+)
+from threatweaver.rating import (
+    Factor,
+    Lookup,
+    Rating,
+    Residual,
+    Scale,
+    composed_scheme,
 )
 from webshop import assessment as web_shop_assessment
 from webshop import model as web_shop
@@ -561,6 +571,60 @@ def test_a_rule_without_a_category_on_an_element_of_another_type() -> None:
     text = text_of(analyze(model).report(creation_date=DATE))
     assert "Gadget is unmanaged" in text
     assert "X.unmanaged-device" in text
+
+
+class Überwachung(Enum):
+    ÜBERWACHUNG = 1
+
+
+class Übel(Scale):
+    ÄRGER = 1
+    ÖDE = 2
+
+
+class ÜbelRating(Rating):
+    übel: Factor[Übel]
+
+
+class ÜbelResidual(Residual[ÜbelRating]):
+    übel: Factor[Übel] | None = None
+
+
+@pytest.mark.parametrize("place", ["category", "kind", "factor"])
+def test_enum_names_can_start_with_a_non_ascii_letter(place: str) -> None:
+    category = Überwachung.ÜBERWACHUNG if place == "category" else None
+    kinds = [Überwachung.ÜBERWACHUNG] if place == "kind" else []
+    scheme = composed_scheme(
+        "übel",
+        rating=ÜbelRating,
+        residual=ÜbelResidual,
+        levels=RiskLevel,
+        level=Lookup("übel", {Übel.ÄRGER: RiskLevel.LOW, Übel.ÖDE: RiskLevel.HIGH}),
+    )
+    rule = Rule(id="r", target=Flow, title="T", category=category)
+    flow = Flow(
+        "f",
+        "F",
+        Process("a", "A"),
+        Process("b", "B"),
+        controls=[Control("c", "C", kinds=kinds)],
+    )
+    # Every report with the scheme names its factor, so the others leave it out.
+    profile: Profile[Any] = (
+        Profile("p", rules=[rule], rating_scheme=scheme)
+        if place == "factor"
+        else Profile("p", rules=[rule])
+    )
+    model = Model("m", "M", profile=profile, flows=[flow])
+    assessment = Assessment(model)
+    if place == "factor":
+        assessment.threat(rule, flow).rate(ÜbelRating(übel=Übel.ÖDE))
+    text = text_of(analyze(model, assessment).report(creation_date=DATE))
+    assert {
+        "category": "Category: Überwachung",
+        "kind": "C Überwachung Implemented",
+        "factor": "Übel: ÖDE",
+    }[place] in text
 
 
 def test_a_model_without_a_profile() -> None:
