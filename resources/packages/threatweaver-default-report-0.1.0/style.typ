@@ -183,9 +183,10 @@
 /// reason as `namer`.
 #let assumption-texts(assumptions) = {
   let lookup = by-id(assumptions)
+  let assumption-name = namer(assumptions)
   id => {
     let assumption = lookup.at(id)
-    [#assumption.name (#if assumption.status == "invalid" [*invalid*] else [#assumption.status])]
+    [#assumption-name(id) (#if assumption.status == "invalid" [*invalid*] else [#assumption.status])]
   }
 }
 

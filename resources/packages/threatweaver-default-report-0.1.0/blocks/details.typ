@@ -28,8 +28,11 @@
   #if verification.by != none [ \ By: #verification.by]
 ]
 
-/// A control with its state.
-#let control-text(control) = [#control.name (#control.state)]
+/// A function that gives a control with its state. Create it once, as `namer`.
+#let control-texts(controls) = {
+  let control-name = namer(controls)
+  control => [#control-name(control.id) (#control.state)]
+}
 
 /// The threats with their rating, treatment (with the assumptions it relies on),
 /// controls, residual risk and verification, each below a heading of this
@@ -45,6 +48,7 @@
   } else {
     let asset-name = namer(data.assets)
     let assumption-text = assumption-texts(data.assumptions)
+    let control-text = control-texts(data.controls)
     let color = level-colors(data, palette)
     let level-is-factor = data.rating_scheme.level_is_factor
     let shown-rating(rating) = rating-text(rating, strong(level-text(rating, color)), level-is-factor)

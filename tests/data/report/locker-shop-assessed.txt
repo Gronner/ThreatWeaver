@@ -476,8 +476,8 @@ Category: Denial of service
 Status: Identified
 Description: Unlock door may be blocked or slowed down, so that Unlock command doesn't arrive.
 Affected assets: Unlock command (locker-berlin/command), Injury to a person at the locker (locker-berlin/injury)
-Controls on the element: Lock checks the controller's identity (implemented), Commands carry a MAC 
-(implemented)
+Controls on the element: Lock checks the controller's identity (locker-berlin/lock-auth) (implemented), Commands 
+carry a MAC (locker-berlin/lock-signing) (implemented)
 6.14 Door lock can deny its actions
 ID: STRIDE.R.external-entity@locker-berlin/lock
 Element: Door lock locker-berlin/lock
@@ -548,8 +548,8 @@ Element: Unlock door locker-paris/f-unlock
 Category: Elevation of privilege
 Status: Identified (undecided: a value is missing)
 Affected assets: Unlock command (locker-paris/command), Injury to a person at the locker (locker-paris/injury)
-Relevant controls: Lock checks the controller's identity (implemented)
-Other controls on the element: Commands carry a MAC (implemented)
+Relevant controls: Lock checks the controller's identity (locker-paris/lock-auth) (implemented)
+Other controls on the element: Commands carry a MAC (locker-paris/lock-signing) (implemented)
 6.24 Unlock door can be disrupted
 ID: STRIDE.D.flow@locker-paris/f-unlock
 Element: Unlock door locker-paris/f-unlock
@@ -557,8 +557,8 @@ Category: Denial of service
 Status: Identified
 Description: Unlock door may be blocked or slowed down, so that Unlock command doesn't arrive.
 Affected assets: Unlock command (locker-paris/command), Injury to a person at the locker (locker-paris/injury)
-Controls on the element: Lock checks the controller's identity (implemented), Commands carry a MAC 
-(implemented)
+Controls on the element: Lock checks the controller's identity (locker-paris/lock-auth) (implemented), Commands 
+carry a MAC (locker-paris/lock-signing) (implemented)
 6.25 Door lock can deny its actions
 ID: STRIDE.R.external-entity@locker-paris/lock
 Element: Door lock locker-paris/lock
