@@ -27,6 +27,12 @@ printed: a wrong value whose `repr` fails is described by its type, and half of
 a surrogate pair is written as an escape. Objects that are fine are never
 printed, since the `__repr__` of a class of the user may fail.
 
+`ModelError` and `ReportError` can be pickled and copied, e.g. to come from a
+process pool. `LintError` can't, since it holds the analysis
+([ADR-0002](../adr/0002-python-modeling-front-end-with-rust-core.md)). A worker
+process calls `analyze` with `raise_on_deny=False` instead and returns the
+findings as text, e.g. `[str(finding) for finding in analysis.lints]`.
+
 A problem is a plain string without a code. It names the ID of the object it is
 about where there is one, mostly with its kind (`assessment entry 'X': records
 nothing`), and doesn't name the place in the Python source. IDs are unique

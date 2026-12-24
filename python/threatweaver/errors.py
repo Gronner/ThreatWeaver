@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from threatweaver.analysis import Analysis, LintFinding
@@ -40,6 +40,10 @@ class ModelError(ThreatWeaverError):
         lines = "\n".join(f"  - {problem}" for problem in self.problems)
         super().__init__(f"{count} problem{'s' if count != 1 else ''} found:\n{lines}")
 
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Pickle and copy by the problems. By default it would be by the text."""
+        return type(self), (self.problems,), self.__dict__
+
 
 class ReportError(ThreatWeaverError):
     """The report couldn't be generated. Carries every problem found.
@@ -56,6 +60,10 @@ class ReportError(ThreatWeaverError):
             f"{lines}"
         )
 
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Pickle and copy by the problems. By default it would be by the text."""
+        return type(self), (self.problems,), self.__dict__
+
 
 class LintError(ThreatWeaverError):
     """Lints at level `deny` have findings. Carries all of them.
@@ -63,6 +71,9 @@ class LintError(ThreatWeaverError):
     `findings` are the findings at level `deny`. `analysis` is the complete
     result, including the findings at other levels, so a report can still be
     generated from it.
+
+    It can't be pickled, since it holds the analysis (ADR-0002). A worker process
+    calls `analyze` with `raise_on_deny=False` and returns the findings as text.
     """
 
     def __init__(self, findings: Sequence[LintFinding], analysis: Analysis) -> None:

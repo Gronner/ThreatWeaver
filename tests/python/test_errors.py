@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+import pickle
 from collections.abc import Callable
 
 import pytest
@@ -53,3 +55,33 @@ def test_every_exception_has_the_common_base_class(
     with pytest.raises(ThreatWeaverError) as raised:
         call()
     assert type(raised.value) is expected
+
+
+def _pickled(error: ThreatWeaverError) -> ThreatWeaverError:
+    return pickle.loads(pickle.dumps(error))
+
+
+class ShopError(ModelError):
+    """An exception of a user."""
+
+
+@pytest.mark.parametrize("copied", [_pickled, copy.copy, copy.deepcopy])
+@pytest.mark.parametrize("cls", [ModelError, ReportError, ShopError])
+def test_a_pickled_or_copied_error_keeps_its_problems_and_its_text(
+    copied: Callable[[ThreatWeaverError], ThreatWeaverError],
+    cls: type[ModelError | ReportError],
+) -> None:
+    error = cls(["element 'a': one", "half of a pair: \udc80"])
+    error.add_note("while checking the shop")
+    other = copied(error)
+    assert type(other) is cls
+    assert str(other) == str(error)
+    assert vars(other) == vars(error)
+
+
+def test_a_lint_error_cannot_be_pickled() -> None:
+    # It holds the analysis (ADR-0002). A worker process returns the findings.
+    with pytest.raises(LintError) as raised:
+        denied_lint()
+    with pytest.raises(TypeError, match="Analysis"):
+        pickle.dumps(raised.value)
