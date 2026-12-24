@@ -103,6 +103,24 @@ def try_items(values: object) -> list[Any] | None:
         return None
 
 
+def _own_copy(value: Any) -> Any:
+    """A copy of a default with copies of the lists and dicts inside of it.
+
+    Everything else stays the same object. A copy of an asset, for example,
+    wouldn't be part of the model.
+    """
+    if isinstance(value, list):
+        copied: Any = copy.copy(cast("list[Any]", value))
+        copied[:] = [_own_copy(item) for item in copied]
+        return copied
+    if isinstance(value, dict):
+        copied = copy.copy(cast("dict[Any, Any]", value))
+        for key, item in copied.items():
+            copied[key] = _own_copy(item)
+        return copied
+    return copy.copy(cast("set[Any]", value)) if isinstance(value, set) else value
+
+
 class Schema:
     """Base of the classes that declare `Prop` fields.
 
@@ -171,7 +189,7 @@ class Prop[T]:
             if isinstance(default, list | dict | set):
                 # Every instance gets its own copy, so changing one doesn't
                 # change the default of the others.
-                value = cast(T, copy.deepcopy(cast("object", default)))
+                value = cast("T", _own_copy(default))
                 obj.__dict__[self.name] = value
                 return value
             return self.default

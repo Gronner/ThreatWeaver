@@ -1636,6 +1636,26 @@ class Listing(Process[ListProps]):
     pass
 
 
+DEFAULT_ASSET = Asset("default", "Default")
+
+
+class DefaultAssetProps(ProcessProps):
+    uses: Prop[list[Asset]] = prop(default=[DEFAULT_ASSET])
+
+
+class DefaultAssetProcess(Process[DefaultAssetProps]):
+    pass
+
+
+@pytest.mark.parametrize("read", [False, True])
+def test_reading_a_default_that_holds_model_objects_changes_nothing(read: bool) -> None:
+    process = DefaultAssetProcess("p", "P")
+    if read:
+        assert process.props.uses == [DEFAULT_ASSET]
+    model = Model("m", "M", elements=[process], assets=[DEFAULT_ASSET])
+    analyze(model)
+
+
 def two_ends(endpoint: Any, **lists: Any) -> Model:
     return Model("m", "M", flows=[Flow("both", "Both", endpoint, endpoint)], **lists)
 

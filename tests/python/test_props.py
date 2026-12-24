@@ -155,3 +155,19 @@ def test_a_mutable_default_is_copied_and_then_belongs_to_the_instance() -> None:
     one.tags.append("x")
     assert one.tags == ["x"]  # the same copy again
     assert Tagged().tags == []
+
+
+def test_the_lists_inside_a_default_are_copied_but_not_the_objects() -> None:
+    asset = Asset("a", "A")
+
+    class Grouped(Props):
+        groups: Prop[list[list[Asset]]] = prop(default=[[asset], []])
+        named: Prop[dict[str, list[Asset]]] = prop(default={"first": [asset]})
+
+    one = Grouped()
+    assert one.groups[0][0] is asset
+    assert one.named["first"][0] is asset
+    one.groups[0].clear()
+    one.named["first"].clear()
+    assert Grouped().groups == [[asset], []]
+    assert Grouped().named == {"first": [asset]}
