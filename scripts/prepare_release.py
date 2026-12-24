@@ -20,8 +20,8 @@ The script
    of P1, tagging and publishing.
 
 It commits, tags and pushes nothing, and it leaves the files as they were if
-it refuses the version or finds no changelog section. Needs Python 3.11 or
-newer, git, just, uv (git-cliff from the dev environment) and cargo.
+it refuses the version, finds no changelog section or cargo fails. Needs Python
+3.11 or newer, git, just, uv (git-cliff from the dev environment) and cargo.
 """
 
 from __future__ import annotations
@@ -150,7 +150,12 @@ def prepare(
             "last release that git-cliff lists"
         ]
     cargo_toml.write_text(with_version(text, version), encoding="utf-8")
-    run(["cargo", "update", "-p", CRATE, "--offline"], root)
+    try:
+        run(["cargo", "update", "-p", CRATE, "--offline"], root)
+    except subprocess.CalledProcessError:
+        cargo_toml.write_text(text, encoding="utf-8")
+        changelog.write_bytes(old_changelog)
+        raise
     return []
 
 
