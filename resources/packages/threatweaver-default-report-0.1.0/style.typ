@@ -140,16 +140,30 @@
   body
 })
 
-/// Keep the facts that need more space below the summary, without a rule
-/// between the two rows.
-#let with-details(summary, details) = {
-  if details.len() == 0 {
-    summary
-  } else {
-    summary.map(cell => table.cell(stroke: (bottom: none), inset: (bottom: 2pt), cell))
-    (table.cell(colspan: summary.len(), stroke: (top: none), inset: (top: 2pt), fitted(details.join[; ])),)
-  }
-}
+/// A table whose entries have a row of details below all cells but the last.
+/// `entries` has pairs of the cells and the details. The last cell spans both
+/// rows to keep them on one page. Not the first one: the text of a cell that
+/// spans rows comes after the rest of its row in the PDF.
+///
+/// Long rows can still break, since Typst cuts off what doesn't fit on a page.
+/// Only the last column can be `auto`. The details would widen another one.
+#let detail-table(columns, header, entries) = layout(space => {
+  let limit = calc.min(200pt, space.height / 3)
+  let rows(summary, details, breakable) = (
+    ..summary.slice(0, -1).map(cell => table.cell(stroke: (bottom: none), inset: (bottom: 3pt), cell)),
+    table.cell(rowspan: 2, breakable: breakable, summary.last()),
+    table.cell(colspan: summary.len() - 1, stroke: (top: none), inset: (top: 3pt), fitted(details)),
+  )
+  table(
+    columns: columns,
+    header,
+    ..entries.map(((summary, details)) => {
+      if details == none { return summary }
+      let height = measure(width: space.width, table(columns: columns, ..rows(summary, details, true))).height
+      rows(summary, details, height > limit)
+    }).flatten(),
+  )
+})
 
 /// The risk of a threat: its level and risk value, or the risk before and
 /// after treatment. `width` is the one of `level-text`.

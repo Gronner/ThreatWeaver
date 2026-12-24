@@ -7,10 +7,10 @@
     [The model has no controls.]
   } else {
     let element-name = namer(data.elements)
-    table(
-      columns: (1.55fr, 1.65fr, auto, 1.5fr),
+    detail-table(
+      (1.65fr, 1.6fr, 0.9fr, 1.5fr),
       table.header[ID][Name][State][Attached to],
-      ..data.controls.map(control => {
+      data.controls.map(control => {
         let summary = (
           fitted(id-text(control.id)),
           fitted[#control.name#if control.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#control.description]]],
@@ -27,8 +27,8 @@
         if control.mitigates.len() > 0 {
           details.push([*Mitigates:* #control.mitigates.map(id-text).join[, ]])
         }
-        with-details(summary, details)
-      }).flatten(),
+        (summary, if details.len() > 0 { details.join[; ] })
+      }),
     )
   }
 }

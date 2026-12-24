@@ -81,10 +81,10 @@
         }
       }
     }
-    table(
-      columns: (1.5fr, 1fr, 1fr, auto),
+    detail-table(
+      (1.5fr, 1fr, 1fr, auto),
       table.header[Name and ID][From][To][Crosses boundary],
-      ..ordered.map(flow => {
+      ordered.map(flow => {
         let summary = (
           fitted[#flow.name \ #id-text(flow.id)],
           fitted(element-name(flow.flow.source)),
@@ -97,9 +97,8 @@
         }
         let props = props-text(flow.props, empty: none)
         if props != none { details.push([*Properties:* #props]) }
-        if flow.description != "" { details.push([#flow.description]) }
-        with-details(summary, details)
-      }).flatten(),
+        (summary, [#details.join[; ]#if flow.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#flow.description]]])
+      }),
     )
   }
 }
