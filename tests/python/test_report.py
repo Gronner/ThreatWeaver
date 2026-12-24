@@ -995,6 +995,39 @@ def test_table_references_distinguish_objects_with_the_same_name() -> None:
     assert "Sync (reply)" in between(text, "Carried or held by", "Mitigation status")
 
 
+def test_the_threats_distinguish_controls_and_assumptions_with_the_same_name() -> None:
+    edge, core = Control("edge", "TLS"), Control("core", "TLS")
+    berlin, paris = Assumption("berlin", "VPN only"), Assumption("paris", "VPN only")
+    api = Process("api", "API", controls=[edge, core, Control("waf", "Firewall")])
+    model = Model(
+        "m",
+        "M",
+        elements=[api],
+        assumptions=[berlin, paris],
+        threats=[ManualThreat("spoofing", "Spoofing", element=api)],
+    )
+    assessment = Assessment(model)
+    low = SimpleRating(level=RiskLevel.LOW)
+    assessment.threat("spoofing@api").rate(low).treat(
+        Mitigate(
+            "TLS.",
+            controls=[edge],
+            assumptions=[paris],
+            residual=SimpleRating.residual(level=RiskLevel.LOW),
+        )
+    )
+    assessment.threat("tampering@api").treat(
+        Eliminate("Gone.", change_reference="ADR-1", assumptions=[berlin])
+    )
+    text = text_of(analyze(model, assessment).report(creation_date=DATE))
+    details = between(text, "Threat details", "Controls ID")
+    assert "Controls: TLS (edge) (planned)" in details
+    assert "TLS (core) (implemented)" in details
+    assert "Firewall (implemented)" in details
+    assert "Relies on: VPN only (paris) (unvalidated)" in details
+    assert "Relies on: VPN only (berlin) (unvalidated)" in text
+
+
 def test_the_flows_of_a_pair_follow_each_other_and_name_the_counterpart() -> None:
     text = report_text(detailed_shop())
     flows = between(text, "Data flows", "Assets")

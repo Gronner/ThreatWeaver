@@ -102,7 +102,8 @@ analysis.report(
 - Nodes with the same name show their ID below it. Arrow and boundary labels
   keep their names. A reference in a table adds the ID if the name alone is
   ambiguous. For example, only other nodes count for a flow endpoint, but a
-  control can be attached to a node or a flow. Threat titles stay as written.
+  control can be attached to a node or a flow. The same goes for the controls,
+  assumptions and assets in the threat details. Threat titles stay as written.
 - User text (names, rendered titles and descriptions) reaches Typst only as
   JSON data, so it's never parsed as markup and needs no escaping. The DOT
   holds no other text of the user than IDs with a checked syntax: element IDs,
