@@ -80,7 +80,8 @@ Data: Order data; Paired with: Place order; Properties: encrypted: yes, protocol
 Place order
 f-order
 Customer Orders API yes
-Data: Card data, Order data; Paired with: Confirm order; Properties: encrypted: no, protocol: https
+Data: Card data, Order data; Paired with: Confirm order; Properties: encrypted: no, 
+protocol: https
 Unlock door
 locker-berlin/f-unlock
 Locker controller 
@@ -89,7 +90,8 @@ controller)
 Door lock (locker-berlin/
 lock)
 no
-Data: Unlock command (locker-berlin/command); Paired with: –; Properties: authenticated: yes, encrypted: yes
+Data: Unlock command (locker-berlin/command); Paired with: –; Properties: 
+authenticated: yes, encrypted: yes
 Unlock door
 locker-paris/f-unlock
 Locker controller 
@@ -97,7 +99,8 @@ Locker controller
 Door lock (locker-paris/
 lock)
 no
-Data: Unlock command (locker-paris/command); Paired with: –; Properties: encrypted: yes
+Data: Unlock command (locker-paris/command); Paired with: –; Properties: encrypted: 
+yes
 Store order
 orders/f-store
 Orders API Orders database no
@@ -108,29 +111,33 @@ Orders API Locker controller
 (locker-berlin/
 controller)
 yes
-Data: Order data; Paired with: Locker sync (response) (sync-berlin-response); Properties: encrypted: yes
+Data: Order data; Paired with: Locker sync (response) (sync-berlin-response); Properties: 
+encrypted: yes
+Pickup shop 3 / 19
+=== page 4 ===
+Name and ID From To Crosses boundary
 Locker sync (response)
 sync-berlin-response
 Locker controller 
 (locker-berlin/
 controller)
 Orders API yes
-Data: Order data; Paired with: Locker sync (request) (sync-berlin-request); Properties: encrypted: no
+Data: Order data; Paired with: Locker sync (request) (sync-berlin-request); Properties: 
+encrypted: no
 Locker sync (request)
 sync-paris-request
 Orders API Locker controller 
 (locker-paris/controller)
 yes
-Data: Order data; Paired with: Locker sync (response) (sync-paris-response); Properties: encrypted: yes
-Pickup shop 3 / 19
-=== page 4 ===
-Name and ID From To Crosses boundary
+Data: Order data; Paired with: Locker sync (response) (sync-paris-response); Properties: 
+encrypted: yes
 Locker sync (response)
 sync-paris-response
 Locker controller 
 (locker-paris/controller)
 Orders API yes
-Data: Order data; Paired with: Locker sync (request) (sync-paris-request); Properties: encrypted: yes
+Data: Order data; Paired with: Locker sync (request) (sync-paris-request); Properties: 
+encrypted: yes
 3.4 Assets
 ID Name Carried, held or named 
 by
@@ -649,13 +656,13 @@ Pickup shop 13 / 19
 ID Name State Attached to
 locker-berlin/lock-auth Lock checks the controller's 
 identity
-Implemented Unlock door (locker-berlin/f-
-unlock)
+Implemented Unlock door (locker-berlin/
+f-unlock)
 Kinds: Authentication, Authorization; Evidence: DOC-31
 locker-berlin/lock-
 signing
-Commands carry a MAC Implemented Unlock door (locker-berlin/f-
-unlock)
+Commands carry a MAC Implemented Unlock door (locker-berlin/
+f-unlock)
 Kinds: Integrity
 locker-paris/lock-auth Lock checks the controller's 
 identity

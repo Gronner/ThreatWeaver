@@ -1618,6 +1618,61 @@ fn names_and_links_without_spaces_or_hyphens_fit_in_their_columns() {
 }
 
 #[test]
+fn a_page_doesnt_start_with_the_details_of_an_entry_on_the_page_before() {
+    // Move the table down line by line, so that every row meets the page end.
+    let call = |space: usize, table: &str| {
+        format!("#set page(height: 420pt, header: none, footer: none)\n#v({space}pt)\n{table}")
+    };
+    for space in (0..80).step_by(8) {
+        for (table, header, details) in [
+            ("control-table", "Attached to ", "Kinds:"),
+            ("flow-table", "Crosses boundary ", "Data:"),
+        ] {
+            let calls = call(space, &format!("#{table}(data)"));
+            let pages = pages_text(&section_of("rows", &locker_shop(), &calls));
+            for page in &pages {
+                let body = page.split(header).nth(1).unwrap_or(page);
+                assert!(!body.starts_with(details), "{table}, {space}: {page}");
+            }
+        }
+    }
+}
+
+#[test]
+fn details_that_are_longer_than_a_page_are_complete() {
+    let words = |prefix: &str| -> Vec<String> {
+        (0..2000).map(|index| format!("{prefix}{index}")).collect()
+    };
+    let mut ir = locker_shop();
+    ir["controls"][0]["evidence"] = json!(words("e"));
+    ir["controls"][1]["description"] = json!(words("d").join(" "));
+    for element in ir["elements"].as_array_mut().unwrap() {
+        if element["id"] == "f-order" {
+            element["description"] = json!(words("f").join(" "));
+        }
+    }
+    let document = section_of(
+        "long-details",
+        &ir,
+        "#set page(height: 600pt)\n#flow-table(data)\n#control-table(data)",
+    );
+    let mut runs = Vec::new();
+    for page in document.pages() {
+        collect_marks(&page.frame, Point::zero(), &mut Vec::new(), &mut runs);
+    }
+    // The text of a page also has what lies below its end.
+    let shown: String = runs
+        .iter()
+        .filter(|run| run.y < 600.0)
+        .map(|run| format!("{} ", run.content))
+        .collect();
+    let shown: std::collections::HashSet<&str> = shown.split([' ', ',']).collect();
+    for word in ["e", "d", "f"].iter().flat_map(|prefix| words(prefix)) {
+        assert!(shown.contains(word.as_str()), "{word} is cut off");
+    }
+}
+
+#[test]
 fn long_ids_fit_in_the_tables_of_eliminated_threats_and_orphans() {
     let gone = "CustomerPaymentReconciliationAuthorizationPolicy@reconciliation-service/ledger";
     let mut ir = with_an_elimination();
