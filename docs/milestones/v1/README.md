@@ -26,6 +26,11 @@ updates the documentation it affects, and related code is checked for the same
 mistake. The numbers are those of the consolidated review; 28 is in work package
 8, and 31 and 32 are on the roadmap.
 
+The reviews of the steps have a limit, too. A finding counts if a user can
+plausibly write the input, if a valid model is rejected, or if a result is
+silently wrong. A raw Python error for contrived input doesn't count (8.11, "How
+far the checks go").
+
 **Step 1: rule evaluation.** These can hide threats.
 
 - 1: Floats change when the core reads the IR, so `0.9999999999999999 < 1.0` is
