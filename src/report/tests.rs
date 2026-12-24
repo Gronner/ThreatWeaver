@@ -1587,6 +1587,37 @@ fn long_rule_ids_fit_in_the_tables_that_refer_to_them() {
 }
 
 #[test]
+fn ids_with_digits_after_their_hyphens_fit_in_their_columns() {
+    // A line doesn't break between a hyphen or a slash and a digit.
+    let text = locker_shop()
+        .to_string()
+        .replace(
+            "sync-berlin-request",
+            "sync-2026-12-24-2027-01-31-2027-02-28-2",
+        )
+        .replace("locker-berlin", "locker-2026-12-24-2027-01-31-02")
+        .replace("order-signing", "signing-2026-12-24-2027-01-31-2027-02-28");
+    let ir = serde_json::from_str(&text).unwrap();
+    check_table("digits-elements", &ir, "#elements-section(data)");
+    check_table("digits-controls", &ir, "#control-table(data)");
+}
+
+#[test]
+fn names_and_links_without_spaces_or_hyphens_fit_in_their_columns() {
+    let mut ir = locker_shop();
+    let link = format!("https://ci.example.com/run?{}", "stage=release&".repeat(12));
+    for element in ir["elements"].as_array_mut().unwrap() {
+        element["name"] = json!("arn:aws:s3:::payments,exports;archive");
+        element["description"] = json!(link);
+    }
+    for control in ir["controls"].as_array_mut().unwrap() {
+        control["evidence"] = json!([link]);
+    }
+    check_table("joined-elements", &ir, "#elements-section(data)");
+    check_table("joined-controls", &ir, "#control-table(data)");
+}
+
+#[test]
 fn long_ids_fit_in_the_tables_of_eliminated_threats_and_orphans() {
     let gone = "CustomerPaymentReconciliationAuthorizationPolicy@reconciliation-service/ledger";
     let mut ir = with_an_elimination();
