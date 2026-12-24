@@ -601,7 +601,8 @@ class Analysis:
           only. Without it the template of the model's profile is used
           (`Profile.template`, chapter 8.7), and without that the default.
         - `fonts`: extra font files, or directories of font files. They are
-          tried before the bundled fonts.
+          tried before the bundled fonts. Characters that the bundled fonts
+          don't have, such as emoji or Chinese ones, need one.
         - `creation_date`: the date in the PDF, and what `datetime.today()`
           returns in the template. Today if omitted. The report doesn't read
           the clock otherwise, so the same input, options and date give

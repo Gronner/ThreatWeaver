@@ -30,6 +30,11 @@ analysis.report(
 - `pdf_ua` checks the PDF against PDF/UA-1 and fails if it doesn't conform. The
   default template does. A custom template that doesn't (no title, a diagram
   without alt text) needs `pdf_ua=False`.
+- PDF/UA-1 doesn't allow characters that no font has. The bundled fonts have
+  Latin, Greek, Cyrillic, Hebrew and Arabic letters, but no emoji and no
+  Chinese, for example. Such a report fails with one problem that lists the
+  characters. A font that has them, given with `fonts`, solves it. With
+  `pdf_ua=False` the report shows a box in their place.
 - `diagram_risk_colors` colors the overview diagram by risk (see
   [Colors and charts](#colors-and-charts)). It never fails: a model without
   ratings has a white diagram and a legend that says so, and one that is too
