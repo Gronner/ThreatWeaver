@@ -213,6 +213,12 @@ impl Checker<'_> {
     fn boundaries(&mut self) {
         let model = self.model;
         for boundary in &model.ir.boundaries {
+            if !is_local_id(&boundary.id) {
+                self.problems.push(format!(
+                    "boundary '{}': IDs consist of lowercase letters, digits and '-'",
+                    boundary.id
+                ));
+            }
             if let Some(parent) = &boundary.parent
                 && !model.has_boundary(parent)
             {

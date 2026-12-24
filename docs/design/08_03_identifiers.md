@@ -8,6 +8,7 @@
 | Control ID (full) | The local ID, with the component path of the component that owns the control in front, like an element: `ota-eu/signing`. Without an owner, the local ID, unique in the whole model | Derived |
 | Asset ID (local) | Like a local element ID. Elements and assets have separate ID namespaces | User-provided |
 | Asset ID (full) | As for controls: `ota-eu/image` for an asset of the component `ota-eu`, else the local ID | Derived |
+| Boundary ID | Like a local element ID. Not namespaced by component, unique in the whole model, so a component function that creates its own boundary puts its ID in front with a `-`: `ota-eu-dmz` | User-provided |
 | Assumption ID | Like a local element ID. Not namespaced by component, unique in the whole model | User-provided |
 | Rule ID | `[A-Za-z0-9][A-Za-z0-9._-]*`, e.g. `STRIDE.T.flow` | Rule author |
 | Manual threat ID (local) | Same character set as rule IDs. Not the ID of a rule of the profile, because rules and manual threats share the namespace of threat IDs | User-provided |
