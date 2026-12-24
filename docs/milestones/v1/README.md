@@ -75,14 +75,28 @@ far the checks go").
   on the base class fail in the engine (`can't order str and int`). Any other
   type is rejected when the schema is lowered, also a narrower one.
 
-**Step 3: API freeze.** Breaking changes, marked as such in the commits.
+**Step 3: API freeze.** Each planned change was assessed again. Breaking ones
+are marked as such in the commits.
 
-- 14: Boundary IDs and model IDs follow the syntax of element IDs. Rules are
-  immutable and `Profile.rules` is a tuple; `Profile.derive` still removes and
-  replaces rules. `props` is keyword-only on all elements. The signatures of
-  `ManualThreat` and `Boundary` and the name `Orphan.threat_id` stay.
-- 33: Pickling garbles the message of `ModelError`, and `LintError` can't be
-  pickled.
+- 14, done:
+  - `Profile.rules` is a read-only tuple, since changing the list of a built-in
+    profile silently hid threats in every later model of the process.
+  - Boundary IDs follow the syntax of element IDs, as the glossary says, since
+    this check can't be added after 1.0.
+- 14, not done:
+  - Model IDs stay free text, since they are never part of another ID and the
+    syntax would reject sensible ones (`shop_v2`). Chapter 8.3 says so, also for
+    profile IDs.
+  - Rules stay mutable, since changing one takes a deliberate assignment, and
+    read-only attributes weaken the static check of `Assessment.threat`. The
+    documentation says to use `Profile.derive`.
+  - `props` can still be given by position, since a wrong argument there is
+    already a clear problem.
+  - The signatures of `ManualThreat` and `Boundary` and the name
+    `Orphan.threat_id` stay.
+- 33: `ModelError` and `ReportError` keep their message when they are pickled or
+  copied. `LintError` still can't be pickled, since it holds the analysis
+  (ADR-0002), and chapter 8.11 says what to do instead.
 
 **Step 4: report.** With PDFs from before and after for the review.
 
@@ -118,6 +132,13 @@ far the checks go").
   version.
 - 27: The steps that `just prepare-release` prints call the dry run optional and
   leave out P1.
+
+**Found during step 3**, independent of the other steps.
+
+- 39: `analyze` hangs in a worker process that was forked after the parent had
+  run an analysis. Fork is the default of `multiprocessing` on Linux up to
+  Python 3.13; spawn and forkserver work. The likely cause is that the threads
+  of rayon don't exist in the forked process.
 
 **Then**: check P1, since the engine and the report changed, do a dry run of
 `release.yaml` on all platforms, and publish a new release candidate. The
@@ -213,7 +234,13 @@ decisions are in the design and the ADRs.
 - **Decision 4: The stability policy for 1.0 is decided in work package 9**:
   semantic versioning of the Python API; which formats are public (the report
   data and the template interface; the IR stays internal); how deprecations
-  work; accepted ADRs are superseded instead of amended from 1.0 on.
+  work; accepted ADRs are superseded instead of amended from 1.0 on. Two points
+  have to be settled before 1.0:
+  - Which Python names are public. Only the library creates the views of a
+    result (`Threat`, `RatingView`, ...), so that they can get new fields, and
+    helpers such as `threatweaver.model.element_schema` are internal.
+  - Whether the version in `@threatweaver/default-report:0.1.0` stays. Every
+    custom template imports it, so changing it later breaks them.
 - **Decision 6: GitHub Pages hosts the documentation, for now.** It needs no
   third-party service, shows no ads and keeps building and publishing in our
   pinned CI; the docs can be built from the tested wheel, so autodoc imports the
