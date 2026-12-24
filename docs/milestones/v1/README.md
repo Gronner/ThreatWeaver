@@ -142,16 +142,26 @@ and is the smallest one that solves the problem.
 - 15: A warning if a model has neither rules nor manual threats.
 - 30: A hint if a data store doesn't list an asset that a flow brings into it.
 
-**Step 6: release process.** Independent of the other steps.
+**Step 6: release process.** Independent of the other steps. Each fix was
+assessed again and is the smallest one that solves the problem.
 
-- 11: A manual run of `release.yaml` on a tag attests and publishes. The jobs
-  also require a push.
-- 12: The changelog of a final version covers everything since the last final
-  version, and the sections of its release candidates go away (amends ADR-0027).
-- 13: A check rejects pre-release wording and `--pre` in the README of a final
-  version.
+- 11: A manual run of `release.yaml` on a tag attests and publishes. These jobs
+  require a push instead. A release that failed halfway is continued with
+  "Re-run failed jobs", and chapter 7.2 says so.
+- 12: The changelog of a final version lacks what its candidates had. No tag of
+  a pre-release starts a section anymore, in any run (amends ADR-0027). Not
+  done:
+  - Ignoring these tags only for final versions, since the next candidate would
+    bring the old sections back.
+  - Keeping the sections of the candidates of the next version, since that needs
+    code for each version.
+- 13: The README of a final version can still talk about a candidate. It is a
+  point in the steps of a release. Not done:
+  - A check of the wording, since the same words can be right in a final
+    version, and it would miss a candidate that names an older one.
 - 27: The steps that `just prepare-release` prints call the dry run optional and
-  leave out P1.
+  leave out P1. They name both and point to chapter 7.2. `just bench report`
+  isn't one of them, since the report has no target.
 
 **Found during step 3**, independent of the other steps.
 
@@ -263,7 +273,7 @@ decisions are in the design and the ADRs.
 - **Decision 4: The stability policy for 1.0 is decided in work package 9**:
   semantic versioning of the Python API; which formats are public (the report
   data and the template interface; the IR stays internal); how deprecations
-  work; accepted ADRs are superseded instead of amended from 1.0 on. Three points
+  work; accepted ADRs are superseded instead of amended from 1.0 on. Four points
   have to be settled before 1.0:
   - Which Python names are public. Only the library creates the views of a
     result (`Threat`, `RatingView`, ...), so that they can get new fields, and
@@ -272,6 +282,9 @@ decisions are in the design and the ADRs.
     them. They already don't: a profile pickled before step 3 has lost its rules.
   - Whether the version in `@threatweaver/default-report:0.1.0` stays. Every
     custom template imports it, so changing it later breaks them.
+  - Whether a version that is out gets fixes while a candidate of the next one
+    is on `main`. `just prepare-release` refuses 1.0.1 after 1.1.0-rc.1, and
+    releases come only from `main`.
 - **Decision 6: GitHub Pages hosts the documentation, for now.** It needs no
   third-party service, shows no ads and keeps building and publishing in our
   pinned CI; the docs can be built from the tested wheel, so autodoc imports the
