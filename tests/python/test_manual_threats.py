@@ -301,7 +301,8 @@ def test_the_core_reports_bad_ids_and_empty_titles() -> None:
         ]
     )
     assert analysis_problems(plain.model) == [
-        "manual threat 'a b': IDs consist of letters, digits, '.', '_' and '-'",
+        "manual threat 'a b': IDs consist of letters, digits, '.', '_' and '-',"
+        " and start with a letter or a digit",
         "manual threat 'ok': the title is empty",
     ]
 
@@ -699,7 +700,8 @@ def test_a_slash_in_the_local_id_of_a_manual_threat_is_reported_as_such() -> Non
     plain = shop()
     plain.model.threats.append(ManualThreat("jobs/x", "X", element=plain.worker))
     assert analysis_problems(plain.model) == [
-        "manual threat 'jobs/x': IDs consist of letters, digits, '.', '_' and '-'"
+        "manual threat 'jobs/x': IDs consist of letters, digits, '.', '_' and '-',"
+        " and start with a letter or a digit"
     ]
 
 
@@ -707,5 +709,6 @@ def test_a_slash_in_the_id_of_a_manual_threat_on_a_top_level_element() -> None:
     plain = shop()
     plain.model.threats.append(ManualThreat("a/x", "X", element=plain.api))
     assert lowering_problems(plain.model) == [
-        "manual threat 'a/x': IDs consist of letters, digits, '.', '_' and '-'"
+        "manual threat 'a/x': IDs consist of letters, digits, '.', '_' and '-',"
+        " and start with a letter or a digit"
     ]

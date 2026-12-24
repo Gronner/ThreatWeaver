@@ -26,6 +26,18 @@ pub fn is_threat_name(id: &str) -> bool {
     }
 }
 
+/// What the messages say about the syntax that `is_local_id` checks.
+pub const LOCAL_ID_SYNTAX: &str =
+    "IDs consist of lowercase letters, digits and '-', and start with a letter or a digit";
+
+/// What the messages say about the syntax that `is_full_id` checks.
+pub const FULL_ID_SYNTAX: &str = "IDs consist of lowercase letters, digits and '-', joined by '/', \
+     and each part starts with a letter or a digit";
+
+/// What the messages say about the syntax that `is_rule_id` checks.
+pub const RULE_ID_SYNTAX: &str =
+    "IDs consist of letters, digits, '.', '_' and '-', and start with a letter or a digit";
+
 /// A local element or component ID: `[a-z0-9][a-z0-9-]*`.
 pub fn is_local_id(id: &str) -> bool {
     let mut chars = id.chars();

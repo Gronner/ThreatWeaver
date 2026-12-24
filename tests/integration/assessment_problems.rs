@@ -328,8 +328,8 @@ fn controls_are_checked_like_other_model_elements() {
         problems(&ir),
         [
             "duplicate control ID 'Order_Signing'".to_owned(),
-            "control 'Order_Signing': IDs consist of lowercase letters, digits and '-'".to_owned(),
-            "control 'Order_Signing': IDs consist of lowercase letters, digits and '-'".to_owned(),
+            "control 'Order_Signing': IDs consist of lowercase letters, digits and '-', and start with a letter or a digit".to_owned(),
+            "control 'Order_Signing': IDs consist of lowercase letters, digits and '-', and start with a letter or a digit".to_owned(),
             "element 'customer': unknown control 'ghost'".to_owned(),
             "element 'f-order': unknown control 'order-signing'".to_owned(),
             format!("assessment entry '{TAMPERING}': unknown control 'order-signing'"),

@@ -281,13 +281,13 @@ fn id_syntax_is_checked() {
     let found = problems(&ir);
     assert!(
         found.contains(
-            &"element 'Customer': IDs consist of lowercase letters, digits and '-', joined by '/'"
+            &"element 'Customer': IDs consist of lowercase letters, digits and '-', joined by '/', and each part starts with a letter or a digit"
                 .to_owned()
         ),
         "{found:?}"
     );
     assert!(
-        found.contains(&"rule '-bad': IDs consist of letters, digits, '.', '_' and '-'".to_owned()),
+        found.contains(&"rule '-bad': IDs consist of letters, digits, '.', '_' and '-', and start with a letter or a digit".to_owned()),
         "{found:?}"
     );
 }
@@ -433,7 +433,7 @@ fn components_are_validated() {
         [
             "component 'orders': port 'db' exposes 'customer', which isn't part of the component",
             "component 'orders': port 'ghost' exposes unknown element 'nobody'",
-            "component 'orders/Sub': IDs consist of lowercase letters, digits and '-', joined by '/'",
+            "component 'orders/Sub': IDs consist of lowercase letters, digits and '-', joined by '/', and each part starts with a letter or a digit",
             "component 'x/y': the parent is none, but the ID says 'x'",
             "component 'a/b': unknown parent 'a'",
         ]
@@ -606,7 +606,7 @@ fn boundary_ids_have_the_syntax_of_local_element_ids() {
         assert_eq!(
             problems(&ir),
             [format!(
-                "boundary '{id}': IDs consist of lowercase letters, digits and '-'"
+                "boundary '{id}': IDs consist of lowercase letters, digits and '-', and start with a letter or a digit"
             )]
         );
     }

@@ -307,8 +307,10 @@ def test_a_boundary_id_has_the_syntax_of_an_element_id() -> None:
     inner = Boundary("eu/dmz", "DMZ", [Process("a", "A")])
     outer = Boundary("Cloud", "Cloud", [inner])
     assert analysis_problems(Model("m", "M", boundaries=[outer])) == [
-        "boundary 'Cloud': IDs consist of lowercase letters, digits and '-'",
-        "boundary 'eu/dmz': IDs consist of lowercase letters, digits and '-'",
+        "boundary 'Cloud': IDs consist of lowercase letters, digits and '-',"
+        " and start with a letter or a digit",
+        "boundary 'eu/dmz': IDs consist of lowercase letters, digits and '-',"
+        " and start with a letter or a digit",
     ]
 
 

@@ -77,15 +77,15 @@ fn problems_of_manual_threats_are_reported() {
     let cases = [
         (
             manual("a b", "f-order"),
-            "manual threat 'a b': IDs consist of letters, digits, '.', '_' and '-'",
+            "manual threat 'a b': IDs consist of letters, digits, '.', '_' and '-', and start with a letter or a digit",
         ),
         (
             manual("-a", "f-order"),
-            "manual threat '-a': IDs consist of letters, digits, '.', '_' and '-'",
+            "manual threat '-a': IDs consist of letters, digits, '.', '_' and '-', and start with a letter or a digit",
         ),
         (
             manual("a@b", "f-order"),
-            "manual threat 'a@b': IDs consist of letters, digits, '.', '_' and '-'",
+            "manual threat 'a@b': IDs consist of letters, digits, '.', '_' and '-', and start with a letter or a digit",
         ),
         (
             manual("STRIDE.T.flow-tampering", "f-order"),
@@ -154,7 +154,7 @@ fn all_problems_of_manual_threats_are_collected() {
         problems(&ir),
         [
             "duplicate manual threat ID 'x'",
-            "manual threat 'a b': IDs consist of letters, digits, '.', '_' and '-'",
+            "manual threat 'a b': IDs consist of letters, digits, '.', '_' and '-', and start with a letter or a digit",
             "manual threat 'x': unknown element 'backend'",
             "manual threat 'STRIDE.S.external-entity': a rule has this ID",
         ]

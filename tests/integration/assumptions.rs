@@ -105,7 +105,7 @@ fn problems_of_assumptions_are_collected() {
         problems(&ir),
         [
             "duplicate assumption ID 'pki'",
-            "assumption 'Vpn': IDs consist of lowercase letters, digits and '-'",
+            "assumption 'Vpn': IDs consist of lowercase letters, digits and '-', and start with a letter or a digit",
             "assumption 'Vpn': unknown status 'maybe', expected unvalidated, validated or invalid",
             "assumption 'Vpn': unknown element 'backend'",
             "assumption 'Vpn': unknown boundary 'dmz'",
