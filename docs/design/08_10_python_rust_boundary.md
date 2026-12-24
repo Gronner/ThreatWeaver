@@ -8,6 +8,14 @@
   versioned so the two sides can be checked for compatibility.
 - The core releases the Python interpreter lock during analysis and report
   generation. Rule evaluation can be parallelized (e.g. with rayon).
+- Analyses and reports use the threads of rayon, which Typst uses, too. They are
+  started once per process. A forked process doesn't have them, so there each
+  call of `analyze` and `report` starts threads of its own and stops them
+  afterwards. This matters for programs that use `multiprocessing` with the
+  method `fork`, the default on Linux up to Python 3.13, or run in a server that
+  forks. ThreatWeaver never starts a process itself. One case can still hang, as
+  in any program with threads: a fork while another thread runs an analysis or a
+  report. Such a program uses `spawn` or `forkserver`.
 - The native module's API is small and has hand-written type stubs. The public
   API lives entirely in the typed Python front end.
 - `threatweaver.analyze(model, assessment=None)` lowers the model and the

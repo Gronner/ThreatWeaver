@@ -13,6 +13,7 @@ pub mod ids;
 pub mod ir;
 pub mod lint;
 pub mod model;
+mod pool;
 pub mod rating;
 pub mod render;
 pub mod report;
@@ -32,6 +33,7 @@ fn version() -> &'static str {
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    pool::remember_process();
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(bindings::analyze, m)?)?;
     m.add_class::<bindings::PyAnalysis>()?;

@@ -135,11 +135,9 @@ are marked as such in the commits.
 
 **Found during step 3**, independent of the other steps.
 
-- 39: `analyze` hangs in a worker process that was forked after the parent had
-  run an analysis. Fork is the default of `multiprocessing` on Linux up to
-  Python 3.13; spawn and forkserver work. The likely cause is that the threads
-  of rayon don't exist in the forked process. The fix removes the warning in
-  chapter 8.11.
+- 39: `analyze` and `report` hang in a process that was forked after the parent
+  had run one of them, since the threads of rayon don't exist there. Such a
+  process starts threads of its own for each call (8.10).
 
 **Then**: check P1, since the engine and the report changed, do a dry run of
 `release.yaml` on all platforms, and publish a new release candidate. The
