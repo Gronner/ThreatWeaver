@@ -141,6 +141,11 @@ def test_a_release_is_prepared(
     assert 'version = "0.1.0"\n' in (root / "Cargo.toml").read_text(encoding="utf-8")
     output = capsys.readouterr().out
     assert "Commit as 'chore(release): 0.1.0'" in output
+    # Both are required before the tag (ADR-0026, ADR-0031).
+    before_the_tag = output.split("jj tag set", 1)[0]
+    assert "run release.yaml on main" in before_the_tag
+    assert "just bench analyze" in before_the_tag
+    assert "ptional" not in output
     assert "jj tag set 0.1.0 -r main && jj git push --tag 0.1.0" in output
 
 
