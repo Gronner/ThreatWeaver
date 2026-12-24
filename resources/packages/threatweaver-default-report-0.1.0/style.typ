@@ -77,12 +77,25 @@
 /// A lookup table of the items of a list by their `id`.
 #let by-id(items) = items.map(item => (item.id, item)).to-dict()
 
-/// A function that gives the name of an item, or its ID if the ID is unknown.
+/// Count only the names that could occur in this reference or diagram.
+#let name-counts(names) = {
+  let counts = (:)
+  for name in names {
+    counts.insert(name, counts.at(name, default: 0) + 1)
+  }
+  counts
+}
+
+/// Add the ID to an ambiguous name. An unknown ID still stands for itself.
 /// Typst hashes the arguments of every call of a template function. So the
 /// lookup table is captured, which hashes it once, and must not be an argument.
 #let namer(items) = {
   let lookup = by-id(items)
-  id => if id in lookup { lookup.at(id).name } else { id }
+  let counts = name-counts(items.map(item => item.name))
+  id => if id in lookup {
+    let name = lookup.at(id).name
+    if counts.at(name) > 1 { name + " (" + id + ")" } else { name }
+  } else { id }
 }
 
 /// `name`, with invisible places where a word that is wider than `width` can

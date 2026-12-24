@@ -1778,7 +1778,8 @@ fn the_diagram_shows_the_highest_level_in_color_and_as_text() {
     assert!(!svg.contains(RAMP[0]), "{svg}");
     let text = pages_text(&document).join(" ");
     for (name, level) in [
-        ("Door lock", "CRITICAL"),
+        // There are two door locks, so the ID is between the name and the level.
+        ("Door lock locker-berlin/lock", "CRITICAL"),
         ("Orders API", "MEDIUM"),
         ("Place order", "HIGH"),
     ] {

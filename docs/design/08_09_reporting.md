@@ -99,6 +99,10 @@ analysis.report(
   services has names of about 8 pt, one with 20 about 5 pt. Larger diagrams have
   to be zoomed in the PDF. In a custom template, the block `overview-diagram`
   uses the width and height of the page or container it is in.
+- Nodes with the same name show their ID below it. Arrow and boundary labels
+  keep their names. A reference in a table adds the ID if the name alone is
+  ambiguous. For example, only other nodes count for a flow endpoint, but a
+  control can be attached to a node or a flow. Threat titles stay as written.
 - User text (names, rendered titles and descriptions) reaches Typst only as
   JSON data, so it's never parsed as markup and needs no escaping. The DOT
   holds no other text of the user than IDs with a checked syntax: element IDs,
