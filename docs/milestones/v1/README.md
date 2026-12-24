@@ -219,6 +219,16 @@ example in the README doesn't run with 0.1.0-rc.1.
   aren't in the release (the changelog was generated on top of them).
 - The stability policy (decision 4), the ADRs that are still *Proposed* then,
   and the step from "amended in place" to "superseded" for ADRs.
+- Run `just bench report` with the check of P1 and compare it with
+  `benchmarks/README.md`. Step 4 of work package 13 made the reports of large
+  models slower: with 501 processes and 500 flows, 4.6 s instead of 0.75 s (dev
+  build). If that is too slow, `detail-table` in `style.typ` can stop measuring
+  its entries. Then a page can start with the details of a flow or control whose
+  entry is on the page before, and the test for that goes.
+- Say in the release notes that a report can now need a font with `fonts=`. It
+  shows the properties of flows and the descriptions of flows and boundaries.
+  Before, it left them out, also if they had characters without a font, e.g.
+  emoji.
 
 ## Done when
 
