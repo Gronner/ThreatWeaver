@@ -14,6 +14,7 @@ use super::*;
 use crate::testing::golden;
 
 mod blocks;
+mod diagram;
 
 fn options() -> Options {
     Options {
@@ -1631,9 +1632,16 @@ fn a_colored_diagram_conforms_to_pdf_ua_and_is_the_same_twice() {
 
 #[test]
 fn a_colored_diagram_at_the_limit_lays_out() {
-    // The levels make every label higher. Rate a threat on each of the 100
-    // elements and 200 flows, the heaviest diagram.
-    let mut ir = crowded(100, 200);
+    // The levels make every label higher. 100 elements and 200 flows are the
+    // heaviest diagram.
+    let ir = rated(crowded(100, 200));
+    let svg = diagram_svg(&overview("colored-limit", &ir, OVERVIEW, true));
+    // Every fifth element is CRITICAL.
+    assert_eq!(svg.matches("fill=\"#5e1030\" stroke=\"black\"").count(), 20);
+}
+
+/// The model with a rated threat on each element and flow, the levels in turn.
+fn rated(mut ir: Value) -> Value {
     let ids: Vec<String> = ir["elements"]
         .as_array()
         .unwrap()
@@ -1659,9 +1667,7 @@ fn a_colored_diagram_at_the_limit_lays_out() {
                     "rationale": "Because."}}}})
         })
         .collect();
-    let svg = diagram_svg(&overview("colored-limit", &ir, OVERVIEW, true));
-    // Every fifth element is CRITICAL.
-    assert_eq!(svg.matches("fill=\"#5e1030\" stroke=\"black\"").count(), 20);
+    ir
 }
 
 /// Fails if two runs of text on the same line overlap.

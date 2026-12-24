@@ -65,16 +65,24 @@
       }).to-dict())
     }
     let alt = "Data flow diagram of " + data.model.name + ": " + count(diagram.elements, "element", "elements") + " and " + count(diagram.flows, "flow", "flows") + ", in " + count(diagram.cluster_labels.len(), "trust boundary", "trust boundaries") + "." + if tables-follow { " The sections that follow list the same content as tables." } + if colored and rated { " The labels name the highest risk level after treatment." }
-    render(
+    let draw = render.with(
       dot,
       labels: nodes,
       clusters: as-text(diagram.cluster_labels),
       edges: edges,
       math-mode: "text",
       fail-on: "error",
-      width: 100%,
       alt: alt,
     )
+    // As wide as the space, but not so tall that it leaves the page, where its
+    // rest would be lost. The heading and the legend need some space, too. A
+    // small diagram isn't blown up. Typst remembers the result of Graphviz, so
+    // measuring doesn't lay out the graph twice.
+    layout(space => {
+      let own = measure(draw())
+      let factor = calc.min(1.5, space.width / own.width, 75% * space.height / own.height)
+      align(center, draw(width: factor * own.width))
+    })
     v(0.6em)
     text(size: 8.5pt)[
       Boxes are external entities, ellipses processes, cylinders data stores,
