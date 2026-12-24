@@ -866,6 +866,76 @@ fn extra_fonts_are_loaded_and_unusable_ones_are_reported() {
     assert!(problems[1].contains("missing.otf"));
 }
 
+/// The golden IR with `text` as the name of an element and a flow, which are in
+/// the diagram and in several tables.
+fn named(text: &str) -> Value {
+    let mut ir = golden();
+    for element in ir["elements"].as_array_mut().unwrap() {
+        if element["id"] == "customer" || element["id"] == "f-order" {
+            element["name"] = json!(text);
+        }
+    }
+    ir
+}
+
+/// The problem of characters that no font has.
+fn missing(characters: &str) -> String {
+    format!(
+        "no font of the report has these characters: {characters} (hint: pass a font that \
+         has them with fonts=, or use pdf_ua=False, which shows a box in their place)"
+    )
+}
+
+#[test]
+fn characters_without_a_font_are_one_problem() {
+    for (name, characters) in [
+        ("Pay 💳", "💳"),
+        ("支付 and 支付服务", "支 付 服 务"),
+        // Marks and joiners are written as an escape, or they couldn't be seen.
+        ("Team 👩\u{200d}💻", "👩 \\u{200d} 💻"),
+    ] {
+        let analysis = analysis_of(&named(name));
+        let problems = generate(&analysis, &options()).unwrap_err();
+        assert_eq!(problems, [missing(characters)], "{name}");
+        // The hint is true.
+        let relaxed = Options {
+            pdf_ua: false,
+            ..options()
+        };
+        assert!(generate(&analysis, &relaxed).is_ok(), "{name}");
+    }
+    // The bundled fonts have these.
+    pdf_of(&named("Zażółć Ελλάδα Привет → ≥ ✓"), &options());
+}
+
+#[test]
+fn a_long_list_of_characters_without_a_font_is_cut() {
+    let name: String = ('\u{4e00}'..'\u{4e17}').collect();
+    let problems = generate(&analysis_of(&named(&name)), &options()).unwrap_err();
+    let shown: Vec<String> = name.chars().take(20).map(String::from).collect();
+    assert_eq!(
+        problems,
+        [missing(&format!("{} and 3 more", shown.join(" ")))]
+    );
+}
+
+#[test]
+fn characters_without_a_font_hide_no_other_problem() {
+    // A custom template with a font of its own and without a title.
+    let directory = Scratch::new("missing-characters");
+    directory.write(
+        "main.typ",
+        "#set text(font: \"DejaVu Sans Mono\")\n= Hello 💳\n💳\n",
+    );
+    let problems = generate(&analysis_of(&golden()), &with_template(&directory)).unwrap_err();
+    assert_eq!(problems.len(), 2, "{problems:#?}");
+    assert_eq!(problems[0], missing("💳"));
+    assert!(
+        problems[1].contains("missing document title"),
+        "{problems:#?}"
+    );
+}
+
 #[test]
 fn bad_options_are_all_reported() {
     let analysis = analysis_of(&golden());
