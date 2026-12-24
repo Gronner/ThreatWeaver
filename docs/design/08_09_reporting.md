@@ -171,6 +171,10 @@ analysis.report(
   template that loads a crafted CSL citation style can make report generation
   hang or run out of memory (see 8.13). The default template and the
   docstring of `Analysis.report` say so.
+- The PDF has bookmarks for the headings. For a chapter list on paper, add
+  `#block(breakable: false)[#outline(title: [Contents], depth: 1)]` after
+  `#scope-section(data)` in a custom template. This keeps the list together
+  even if it needs a page of its own.
 - The default template sets the document title and language and uses tables
   with header rows, headings and alt text for the diagram, so the tagged PDF
   passes PDF/UA-1 validation (SR-RPT-08). The validation is on by default.
