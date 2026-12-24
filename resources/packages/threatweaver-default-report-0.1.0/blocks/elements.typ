@@ -16,7 +16,7 @@
 
 /// The trust boundaries, what they are inside of and their elements.
 #let boundary-table(data) = {
-  let element-name = namer(data.elements)
+  let element-name = namer(data.elements.filter(element => element.kind != "flow"))
   let boundary-name = namer(data.boundaries)
   if data.boundaries.len() == 0 {
     [The model has no trust boundaries.]
@@ -57,13 +57,14 @@
 
 /// The data flows, with the two flows of a pair next to each other.
 #let flow-table(data) = {
-  let lookup = by-id(data.elements)
-  let element-name = namer(data.elements)
-  let asset-name = namer(data.assets)
   let flows = data.elements.filter(element => element.kind == "flow")
   if flows.len() == 0 {
     [The model has no data flows.]
   } else {
+    let lookup = by-id(flows)
+    let flow-name = namer(flows)
+    let element-name = namer(data.elements.filter(element => element.kind != "flow"))
+    let asset-name = namer(data.assets)
     // The two flows of a pair follow each other and name their counterpart.
     // Without a pair the order is by ID.
     let paired = flows.any(flow => flow.flow.pair != none)
@@ -92,7 +93,7 @@
         )
         let details = ([*Data:* #names-text(flow.flow.data, asset-name)],)
         if paired {
-          details.push([*Paired with:* #if flow.flow.pair == none [–] else [#element-name(flow.flow.pair)]])
+          details.push([*Paired with:* #if flow.flow.pair == none [–] else [#flow-name(flow.flow.pair)]])
         }
         with-details(summary, details)
       }).flatten(),

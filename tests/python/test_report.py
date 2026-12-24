@@ -230,6 +230,34 @@ def test_the_diagram_text_is_in_the_pdf(analysis: Analysis, tmp_path: Path) -> N
         assert label in text, label
 
 
+@pytest.mark.parametrize("colored", [False, True])
+def test_only_duplicate_nodes_get_ids_in_the_diagram(
+    tmp_path: Path, colored: bool
+) -> None:
+    east, west = Process("east", "Gateway"), Process("west", "Gateway")
+    client = ExternalEntity("client", "Customer")
+    model = Model(
+        "sync",
+        "Sync",
+        flows=[
+            Flow("push", "Customer", client, east),
+            Flow("copy", "Copy", east, west),
+        ],
+        threats=[ManualThreat("spoof", "Spoofing", element=east)],
+    )
+    assessment = Assessment(model)
+    assessment.threat("spoof@east").rate(SimpleRating(level=RiskLevel.HIGH))
+    pdf = analyze(model, assessment).report(
+        template=write_template(tmp_path / "diagram", DIAGRAM_ONLY),
+        creation_date=DATE,
+        diagram_risk_colors=colored,
+    )
+    text = text_of(pdf)
+    assert "east" in text and "west" in text
+    assert "client" not in text and "push" not in text
+    assert ("HIGH" in text) == colored
+
+
 def test_the_pdf_is_tagged_and_has_a_language(analysis: Analysis) -> None:
     reader = read_pdf(analysis.report(creation_date=DATE, language="de"))
     root = reader.trailer["/Root"]
@@ -903,6 +931,32 @@ def report_text(model: Model[Any]) -> str:
 
 
 # -- the flows of a pair -------------------------------------------------------
+
+
+def test_table_references_distinguish_objects_with_the_same_name() -> None:
+    east, west = Process("east", "Gateway"), Process("west", "Gateway")
+    orders, logs = Asset("orders", "Data"), Asset("logs", "Data")
+    send = Flow(
+        "send", "Sync", east, west, data=[orders], controls=[Control("c", "TLS")]
+    )
+    reply = Flow("reply", "Sync", west, east, data=[logs], pair=send)
+    model = Model(
+        "sync",
+        "Replication",
+        flows=[send, reply, Flow("audit", "Client", east, Process("app", "Client"))],
+        assets=[orders, logs],
+        boundaries=[Boundary("a", "Site", [east]), Boundary("b", "Site", [west])],
+    )
+    text = report_text(model)
+    flows = between(text, "Data flows", "Assets")
+    assert "Gateway (east) Gateway (west)" in flows
+    assert "Gateway (west) Gateway (east)" in flows
+    assert "Client (app)" not in flows
+    assert "Data (orders); Paired with: Sync (reply)" in flows
+    assert "Data (logs); Paired with: Sync (send)" in flows
+    assert "Site (a)" in text and "Site (b)" in text
+    assert "Sync (send)" in between(text, "Controls ID", "Lint summary")
+    assert "Sync (reply)" in between(text, "Carried or held by", "Mitigation status")
 
 
 def test_the_flows_of_a_pair_follow_each_other_and_name_the_counterpart() -> None:

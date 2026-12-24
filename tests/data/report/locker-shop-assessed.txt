@@ -31,9 +31,15 @@ Locker sync (request)
 Locker sync (request)
 Confirm order
 Orders API Orders database
-Locker sync (response) Unlock doorLocker controller Door lock
+Locker sync (response) Unlock doorLocker controller
+locker-berlin/controller
+Door lock
+locker-berlin/lock
 Locker sync (response)
-Unlock doorLocker controller Door lock
+Unlock doorLocker controller
+locker-paris/controller
+Door lock
+locker-paris/lock
 Place order
 Customer
 Cloud
@@ -47,8 +53,10 @@ Pickup shop 2 / 19
 3.1 Trust boundaries
 ID Name Inside Elements
 cloud Cloud – Orders API, Orders database
-field Field – Locker controller, Door lock, Locker 
-controller, Door lock
+field Field – Locker controller (locker-berlin/
+controller), Door lock (locker-berlin/
+lock), Locker controller (locker-paris/
+controller), Door lock (locker-paris/lock)
 internet Internet – Customer
 3.2 Elements
 ID Name Type Boundary Properties
@@ -75,59 +83,91 @@ Customer Orders API yes
 Data: Card data, Order data; Paired with: Confirm order
 Unlock door
 locker-berlin/f-unlock
-Locker controller Door lock no
-Data: Unlock command; Paired with: –
+Locker controller 
+(locker-berlin/
+controller)
+Door lock (locker-berlin/
+lock)
+no
+Data: Unlock command (locker-berlin/command); Paired with: –
 Unlock door
 locker-paris/f-unlock
-Locker controller Door lock no
-Data: Unlock command; Paired with: –
+Locker controller 
+(locker-paris/controller)
+Door lock (locker-paris/
+lock)
+no
+Data: Unlock command (locker-paris/command); Paired with: –
 Store order
 orders/f-store
 Orders API Orders database no
 Data: Order data; Paired with: –
 Locker sync (request)
 sync-berlin-request
-Orders API Locker controller yes
-Data: Order data; Paired with: Locker sync (response)
+Orders API Locker controller 
+(locker-berlin/
+controller)
+yes
+Data: Order data; Paired with: Locker sync (response) (sync-berlin-response)
 Locker sync (response)
 sync-berlin-response
-Locker controller Orders API yes
-Data: Order data; Paired with: Locker sync (request)
+Locker controller 
+(locker-berlin/
+controller)
+Orders API yes
+Data: Order data; Paired with: Locker sync (request) (sync-berlin-request)
 Locker sync (request)
 sync-paris-request
-Orders API Locker controller yes
-Data: Order data; Paired with: Locker sync (response)
-Locker sync (response)
-sync-paris-response
-Locker controller Orders API yes
-Data: Order data; Paired with: Locker sync (request)
+Orders API Locker controller 
+(locker-paris/controller)
+yes
+Data: Order data; Paired with: Locker sync (response) (sync-paris-response)
 Pickup shop 3 / 19
 === page 4 ===
+Name and ID From To Crosses boundary
+Locker sync (response)
+sync-paris-response
+Locker controller 
+(locker-paris/controller)
+Orders API yes
+Data: Order data; Paired with: Locker sync (request) (sync-paris-request)
 3.4 Assets
 ID Name Carried, held or named 
 by
 Properties
 card-data Card data Place order confidentiality: HIGH, 
 integrity: HIGH
-locker-berlin/command Unlock command Unlock door availability: HIGH, 
+locker-berlin/command Unlock command Unlock door (locker-berlin/
+f-unlock)
+availability: HIGH, 
 confidentiality: MEDIUM, 
 integrity: HIGH
 locker-berlin/injury Injury to a person at 
 the locker
-Unlock door severity: SEVERE
-locker-paris/command Unlock command Unlock door availability: HIGH, 
+Unlock door (locker-berlin/
+f-unlock)
+severity: SEVERE
+locker-paris/command Unlock command Unlock door (locker-paris/
+f-unlock)
+availability: HIGH, 
 confidentiality: MEDIUM, 
 integrity: HIGH
 locker-paris/injury Injury to a person at 
 the locker
-Unlock door severity: SEVERE
+Unlock door (locker-paris/
+f-unlock)
+severity: SEVERE
 order-data Order data Confirm order, Place order, 
 Orders database, Store 
 order, Locker sync 
-(request), Locker sync 
-(response), Locker sync 
-(request), Locker sync 
-(response)
+(request) (sync-berlin-
+request), Locker sync 
+(response) (sync-berlin-
+response), Locker sync 
+(request) (sync-paris-
+request), Locker sync 
+(response) (sync-paris-
+response)
 availability: LOW, 
 confidentiality: MEDIUM, 
 integrity: HIGH
@@ -428,7 +468,7 @@ Element: Unlock door locker-berlin/f-unlock
 Category: Denial of service
 Status: Identified
 Description: Unlock door may be blocked or slowed down, so that Unlock command doesn't arrive.
-Affected assets: Unlock command, Injury to a person at the locker
+Affected assets: Unlock command (locker-berlin/command), Injury to a person at the locker (locker-berlin/injury)
 Controls on the element: Lock checks the controller's identity (implemented), Commands carry a MAC 
 (implemented)
 6.14 Door lock can deny its actions
@@ -500,7 +540,7 @@ ID: SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock
 Element: Unlock door locker-paris/f-unlock
 Category: Elevation of privilege
 Status: Identified (undecided: a value is missing)
-Affected assets: Unlock command, Injury to a person at the locker
+Affected assets: Unlock command (locker-paris/command), Injury to a person at the locker (locker-paris/injury)
 Relevant controls: Lock checks the controller's identity (implemented)
 Other controls on the element: Commands carry a MAC (implemented)
 6.24 Unlock door can be disrupted
@@ -509,7 +549,7 @@ Element: Unlock door locker-paris/f-unlock
 Category: Denial of service
 Status: Identified
 Description: Unlock door may be blocked or slowed down, so that Unlock command doesn't arrive.
-Affected assets: Unlock command, Injury to a person at the locker
+Affected assets: Unlock command (locker-paris/command), Injury to a person at the locker (locker-paris/injury)
 Controls on the element: Lock checks the controller's identity (implemented), Commands carry a MAC 
 (implemented)
 6.25 Door lock can deny its actions
@@ -609,19 +649,23 @@ Pickup shop 13 / 19
 ID Name State Attached to
 locker-berlin/lock-auth Lock checks the controller's 
 identity
-Implemented Unlock door
+Implemented Unlock door (locker-berlin/f-
+unlock)
 Kinds: Authentication, Authorization; Evidence: DOC-31
 locker-berlin/lock-
 signing
-Commands carry a MAC Implemented Unlock door
+Commands carry a MAC Implemented Unlock door (locker-berlin/f-
+unlock)
 Kinds: Integrity
 locker-paris/lock-auth Lock checks the controller's 
 identity
-Implemented Unlock door
+Implemented Unlock door (locker-paris/f-
+unlock)
 Kinds: Authentication, Authorization; Evidence: DOC-31
 locker-paris/lock-
 signing
-Commands carry a MAC Implemented Unlock door
+Commands carry a MAC Implemented Unlock door (locker-paris/f-
+unlock)
 Kinds: Integrity
 order-signing Signed orders Implemented Place order
 Kinds: Integrity; Mitigates: STRIDE.T.flow@f-order

@@ -44,17 +44,20 @@
     } else {
       diagram.dot
     }
-    // A name, and below it the level, if there is one to show.
-    let named(name, level, fill) = if colored and level != none {
-      align(center, text(fill: fill)[#name \ #text(size: 0.8em, level)])
-    } else {
-      text(name)
+    let named(name, level, fill, id: none) = {
+      let rated = colored and level != none
+      if id == none and not rated { return text(name) }
+      align(center, text(fill: fill)[
+        #name#if id != none [ \ #text(size: 0.75em, id)]#if rated [ \ #text(size: 0.8em, level)]
+      ])
     }
     let levels = data.elements.map(element => (element.id, element.highest_level)).to-dict()
     let rated = levels.values().any(level => level != none)
+    let counts = name-counts(diagram.node_labels.values())
     let nodes = diagram.node_labels.pairs().map(((id, name)) => {
       let level = levels.at(id)
-      (id, named(name, level, if level == none { black } else { ink(color(level)) }))
+      let fill = if colored and level != none { ink(color(level)) } else { black }
+      (id, named(name, level, fill, id: if counts.at(name) > 1 { id }))
     }).to-dict()
     let as-text(labels) = labels.pairs().map(((key, value)) => (key, text(value))).to-dict()
     let edges = (:)
