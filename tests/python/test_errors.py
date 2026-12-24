@@ -65,16 +65,42 @@ class ShopError(ModelError):
     """An exception of a user."""
 
 
+class OneProblemError(ModelError):
+    """One that takes a text and sets the arguments that Python pickles."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__([text])
+        self.args = (text,)
+
+
+class BranchError(ReportError):
+    """One that takes several arguments."""
+
+    def __init__(self, branch: str, text: str) -> None:
+        super().__init__([f"{branch}: {text}"])
+        self.branch = branch
+
+
 @pytest.mark.parametrize("copied", [_pickled, copy.copy, copy.deepcopy])
-@pytest.mark.parametrize("cls", [ModelError, ReportError, ShopError])
+@pytest.mark.parametrize(
+    "error",
+    [
+        ModelError(["element 'a': one", "half of a pair: \udc80"]),
+        ReportError(["no such font"]),
+        ShopError(["element 'a': one"]),
+        OneProblemError("element 'a': one"),
+        BranchError("berlin", "no such font"),
+    ],
+    ids=lambda error: type(error).__name__,
+)
 def test_a_pickled_or_copied_error_keeps_its_problems_and_its_text(
     copied: Callable[[ThreatWeaverError], ThreatWeaverError],
-    cls: type[ModelError | ReportError],
+    error: ModelError | ReportError,
 ) -> None:
-    error = cls(["element 'a': one", "half of a pair: \udc80"])
     error.add_note("while checking the shop")
     other = copied(error)
-    assert type(other) is cls
+    assert type(other) is type(error)
+    assert other.args == error.args
     assert str(other) == str(error)
     assert vars(other) == vars(error)
 

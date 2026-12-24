@@ -138,7 +138,8 @@ are marked as such in the commits.
 - 39: `analyze` hangs in a worker process that was forked after the parent had
   run an analysis. Fork is the default of `multiprocessing` on Linux up to
   Python 3.13; spawn and forkserver work. The likely cause is that the threads
-  of rayon don't exist in the forked process.
+  of rayon don't exist in the forked process. The fix removes the warning in
+  chapter 8.11.
 
 **Then**: check P1, since the engine and the report changed, do a dry run of
 `release.yaml` on all platforms, and publish a new release candidate. The
@@ -234,11 +235,13 @@ decisions are in the design and the ADRs.
 - **Decision 4: The stability policy for 1.0 is decided in work package 9**:
   semantic versioning of the Python API; which formats are public (the report
   data and the template interface; the IR stays internal); how deprecations
-  work; accepted ADRs are superseded instead of amended from 1.0 on. Two points
+  work; accepted ADRs are superseded instead of amended from 1.0 on. Three points
   have to be settled before 1.0:
   - Which Python names are public. Only the library creates the views of a
     result (`Threat`, `RatingView`, ...), so that they can get new fields, and
     helpers such as `threatweaver.model.element_schema` are internal.
+  - Whether pickled objects have to fit another version than the one that wrote
+    them. They already don't: a profile pickled before step 3 has lost its rules.
   - Whether the version in `@threatweaver/default-report:0.1.0` stays. Every
     custom template imports it, so changing it later breaks them.
 - **Decision 6: GitHub Pages hosts the documentation, for now.** It needs no
