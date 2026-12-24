@@ -135,9 +135,11 @@ location, with the hints of Typst in parentheses. The file is relative to the
 template directory, or starts with the name of the package. Typst warnings are
 dropped.
 
-Characters that no font has are one problem without a location, since Typst
-reports each of them at each place of the template: `no font of the report has
-these characters: 💳 (hint: ...)`. It lists up to 20 characters.
+Characters that the fonts can't show are one problem without a location, since
+Typst reports each of them at each place of the template: `the fonts of the
+report can't show these characters: 💳 (hint: ...)`. It lists up to 20
+characters. For a custom template, it also mentions `fallback: false`, which
+keeps Typst from using a font the template doesn't name.
 
 The core returns the PDF, and `Analysis.report` writes it. An error while
 writing is therefore the `OSError` of Python and not a `ReportError`.
