@@ -31,10 +31,8 @@ printed, since the `__repr__` of a class of the user may fail.
 process pool. `LintError` can't, since it holds the analysis
 ([ADR-0002](../adr/0002-python-modeling-front-end-with-rust-core.md)). A worker
 process calls `analyze` with `raise_on_deny=False` instead and returns the
-findings as text, e.g. `[str(finding) for finding in analysis.lints]`. Start the
-workers with the method `spawn` or `forkserver`: with `fork`, the default on
-Linux up to Python 3.13, `analyze` hangs in the worker if the parent has run an
-analysis before.
+findings as text, e.g. `[str(finding) for finding in analysis.lints]`. Chapter
+8.10 says what holds for processes that are forked.
 
 A problem is a plain string without a code. It names the ID of the object it is
 about where there is one, mostly with its kind (`assessment entry 'X': records

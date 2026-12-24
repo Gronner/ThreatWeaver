@@ -3,12 +3,12 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use pyo3::exceptions::PyException;
+use pyo3::exceptions::{PyException, PyRuntimeError};
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
 use crate::analysis::{self, Analysis};
-use crate::report;
+use crate::{pool, report};
 
 pyo3::create_exception!(
     _core,
@@ -23,6 +23,12 @@ pyo3::create_exception!(
     PyException,
     "The report couldn't be generated. `args[0]` is the list of problems."
 );
+
+/// Run `work` with the interpreter lock released, also in a forked process.
+fn detached<T: Send>(py: Python<'_>, work: impl FnOnce() -> T + Send) -> PyResult<T> {
+    py.detach(|| pool::run(work))
+        .map_err(|error| PyRuntimeError::new_err(format!("can't start threads: {error}")))
+}
 
 /// Opaque handle to the result of an analysis. It lives in the core.
 #[pyclass(frozen, name = "Analysis", module = "threatweaver._core")]
@@ -85,7 +91,7 @@ impl PyAnalysis {
             pdf_ua,
             diagram_risk_colors,
         };
-        match py.detach(move || report::generate(&analysis, &options)) {
+        match detached(py, move || report::generate(&analysis, &options))? {
             Ok(pdf) => Ok(PyBytes::new(py, &pdf)),
             Err(problems) => Err(ReportError::new_err(problems)),
         }
@@ -104,7 +110,7 @@ impl PyAnalysis {
 /// lock is released meanwhile.
 #[pyfunction]
 pub fn analyze(py: Python<'_>, ir: &str) -> PyResult<PyAnalysis> {
-    match py.detach(|| analysis::analyze(ir)) {
+    match detached(py, || analysis::analyze(ir))? {
         Ok(analysis) => Ok(PyAnalysis {
             inner: Arc::new(analysis),
         }),

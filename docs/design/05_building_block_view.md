@@ -62,6 +62,7 @@ Important interfaces:
 | Crate module | Responsibility |
 |--------------|----------------|
 | `bindings` | PyO3 entry points. Converts the lowered IR into Rust types and exposes results to Python. Releases the Python interpreter lock during analysis. |
+| `pool` | The threads for analyses and reports, also in a forked process (8.10). |
 | `ir` | The intermediate representation: elements with type chains, typed property values, flows, boundaries, assets, controls, assumptions, rules, rating scheme, assessment. Parsing and the version check. |
 | `schema` | Property schemas and enums: resolved fields in method resolution order, defaults, value checks against types. |
 | `model` | The indexed IR: elements (by ID and by type), assets, components, boundaries. Relations and derived values the core resolves (`Flow.data`, `Flow.crosses_boundary`). |

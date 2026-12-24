@@ -73,8 +73,7 @@ class LintError(ThreatWeaverError):
     generated from it.
 
     It can't be pickled, since it holds the analysis (ADR-0002). A worker process
-    calls `analyze` with `raise_on_deny=False` and returns the findings as text
-    (see chapter 8.11 for how to start it).
+    calls `analyze` with `raise_on_deny=False` and returns the findings as text.
     """
 
     def __init__(self, findings: Sequence[LintFinding], analysis: Analysis) -> None:
