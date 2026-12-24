@@ -37,7 +37,7 @@
         factor.variants.map(variant => variant.variant).join[, ],
       )).flatten(),
     )
-    if scheme.has_value [Ratings of this scheme have a risk value.]
+    if scheme.has_value [Ratings of this scheme have a risk value. ]
     if scheme.kind.starts-with("cvss") [CVSS is owned by FIRST.Org, Inc. (FIRST) and used by permission.]
     if scheme.matrix != none { level-matrix(scheme, level-colors(data, palette)) }
   }

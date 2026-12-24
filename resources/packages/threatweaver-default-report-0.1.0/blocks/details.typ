@@ -17,7 +17,8 @@
     head
     list(..factors.map(factor => [#nice(factor.name): #factor.variant#if factor.changed [ *(changed)*]#if factor.rationale != none [ – #factor.rationale]]))
   }
-  if rating.vector != none [ \ Vector: #id-text(rating.vector)]
+  // A paragraph of its own. A line break after the list would be an empty line.
+  if rating.vector != none [#parbreak()Vector: #id-text(rating.vector)]
 }
 
 /// A control with its state.

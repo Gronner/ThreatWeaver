@@ -22,7 +22,7 @@ Vulnerable availability NONE, LOW, HIGH
 Subsequent confidentiality NONE, LOW, HIGH
 Subsequent integrity NONE, LOW, HIGH
 Subsequent availability NONE, LOW, HIGH
-Ratings of this scheme have a risk value.CVSS is owned by FIRST.Org, Inc. (FIRST) and used by permission.
+Ratings of this scheme have a risk value. CVSS is owned by FIRST.Org, Inc. (FIRST) and used by permission.
 Plain 1 / 10
 === page 2 ===
 2 System overview
