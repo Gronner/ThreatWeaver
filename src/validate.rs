@@ -11,7 +11,9 @@ use std::collections::BTreeMap;
 
 use rayon::prelude::*;
 
-use crate::ids::{is_full_id, is_local_id, is_rule_id};
+use crate::ids::{
+    FULL_ID_SYNTAX, LOCAL_ID_SYNTAX, RULE_ID_SYNTAX, is_full_id, is_local_id, is_rule_id,
+};
 use crate::ir::{ElementDefinition, FieldType, Ir, RefKind, RuleDefinition, Value};
 use crate::model::{AssumptionStatus, DATA_STORE, FLOW, Model};
 use crate::render::{ElementContext, Part, is_plain_text};
@@ -167,10 +169,8 @@ impl Checker<'_> {
         for component in &self.model.ir.components {
             let id = &component.id;
             if !is_full_id(id) {
-                self.problems.push(format!(
-                    "component '{id}': IDs consist of lowercase letters, digits and '-', \
-                     joined by '/'"
-                ));
+                self.problems
+                    .push(format!("component '{id}': {FULL_ID_SYNTAX}"));
             }
             let expected_parent = id.rsplit_once('/').map(|(parent, _)| parent);
             if component.parent.as_deref() != expected_parent {
@@ -214,10 +214,8 @@ impl Checker<'_> {
         let model = self.model;
         for boundary in &model.ir.boundaries {
             if !is_local_id(&boundary.id) {
-                self.problems.push(format!(
-                    "boundary '{}': IDs consist of lowercase letters, digits and '-'",
-                    boundary.id
-                ));
+                self.problems
+                    .push(format!("boundary '{}': {LOCAL_ID_SYNTAX}", boundary.id));
             }
             if let Some(parent) = &boundary.parent
                 && !model.has_boundary(parent)
@@ -271,9 +269,9 @@ impl Checker<'_> {
                 "{subject}: the ID doesn't match its component {}",
                 quoted(component)
             )),
-            Some(local) if !is_local_id(local) => self.problems.push(format!(
-                "{subject}: IDs consist of lowercase letters, digits and '-'"
-            )),
+            Some(local) if !is_local_id(local) => {
+                self.problems.push(format!("{subject}: {LOCAL_ID_SYNTAX}"))
+            }
             Some(_) => {}
         }
     }
@@ -332,9 +330,7 @@ impl Checker<'_> {
         for assumption in &model.ir.assumptions {
             let subject = format!("assumption '{}'", assumption.id);
             if !is_local_id(&assumption.id) {
-                self.problems.push(format!(
-                    "{subject}: IDs consist of lowercase letters, digits and '-'"
-                ));
+                self.problems.push(format!("{subject}: {LOCAL_ID_SYNTAX}"));
             }
             if AssumptionStatus::parse(&assumption.status).is_none() {
                 self.problems.push(format!(
@@ -410,9 +406,7 @@ impl Checker<'_> {
     fn element_id(&mut self, subject: &str, element: &ElementDefinition) {
         let id = &element.id;
         if !is_full_id(id) {
-            self.problems.push(format!(
-                "{subject}: IDs consist of lowercase letters, digits and '-', joined by '/'"
-            ));
+            self.problems.push(format!("{subject}: {FULL_ID_SYNTAX}"));
         }
         let prefix = match &element.component {
             Some(component) => {
@@ -505,9 +499,7 @@ impl Checker<'_> {
         for rule in &self.model.ir.rules {
             let subject = format!("rule '{}'", rule.id);
             if !is_rule_id(&rule.id) {
-                self.problems.push(format!(
-                    "{subject}: IDs consist of letters, digits, '.', '_' and '-'"
-                ));
+                self.problems.push(format!("{subject}: {RULE_ID_SYNTAX}"));
             }
             self.rule(&subject, rule);
         }
@@ -544,9 +536,7 @@ impl Checker<'_> {
                     (&threat.id[..=path.len()], name)
                 });
             if !is_rule_id(name) {
-                self.problems.push(format!(
-                    "{subject}: IDs consist of letters, digits, '.', '_' and '-'"
-                ));
+                self.problems.push(format!("{subject}: {RULE_ID_SYNTAX}"));
             }
             let expected = threat
                 .element

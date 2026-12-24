@@ -133,7 +133,9 @@ fn an_unowned_control_with_a_slash_is_a_problem() {
     );
     assert_eq!(
         problems(&ir),
-        ["control 'orders/order-signing': IDs consist of lowercase letters, digits and '-'"]
+        [
+            "control 'orders/order-signing': IDs consist of lowercase letters, digits and '-', and start with a letter or a digit"
+        ]
     );
 }
 
@@ -142,7 +144,9 @@ fn an_unowned_asset_with_a_slash_is_a_problem() {
     let ir = own(&golden(), "assets", "card-data", "orders/card-data", None);
     assert_eq!(
         problems(&ir),
-        ["asset 'orders/card-data': IDs consist of lowercase letters, digits and '-'"]
+        [
+            "asset 'orders/card-data': IDs consist of lowercase letters, digits and '-', and start with a letter or a digit"
+        ]
     );
 }
 
@@ -157,7 +161,9 @@ fn a_second_slash_after_the_path_is_a_problem() {
     );
     assert_eq!(
         problems(&ir),
-        ["control 'orders/a/b': IDs consist of lowercase letters, digits and '-'"]
+        [
+            "control 'orders/a/b': IDs consist of lowercase letters, digits and '-', and start with a letter or a digit"
+        ]
     );
 }
 
@@ -166,7 +172,9 @@ fn the_local_part_of_an_asset_id_is_checked() {
     let ir = own(&golden(), "assets", "card-data", "Card_Data", None);
     assert_eq!(
         problems(&ir),
-        ["asset 'Card_Data': IDs consist of lowercase letters, digits and '-'"]
+        [
+            "asset 'Card_Data': IDs consist of lowercase letters, digits and '-', and start with a letter or a digit"
+        ]
     );
     let ir = own(
         &golden(),
@@ -177,6 +185,8 @@ fn the_local_part_of_an_asset_id_is_checked() {
     );
     assert_eq!(
         problems(&ir),
-        ["asset 'orders/Card': IDs consist of lowercase letters, digits and '-'"]
+        [
+            "asset 'orders/Card': IDs consist of lowercase letters, digits and '-', and start with a letter or a digit"
+        ]
     );
 }

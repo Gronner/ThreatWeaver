@@ -228,7 +228,7 @@ class Collecting(State):
                 # The component path is added here, the user doesn't write it.
                 self.problems.append(
                     f"manual threat '{local_id}': IDs consist of letters, digits,"
-                    " '.', '_' and '-'"
+                    " '.', '_' and '-', and start with a letter or a digit"
                 )
             register(
                 "manual threat",
@@ -245,7 +245,8 @@ class Collecting(State):
         if "/" in local:
             # The component path is added here, the user doesn't write it.
             self.problems.append(
-                f"{kind} '{local}': IDs consist of lowercase letters, digits and '-'"
+                f"{kind} '{local}': IDs consist of lowercase letters, digits and '-',"
+                " and start with a letter or a digit"
             )
         if object_id(owner) not in self.collected.components:
             self.problems.append(

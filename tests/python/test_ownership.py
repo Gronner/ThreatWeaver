@@ -338,7 +338,8 @@ def test_a_slash_in_a_control_id_of_a_component_is_a_problem() -> None:
         "web", "Web", elements=[Process("api", "API", controls=[bad])], controls=[bad]
     )
     assert lowering_problems(Model("m", "M", components=[component])) == [
-        "control 'a/b': IDs consist of lowercase letters, digits and '-'"
+        "control 'a/b': IDs consist of lowercase letters, digits and '-',"
+        " and start with a letter or a digit"
     ]
 
 
@@ -346,7 +347,8 @@ def test_a_slash_in_an_asset_id_of_a_component_is_a_problem() -> None:
     bad = Asset("a/b", "Bad")
     component = Component("web", "Web", elements=[Process("api", "API")], assets=[bad])
     assert lowering_problems(Model("m", "M", components=[component])) == [
-        "asset 'a/b': IDs consist of lowercase letters, digits and '-'"
+        "asset 'a/b': IDs consist of lowercase letters, digits and '-',"
+        " and start with a letter or a digit"
     ]
 
 
@@ -356,7 +358,8 @@ def test_another_invalid_character_is_reported_by_the_core_with_the_full_id() ->
         "web", "Web", elements=[Process("api", "API", controls=[bad])], controls=[bad]
     )
     assert analysis_problems(Model("m", "M", components=[component])) == [
-        "control 'web/Sig': IDs consist of lowercase letters, digits and '-'"
+        "control 'web/Sig': IDs consist of lowercase letters, digits and '-',"
+        " and start with a letter or a digit"
     ]
 
 
@@ -364,14 +367,16 @@ def test_a_slash_in_the_id_of_an_unowned_control_is_a_problem() -> None:
     bad = Control("a/b", "Bad")
     model = Model("m", "M", elements=[ExternalEntity("customer", "C", controls=[bad])])
     assert analysis_problems(model) == [
-        "control 'a/b': IDs consist of lowercase letters, digits and '-'"
+        "control 'a/b': IDs consist of lowercase letters, digits and '-',"
+        " and start with a letter or a digit"
     ]
 
 
 def test_a_slash_in_the_id_of_an_unowned_asset_is_a_problem() -> None:
     model = Model("m", "M", assets=[Asset("a/b", "Bad")])
     assert analysis_problems(model) == [
-        "asset 'a/b': IDs consist of lowercase letters, digits and '-'"
+        "asset 'a/b': IDs consist of lowercase letters, digits and '-',"
+        " and start with a letter or a digit"
     ]
 
 
