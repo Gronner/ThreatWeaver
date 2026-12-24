@@ -60,13 +60,14 @@ class Rules(Schemas):
                 )
                 continue
             rule_id = self._local_id(rule)
-            other = seen.get(rule_id)
-            if other is rule:
-                continue  # the same rule object listed twice
-            if other is None:
-                seen[rule_id] = rule
-            elif isinstance(rule.id, str):
-                self.problems.append(duplicate_id("rule", rule_id))
+            if isinstance(rule.id, str):  # else reported, and no duplicate
+                other = seen.get(rule_id)
+                if other is rule:
+                    continue  # the same rule object listed twice
+                if other is None:
+                    seen[rule_id] = rule
+                else:
+                    self.problems.append(duplicate_id("rule", rule_id))
             lowered.append(self._rule(rule, rule_id))
         return sorted(lowered, key=lambda entry: entry["id"])
 

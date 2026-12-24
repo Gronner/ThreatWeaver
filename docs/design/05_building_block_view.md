@@ -52,7 +52,7 @@ Important interfaces:
 | `threatweaver.analysis` | `analyze`, the read-only views of the result and `Analysis.report`, which passes the report options (template, fonts, creation date, language, PDF/UA check, risk colors in the diagram) to the native core and writes the file. The report has no module of its own. |
 | `threatweaver.errors` | The public exceptions `ModelError`, `ReportError` and `LintError`, and their base class `ThreatWeaverError` (8.11). |
 | `threatweaver._fields` | Internal. The descriptors behind typed fields: `Prop` for properties, `Rel` and `Affected` for relations, `Counterpart` for the pair of a flow, `Derived` for values the core derives. On a class they give rule expressions, on an instance values. |
-| `threatweaver._annotations` | Internal. Reads the annotations of property schemas and rating classes, and looks up names in them without evaluating anything. |
+| `threatweaver._annotations` | Internal. Resolves the annotations of property schemas and rating classes, and looks up names in them. |
 | `threatweaver._expr` | Internal. The rule expressions, which build a tree of `Node` objects and evaluate nothing. Their types `Expr`, `ListExpr` and `PairExpr` are exported from `threatweaver` for annotations. |
 | `threatweaver._lower` | Internal, a package. Converts the Python objects into the IR (5.3.1). `threatweaver.analysis.analyze` passes the IR to the native core. |
 | `threatweaver._core` | The native module (5.2.2). `_core.pyi` holds its hand-written type stubs. |

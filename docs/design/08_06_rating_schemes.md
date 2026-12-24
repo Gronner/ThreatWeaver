@@ -262,8 +262,8 @@ acme = composed_scheme(
   isn't part of the vocabulary. A subclass of a step counts as that step. The
   rating class in `Residual[...]` can be a class, a type parameter or a name in
   quotes, also a dotted one, which is looked up in the module of the residual
-  class. Nothing is evaluated. A residual class whose rating class can't be
-  found is accepted.
+  class. An expression in quotes isn't evaluated. A residual class whose rating
+  class can't be found is accepted.
 
 The steps, evaluated in the core with integers only, so nothing is rounded:
 

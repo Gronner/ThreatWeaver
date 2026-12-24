@@ -583,6 +583,8 @@ class HiddenImport(Process[HiddenImportProps]):
 
 class AnnotatedConstantProps(ProcessProps):
     LIMIT: Annotated[Constant[int], "seconds"] = 4
+    GROUPED: "(ClassVar[int])" = 42  # noqa: UP037
+    BOTH: 'Annotated[(ClassVar[int]), "seconds"]' = 42  # noqa: UP037
 
 
 class AnnotatedConstant(Process[AnnotatedConstantProps]):

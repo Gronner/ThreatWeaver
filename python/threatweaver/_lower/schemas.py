@@ -141,7 +141,8 @@ class Schemas(Collecting):
             if is_constant(annotation, cls):
                 continue  # Not resolved: its type doesn't matter.
             hint = self._field_types(cls).get(name)
-            if hint is None:
+            # Spelled in a way that `is_constant` doesn't read, e.g. in parentheses.
+            if hint is None or is_constant(hint, cls):
                 continue
             if typing.get_origin(hint) is not Prop:
                 self._report_annotation(cls, name)

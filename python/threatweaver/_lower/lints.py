@@ -41,17 +41,13 @@ class Lints(Schemes):
                 if layer.untreated_risk_above is not None:
                     threshold_layer = name
         levels: dict[str, str] = {}
-        for lint, level in sorted(
-            config.levels.items(), key=lambda item: id_text(item[0])
-        ):
+        for lint, level in sorted(config.levels.items(), key=lambda item: str(item[0])):
             if not isinstance(level, LintLevel):
                 self.problems.append(
-                    f"lint '{id_text(lint)}': expected a LintLevel, got {shown(level)}"
+                    f"lint '{lint!s}': expected a LintLevel, got {shown(level)}"
                 )
                 continue
-            name = self._readable(
-                id_text(lint), f"lint {shown(id_text(lint))}", "the ID"
-            )
+            name = self._readable(str(lint), f"lint {shown(str(lint))}", "the ID")
             levels[name] = level.value
         if profile is not None and isinstance(profile.lints, LintConfig):
             self._check_profile_threshold(profile)
