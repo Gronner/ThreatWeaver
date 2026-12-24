@@ -60,10 +60,10 @@ class KeyStore(DataStore[KeyStoreProps]):
 - Reading an unset property on an instance raises `AttributeError`. A schema
   instance tells with `is_set(name)` whether a property has a value or a
   default.
-- A mutable default (list, dict, set) is copied per instance on first read, so
-  changing it on one instance doesn't change the others. Model objects in it,
-  such as assets, aren't copied. A property declared outside a schema or asset
-  class raises a `TypeError`.
+- A default that is a list, dict, set or tuple is copied per instance on first
+  read, with the ones inside of it, so changing it on one instance doesn't
+  change the others. Model objects in it, such as assets, aren't copied. A
+  property declared outside a schema or asset class raises a `TypeError`.
 - Element types are generic over their schema, with the built-in schema as the
   default type argument (`Flow` means `Flow[FlowProps]`). The defaults (PEP 696)
   come from `typing_extensions`, which makes it a runtime dependency of the

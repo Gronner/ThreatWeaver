@@ -171,3 +171,28 @@ def test_the_lists_inside_a_default_are_copied_but_not_the_objects() -> None:
     one.named["first"].clear()
     assert Grouped().groups == [[asset], []]
     assert Grouped().named == {"first": [asset]}
+
+
+def test_a_list_inside_of_a_tuple_is_not_shared_between_instances() -> None:
+    class Rows(Props):
+        rows: Prop[list[tuple[list[str], ...]]] = prop(default=[(["a"],)])
+        row: Prop[tuple[list[str], ...]] = prop(default=(["a"],))
+
+    one = Rows()
+    one.rows[0][0].append("b")
+    one.row[0].append("b")
+    assert one.rows == [(["a", "b"],)]
+    assert one.row == (["a", "b"],)
+    assert Rows().rows == [(["a"],)]
+    assert Rows().row == (["a"],)
+
+
+def test_a_list_that_is_twice_in_a_default_stays_one_list() -> None:
+    row = ["a"]
+
+    class Rows(Props):
+        rows: Prop[list[list[str]]] = prop(default=[row, row])
+
+    rows = Rows().rows
+    assert rows[0] is rows[1]
+    assert rows[0] is not row

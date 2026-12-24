@@ -103,22 +103,29 @@ def try_items(values: object) -> list[Any] | None:
         return None
 
 
-def _own_copy(value: Any) -> Any:
-    """A copy of a default with copies of the lists and dicts inside of it.
+def _own_copy(value: Any, copies: dict[int, Any]) -> Any:
+    """A copy of a default with copies of the lists, tuples and dicts inside of it.
 
     Everything else stays the same object. A copy of an asset, for example,
-    wouldn't be part of the model.
+    wouldn't be part of the model. `copies` has the copies made so far by the
+    identity of the original, so a list that is there twice stays one list.
     """
+    if object_id(value) in copies:
+        return copies[object_id(value)]
+    if type(value) is tuple:
+        items = cast("tuple[Any, ...]", value)
+        return tuple(_own_copy(item, copies) for item in items)
+    if not isinstance(value, list | dict | set):
+        return value
+    original = cast("object", value)
+    copied: Any = copy.copy(original)
+    copies[object_id(original)] = copied
     if isinstance(value, list):
-        copied: Any = copy.copy(cast("list[Any]", value))
-        copied[:] = [_own_copy(item) for item in copied]
-        return copied
-    if isinstance(value, dict):
-        copied = copy.copy(cast("dict[Any, Any]", value))
+        copied[:] = [_own_copy(item, copies) for item in copied]
+    elif isinstance(value, dict):
         for key, item in copied.items():
-            copied[key] = _own_copy(item)
-        return copied
-    return copy.copy(cast("set[Any]", value)) if isinstance(value, set) else value
+            copied[key] = _own_copy(item, copies)
+    return copied
 
 
 class Schema:
@@ -186,10 +193,10 @@ class Prop[T]:
                     f"property '{self.name}' is unset and has no default"
                 ) from None
             default: Any = self.default
-            if isinstance(default, list | dict | set):
+            if isinstance(default, list | dict | set | tuple):
                 # Every instance gets its own copy, so changing one doesn't
                 # change the default of the others.
-                value = cast("T", _own_copy(default))
+                value = cast("T", _own_copy(default, {}))
                 obj.__dict__[self.name] = value
                 return value
             return self.default
