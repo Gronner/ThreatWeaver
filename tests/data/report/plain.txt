@@ -39,8 +39,11 @@ ID Name Type Boundary Properties
 app App Process – –
 user User ExternalEntity – –
 3.3 Data flows
-ID Name From To Data Crosses boundary
-f-use Use User App – no
+Name and ID From To Crosses boundary
+Use
+f-use
+User App no
+Data: –
 3.4 Assets
 The model has no assets.
 Plain 3 / 10
@@ -130,7 +133,9 @@ Plain 9 / 10
 Rule Category Target Threats References
 STRIDE.I.unencrypted-
 confidential-flow
-Information disclosure Flow 0 –
+Information 
+disclosure
+Flow 0 –
 STRIDE.S.external-entity Spoofing ExternalEntity 1 –
 STRIDE.T.flow-tampering Tampering Flow 0 –
 Plain 10 / 10

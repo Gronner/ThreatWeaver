@@ -48,26 +48,29 @@ api Orders API Process Cloud –
 customer Customer ExternalEntity Internet –
 db Orders database DataStore Cloud –
 3.3 Data flows
-ID Name From To Data Paired with Crosses boundary
-f-confirm Confirm 
-order
-Orders API Customer Order data Place order yes
-f-order Place order Customer Orders API Card data, 
-Order data
-Confirm 
-order
-yes
-f-store Store order Orders API Orders 
-database
-Order data – no
+Name and ID From To Crosses boundary
+Confirm order
+f-confirm
+Orders API Customer yes
+Data: Order data; Paired with: Place order
+Place order
+f-order
+Customer Orders API yes
+Data: Card data, Order data; Paired with: Confirm order
+Store order
+f-store
+Orders API Orders database no
+Data: Order data; Paired with: –
 3.4 Assets
 ID Name Carried or held by Properties
-card-data Card data Place order confidentiality: HIGH, integrity: 
-HIGH
-order-data Order data Orders database, Confirm order, 
-Place order, Store order
-availability: LOW, confidentiality: 
-MEDIUM, integrity: HIGH
+card-data Card data Place order confidentiality: HIGH, 
+integrity: HIGH
+order-data Order data Orders database, Confirm 
+order, Place order, Store 
+order
+availability: LOW, 
+confidentiality: MEDIUM, 
+integrity: HIGH
 Web shop 3 / 13
 === page 4 ===
 4 Mitigation status
@@ -267,9 +270,9 @@ Relevant controls: Signed orders (implemented)
 Web shop 8 / 13
 === page 9 ===
 7 Controls
-ID Name Kinds State Attached to Mitigates
-order-signing Signed orders Integrity Implemented Place order STRIDE.T.flow@f-
-order
+ID Name State Attached to
+order-signing Signed orders Implemented Place order
+Kinds: Integrity; Mitigates: STRIDE.T.flow@f-order
 Web shop 9 / 13
 === page 10 ===
 8 Lint summary
@@ -360,9 +363,15 @@ STRIDE.D.data-store Denial of service DataStore 0 –
 STRIDE.D.flow Denial of service Flow 1 –
 STRIDE.D.process Denial of service Process 1 –
 STRIDE.E.process Elevation of privilege Process 1 –
-STRIDE.I.data-store Information disclosure DataStore 0 –
-STRIDE.I.flow Information disclosure Flow 1 –
-STRIDE.I.process Information disclosure Process 1 –
+STRIDE.I.data-store Information 
+disclosure
+DataStore 0 –
+STRIDE.I.flow Information 
+disclosure
+Flow 1 –
+STRIDE.I.process Information 
+disclosure
+Process 1 –
 STRIDE.R.data-store Repudiation DataStore 1 –
 STRIDE.R.external-entity Repudiation ExternalEntity 1 –
 STRIDE.R.process Repudiation Process 1 –

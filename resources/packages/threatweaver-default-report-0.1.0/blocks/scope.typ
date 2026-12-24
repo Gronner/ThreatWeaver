@@ -60,18 +60,18 @@
     [The model has no assumptions.]
   } else {
     table(
-      columns: (auto, 2fr, auto, 1.2fr, 1.4fr),
+      columns: (1.2fr, 2fr, auto, 1.1fr, 1.9fr),
       table.header[ID][Assumption][Status][Relates to][Relied on by],
       ..data.assumptions.map(assumption => (
-        id-text(assumption.id),
-        [
+        fitted(id-text(assumption.id)),
+        fitted[
           #assumption.name
           #if assumption.description != "" [ \ #assumption.description]
           #if assumption.evidence.len() > 0 [ \ Evidence: #assumption.evidence.join[, ]]
         ],
         assumption-status(assumption.status),
-        related-ids(assumption),
-        if assumption.threats.len() == 0 [–] else [#assumption.threats.map(id-text).join[, ]],
+        fitted(related-ids(assumption)),
+        if assumption.threats.len() == 0 [–] else { fitted(assumption.threats.map(id-text).join[, ]) },
       )).flatten(),
     )
   }

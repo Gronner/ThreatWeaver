@@ -156,7 +156,7 @@ fn the_web_shop_report_is_a_pdf_with_every_section() {
     assert!(text.contains("HIGH → LOW"));
     assert!(text.contains("Card data, Order data"));
     // The orphaned entry of the example, with its suggestion.
-    assert!(text.contains("@orders/f-store"), "{text}");
+    assert!(compact(&text).contains("@orders/f-store"), "{text}");
 }
 
 /// The text of the lint summary of the report of `ir`.
@@ -1541,6 +1541,71 @@ fn assert_text_stays_in_its_cells(boxes: &[Mark], runs: &[Mark]) {
             "{run:?} leaves the page"
         );
     }
+}
+
+/// Fill ordinary cells too, so we can check their edges in the frame.
+fn check_table(name: &str, ir: &Value, call: &str) {
+    let calls = format!("#set page(height: auto)\n#set table(fill: luma(230))\n{call}");
+    let (boxes, runs) = marks_of(&section_of(name, ir, &calls));
+    assert_text_stays_in_its_cells(&boxes, &runs);
+    assert_no_text_overlaps(&runs);
+}
+
+#[test]
+fn control_details_fit_alongside_their_component_ids() {
+    check_table("control-width", &locker_shop(), "#control-table(data)");
+}
+
+#[test]
+fn long_component_ids_leave_room_for_the_elements_and_paired_flows() {
+    let text = locker_shop()
+        .to_string()
+        .replace("locker-berlin", "reconciliation-service-berlin")
+        .replace("controller\"", "notification-dispatcher\"")
+        .replace(
+            "sync-berlin-request",
+            "write-reconciliation-entry-to-the-ledger",
+        );
+    let ir = serde_json::from_str(&text).unwrap();
+    check_table("element-width", &ir, "#elements-section(data)");
+}
+
+#[test]
+fn long_rule_ids_fit_in_the_tables_that_refer_to_them() {
+    let ir = with_rule_and_level(
+        "CustomerPaymentReconciliationAuthorizationPolicy",
+        "HIGH",
+        "HIGH",
+    );
+    for (name, call) in [
+        ("rule-width", "#rule-table(data)"),
+        ("threat-width", "#threats-by-element(data)"),
+        ("finding-width", "#lint-findings(data)"),
+    ] {
+        check_table(name, &ir, call);
+    }
+}
+
+#[test]
+fn long_ids_fit_in_the_tables_of_eliminated_threats_and_orphans() {
+    let gone = "CustomerPaymentReconciliationAuthorizationPolicy@reconciliation-service/ledger";
+    let mut ir = with_an_elimination();
+    let entries = ir["assessment"].as_array_mut().unwrap();
+    let eliminated = entries.last_mut().unwrap();
+    eliminated["threat"] = json!(gone);
+    eliminated["treatment"]["change_reference"] = json!("PaymentReconciliationRedesign2026");
+    entries[0]["threat"] = json!(gone.replace("ledger", "archive"));
+    check_table("eliminated-ids", &ir, "#eliminated-table(data)");
+    check_table("orphan-ids", &ir, "#orphan-table(data)");
+}
+
+#[test]
+fn long_assumption_ids_leave_room_for_the_related_ids() {
+    let text = with_assumptions()
+        .to_string()
+        .replace("vpn-only", "centralizedidentitymanagement");
+    let ir = serde_json::from_str(&text).unwrap();
+    check_table("assumption-width", &ir, "#assumption-table(data)");
 }
 
 /// Whether the two heat maps are next to each other, after checking that no

@@ -47,7 +47,7 @@ const BLOCKS: &[Block] = &[
         false,
         "ID Name Type Boundary Properties customer Customer ExternalEntity Internet –",
     ),
-    block("flow-table", false, "ID Name From To Data Paired with"),
+    block("flow-table", false, "Name and ID From To Crosses boundary"),
     block(
         "asset-table",
         false,
@@ -81,7 +81,7 @@ const BLOCKS: &[Block] = &[
     ),
     block("threat-table", true, "Rule or threat Threat Status Risk"),
     block("threat-details", true, "1.1 "),
-    block("control-table", false, "ID Name Kinds"),
+    block("control-table", false, "ID Name State Attached to"),
     block(
         "lint-summary",
         false,
