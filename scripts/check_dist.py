@@ -89,7 +89,11 @@ SDIST_TOP_FILES = frozenset(
 # the same bytes as in the repository.
 SDIST_TREES = ("src", "resources", "licenses", "python/threatweaver")
 
-TAG_PATTERN = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?")
+# A number of a SemVer version has no leading zero. Cargo refuses it, too.
+NUMBER = r"(0|[1-9][0-9]*)"
+TAG_PATTERN = re.compile(
+    rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-(alpha|beta|rc)\.{NUMBER})?"
+)
 PRE_RELEASE = {"alpha": "a", "beta": "b", "rc": "rc"}
 
 
