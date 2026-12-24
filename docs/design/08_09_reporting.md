@@ -136,7 +136,7 @@ analysis.report(
   | `details-section` | Per threat: rating (the factors with their values and, if given, rationales, only the rationale if the level itself is rated, level, risk value, vector), treatment with the assumptions it relies on (an invalid one is marked), the affected assets, the relevant controls and then the other controls of the element, residual risk (the factors the treatment changed are marked, with their rationales, next to the recomputed level and value), verification, triage. A manual threat says so |
   | `controls-section` | Controls with their kinds, evidence (columns that are only there if a control has any), state, where they are attached and what they mitigate |
   | `lints-section` | Lint summary: the number of findings per level, every lint with its level (a lint at `allow` is marked as not evaluated) and the findings, those at level `deny` first, with the IDs they concern (threats, elements, assets and assumptions) |
-  | `eliminated-section` | Eliminated threats with the assumptions they rely on, and the assessment entries that name no threat (orphans) |
+  | `eliminated-section` | Eliminated threats with the rationale of the treatment, the assumptions it relies on, references, rating, residual risk and verification, and the assessment entries that name no threat (orphans) |
   | `rules-section` | Rules with category, target and number of threats |
 
   The status comes before the threats, so that the state of the threat model is
@@ -274,7 +274,7 @@ is a complete template made of them.
 | `lint-summary` | | The number of findings per level, as a sentence | "No lint finding." |
 | `lint-table` | | Every lint with its level and number of findings | |
 | `lint-findings` | P | The findings, those at level `deny` first | "Every lint that was evaluated found nothing." |
-| `eliminated-table` | | The eliminated threats | "No threat was eliminated." |
+| `eliminated-table` | | The eliminated threats with all details of their entries. It takes no `palette`, so the levels have no color | "No threat was eliminated." |
 | `orphan-table` | | The assessment entries that name no threat | "Every assessment entry names a threat." |
 | `rule-table` | | The rules with the number of their threats | "The model has no rules." |
 

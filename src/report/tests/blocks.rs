@@ -281,6 +281,99 @@ fn eliminated_threats_and_orphans_have_their_tables() {
     assert_eq!(text, "Every assessment entry names a threat.");
 }
 
+/// The IR with an elimination of a threat that isn't generated any more, on a
+/// flow that is gone. The entry has the rating `rating`.
+fn with_a_gone_threat(mut ir: Value, rating: Value, residual: Value, details: bool) -> Value {
+    let (references, verification) = if details {
+        (
+            json!(["SHOP-481", "PENTEST-4"]),
+            json!({"evidence": ["PENTEST-11", "TEST-201"], "date": "2026-11-20", "by": "Red team"}),
+        )
+    } else {
+        (json!([]), Value::Null)
+    };
+    ir["assessment"] = json!([{
+        "threat": "STRIDE.I.unencrypted-flow@f-debug-port", "triage": null, "rating": rating,
+        "treatment": {"kind": "eliminate", "rationale": "Removed the debug port.",
+                      "change_reference": "ADR-13", "residual": residual,
+                      "references": references, "assumptions": []},
+        "verification": verification}]);
+    ir
+}
+
+/// The value of a factor of the simple scheme.
+fn simple_level(variant: &str, rationale: &str) -> Value {
+    json!({"factors": {"level": {
+        "value": {"type": "enum", "id": "threatweaver.rating.RiskLevel", "variant": variant},
+        "rationale": rationale}}})
+}
+
+const GONE: &str = "Threat Rationale Change Verified STRIDE.I.unencrypted-flow@f-debug-port \
+                    Removed the debug port.";
+
+#[test]
+fn an_eliminated_threat_has_the_details_of_its_entry() {
+    let ir = with_a_gone_threat(
+        golden(),
+        simple_level("HIGH", "Anyone in the office could read it."),
+        simple_level("LOW", "Nothing listens there."),
+        true,
+    );
+    let text = text_alone("eliminated-details", &ir, "#eliminated-table(data)");
+    let expected = format!(
+        "{GONE} References: SHOP-481, PENTEST-4 \
+         Rating: HIGH: Anyone in the office could read it. \
+         Residual risk: LOW: Nothing listens there. \
+         Verification: PENTEST-11, TEST-201 Date: 2026-11-20 By: Red team ADR-13 yes"
+    );
+    assert_eq!(compact(&text), compact(&expected), "{text}");
+}
+
+#[test]
+fn an_eliminated_threat_without_details_has_no_empty_lines() {
+    // Without a residual of its own, an elimination has the lowest level.
+    let ir = with_a_gone_threat(golden(), Value::Null, Value::Null, false);
+    let text = text_alone("eliminated-bare", &ir, "#eliminated-table(data)");
+    let expected = format!("{GONE} Residual risk: NONE ADR-13 no");
+    assert_eq!(compact(&text), compact(&expected), "{text}");
+}
+
+#[test]
+fn an_eliminated_threat_lists_the_factors_the_value_and_the_vector() {
+    // The locker shop has a matrix. Its first entry is rated.
+    let shop = locker_shop();
+    let rating = shop["assessment"][0]["rating"].clone();
+    let ir = with_a_gone_threat(shop, rating, Value::Null, false);
+    let text = text_alone("eliminated-matrix", &ir, "#eliminated-table(data)");
+    assert!(text.contains("; Likelihood: "), "{text}");
+    assert!(text.contains("; Impact: "), "{text}");
+
+    let shop: Value =
+        serde_json::from_str(include_str!("../../../tests/data/web_shop_cvss.ir.json")).unwrap();
+    let entry = shop["assessment"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["treatment"]["residual"].is_object())
+        .expect("a treated threat");
+    let (rating, residual) = (
+        entry["rating"].clone(),
+        entry["treatment"]["residual"].clone(),
+    );
+    let ir = with_a_gone_threat(shop, rating, residual, false);
+    let text = text_alone("eliminated-cvss", &ir, "#eliminated-table(data)");
+    assert_eq!(text.matches("Vector: ").count(), 2, "{text}");
+    // The factors the treatment changed are marked, as in the details.
+    let (rating, residual) = text.split_once("Residual risk: ").expect("a residual");
+    assert!(residual.contains(" (changed)"), "{text}");
+    assert!(!rating.contains(" (changed)"), "{text}");
+    // The risk value.
+    assert!(
+        rating.contains("Rating: HIGH (") || rating.contains("Rating: CRITICAL ("),
+        "{text}"
+    );
+}
+
 #[test]
 fn the_rating_scheme_block_says_what_a_simple_scheme_has() {
     // The simple scheme: a single factor without a value.
