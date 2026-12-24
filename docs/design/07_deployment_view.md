@@ -289,8 +289,15 @@ maintainer releases a version like this:
    the SBOM to Dependency-Track.
 6. The maintainer publishes the draft GitHub release.
 
-Publishing jobs run only for tags of this repository. A manual run never
-attests or creates a release, and it publishes only to TestPyPI, if asked to.
+Publishing jobs run only for pushed tags of this repository. A manual run never
+attests or creates a release, also not on a tag, and it publishes only to
+TestPyPI, if asked to.
+
+If a release fails halfway, use "Re-run failed jobs" on its run (GitHub allows
+it for 30 days). A new manual run on the tag would succeed and publish nothing.
+If the job "Draft GitHub release" failed, delete its incomplete draft first,
+since a new run of the job creates another one.
+
 `gh attestation verify <file> --repo Gronner/ThreatWeaver` checks a file
 against its attestation.
 

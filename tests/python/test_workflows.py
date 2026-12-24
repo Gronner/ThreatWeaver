@@ -272,6 +272,29 @@ def all_jobs() -> list[tuple[str, str, str]]:
     ]
 
 
+def test_a_manual_release_run_attests_and_publishes_nothing() -> None:
+    # A manual run can be started on a tag, too, so the type of the ref doesn't
+    # tell a dry run from a release.
+    push = "github.event_name == 'push'"
+    release = ROOT / ".github" / "workflows" / "release.yaml"
+    # A push is a release, since only tags start the workflow.
+    trigger = text_of(release).split("\non:\n", 1)[1].split("\n\n", 1)[0]
+    assert "  push:\n    tags:\n" in trigger and "branches" not in trigger
+    jobs = jobs_of(release)
+    powerful = {
+        job
+        for job, text in jobs.items()
+        if re.search(r"^      [\w-]+: write$|\bsecrets\.", text, re.MULTILINE)
+    }
+    # TestPyPI is for manual runs. Of the job `files`, only one step attests.
+    assert {"files", "github-release", "pypi", "testpypi"} <= powerful
+    for job in powerful - {"files", "testpypi"}:
+        condition = re.search(r"^    if: (.+)$", jobs[job], re.MULTILINE)
+        assert condition is not None and push in condition.group(1), job
+    attest = re.search(r"if: (.+)\n\s+uses: actions/attest@", jobs["files"])
+    assert attest is not None and attest.group(1) == push
+
+
 def test_only_main_writes_the_rust_cache() -> None:
     # A pull request that could write the cache could poison the wheel build of
     # every other pull request (ADR-0026).
