@@ -96,6 +96,10 @@ profile = generic.profile.derive(
 )
 ```
 
+- The rules of a profile can't be changed: `Profile.rules` is a read-only tuple.
+  A built-in profile is shared by all models of the process, so a change would
+  silently add or hide threats in the others. `derive` is the way to other
+  rules.
 - `derive` returns a new profile and leaves the parent unchanged. It removes,
   then replaces, then adds. A replacing rule takes the place of the old one
   and may have another target, category and condition: the ID is what

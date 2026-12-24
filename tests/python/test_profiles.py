@@ -6,8 +6,11 @@ rule set of the built-in profiles.
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 from typing import Any, cast
+
+import pytest
 
 import three_rules
 from helpers import (
@@ -32,7 +35,7 @@ from threatweaver import (
 )
 from threatweaver._lower import lower
 from threatweaver.model import Model
-from threatweaver.profiles import KEEP
+from threatweaver.profiles import KEEP, generic
 from threatweaver.rating import cvss40, matrix
 from threatweaver.rating import simple as simple_scheme
 from three_rules import flow_tampering, spoofing, unencrypted_confidential_flow
@@ -97,6 +100,44 @@ def rule_ids(profile: Profile[Any]) -> list[str]:
     return [rule.id for rule in profile.rules]
 
 
+# -- the rules -----------------------------------------------------------------
+
+
+def test_the_rules_of_a_profile_cannot_be_changed() -> None:
+    # A built-in profile is shared by all models of the process, so a change would
+    # silently add or hide threats in the others.
+    before = tuple(generic.profile.rules)
+    rules: Any = generic.profile.rules
+    with pytest.raises(AttributeError):
+        rules.remove(generic.spoofing_process)
+    with pytest.raises(AttributeError):
+        rules.clear()
+    profile: Any = generic.profile
+    with pytest.raises(AttributeError):
+        profile.rules += (AUDIT,)
+    with pytest.raises(AttributeError):
+        profile.rules = ()
+    assert generic.profile.rules == before
+
+
+def test_a_profile_takes_its_rules_from_any_iterable() -> None:
+    items = [spoofing, AUDIT]
+    given: list[Any] = [items, tuple(items), iter(items), dict.fromkeys(items)]
+    for rules in given:
+        assert Profile("p", rules=rules).rules == (spoofing, AUDIT)
+    items.clear()
+    assert Profile("p", rules=[*parent().rules, AUDIT]).rules == (
+        *three_rules.RULES,
+        AUDIT,
+    )
+    assert Profile("p").rules == ()
+
+
+def test_a_copied_profile_has_the_same_number_of_rules() -> None:
+    assert copy.copy(parent()).rules == parent().rules
+    assert rule_ids(copy.deepcopy(parent())) == rule_ids(parent())
+
+
 # -- add -----------------------------------------------------------------------
 
 
@@ -104,8 +145,8 @@ def test_derive_adds_rules_after_those_of_the_parent() -> None:
     base = parent()
     derived = base.derive("x", add=[AUDIT])
     assert derived.id == "x"
-    assert derived.rules == [*base.rules, AUDIT]
-    assert base.rules == three_rules.RULES  # the parent is unchanged
+    assert derived.rules == (*base.rules, AUDIT)
+    assert base.rules == tuple(three_rules.RULES)  # the parent is unchanged
 
 
 def test_derive_is_the_only_way_to_add_rules() -> None:
@@ -127,11 +168,11 @@ def test_derive_keeps_scheme_lints_and_template() -> None:
 
 def test_replace_puts_the_new_rule_in_the_place_of_the_old_one() -> None:
     derived = parent().derive("x", replace=[OTHER_SPOOFING])
-    assert derived.rules == [
+    assert derived.rules == (
         OTHER_SPOOFING,
         flow_tampering,
         unencrypted_confidential_flow,
-    ]
+    )
     titles = [rule["title"] for rule in lower(_model(derived))["rules"]]
     assert "{{ target.name }} is somebody else" in titles
     assert "{{ target.name }} can be spoofed" not in titles
@@ -164,7 +205,7 @@ def test_the_replaced_rule_object_is_not_in_the_derived_profile() -> None:
 def test_remove_by_rule_and_by_id_give_the_same_rules() -> None:
     by_object = parent().derive("x", remove=[flow_tampering])
     by_id = parent().derive("x", remove=["STRIDE.T.flow-tampering"])
-    assert by_object.rules == by_id.rules == [spoofing, unencrypted_confidential_flow]
+    assert by_object.rules == by_id.rules == (spoofing, unencrypted_confidential_flow)
 
 
 def test_a_removed_rule_has_no_threats() -> None:
@@ -464,7 +505,7 @@ def test_of_two_rules_with_one_id_in_the_parent_the_first_counts() -> None:
         "profile 'x': remove: the rule 'STRIDE.S.external-entity' is not the rule "
         "of that ID in the profile 'broken'"
     ]
-    assert broken.derive("y", remove=[spoofing]).rules == []
+    assert broken.derive("y", remove=[spoofing]).rules == ()
     assert lowering_problems(_model(broken)) == [
         duplicate_id("rule", "STRIDE.S.external-entity")
     ]

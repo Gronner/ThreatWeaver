@@ -112,7 +112,7 @@ class Profile(Generic[RatingT]):
         template: StrPath | None = None,
     ) -> None:
         self.id = id
-        self.rules = as_items(rules)
+        self._rules: tuple[Rule[Any], ...] = tuple(as_items(rules))
         scheme: RatingScheme[Any, Any] = (
             simple_scheme if rating_scheme is None else rating_scheme
         )
@@ -122,6 +122,12 @@ class Profile(Generic[RatingT]):
         self.template: Path | None = _template_path(id, template, problems)
         if problems:
             raise ModelError(problems)
+
+    @property
+    def rules(self) -> tuple[Rule[Any], ...]:
+        """The rules, in the order they were given. `derive` makes a profile with
+        other rules."""
+        return self._rules
 
     @overload
     def derive(
@@ -187,7 +193,8 @@ class Profile(Generic[RatingT]):
         """
         problems: list[str] = []
         own: dict[str, Rule[Any]] = {}
-        own_rules: list[Any] = self.rules  # a wrong item is for lowering to report
+        # A wrong item is for lowering to report.
+        own_rules: tuple[Any, ...] = self.rules
         for item in own_rules:
             if (rule := _as_rule(item)) is not None:
                 # The first of two rules with one ID counts. The parent is wrong
