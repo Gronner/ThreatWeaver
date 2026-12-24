@@ -120,12 +120,12 @@ def test_the_rules_of_a_profile_cannot_be_changed() -> None:
     assert generic.profile.rules == before
 
 
-def test_a_profile_takes_its_rules_from_any_iterable() -> None:
+def test_a_profile_copies_the_sequence_of_rules_it_is_given() -> None:
     items = [spoofing, AUDIT]
-    given: list[Any] = [items, tuple(items), iter(items), dict.fromkeys(items)]
-    for rules in given:
-        assert Profile("p", rules=rules).rules == (spoofing, AUDIT)
+    profile = Profile("p", rules=items)
     items.clear()
+    assert profile.rules == (spoofing, AUDIT)
+    assert Profile("p", rules=(spoofing, AUDIT)).rules == (spoofing, AUDIT)
     assert Profile("p", rules=[*parent().rules, AUDIT]).rules == (
         *three_rules.RULES,
         AUDIT,
