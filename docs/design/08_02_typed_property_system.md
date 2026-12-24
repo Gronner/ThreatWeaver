@@ -54,8 +54,9 @@ class KeyStore(DataStore[KeyStoreProps]):
   the order of the arguments would decide which.
 - Besides properties, a schema class may hold private names, methods, properties
   of Python and other descriptors, nested classes, and constants. A constant is
-  annotated `ClassVar` or `Final`, or not at all. Its type may be one that only
-  type checkers know (`TYPE_CHECKING`).
+  annotated `ClassVar` or `Final`, or not at all. Its type must exist at run
+  time, not only under `TYPE_CHECKING`, since the annotations of a class are
+  resolved together with those of its properties.
 - Reading an unset property on an instance raises `AttributeError`. A schema
   instance tells with `is_set(name)` whether a property has a value or a
   default.

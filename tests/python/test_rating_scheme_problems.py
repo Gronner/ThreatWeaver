@@ -5,7 +5,7 @@ never a crash, and a validated scheme never drops a rating.
 from __future__ import annotations
 
 from enum import Flag
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar, cast
+from typing import Annotated, Any, cast
 
 import pytest
 
@@ -543,35 +543,6 @@ class CallingResidual(Residual["second_rating()"]):
 def test_a_name_in_quotes_is_never_run() -> None:
     analyze(amount_model(CallingResidual))
     assert calls == []
-
-
-class TypedRating(Rating):
-    """A rating class with a constant of a type that only type checkers know."""
-
-    if TYPE_CHECKING:
-        from collections import OrderedDict
-
-    names: ClassVar[OrderedDict[str, str]]
-    pair: Factor[Pair]
-
-
-class TypedResidual(Residual[TypedRating]):
-    if TYPE_CHECKING:
-        from collections import OrderedDict
-
-    names: ClassVar[OrderedDict[str, str]]
-    pair: Factor[Pair] | None = None
-
-
-def test_the_type_of_a_constant_of_a_rating_class_is_not_resolved() -> None:
-    scheme = composed_scheme(
-        "x",
-        rating=TypedRating,
-        residual=TypedResidual,
-        levels=Pair,
-        level="pair",
-    )
-    analyze(Model("m", "M", rating_scheme=scheme))
 
 
 class OwnLookup(Lookup):
