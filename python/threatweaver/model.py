@@ -645,7 +645,10 @@ class Component:
 
 
 class Boundary:
-    """A trust boundary. Boundaries nest (ADR-0018)."""
+    """A trust boundary. Boundaries nest (ADR-0018).
+
+    The ID must be unique in the model, since it isn't namespaced by component.
+    """
 
     def __init__(
         self,

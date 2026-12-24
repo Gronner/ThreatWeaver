@@ -18,6 +18,7 @@ import webshop
 from helpers import (
     ROOT,
     TWIN,
+    analysis_problems,
     check_golden,
     duplicate_id,
     lowering_problems,
@@ -300,6 +301,15 @@ def test_a_boundary_with_a_component_holds_its_elements() -> None:
     elements = by_id(ir["elements"])
     assert elements["orders/api"]["boundary"] == "cloud"
     assert elements["orders/db"]["boundary"] == "cloud"
+
+
+def test_a_boundary_id_has_the_syntax_of_an_element_id() -> None:
+    inner = Boundary("eu/dmz", "DMZ", [Process("a", "A")])
+    outer = Boundary("Cloud", "Cloud", [inner])
+    assert analysis_problems(Model("m", "M", boundaries=[outer])) == [
+        "boundary 'Cloud': IDs consist of lowercase letters, digits and '-'",
+        "boundary 'eu/dmz': IDs consist of lowercase letters, digits and '-'",
+    ]
 
 
 def test_flows_cannot_be_boundary_children() -> None:

@@ -593,6 +593,35 @@ fn reference_values_must_point_to_the_declared_type() {
 }
 
 #[test]
+fn boundary_ids_have_the_syntax_of_local_element_ids() {
+    for id in [
+        "", "Cloud", "eu/dmz", "my cloud", "-cloud", "cloud_1", "wolke-ä",
+    ] {
+        let mut ir = golden();
+        push(
+            &mut ir,
+            "boundaries",
+            json!({"id": id, "name": "B", "description": "", "parent": null}),
+        );
+        assert_eq!(
+            problems(&ir),
+            [format!(
+                "boundary '{id}': IDs consist of lowercase letters, digits and '-'"
+            )]
+        );
+    }
+    for id in ["dmz", "eu-dmz", "0", "2nd-floor-"] {
+        let mut ir = golden();
+        push(
+            &mut ir,
+            "boundaries",
+            json!({"id": id, "name": "B", "description": "", "parent": null}),
+        );
+        run(&ir);
+    }
+}
+
+#[test]
 fn boundaries_need_a_known_parent() {
     let mut ir = golden();
     ir["boundaries"][0]["parent"] = json!("sky");

@@ -88,9 +88,9 @@ analysis.report(
   (`node_labels`, `cluster_labels`, `edge_labels`).
 - User text (names, rendered titles and descriptions) reaches Typst only as
   JSON data, so it's never parsed as markup and needs no escaping. The DOT
-  holds only generated text: element IDs (validated in the core), flow IDs as
-  edge labels and generated cluster names (`cluster_0`, ...), since the syntax
-  of boundary IDs isn't checked. The template passes the names to diagraph as
+  holds no other text of the user than IDs with a checked syntax: element IDs,
+  and flow IDs as edge labels. The names of the clusters are generated
+  (`cluster_0`, ...). The template passes the names to diagraph as
   `labels`, `clusters` and `edges` (as `text(name)`), with `math-mode: "text"`
   so they aren't evaluated as math. diagraph addresses an edge by its endpoints
   and its index among the edges between them, so `edge_labels` lists the flow
