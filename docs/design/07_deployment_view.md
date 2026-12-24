@@ -299,12 +299,17 @@ and replaces their section.
 
 Publishing jobs run only for pushed tags of this repository. A manual run never
 attests or creates a release, also not on a tag, and it publishes only to
-TestPyPI, if asked to.
+TestPyPI, if asked to. The tag 0.1.0-rc.1 is an exception: GitHub runs the
+workflow file of the chosen tag, and that one still attests and publishes in a
+manual run. Don't start one there.
 
 If a release fails halfway, use "Re-run failed jobs" on its run (GitHub allows
-it for 30 days). A new manual run on the tag would succeed and publish nothing.
-If the job "Draft GitHub release" failed, delete its incomplete draft first,
-since a new run of the job creates another one.
+it for 30 days). It uploads the same files again, and PyPI accepts those it
+already has if their content is the same. "Re-run all jobs" builds new files,
+which PyPI refuses if their content differs from what it has under that name. A
+new manual run on the tag would succeed and publish nothing. If the job "Draft
+GitHub release" failed, delete its incomplete draft first, since a new run of
+the job creates another one.
 
 `gh attestation verify <file> --repo Gronner/ThreatWeaver` checks a file
 against its attestation.
