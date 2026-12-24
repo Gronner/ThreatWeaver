@@ -17,7 +17,12 @@
     [No threats were identified.]
   } else {
     let settled = counts.complete + counts.closed_by_triage
-    let percent = int(calc.round(100 * settled / total))
+    let rounded = int(calc.round(100 * settled / total))
+    let percent = if rounded == 0 and settled > 0 {
+      "<1"
+    } else if rounded == 100 and settled < total {
+      ">99"
+    } else { rounded }
     let be(number) = if number == 1 [is] else [are]
     [
       #settled of #count(total, "threat", "threats") (#percent %)

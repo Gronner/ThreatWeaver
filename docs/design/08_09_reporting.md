@@ -150,7 +150,9 @@ analysis.report(
   | `rules-section` | Rules with category, target and number of threats |
 
   The status comes before the threats, so that the state of the threat model is
-  easy to find.
+  easy to find. The report shows 0 % only when no threat is settled and 100 %
+  only when all are settled. Otherwise it shows "<1 %" or ">99 %" if rounding
+  would give either endpoint.
 
   Long IDs in tables can wrap with invisible break characters. Copy a threat ID
   from the threat details instead, where the template adds no such characters.
