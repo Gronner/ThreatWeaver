@@ -2,10 +2,10 @@
 #import "../style.typ": *
 
 /// The properties that are set, as `name: value, ...`.
-#let props-text(props) = {
+#let props-text(props, empty: [–]) = {
   let set-props = props.pairs().filter(((_, value)) => value != none)
   if set-props.len() == 0 {
-    [–]
+    empty
   } else {
     set-props.map(((name, value)) => [#name: #show-value(value)]).join[, ]
   }
@@ -26,7 +26,7 @@
       table.header[ID][Name][Inside][Elements],
       ..data.boundaries.map(boundary => (
         fitted(id-text(boundary.id)),
-        fitted(boundary.name),
+        fitted[#boundary.name#if boundary.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#boundary.description]]],
         if boundary.parent == none [–] else { fitted(boundary-name(boundary.parent)) },
         fitted(names-text(boundary.elements, element-name)),
       )).flatten(),
@@ -95,6 +95,9 @@
         if paired {
           details.push([*Paired with:* #if flow.flow.pair == none [–] else [#flow-name(flow.flow.pair)]])
         }
+        let props = props-text(flow.props, empty: none)
+        if props != none { details.push([*Properties:* #props]) }
+        if flow.description != "" { details.push([#flow.description]) }
         with-details(summary, details)
       }).flatten(),
     )

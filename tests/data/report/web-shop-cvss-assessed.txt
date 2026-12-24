@@ -52,15 +52,15 @@ Name and ID From To Crosses boundary
 Confirm order
 f-confirm
 Orders API Customer yes
-Data: Order data; Paired with: Place order
+Data: Order data; Paired with: Place order; Properties: encrypted: yes
 Place order
 f-order
 Customer Orders API yes
-Data: Card data, Order data; Paired with: Confirm order
+Data: Card data, Order data; Paired with: Confirm order; Properties: encrypted: no
 Store order
 f-store
 Orders API Orders database no
-Data: Order data; Paired with: –
+Data: Order data; Paired with: –; Properties: encrypted: no
 3.4 Assets
 ID Name Carried or held by Properties
 card-data Card data Place order confidentiality: HIGH, 

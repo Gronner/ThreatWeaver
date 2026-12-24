@@ -31,6 +31,7 @@ from threatweaver import (
     Eliminate,
     ExternalEntity,
     Flow,
+    FlowProps,
     Lint,
     LintConfig,
     LintError,
@@ -930,7 +931,42 @@ def report_text(model: Model[Any]) -> str:
     return text_of(analyze(model).report(creation_date=DATE))
 
 
-# -- the flows of a pair -------------------------------------------------------
+# -- boundaries, flows and references ------------------------------------------
+
+
+class BusProps(FlowProps):
+    replay_window: Prop[int] = prop(default=15)
+
+
+class Bus(Flow[BusProps]):
+    """A flow with a default replay window in minutes."""
+
+
+def test_flow_details_include_defaults_but_not_unset_properties() -> None:
+    source, destination = Process("a", "Sender"), Process("b", "Receiver")
+    send = Bus(
+        "send",
+        "Send",
+        source,
+        destination,
+        description="Over the private bus.",
+        props=BusProps(encrypted=False, protocol="AMQP"),
+    )
+    reply = Flow("reply", "Reply", destination, source, pair=send)
+    flows = between(
+        report_text(Model("m", "M", flows=[send, reply])), "Data flows", "Assets"
+    )
+    assert flows.count("Properties:") == 1
+    assert "Over the private bus." in flows
+    assert "encrypted: no" in flows and "protocol: AMQP" in flows
+    assert "replay_window: 15" in flows and "authenticated:" not in flows
+
+
+def test_boundary_descriptions_appear_with_their_names() -> None:
+    app = Process("app", "App")
+    site = Boundary("site", "Office", [app], description="Private network.")
+    text = report_text(Model("m", "M", elements=[app], boundaries=[site]))
+    assert "Office Private network." in between(text, "Trust boundaries", "Data flows")
 
 
 def test_table_references_distinguish_objects_with_the_same_name() -> None:

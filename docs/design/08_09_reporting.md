@@ -157,6 +157,11 @@ analysis.report(
   Long IDs in tables can wrap with invisible break characters. Copy a threat ID
   from the threat details instead, where the template adds no such characters.
 
+  The tables show non-null properties, including defaults and custom properties.
+  An omitted property doesn't mean false. An unset property can leave a threat
+  undecided. The fonts must cover these values and the descriptions, too.
+  Component descriptions are in the data but not in the default report.
+
   Counts in the text are correct in singular and plural ("1 finding", "2
   findings").
 - Users select a custom template directory and optionally additional fonts. A
@@ -273,9 +278,9 @@ is a complete template made of them.
 | `rating-scheme` | P | The factors with their values, whether ratings have a risk value, the note about CVSS, and the matrix with colored levels | If the level is a factor as it was rated and there is no value: a sentence that says so, with the levels |
 | `assumption-table` | | The assumptions with status, what they relate to and the threats that rely on them | "The model has no assumptions." |
 | `overview-diagram` | P | The data flow diagram with its legend. `risk-colors` works as in `diagram-section` | The sentence for a model without elements, or the notice for one that is too large |
-| `boundary-table` | | The trust boundaries | "The model has no trust boundaries." |
+| `boundary-table` | | The trust boundaries with their descriptions | "The model has no trust boundaries." |
 | `element-table` | | The elements except flows | "The model has no elements." |
-| `flow-table` | | The data flows, pairs next to each other | "The model has no data flows." |
+| `flow-table` | | The data flows with their properties and descriptions, pairs next to each other | "The model has no data flows." |
 | `asset-table` | | The assets | "The model has no assets." |
 | `progress` | P | How many threats are settled, complete, closed by triage and open, as a sentence and a bar | "No threats were identified." |
 | `status-chart` | P | The threats by status, with bars | "No threats were identified." |
