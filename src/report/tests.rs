@@ -718,6 +718,26 @@ fn an_unknown_variable_is_reported_with_its_hint() {
 }
 
 #[test]
+fn a_package_that_isnt_bundled_is_named() {
+    let directory = Scratch::new("package");
+    for (import, problem) in [
+        // Not bundled, and another version of a bundled one.
+        (
+            "@preview/cetz:0.3.0",
+            "package not found (searched for @preview/cetz:0.3.0)",
+        ),
+        (
+            "@preview/diagraph:0.3.0",
+            "package not found (searched for @preview/diagraph:0.3.0)",
+        ),
+    ] {
+        directory.write("main.typ", &format!("#import \"{import}\"\n"));
+        let problems = generate(&analysis_of(&golden()), &with_template(&directory)).unwrap_err();
+        assert_eq!(problems, [format!("main.typ:1:9: {problem}")]);
+    }
+}
+
+#[test]
 fn a_syntax_error_in_an_included_file_names_the_file() {
     let directory = Scratch::new("include");
     directory.write("main.typ", "#include \"part.typ\"\n");

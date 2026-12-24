@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use typst::diag::{FileError, FileResult};
+use typst::diag::{FileError, FileResult, PackageError};
 use typst::foundations::{Bytes, Datetime, Dict, Duration, Str, Value};
 use typst::syntax::package::PackageSpec;
 use typst::syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
@@ -237,10 +237,14 @@ impl ReportWorld {
     fn package_file(spec: &PackageSpec, path: &VirtualPath) -> FileResult<Bytes> {
         let name = spec.to_string();
         let wanted = path.get_without_slash();
-        PACKAGES
+        let package = PACKAGES
             .iter()
             .find(|package| package.spec == name)
-            .and_then(|package| package.files.iter().find(|(file, _)| *file == wanted))
+            .ok_or_else(|| FileError::Package(PackageError::NotFound(spec.clone())))?;
+        package
+            .files
+            .iter()
+            .find(|(file, _)| *file == wanted)
             .map(|(_, data)| Bytes::new(*data))
             .ok_or_else(|| FileError::NotFound(path.get_without_slash().into()))
     }
