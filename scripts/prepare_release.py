@@ -16,8 +16,8 @@ The script
 2. sets the version in `Cargo.toml` (only in `[package]`) and updates
    `Cargo.lock` with `cargo update -p threatweaver-core --offline`;
 3. prints what is left for the maintainer: reviewing the changelog, checking
-   `macos_target`, committing, merging, the dry run, the check of P1, tagging
-   and publishing.
+   `macos_target` and the README, committing, merging, the dry run, the check
+   of P1, tagging and publishing.
 
 It commits, tags and pushes nothing, and it leaves the files as they were if
 it refuses the version or finds no changelog section. Needs Python 3.11 or
@@ -158,8 +158,9 @@ def next_steps(version: str) -> str:
     return f"""\
 Prepared {version} (CHANGELOG.md, Cargo.toml, Cargo.lock). Next (details in
 chapter 7.2, "Release process"):
-  1. Review CHANGELOG.md and check that macos_target in the justfile is still
-     the oldest macOS release with security updates.
+  1. Review CHANGELOG.md. Check that macos_target in the justfile is still
+     the oldest macOS release with security updates, and that the README fits
+     {version}: it is the page on PyPI and can't be changed there later.
   2. Commit as 'chore(release): {version}', review and merge.
   3. Before the tag, run release.yaml on main (dry run or testpypi) and check
      P1 on the idle reference machine (just bench analyze).
