@@ -83,7 +83,7 @@ that call in the same way, except `Flow.pair_with`, which stops at the first:
 
 | Call | Raises |
 |------|--------|
-| `Component(...)` with wrong items or something else than a list, members that belong to another component, or ports that aren't part of it, aren't elements or have a name that isn't a string | `ModelError` |
+| `Component(...)` with wrong items or something else than a list, members that belong to another component, or ports that aren't part of it, aren't elements, are flows or have a name that isn't a string | `ModelError` |
 | `Flow(pair=...)` and `Flow.pair_with` with something that isn't a flow, with the flow itself or if one of the two is already paired with another flow | `ModelError` |
 | `Profile(template=...)` with something that isn't a path, `Profile.derive` with rules that don't fit | `ModelError` |
 | `from_vector` and `residual_from_vector` of the CVSS ratings | `ModelError` |
