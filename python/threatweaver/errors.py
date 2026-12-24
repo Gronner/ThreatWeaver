@@ -27,6 +27,14 @@ class ThreatWeaverError(Exception):
     port) isn't part of it.
     """
 
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Pickle and copy the arguments and the attributes as they are.
+
+        By default Python calls the constructor with the arguments, which hold
+        the finished text and not what the constructor takes.
+        """
+        return Exception.__new__, (type(self), *self.args), self.__dict__
+
 
 class ModelError(ThreatWeaverError):
     """The model, the assessment or another argument is invalid.
@@ -39,10 +47,6 @@ class ModelError(ThreatWeaverError):
         count = len(self.problems)
         lines = "\n".join(f"  - {problem}" for problem in self.problems)
         super().__init__(f"{count} problem{'s' if count != 1 else ''} found:\n{lines}")
-
-    def __reduce__(self) -> tuple[Any, ...]:
-        """Pickle and copy by the problems. By default it would be by the text."""
-        return type(self), (self.problems,), self.__dict__
 
 
 class ReportError(ThreatWeaverError):
@@ -60,10 +64,6 @@ class ReportError(ThreatWeaverError):
             f"{lines}"
         )
 
-    def __reduce__(self) -> tuple[Any, ...]:
-        """Pickle and copy by the problems. By default it would be by the text."""
-        return type(self), (self.problems,), self.__dict__
-
 
 class LintError(ThreatWeaverError):
     """Lints at level `deny` have findings. Carries all of them.
@@ -73,7 +73,8 @@ class LintError(ThreatWeaverError):
     generated from it.
 
     It can't be pickled, since it holds the analysis (ADR-0002). A worker process
-    calls `analyze` with `raise_on_deny=False` and returns the findings as text.
+    calls `analyze` with `raise_on_deny=False` and returns the findings as text
+    (see chapter 8.11 for how to start it).
     """
 
     def __init__(self, findings: Sequence[LintFinding], analysis: Analysis) -> None:
