@@ -267,7 +267,9 @@ maintainer releases a version like this:
    `CHANGELOG.md` (`just changelog`), sets the version in `Cargo.toml` and
    updates `Cargo.lock`. Review `CHANGELOG.md`, and check that `macos_target`
    in the `justfile` is still the oldest macOS release with security updates
-   (raise it if not). Commit as `chore(release): <version>` on a bookmark,
+   (raise it if not). Check that the README fits the version (its status, the
+   versions it names, how to install it): it is the page on PyPI, which can't be
+   changed for a version. Commit as `chore(release): <version>` on a bookmark,
    review and merge.
 2. Run `release.yaml` manually on `main` (dry run, or `testpypi`). Pull
    requests build only the Linux x86_64 wheel, so this is the first build of
