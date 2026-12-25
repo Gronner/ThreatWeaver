@@ -55,9 +55,12 @@ reminder.
   (`not_applicable`, with the reason) or removes the rule in a derived profile.
   The description of `STRIDE.R.data-store` says that it applies only if the
   store holds logs.
-- An unset property can leave a threat undecided (ADR-0005). A condition over
-  `data` does not match an empty data list. This does not affect reminders or
-  rules that do not read `data`.
+- An unset property can leave a threat undecided (ADR-0005). For example, a
+  flow carrying one asset with no availability level gets an undecided
+  `STRIDE.D.flow`. If another carried asset has `availability=Level.HIGH`,
+  the threat is definite. A built-in condition over `data` does not match an
+  empty data list. This does not affect reminders or rules that do not read
+  `data`.
 - These conditions are choices of the built-in profiles, not requirements
   of STRIDE. Flow tampering checks message protection at a trust boundary,
   even when no data is listed. Disclosure and denial of service can also
