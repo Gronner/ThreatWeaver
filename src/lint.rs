@@ -108,6 +108,11 @@ pub const LINTS: &[Lint] = &[
         check: mitigation_without_control,
     },
     Lint {
+        id: "no-threat-sources",
+        default: Level::Warn,
+        check: no_threat_sources,
+    },
+    Lint {
         id: "orphaned-assessment",
         default: Level::Warn,
         check: orphaned_assessment,
@@ -608,6 +613,23 @@ fn lint_config_not_applicable(input: &Input) -> Vec<Draft> {
              level scale '{}' of the scheme '{}'",
             threshold.id, threshold.variant, scheme.levels, scheme.id
         ),
+        ..Draft::default()
+    }]
+}
+
+/// A model that can't have threats, e.g. since its profile was forgotten.
+/// Without a finding it would look safe. Rules that match nothing are a
+/// result, and so is a model without elements. The finding names no IDs, since
+/// it concerns the whole model.
+fn no_threat_sources(input: &Input) -> Vec<Draft> {
+    let ir = &input.model.ir;
+    if ir.elements.is_empty() || !ir.rules.is_empty() || !ir.manual_threats.is_empty() {
+        return Vec::new();
+    }
+    vec![Draft {
+        message: "no threats are possible: the model has no rules from a profile and no manual \
+                  threats"
+            .to_owned(),
         ..Draft::default()
     }]
 }

@@ -1639,6 +1639,7 @@ mod tests {
                 ("lint-config-not-applicable", "warn", 0),
                 ("missing-required-property", "deny", 0),
                 ("mitigation-without-control", "warn", 0),
+                ("no-threat-sources", "warn", 0),
                 ("orphaned-assessment", "warn", 1),
                 ("paired-flows-not-opposite", "warn", 0),
                 ("residual-above-rating", "warn", 0),

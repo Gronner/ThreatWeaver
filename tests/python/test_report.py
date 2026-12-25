@@ -701,10 +701,12 @@ def test_the_lint_summary_without_findings() -> None:
 
 def test_the_lint_summary_has_findings_of_every_level() -> None:
     # A denied finding (a missing required property), warnings (the flow has
-    # no data, the element no flow) and a lint that is off.
+    # no data, the element no flow) and a lint that is off. The rule is for
+    # external entities and matches nothing.
     model = Model(
         "m",
         "M",
+        profile=Profile("p", rules=[three_rules.spoofing]),
         flows=[
             Flow(
                 "f",

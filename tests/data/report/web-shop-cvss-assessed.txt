@@ -286,6 +286,7 @@ flow-without-data warn 0
 lint-config-not-applicable warn 0
 missing-required-property deny 0
 mitigation-without-control warn 0
+no-threat-sources warn 0
 orphaned-assessment warn 0
 paired-flows-not-opposite warn 0
 residual-above-rating warn 0
@@ -330,13 +331,13 @@ warn unassessed-threat threat 'STRIDE.S.process@api' is
 identified: the assessment has no valid 
 entry for it
 STRIDE.S.process@api, api
+Web shop 10 / 13
+=== page 11 ===
+Level Lint Finding Concerns
 warn unassessed-threat threat 'STRIDE.T.data-store@db' is 
 identified: the assessment has no valid 
 entry for it
 STRIDE.T.data-store@db, db
-Web shop 10 / 13
-=== page 11 ===
-Level Lint Finding Concerns
 warn unassessed-threat threat 'STRIDE.T.process@api' is 
 identified: the assessment has no valid 
 entry for it

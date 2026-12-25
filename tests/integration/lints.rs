@@ -174,6 +174,12 @@ fn cases() -> Vec<Case> {
             expected: vec![expect(&[], &["lonely"], &[])],
         },
         Case {
+            lint: "no-threat-sources",
+            default: Level::Warn,
+            trigger: |ir| ir["rules"] = json!([]),
+            expected: vec![expect(&[], &[], &[])],
+        },
+        Case {
             lint: "flow-without-data",
             default: Level::Warn,
             trigger: |ir| element(ir, "f-confirm")["flow"]["data"] = json!([]),
@@ -324,7 +330,7 @@ fn the_registry_has_stable_ids_and_the_documented_default_levels() {
         .collect();
     expected.sort();
     assert_eq!(settings, expected);
-    assert_eq!(settings.len(), 15);
+    assert_eq!(settings.len(), 16);
     for setting in &analysis.lint_settings {
         assert_eq!(setting.level, setting.default, "{}", setting.id);
     }
@@ -506,6 +512,32 @@ fn one_entry_makes_every_unassessed_threat_a_finding() {
 }
 
 // -- the edge of each lint ----------------------------------------------------
+
+#[test]
+fn a_model_without_rules_and_manual_threats_has_no_threat_sources() {
+    let mut ir = golden();
+    ir["rules"] = json!([]);
+    let analysis = run(&ir);
+    let findings = found(&analysis, "no-threat-sources");
+    assert_eq!(findings.len(), 1);
+    assert_eq!(
+        findings[0].message,
+        "no threats are possible: the model has no rules from a profile and no manual threats"
+    );
+}
+
+#[test]
+fn a_manual_threat_is_a_threat_source() {
+    let mut ir = golden();
+    ir["rules"] = json!([]);
+    add_manual(&mut ir, manual("supply-chain", "f-order"));
+    assert!(found(&run(&ir), "no-threat-sources").is_empty());
+}
+
+#[test]
+fn a_model_without_elements_needs_no_threat_sources() {
+    assert!(found(&run(&minimal()), "no-threat-sources").is_empty());
+}
 
 #[test]
 fn a_required_property_with_a_default_or_a_value_is_not_missing() {
@@ -817,7 +849,10 @@ fn the_risk_level_must_belong_to_the_scheme() {
 fn everything() -> Value {
     let mut ir = golden();
     for case in cases() {
-        (case.trigger)(&mut ir);
+        // Without rules, most of the other lints find nothing.
+        if case.lint != "no-threat-sources" {
+            (case.trigger)(&mut ir);
+        }
     }
     for lint in ["untreated-risk-above", "unverified-treatment"] {
         set_level(&mut ir, lint, "warn");
@@ -838,10 +873,11 @@ fn all_findings_are_collected_and_sorted() {
     let analysis = run(&everything());
     let mut lints: Vec<&str> = lint_ids(&analysis);
     lints.dedup();
-    // Every lint but `eliminated-threat-still-present` and
-    // `lint-config-not-applicable`, which this model can't trigger together
-    // with the others (the second one needs the threshold of another scale,
-    // which `untreated-risk-above` needs on the scale of the scheme).
+    // Every lint but `eliminated-threat-still-present`,
+    // `lint-config-not-applicable` and `no-threat-sources`, which this model
+    // can't trigger together with the others (the second one needs the
+    // threshold of another scale, which `untreated-risk-above` needs on the
+    // scale of the scheme, and the third one a model without rules).
     assert_eq!(
         lints,
         [

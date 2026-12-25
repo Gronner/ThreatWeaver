@@ -64,6 +64,9 @@ class Lint(StrEnum):
     """Assumptions with status unvalidated. Default: warn."""
     TREATMENT_RELIES_ON_INVALID_ASSUMPTION = "treatment-relies-on-invalid-assumption"
     """Treatments that rely on an invalid assumption. Default: deny."""
+    NO_THREAT_SOURCES = "no-threat-sources"
+    """A model with elements, but without rules and manual threats, so that no
+    threat is possible. Often a forgotten `profile=`. Default: warn."""
     LINT_CONFIG_NOT_APPLICABLE = "lint-config-not-applicable"
     """The profile's `untreated_risk_above` is on another level scale than the
     model's scheme, so `untreated-risk-above` doesn't run. Default: warn."""

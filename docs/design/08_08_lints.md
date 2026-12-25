@@ -20,6 +20,7 @@ a level: `allow`, `warn` or `deny`
 | `residual-above-rating` | warn | Residual risk above the original rating: a higher level, or the same level and a higher risk value if the scheme has one (a CVSS score of 7.5 after 7.3). It can be intended, e.g. when a treatment increases the attack surface, and is then explained in the rationale |
 | `mitigation-without-control` | warn | `Mitigate` treatments that reference no control |
 | `paired-flows-not-opposite` | warn | Request/response pairs whose flows don't run in opposite directions, i.e. the source of one isn't the destination of the other. One finding per pair, listing both flows in `elements` and naming both in the message |
+| `no-threat-sources` | warn | A model with elements that has neither rules nor manual threats, so that no threat is possible, e.g. since `profile=` was forgotten. One finding, which names no IDs, since it concerns the whole model |
 | `lint-config-not-applicable` | warn | A lint setting that doesn't fit the model and is therefore ignored: the profile's `untreated_risk_above` on another level scale than the model's scheme, after the model replaced the profile's scheme (8.7), while `untreated-risk-above` isn't `allow`. One finding, which names no IDs |
 
 The core has a registry of these lints (`src/lint.rs`): ID, default level and
@@ -33,6 +34,11 @@ check collects all its findings.
 a CVSS rating has eight or eleven factors. These cases have no lint, since they
 can be intended: a `Mitigate` whose residual changes nothing, and a pair whose
 flows belong to two components or carry different data.
+
+`no-threat-sources` says that nothing was checked. A model without a profile is
+allowed (8.7), but its empty result looks like a safe system. Rules that match
+nothing are a result, so they give no finding, and neither does a model without
+elements.
 
 SR-CHK-03.4 asks for unvalidated and invalid assumptions. An invalid
 assumption is reported through the treatments that rely on it (SR-ASM-08.2).

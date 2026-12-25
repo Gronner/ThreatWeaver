@@ -35,6 +35,7 @@ from threatweaver import (
     LintError,
     LintFinding,
     LintLevel,
+    ManualThreat,
     Mitigate,
     Model,
     ModelError,
@@ -80,6 +81,10 @@ class OtherScale(Scale):
     HIGH = 2
 
 
+spoofing_only = Profile("spoofing-only", rules=[three_rules.spoofing])
+"""One rule for external entities, which matches no process and no flow."""
+
+
 type Built = tuple[Model, Assessment | None]
 
 
@@ -108,6 +113,12 @@ def rated_high(rationale: str | None = "Because.") -> SimpleRating:
 def missing_required() -> Built:
     service = OwnedProcess("svc", "Service", OwnedProps())
     flow = Flow("f", "Flow", service, Process("db", "DB"), data=[order_data])
+    return Model("m", "M", profile=spoofing_only, flows=[flow]), None
+
+
+def no_sources() -> Built:
+    source, destination = Process("a", "A"), Process("b", "B")
+    flow = Flow("f", "Flow", source, destination, data=[order_data])
     return Model("m", "M", flows=[flow]), None
 
 
@@ -263,6 +274,7 @@ CASES = [
     ),
     Case(Lint.DISCONNECTED_ELEMENT, LintLevel.WARN, disconnected, (), ("lonely",)),
     Case(Lint.FLOW_WITHOUT_DATA, LintLevel.WARN, no_data, (), ("f",)),
+    Case(Lint.NO_THREAT_SOURCES, LintLevel.WARN, no_sources, (), ()),
     Case(
         Lint.PAIRED_FLOWS_NOT_OPPOSITE,
         LintLevel.WARN,
@@ -365,6 +377,7 @@ def test_the_lint_ids_are_stable() -> None:
         "unvalidated-assumption",
         "treatment-relies-on-invalid-assumption",
         "lint-config-not-applicable",
+        "no-threat-sources",
     }
     assert {case.lint for case in CASES} == set(Lint)
 
@@ -461,12 +474,14 @@ def test_the_order_of_the_model_does_not_change_the_findings() -> None:
     forward = Model(
         "m",
         "M",
+        profile=spoofing_only,
         flows=[Flow("f1", "F1", a, b), Flow("f2", "F2", b, a)],
         elements=[Process("x", "X"), Process("y", "Y")],
     )
     backward = Model(
         "m",
         "M",
+        profile=spoofing_only,
         flows=[Flow("f2", "F2", b, a), Flow("f1", "F1", a, b)],
         elements=[Process("y", "Y"), Process("x", "X")],
     )
@@ -522,6 +537,55 @@ def test_an_unassessed_threat_with_an_orphaned_entry_does_not_claim_no_entry() -
         if REPUDIATION in f.threats
     ]
     assert "has no entry" not in finding.message
+
+
+def without_threats(**options: Any) -> Model:
+    """An unencrypted flow between processes, which `spoofing_only` ignores."""
+    source, destination = Process("a", "A"), Process("b", "B")
+    flow = Flow("f", "Flow", source, destination, data=[order_data])
+    return Model("m", "M", flows=[flow], **options)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {},
+        {"rating_scheme": acme_risk},
+        {"profile": Profile("acme", rating_scheme=acme_risk)},
+    ],
+    ids=["no profile", "only a scheme", "a profile without rules"],
+)
+def test_a_model_that_can_have_no_threats_has_a_finding(
+    options: dict[str, Any],
+) -> None:
+    analysis = analyze(without_threats(**options))
+    assert analysis.threats == ()
+    assert [str(finding) for finding in analysis.lints] == [
+        "warn no-threat-sources: no threats are possible: the model has no rules"
+        " from a profile and no manual threats"
+    ]
+    with pytest.raises(LintError):
+        analyze(
+            without_threats(**options),
+            lints=LintConfig({Lint.NO_THREAT_SOURCES: LintLevel.DENY}),
+        )
+
+
+def test_rules_that_match_nothing_are_no_finding() -> None:
+    analysis = analyze(without_threats(profile=spoofing_only))
+    assert (analysis.threats, analysis.lints) == ((), ())
+
+
+def test_a_model_with_only_manual_threats_needs_no_profile() -> None:
+    model = without_threats()
+    theft = ManualThreat("theft", "Theft", element=model.flows[0].source)
+    model.threats.append(theft)
+    analysis = analyze(model)
+    assert [finding.lint for finding in analysis.lints] == [Lint.UNASSESSED_THREAT]
+
+
+def test_an_empty_model_has_no_finding() -> None:
+    assert analyze(Model("m", "M")).lints == ()
 
 
 # -- deny ------------------------------------------------------------------------

@@ -689,6 +689,7 @@ flow-without-data warn 0
 lint-config-not-applicable warn 1
 missing-required-property deny 0
 mitigation-without-control warn 0
+no-threat-sources warn 0
 orphaned-assessment warn 0
 paired-flows-not-opposite warn 0
 residual-above-rating warn 0
