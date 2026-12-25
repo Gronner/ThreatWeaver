@@ -174,15 +174,32 @@ assessed again and is the smallest one that solves the problem.
   leave out P1. They name both and point to chapter 7.2. `just bench report`
   isn't one of them, since the report has no target.
 
-**Step 7: built-in profiles.**
+**Step 7: built-in profiles.** Finding 40 and the fixes from the review of all
+15 rules come before the next release candidate.
 
-- 40: `STRIDE.T.flow` doesn't match an encrypted flow, but encryption alone
-  doesn't stop tampering. The condition becomes `~FlowProps.authenticated &
-  Flow.crosses_boundary`, and `authenticated` gets a docstring: the receiver
-  detects changed or forged messages. This comes before the next release
-  candidate.
-- Review the rules of `generic` and `simple` before 1.0, so that they can be
-  frozen.
+- 40: `STRIDE.T.flow` uses `~FlowProps.authenticated & Flow.crosses_boundary`,
+  since encryption alone does not stop tampering and signed messages can be
+  sent in the clear.
+- Keep both property names and explain message authentication and effective
+  encryption separately, since neither implies the other.
+- Keep the disclosure condition but describe a possibility, since encryption
+  or confidentiality can be unknown.
+- Keep all nine reminders but ask about evidence for external entities, since
+  a system may already have proof of their actions.
+- List the data of a disrupted flow separately so the text fits several assets.
+- Keep the thresholds and check `data`, since the rules concern what is sent
+  or stored, not everything the element affects.
+- Keep the crossing only for flow tampering, since disclosure and disruption
+  also matter within one trust zone.
+- Keep both profiles, their shared rules and their lint settings, since both
+  rating schemes use `RiskLevel`.
+- Describe orders before signing in both shops so the assessment can show the
+  mitigation and its verification.
+- The locker shop checks message authentication even on internal flows and
+  leaves tampering in Paris open, since the lock's checks are unknown.
+- Keep the IDs, targets, categories and Python names, since they still fit all
+  15 rules, and clarify the freeze in ADR-0029 and 8.7 because a changed
+  condition can orphan an assessment entry.
 
 **Found during step 3**, independent of the other steps.
 
@@ -196,6 +213,7 @@ example in the README doesn't run with 0.1.0-rc.1.
 
 ### 8. User documentation
 
+- Explain how to model TLS, message authentication and controls (8.7).
 - A user guide in Markdown (SR-USE-03, chapter 2): getting started, concepts
   (model, rules, assessment, rating, lints, report), how-tos (element types,
   rules, rating schemes, profiles, templates, lints in CI), built on the
