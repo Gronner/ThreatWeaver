@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from threatweaver.analysis import Analysis, LintFinding
 
+__all__ = ["LintError", "ModelError", "ReportError", "ThreatWeaverError"]
+
 
 def _printable(problems: Sequence[str]) -> list[str]:
     """The problems with each half of a surrogate pair as an escape.

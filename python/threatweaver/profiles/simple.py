@@ -9,6 +9,8 @@ from __future__ import annotations
 from threatweaver.profiles import Profile, generic
 from threatweaver.rating import simple as simple_scheme
 
+__all__ = ["profile"]
+
 profile = Profile(
     "simple",
     rules=generic.profile.rules,

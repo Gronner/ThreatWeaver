@@ -27,6 +27,25 @@ from threatweaver.rating import RiskLevel
 from threatweaver.rating.cvss40 import scheme
 from threatweaver.rules import Rule, Stride
 
+__all__ = [
+    "denial_of_service_data_store",
+    "denial_of_service_flow",
+    "denial_of_service_process",
+    "disclosure_data_store",
+    "disclosure_flow",
+    "disclosure_process",
+    "elevation_of_privilege_process",
+    "profile",
+    "repudiation_data_store",
+    "repudiation_external_entity",
+    "repudiation_process",
+    "spoofing_external_entity",
+    "spoofing_process",
+    "tampering_data_store",
+    "tampering_flow",
+    "tampering_process",
+]
+
 _DATA = "{{ data | map(attribute='name') | join(', ') }}"
 
 spoofing_external_entity = Rule(
