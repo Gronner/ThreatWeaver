@@ -550,8 +550,8 @@ Element: Unlock door locker-paris/f-unlock
 Category: Elevation of privilege
 Status: Identified (undecided: a value is missing)
 Affected assets: Unlock command (locker-paris/command), Injury to a person at the locker (locker-paris/injury)
-Relevant controls: Lock checks the controller's identity (locker-paris/lock-auth) (implemented)
-Other controls on the element: Commands carry a MAC (locker-paris/lock-signing) (implemented)
+Relevant controls: Lock checks the controller's identity (locker-paris/lock-auth) (implemented), Commands carry a 
+MAC (locker-paris/lock-signing) (implemented)
 6.24 Unlock door can be disrupted
 ID: STRIDE.D.flow@locker-paris/f-unlock
 Element: Unlock door locker-paris/f-unlock

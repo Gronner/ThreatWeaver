@@ -1108,6 +1108,11 @@
           "type": "enum",
           "id": "threatweaver.model.ControlKind",
           "variant": "AUTHORIZATION"
+        },
+        {
+          "type": "enum",
+          "id": "threatweaver.model.ControlKind",
+          "variant": "INTEGRITY"
         }
       ],
       "references": []
