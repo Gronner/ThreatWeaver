@@ -13,8 +13,8 @@
 | Boundary ID | Like a local element ID. Not namespaced by component, unique in the whole model, so a component function that creates its own boundary puts its ID in front with a `-`: `ota-eu-dmz` | User-provided |
 | Assumption ID | Like a local element ID. Not namespaced by component, unique in the whole model | User-provided |
 | Rule ID | `[A-Za-z0-9][A-Za-z0-9._-]*`, e.g. `STRIDE.T.flow` | Rule author |
-| Manual threat ID (local) | Same character set as rule IDs. Not the ID of a rule of the profile, because rules and manual threats share the namespace of threat IDs | User-provided |
-| Manual threat ID (full) | The local ID, with the component path of its element in front, like an element: `ota-eu/supply-chain` for a threat on `ota-eu/api`, `supply-chain` for a top-level element. Unique in the whole model | Derived |
+| Manual threat ID (local) | Same character set as rule IDs | User-provided |
+| Manual threat ID (full) | The local ID, with the component path of its element in front, like an element: `ota-eu/supply-chain` for a threat on `ota-eu/api`, `supply-chain` for a top-level element. Unique in the whole model. Not the ID of a rule of the profile, because rules and manual threats share the namespace of threat IDs. That only concerns threats on top-level elements, since the path tells the others apart | Derived |
 | Threat ID | `<rule-or-threat-id>@<full-element-id>`, e.g. `STRIDE.T.flow@ota-eu/f-sign` | Derived |
 
 - IDs are unique within their kind. Duplicates are a validation error. Reusing
