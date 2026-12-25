@@ -340,7 +340,9 @@ Rule or threat Threat Status Risk
 SAFETY.
 unauthenticated-
 safety-flow
-Unlock door accepts commands from anyone Identified (undecided) –
+Forged commands on Unlock door may cause an 
+unauthorized action
+Identified (undecided) –
 STRIDE.D.flow Unlock door can be disrupted Identified –
 STRIDE.T.flow Data on Unlock door can be tampered with Identified (undecided) –
 5.8 Door lock locker-paris/lock
@@ -545,7 +547,7 @@ Element: Locker controller locker-paris/controller
 Category: Tampering
 Status: Identified
 Description: An attacker may change the code, the configuration or the memory of Locker controller.
-6.23 Unlock door accepts commands from anyone
+6.23 Forged commands on Unlock door may cause an unauthorized action
 ID: SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock
 Element: Unlock door locker-paris/f-unlock
 Category: Elevation of privilege

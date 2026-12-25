@@ -103,7 +103,7 @@ unauthenticated_safety_flow = Rule(
     & Flow.affected_assets.of_type(SafetyAsset).any(
         SafetyAsset.severity >= Severity.MAJOR
     ),
-    title="{{ target.name }} accepts commands from anyone",
+    title="Forged commands on {{ target.name }} may cause an unauthorized action",
 )
 
 flow_weaker_than_counterpart = Rule(
