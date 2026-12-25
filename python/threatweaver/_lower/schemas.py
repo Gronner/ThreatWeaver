@@ -214,6 +214,10 @@ class Schemas(Collecting):
 
     def _is_wrongly_declared(self, cls: type[Any], name: str) -> bool:
         """Whether a problem of the declaration of `name` is reported already."""
+        # Every wrong declaration has a problem. Avoid walking the base classes
+        # for every property value in a valid model.
+        if not self.problems:
+            return False
         return any(name in self._wrong_declarations[klass] for klass in cls.__mro__)
 
     def _schema(self, cls: type[Any]) -> None:

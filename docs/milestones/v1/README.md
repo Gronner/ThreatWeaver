@@ -305,11 +305,9 @@ example in the README doesn't run with 0.1.0-rc.1.
 - The stability policy (decision 4), the ADRs that are still *Proposed* then,
   and the step from "amended in place" to "superseded" for ADRs.
 - Run `just bench report` with the check of P1 and compare it with
-  `benchmarks/README.md`. Step 4 of work package 13 made the reports of large
-  models slower: with 501 processes and 500 flows, 4.6 s instead of 0.75 s (dev
-  build). If that is too slow, `detail-table` in `style.typ` can stop measuring
-  its entries. Then a page can start with the details of a flow or control whose
-  entry is on the page before, and the test for that goes.
+  `benchmarks/README.md`. Check peak memory as well as time. Large flow and
+  control tables skip entry measurements (chapter 8.9), but fitting text into
+  cells still costs time and memory.
 - Say in the release notes (in the draft on GitHub, chapter 7.2) that a report
   can now need a font with `fonts=`. It shows the properties of flows and the
   descriptions of flows and boundaries. Before, it left them out, also if they

@@ -157,8 +157,10 @@ analysis.report(
   only when all are settled. Otherwise it shows "<1 %" or ">99 %" if rounding
   would give either endpoint.
 
-  A flow or control and its details stay on one page if they are short. Longer
-  ones can break, since Typst cuts off rows that don't fit on a page.
+  In tables of up to 200 entries, a flow or control and its details stay on one
+  page if they are short. Longer entries can break, since Typst cuts off rows
+  that don't fit on a page. Larger tables skip the measurement of each entry to
+  save time and memory, so even short entries can break across pages.
 
   Long IDs in tables can wrap with invisible break characters. Copy a threat ID
   from the threat details instead, where the template adds no such characters.

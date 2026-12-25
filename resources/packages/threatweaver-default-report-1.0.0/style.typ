@@ -147,23 +147,27 @@
 ///
 /// Long rows can still break, since Typst cuts off what doesn't fit on a page.
 /// Only the last column can be `auto`. The details would widen another one.
-#let detail-table(columns, header, entries) = layout(space => {
-  let limit = calc.min(200pt, space.height / 3)
+#let detail-table(columns, header, entries) = {
   let rows(summary, details, breakable) = (
     ..summary.slice(0, -1).map(cell => table.cell(stroke: (bottom: none), inset: (bottom: 3pt), cell)),
     table.cell(rowspan: 2, breakable: breakable, summary.last()),
     table.cell(colspan: summary.len() - 1, stroke: (top: none), inset: (top: 3pt), fitted(details)),
   )
-  table(
+  let draw(space) = table(
     columns: columns,
     header,
     ..entries.map(((summary, details)) => {
       if details == none { return summary }
+      if space == none { return rows(summary, details, true) }
+      let limit = calc.min(200pt, space.height / 3)
       let height = measure(width: space.width, table(columns: columns, ..rows(summary, details, true))).height
       rows(summary, details, height > limit)
     }).flatten(),
   )
-})
+  // Measuring a second table per entry costs too much time and memory in
+  // large tables. Let their details start on the next page instead.
+  if entries.len() > 200 { draw(none) } else { layout(draw) }
+}
 
 /// The risk of a threat: its level and risk value, or the risk before and
 /// after treatment. `width` is the one of `level-text`.

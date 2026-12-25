@@ -289,11 +289,9 @@ def _fits(condition: Node) -> bool:
             return False
         if node.op == "lit" and not _literal_fits(node.args[0], inner_level):
             return False
-        pending.extend(
-            (argument, inner_level)
-            for argument in node.args
-            if isinstance(argument, Node)
-        )
+        for argument in node.args:
+            if isinstance(argument, Node):
+                pending.append((argument, inner_level))
     return True
 
 
@@ -307,6 +305,8 @@ def _literal_height(value: Any) -> int:
 
     Stops at a height that never fits, since a list can contain itself.
     """
+    if not isinstance(value, (list, tuple)):
+        return 0
     highest = 0
     pending = [(value, 0)]
     while pending and highest <= DEEPEST_LEVEL:
