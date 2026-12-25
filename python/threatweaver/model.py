@@ -441,10 +441,23 @@ def _schema_argument(base: object) -> object:
     generic = cast("Any", origin)
     for parent in generic.__orig_bases__:
         argument = _schema_argument(parent)
+        if isinstance(argument, _TYPE_VARS):
+            return _argument_of(argument, generic.__parameters__, arguments)
         if argument is not None:
-            given = zip(generic.__parameters__, arguments, strict=False)
-            return next((value for name, value in given if name is argument), argument)
+            return argument
     return None
+
+
+def _argument_of(
+    parameter: object, parameters: Sequence[object], arguments: Sequence[object]
+) -> object:
+    """The argument a type parameter is given, or the parameter if it has none."""
+    index = next(i for i, other in enumerate(parameters) if other is parameter)
+    if any(isinstance(other, typing.TypeVarTuple) for other in parameters[:index]):
+        # A variadic parameter takes any number of arguments, and a class has at
+        # most one. So the ones after it are counted from the end.
+        index += len(arguments) - len(parameters)
+    return arguments[index] if index < len(arguments) else parameter
 
 
 def _schema_of_parameter(parameter: Any) -> type[Props] | None:

@@ -62,7 +62,7 @@ class AuditProps(ProcessProps):
 
 
 class MailProps(AuditProps):
-    pass
+    server: Prop[str] = prop(required=True)
 
 
 class KeyProps(DataStoreProps):
@@ -107,6 +107,36 @@ class Queue[Job](Process[AuditProps]): ...
 class IntegerQueue(Queue[int]): ...
 
 
+class Pipeline[*Stages, P: AuditProps](Process[P]): ...
+
+
+class EmptyPipeline(Pipeline[MailProps]): ...
+
+
+class LongPipeline(Pipeline[int, str, bytes, MailProps]): ...
+
+
+class OpenPipeline(Pipeline[*tuple[int, ...], MailProps]): ...
+
+
+class NestedPipeline[*Stages, Q: AuditProps](Pipeline[int, *Stages, Q]): ...
+
+
+class NestedMailPipeline(NestedPipeline[str, bool, MailProps]): ...
+
+
+class Between[Job, *Stages, P: AuditProps, Result](Process[P]): ...
+
+
+class BetweenMail(Between[int, MailProps, str]): ...
+
+
+class Leading[P: AuditProps, *Stages](Process[P]): ...
+
+
+class LeadingMail(Leading[MailProps, int, str]): ...
+
+
 class OldService(Process[OldT], Generic[OldT]): ...
 
 
@@ -139,6 +169,14 @@ class BoundTypingOnlyService(TypingOnlyService[AuditProps]): ...
         (BoundService, AuditProps),
         (MailWorker, MailProps),
         (NestedWorker, MailProps),
+        # A variadic parameter takes any number of arguments.
+        (Pipeline, AuditProps),
+        (EmptyPipeline, MailProps),
+        (LongPipeline, MailProps),
+        (OpenPipeline, MailProps),
+        (NestedMailPipeline, MailProps),
+        (BetweenMail, MailProps),
+        (LeadingMail, MailProps),
         # The parameter is something else than the schema.
         (Queue, AuditProps),
         (IntegerQueue, AuditProps),
@@ -155,21 +193,38 @@ def test_element_schema_of_a_generic_type(
     assert element_schema(element_type) is schema
 
 
-def missing_properties(analysis: Analysis) -> list[tuple[str, ...]]:
+def missing_properties(analysis: Analysis) -> list[str]:
     return [
-        finding.elements
+        finding.message
         for finding in analysis.lints
         if finding.lint is Lint.MISSING_REQUIRED_PROPERTY
     ]
 
 
 def test_a_generic_type_has_the_properties_of_its_schema() -> None:
-    unset: list[Element[Any]] = [Service("a", "A"), MailWorker("b", "B")]
+    unset: list[Element[Any]] = [
+        Service("a", "A"),
+        MailWorker("b", "B"),
+        EmptyPipeline("c", "C"),
+        LongPipeline("d", "D"),
+    ]
     model = Model("m", "M", elements=unset)
-    assert missing_properties(analyze(model, raise_on_deny=False)) == [("a",), ("b",)]
+    assert missing_properties(analyze(model, raise_on_deny=False)) == [
+        f"element '{element}': the required property '{name}' has no value"
+        for element, names in {
+            "a": ["audited"],
+            "b": ["audited", "server"],
+            "c": ["audited", "server"],
+            "d": ["audited", "server"],
+        }.items()
+        for name in names
+    ]
+    mail = MailProps(audited=True, server="mx")
     given: list[Element[Any]] = [
         Service("a", "A", AuditProps(audited=True)),
-        MailWorker("b", "B", MailProps(audited=True)),
+        MailWorker("b", "B", mail),
+        EmptyPipeline("c", "C", mail),
+        LongPipeline("d", "D", mail),
     ]
     assert missing_properties(analyze(Model("m", "M", elements=given))) == []
 
