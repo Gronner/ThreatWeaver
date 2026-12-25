@@ -10,6 +10,8 @@ messages (Conventional Commits) with git-cliff. Versions follow Semantic
 Versioning; the Python package uses the PEP 440 form of pre-releases (`0.1.0rc1`
 for `0.1.0-rc.1`).\n
 """
+# The text after `BREAKING CHANGE:` follows its commit, since it says what to do.
+# Without one, git-cliff gives the message of the commit again.
 body = """
 {% if version -%}
 ## [{{ version }}](https://github.com/Gronner/ThreatWeaver/releases/tag/{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
@@ -20,7 +22,9 @@ body = """
 ### {{ group | striptags | trim }}
 {% for commit in commits %}
 - {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | split(pat="\n") | first | trim }}\
-{% if commit.breaking %} (**breaking**){% endif %}
+{% if commit.breaking %} (**breaking**)\
+{% if commit.breaking_description != commit.message %}: {{ commit.breaking_description | split(pat="\n") | join(sep=" ") | trim }}{% endif %}\
+{% endif %}
 {%- endfor %}
 {% endfor %}
 """
