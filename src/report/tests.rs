@@ -675,7 +675,7 @@ fn a_custom_template_reads_the_data_and_the_sections() {
     let directory = Scratch::new("custom");
     directory.write(
         "main.typ",
-        r#"#import "@threatweaver/default-report:0.1.0": *
+        r#"#import "@threatweaver/default-report:1.0.0": *
 #let data = json("data.json")
 #show: report-style.with(data)
 = Custom #data.model.name
@@ -1078,7 +1078,7 @@ fn template_of(name: &str, calls: &str) -> Scratch {
     directory.write(
         "main.typ",
         &format!(
-            r#"#import "@threatweaver/default-report:0.1.0": *
+            r#"#import "@threatweaver/default-report:1.0.0": *
 #let data = json("data.json")
 #show: report-style.with(data)
 {calls}
@@ -1116,7 +1116,7 @@ fn the_ramp_gets_darker_with_every_level_and_text_on_it_is_readable() {
     let directory = Scratch::new("ramp");
     directory.write(
         "color.typ",
-        include_str!("../../resources/packages/threatweaver-default-report-0.1.0/color.typ"),
+        include_str!("../../resources/packages/threatweaver-default-report-1.0.0/color.typ"),
     );
     directory.write(
         "main.typ",

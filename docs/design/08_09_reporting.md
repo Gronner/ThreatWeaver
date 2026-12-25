@@ -132,10 +132,12 @@ analysis.report(
   text fonts.
 - The **default template** is a complete report and doubles as an example. Its
   entry point `resources/templates/default/main.typ` is a few lines: it imports
-  the package `@threatweaver/default-report:0.1.0` (`resources/packages/`),
+  the package `@threatweaver/default-report:1.0.0` (`resources/packages/`),
   reads `data.json` and calls the sections in the order below. The package has
   the styling, one function per section, and the
-  [building blocks](#building-blocks) the sections are made of:
+  [building blocks](#building-blocks) the sections are made of. Its version
+  belongs to this interface, not to the library
+  ([ADR-0030](../adr/0030-report-templates-from-facts-and-blocks.md)):
 
   | Section function | Content |
   |------------------|---------|

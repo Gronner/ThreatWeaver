@@ -71,7 +71,7 @@ threatweaver/
                                fonts                  resources/fonts/
                                diagraph 0.3.8         resources/packages/diagraph-0.3.8/
                                default template       resources/templates/default/
-                                                      resources/packages/threatweaver-default-report-0.1.0/
+                                                      resources/packages/threatweaver-default-report-1.0.0/
   _core.pyi, py.typed
 threatweaverlib-<version>.dist-info/
   METADATA, WHEEL, RECORD

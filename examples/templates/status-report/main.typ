@@ -6,7 +6,7 @@
 // it can go anywhere. The file `lib.typ` of the package lists all of them. Pass
 // the directory of this file as `template=` to `Analysis.report`.
 
-#import "@threatweaver/default-report:0.1.0": *
+#import "@threatweaver/default-report:1.0.0": *
 
 #let data = json("data.json")
 #show: report-style.with(data)
