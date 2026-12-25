@@ -201,6 +201,16 @@ def test_the_locker_shop_has_none_of_the_non_matches() -> None:
         assert f"{rule_id}@{element}" not in present, f"{rule_id}@{element}"
 
 
+def test_unknown_message_authentication_does_not_imply_unrestricted_access() -> None:
+    safety = analyze(locker_shop.model).threat(
+        "SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock"
+    )
+    assert safety.undecided
+    assert safety.title == (
+        "Forged commands on Unlock door may cause an unauthorized action"
+    )
+
+
 def test_the_locker_shop_affected_assets_and_relevant_controls() -> None:
     analysis = analyze(locker_shop.model)
     tampering = analysis.threat("STRIDE.T.flow@f-order")

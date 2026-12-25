@@ -1101,7 +1101,7 @@
           }
         ]
       },
-      "title": "{{ target.name }} accepts commands from anyone",
+      "title": "Forged commands on {{ target.name }} may cause an unauthorized action",
       "description": "",
       "addressed_by": [
         {
