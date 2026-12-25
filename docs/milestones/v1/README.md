@@ -326,6 +326,10 @@ left comes after work package 8:
   can now need a font with `fonts=`. It shows the properties of flows and the
   descriptions of flows and boundaries. Before, it left them out, also if they
   had characters without a font, e.g. emoji.
+- Complete two breaking changes in the same draft. Their texts in the changelog
+  end early, since a line of the commit message starts with a word and a colon,
+  which begins a new footer: `63b8b8b` (undeclared properties) and `a66733e`
+  (categories as enum members). The commit messages have the full texts.
 - Accept the ADRs that are still *Proposed*. From 1.0 on, accepted ADRs are
   superseded and no longer amended.
 - Go through "Done when", delete this document and release 1.0.0 with the same

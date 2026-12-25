@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import tomllib
 from collections.abc import Sequence
@@ -219,6 +220,33 @@ def test_only_the_tags_of_pre_releases_are_ignored_in_the_changelog() -> None:
             assert ignored.search(tag), tag
     for tag in ("0.1.0", "1.0.0", "1.10.12", "0.0.1-m0"):
         assert not ignored.search(tag), tag
+
+
+@pytest.mark.skipif(shutil.which("git-cliff") is None, reason="needs git-cliff")
+def test_the_changelog_says_how_to_migrate(tmp_path: Path) -> None:
+    def git(*arguments: str) -> None:
+        identity = ("-c", "user.name=a", "-c", "user.email=a@example.org")
+        unsigned = ("-c", "commit.gpgsign=false")
+        subprocess.run(
+            ["git", *identity, *unsigned, *arguments], cwd=tmp_path, check=True
+        )
+
+    git("init", "--quiet")
+    for message in (
+        "feat(model)!: remove a\n\nWhy.\n\nBREAKING CHANGE: write `b`\ninstead of `a`.",
+        "feat!: remove c",
+        "feat: add d",
+    ):
+        git("commit", "--quiet", "--allow-empty", "--message", message)
+    command = ["git-cliff", "--config", str(ROOT / "cliff.toml"), "--tag", "1.0.0"]
+    result = subprocess.run(
+        command, cwd=tmp_path, check=True, capture_output=True, text=True
+    )
+    assert [line for line in result.stdout.splitlines() if line.startswith("- ")] == [
+        "- **model:** remove a (**breaking**): write `b` instead of `a`.",
+        "- remove c (**breaking**)",
+        "- add d",
+    ]
 
 
 def test_the_section_is_found_like_the_release_notes_recipe_finds_it() -> None:
