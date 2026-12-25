@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import typing
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from enum import Enum
@@ -90,6 +91,16 @@ class AssetBase(Schema):
     subclass are keyword-only arguments typed by their `Prop[T]`. `required`
     isn't checked statically.
     """
+
+    def __init_subclass__(cls, **options: Any) -> None:
+        super().__init_subclass__(**options)
+        # The property would replace the owner of the asset, which its ID needs.
+        # Lowering couldn't report it with a correct ID, so it raises here.
+        if isinstance(inspect.getattr_static(cls, "component"), Prop):
+            raise TypeError(
+                f"the property 'component' of {cls.__qualname__} hides an attribute"
+                " of Asset, use another name"
+            )
 
     def __init__(
         self, id: str, name: str, *, description: str = "", **values: Any

@@ -52,6 +52,9 @@ class KeyStore(DataStore[KeyStoreProps]):
 - Two names for one property (`blocked = flagged`, also for a property of a base
   class) are a problem that names both. There would be one value for both, and
   the order of the arguments would decide which.
+- An asset can't have a property named `component`. That attribute holds the
+  component that owns the asset, and its ID needs it. The class definition
+  raises a `TypeError`, since lowering couldn't name the asset correctly.
 - Besides properties, a schema class may hold private names, methods, properties
   of Python and other descriptors, nested classes, and constants. A constant is
   annotated `ClassVar` or `Final`, or not at all. Its type must exist at run

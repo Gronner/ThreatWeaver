@@ -21,6 +21,7 @@ from threatweaver import (
     Process,
     Profile,
     Prop,
+    Props,
     Rule,
     analyze,
     prop,
@@ -115,6 +116,25 @@ def test_a_property_the_class_does_not_have_is_a_problem() -> None:
         "asset 'web/c': Asset has no property 'component'",
     ]
     assert owned.component is component
+
+
+def test_a_property_can_not_hide_the_component_of_an_asset() -> None:
+    # Its value would replace the owner, and the ID would lose the component path.
+    message = r"'component' of .*Library hides an attribute of Asset, use another name"
+    with pytest.raises(TypeError, match=message):
+
+        class Library(Asset):  # pyright: ignore[reportUnusedClass]
+            component: Prop[str | None] = prop(default=None)  # pyright: ignore[reportIncompatibleMethodOverride]
+
+
+def test_a_property_of_a_mixin_can_not_hide_the_component_of_an_asset() -> None:
+    class Packaged(Props):
+        component: Prop[str] = prop()
+
+    with pytest.raises(TypeError, match=r"'component' of .*Library hides"):
+
+        class Library(Packaged, Asset):  # pyright: ignore[reportUnusedClass, reportIncompatibleVariableOverride]
+            pass
 
 
 def test_the_old_data_asset_is_gone() -> None:
