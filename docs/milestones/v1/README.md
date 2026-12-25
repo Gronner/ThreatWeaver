@@ -359,15 +359,16 @@ decisions are in the design and the ADRs.
   - Built-in schemas get new properties only in a major version. A new
     `FlowProps.port` of type `int` would break a subclass that declares `port`
     as `str`. ADR-0029 already says this for v1.
+  - The package of the default template is `@threatweaver/default-report:1.0.0`
+    from 1.0.0-rc.1 on. Its version can diverge from the one of the library
+    later (ADR-0030).
 
-  Four points have to be settled before 1.0:
+  Three points have to be settled before 1.0:
   - Which Python names are public. Only the library creates the views of a
     result (`Threat`, `RatingView`, ...), so that they can get new fields, and
     helpers such as `threatweaver.model.element_schema` are internal.
   - Whether pickled objects have to fit another version than the one that wrote
     them. They already don't: a profile pickled before step 3 has lost its rules.
-  - Whether the version in `@threatweaver/default-report:0.1.0` stays. Every
-    custom template imports it, so changing it later breaks them.
   - Whether a version that is out gets fixes while a candidate of the next one
     is on `main`. `just prepare-release` refuses 1.0.1 after 1.1.0-rc.1, and
     releases come only from `main`.

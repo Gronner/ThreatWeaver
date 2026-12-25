@@ -170,7 +170,7 @@ def test_only_the_section_says_that_tables_follow_the_diagram(
     for name, expected in (("diagram-section", True), ("overview-diagram", False)):
         template = write_template(
             tmp_path / name,
-            '#import "@threatweaver/default-report:0.1.0": *\n'
+            '#import "@threatweaver/default-report:1.0.0": *\n'
             '#let data = json("data.json")\n'
             "#show: report-style.with(data)\n"
             f"= Overview\n#{name}(data)\n",
@@ -199,7 +199,7 @@ def test_without_an_assessment_every_threat_is_open() -> None:
 
 
 DIAGRAM_ONLY = (
-    '#import "@threatweaver/default-report:0.1.0": diagram-section, report-style\n'
+    '#import "@threatweaver/default-report:1.0.0": diagram-section, report-style\n'
     '#let data = json("data.json")\n'
     "#show: report-style.with(data)\n"
     "#diagram-section(data)\n"
@@ -440,7 +440,7 @@ def test_a_custom_template(analysis: Analysis, tmp_path: Path) -> None:
     template = write_template(
         tmp_path / "template",
         '#set document(title: "Mine")\n'
-        '#import "@threatweaver/default-report:0.1.0": rules-section\n'
+        '#import "@threatweaver/default-report:1.0.0": rules-section\n'
         '#let data = json("data.json")\n'
         "= #data.model.name\n"
         "#rules-section(data)\n"
@@ -1208,7 +1208,7 @@ def test_a_custom_template_gets_the_option_for_the_diagram(
 ) -> None:
     template = write_template(
         tmp_path / "template",
-        """#import "@threatweaver/default-report:0.1.0": *
+        """#import "@threatweaver/default-report:1.0.0": *
 #let data = json("data.json")
 #show: report-style.with(data)
 #diagram-section(data)

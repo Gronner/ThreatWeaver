@@ -40,8 +40,14 @@ in the color.
 - A section is a chapter of the default report, built from the blocks.
 - Only the blocks, the sections, `report-style` and the palettes are exported.
   Everything else in the package is internal.
+- The package `@threatweaver/default-report` has a version of its own, which
+  starts at 1.0.0. It belongs to this interface and not to the library, so a
+  later version of the library can still have package 1.0.0.
 - Adding names to the package doesn't change its version. Existing names and
   arguments stay.
+- An incompatible change gets a new version. Typst imports exactly the version
+  that a template names, so the library ships the old one next to it until its
+  own next major version.
 - Only `threat-details` takes a filter. The numbers of the charts come from the
   statistics of the core and always cover all threats.
 - An unknown element is an error, so that a typo doesn't read like "no threats".

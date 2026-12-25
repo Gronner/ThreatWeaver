@@ -31,7 +31,7 @@
 // lints, and to the diagram, which is colored by risk only if the caller asks
 // for it or with `#diagram-section(data, risk-colors: true)`.
 
-#import "@threatweaver/default-report:0.1.0": *
+#import "@threatweaver/default-report:1.0.0": *
 
 #let data = json("data.json")
 

@@ -190,7 +190,7 @@ fn exported_names() -> Vec<String> {
     let directory = Scratch::new("exports");
     directory.write(
         "main.typ",
-        "#import \"@threatweaver/default-report:0.1.0\" as package\n\
+        "#import \"@threatweaver/default-report:1.0.0\" as package\n\
          #set page(width: auto, height: auto)\n\
          #for name in dictionary(package).keys() [#raw(name) #parbreak()]\n",
     );

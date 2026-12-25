@@ -1,7 +1,7 @@
 // The default report as functions: sections and blocks. Reuse them in a custom
 // template:
 //
-//   #import "@threatweaver/default-report:0.1.0": *
+//   #import "@threatweaver/default-report:1.0.0": *
 //   #let data = json("data.json")
 //   #show: report-style.with(data)
 //   #scope-section(data)
