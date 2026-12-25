@@ -21,8 +21,9 @@
   }
 }
 
-/// Every lint with its level and number of findings. A lint at level `allow`
-/// isn't evaluated, so the table says that instead of showing no findings.
+/// Every lint with its level and number of findings. For a lint that wasn't
+/// evaluated (at level `allow`, or without a threshold that fits the rating
+/// scheme), the table says that instead of showing no findings.
 #let lint-table(data) = {
   table(
     columns: (1.6fr, auto, auto),
@@ -30,7 +31,7 @@
     ..data.lints.by_lint.map(lint => (
       id-text(lint.id),
       lint.level,
-      if lint.level == "allow" [not evaluated] else [#lint.findings],
+      if lint.evaluated [#lint.findings] else [not evaluated],
     )).flatten(),
   )
 }

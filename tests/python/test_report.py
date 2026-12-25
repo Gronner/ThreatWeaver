@@ -16,6 +16,7 @@ import pytest
 import three_rules
 import webshop
 from helpers import read_pdf, text_of, write_template
+from test_rating_schemes import AcmeLevel, acme_risk
 from threatweaver import (
     Accept,
     Analysis,
@@ -54,6 +55,7 @@ from threatweaver import (
     analyze,
     prop,
 )
+from threatweaver.profiles import generic
 from threatweaver.rating import (
     Factor,
     Lookup,
@@ -697,6 +699,30 @@ def test_the_lint_summary_without_findings() -> None:
     summary = lint_summary(analyze(web_shop, lints=config).report(creation_date=DATE))
     assert "No lint finding." in summary
     assert summary.count("not evaluated") == len(Lint)
+
+
+@pytest.mark.parametrize(
+    ("lints", "expected"),
+    [
+        # The threshold of the profile is on another scale than the scheme.
+        (None, "not evaluated"),
+        (LintConfig(untreated_risk_above=AcmeLevel.HIGH), "0"),
+    ],
+)
+def test_the_lint_table_tells_no_findings_from_not_evaluated(
+    lints: LintConfig | None, expected: str
+) -> None:
+    model = Model(
+        "shop",
+        "Web shop",
+        profile=generic.profile,
+        rating_scheme=acme_risk,
+        flows=web_shop.flows,
+        boundaries=web_shop.boundaries,
+        lints=lints,
+    )
+    summary = " ".join(lint_summary(analyze(model).report(creation_date=DATE)).split())
+    assert f"untreated-risk-above warn {expected} unvalidated-assumption" in summary
 
 
 def test_the_lint_summary_has_findings_of_every_level() -> None:

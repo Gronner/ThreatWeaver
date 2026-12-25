@@ -54,7 +54,7 @@ analysis.report(
   it holds facts and no presentation, with one exception (the diagram below).
   Every list is sorted by ID, and threats, eliminated threats and orphans keep
   the order of the analysis, so the data doesn't depend on the order of the IR.
-  The shape (`src/report/data.rs`, `format_version` 9):
+  The shape (`src/report/data.rs`, `format_version` 10):
 
   | Key | Content |
   |-----|---------|
@@ -65,7 +65,7 @@ analysis.report(
   | `assumptions` | As in 8.10: `id`, `name`, `description`, `status`, the related `elements`, `boundaries`, `assets` and `controls`, `evidence` and the `threats` whose treatment relies on it |
   | `threats` | The threats as in 8.10 (rule, `manual`, rendered title and description, status, controls, `relevant_controls`, `affected_assets`, `relies_on_invalid_assumption`, triage, rating, treatment with the IDs of its `assumptions`, residual, verification; a rating or residual has its factors with `changed`, the level, `value` and `vector`) plus `open` (neither `complete` nor `closed_by_triage`, as `statistics` counts them), `element_name` and `element_kind` |
   | `eliminated`, `orphans` | As in 8.10 |
-  | `lints` | The lint summary, facts only: `counts` (`deny`, `warn` and `total` findings), `by_lint` (every lint of the core sorted by ID, with `level`, `default` and the number of `findings`; a lint at `allow` wasn't evaluated and has none) and the `findings` as in 8.10 (`lint`, `level`, `message`, `elements`, `assets`, `assumptions`, `threats`) |
+  | `lints` | The lint summary, facts only: `counts` (`deny`, `warn` and `total` findings), `by_lint` (every lint of the core sorted by ID, with `level`, `default`, `evaluated` and the number of `findings`; a lint that wasn't evaluated has none, since it is at `allow` or, for `untreated-risk-above`, its threshold doesn't fit the scheme, 8.8) and the `findings` as in 8.10 (`lint`, `level`, `message`, `elements`, `assets`, `assumptions`, `threats`) |
   | `statistics` | Threats by status and by treatment, how many threats are `manual`, how many are `complete` (verified, or accepted, which can't be verified), `closed_by_triage` (triaged) and `open` (the rest, so the three add up to the threats), the undecided ones, the counts of eliminated threats and orphans, for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating), and the assumptions by status (`unvalidated`, `validated`, `invalid`) |
   | `rules` | The rules of the profile with category, target type, the unrendered title and description templates, references and how many threats each produced. Manual threats aren't rules and aren't listed here |
   | `diagram` | See below |
@@ -146,7 +146,7 @@ analysis.report(
   | `threats-section` | The threats of each element with status and risk (level and risk value). Manual threats are marked |
   | `details-section` | Per threat: rating (the factors with their values and, if given, rationales, only the rationale if the level itself is rated, level, risk value, vector), treatment with the assumptions it relies on (an invalid one is marked), the affected assets, the relevant controls and then the other controls of the element, residual risk (the factors the treatment changed are marked, with their rationales, next to the recomputed level and value), verification, triage. A manual threat says so |
   | `controls-section` | Controls with their state and where they are attached. Kinds, evidence and the threats a control mitigates go in a row below it when present |
-  | `lints-section` | Lint summary: the number of findings per level, every lint with its level (a lint at `allow` is marked as not evaluated) and the findings, those at level `deny` first, with the IDs they concern (threats, elements, assets and assumptions) |
+  | `lints-section` | Lint summary: the number of findings per level, every lint with its level (one that didn't run is marked as not evaluated) and the findings, those at level `deny` first, with the IDs they concern (threats, elements, assets and assumptions) |
   | `eliminated-section` | Eliminated threats with the rationale of the treatment, the assumptions it relies on, references, rating, residual risk and verification, and the assessment entries that name no threat (orphans) |
   | `rules-section` | Rules with category, target and number of threats |
 

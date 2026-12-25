@@ -183,12 +183,15 @@ pub struct Finding {
     pub threats: Vec<String>,
 }
 
-/// The level of one lint in an analysis.
+/// The level of one lint in an analysis, and whether it ran.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Setting {
     pub id: &'static str,
     pub level: Level,
     pub default: Level,
+    /// Not at `allow`, and nothing it needs is missing. Without it, no findings
+    /// would look like a result.
+    pub evaluated: bool,
 }
 
 /// The effective level of every lint, sorted by ID.
@@ -199,8 +202,19 @@ pub fn settings(model: &Model) -> Vec<Setting> {
             id: lint.id,
             level: level_of(model, lint),
             default: lint.default,
+            evaluated: is_evaluated(model, lint),
         })
         .collect()
+}
+
+/// Whether the lint runs: it isn't `allow`, and the threshold of
+/// `untreated-risk-above` is on the level scale of the scheme.
+fn is_evaluated(model: &Model, lint: &Lint) -> bool {
+    let threshold_fits = || {
+        let threshold = model.ir.lints.untreated_risk_above.as_ref();
+        threshold.is_some_and(|value| value.id == model.ir.rating_scheme.levels)
+    };
+    level_of(model, lint) != Level::Allow && (lint.id != UNTREATED_RISK_ABOVE || threshold_fits())
 }
 
 fn level_of(model: &Model, lint: &Lint) -> Level {
@@ -271,14 +285,14 @@ pub fn check_configuration(model: &Model) -> Vec<String> {
     problems
 }
 
-/// Evaluate the lints that aren't `allow`. The findings are sorted.
+/// Evaluate the lints that run (`is_evaluated`). The findings are sorted.
 pub fn run(input: &Input) -> Vec<Finding> {
     let mut findings = Vec::new();
     for lint in LINTS {
-        let level = level_of(input.model, lint);
-        if level == Level::Allow {
+        if !is_evaluated(input.model, lint) {
             continue;
         }
+        let level = level_of(input.model, lint);
         for mut draft in (lint.check)(input) {
             draft.elements.sort();
             draft.assets.sort();

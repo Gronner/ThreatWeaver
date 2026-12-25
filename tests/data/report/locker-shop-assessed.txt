@@ -709,7 +709,7 @@ paired-flows-not-opposite warn 0
 residual-above-rating warn 0
 treatment-relies-on-invalid-assumption deny 0
 unassessed-threat warn 33
-untreated-risk-above warn 0
+untreated-risk-above warn not evaluated
 unvalidated-assumption warn 1
 unverified-treatment allow not evaluated
 8.2 Findings
