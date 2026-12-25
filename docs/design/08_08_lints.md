@@ -14,6 +14,7 @@ a level: `allow`, `warn` or `deny`
 | `treatment-relies-on-invalid-assumption` | deny | Treatments that reference an *invalid* assumption, on threats and eliminated threats. Orphaned entries are skipped |
 | `disconnected-element` | warn | Elements without any flow. Flows are not elements in this sense |
 | `flow-without-data` | warn | Flows that carry no asset |
+| `data-store-without-data` | warn | Data stores without an asset in `data`. An asset the store only names with `assets=` doesn't count, since the rules read `DataStore.data`. One finding per store |
 | `factor-without-rationale` | warn | Rated factor values (original or residual) without a rationale: one finding per rating and one per residual, which lists all its factors without a rationale in the order of the scheme (`threat 'X': the rating factors 'attack_complexity', 'user_interaction' have no rationale`; with one: `threat 'X': the residual factor 'level' has no rationale`). A residual the core computes (the default of `Eliminate`, or of `Transfer`) isn't checked, since the user didn't write it |
 | `unverified-treatment` | allow | `Mitigate`, `Transfer` and `Eliminate` treatments in status *treated*, i.e. not yet verified. `Accept` can't be verified and is never reported |
 | `untreated-risk-above` | allow | Threats in status *rated* (rated, no treatment, no triage) whose risk level is at or above the configured level. Unrated threats are `unassessed-threat`'s business |
@@ -39,6 +40,11 @@ flows belong to two components or carry different data.
 allowed (8.7), but its empty result looks like a safe system. Rules that match
 nothing are a result, so they give no finding, and neither does a model without
 elements.
+
+`data-store-without-data` doesn't compare a store with its flows. A flow into a
+store isn't always a write: a query can carry a password that the database
+doesn't keep. So an asset that is missing in a list with other assets isn't
+found.
 
 SR-CHK-03.4 asks for unvalidated and invalid assumptions. An invalid
 assumption is reported through the treatments that rely on it (SR-ASM-08.2).

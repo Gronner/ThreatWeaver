@@ -1632,6 +1632,7 @@ mod tests {
         assert_eq!(
             lint_levels(&data),
             [
+                ("data-store-without-data", "warn", 0),
                 ("disconnected-element", "warn", 0),
                 ("eliminated-threat-still-present", "warn", 0),
                 ("factor-without-rationale", "warn", 0),

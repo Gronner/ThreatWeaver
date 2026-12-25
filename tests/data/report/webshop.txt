@@ -144,6 +144,7 @@ Web shop 7 / 10
 1 finding: 0 at level deny, 1 at level warn.
 8.1 Lints
 Lint Level Findings
+data-store-without-data warn 0
 disconnected-element warn 0
 eliminated-threat-still-present warn 0
 factor-without-rationale warn 0

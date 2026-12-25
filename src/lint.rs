@@ -73,6 +73,11 @@ pub struct Lint {
 /// The lints, sorted by ID.
 pub const LINTS: &[Lint] = &[
     Lint {
+        id: "data-store-without-data",
+        default: Level::Warn,
+        check: data_store_without_data,
+    },
+    Lint {
         id: "disconnected-element",
         default: Level::Warn,
         check: disconnected_element,
@@ -510,6 +515,28 @@ fn flow_without_data(input: &Input) -> Vec<Draft> {
         })
         .map(|element| Draft {
             message: format!("flow '{}' carries no asset", element.id),
+            elements: vec![element.id.clone()],
+            ..Draft::default()
+        })
+        .collect()
+}
+
+/// A data store that lists nothing in `data`, since rules read what a store
+/// holds from there. An asset it only names (`assets`) doesn't count.
+fn data_store_without_data(input: &Input) -> Vec<Draft> {
+    input
+        .model
+        .ir
+        .elements
+        .iter()
+        .filter(|element| {
+            element
+                .store
+                .as_ref()
+                .is_some_and(|store| store.data.is_empty())
+        })
+        .map(|element| Draft {
+            message: format!("data store '{}' stores no asset", element.id),
             elements: vec![element.id.clone()],
             ..Draft::default()
         })

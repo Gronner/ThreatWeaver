@@ -44,6 +44,9 @@ class Lint(StrEnum):
     """`Eliminate` entries whose threat is still generated. Default: warn."""
     DISCONNECTED_ELEMENT = "disconnected-element"
     """Elements without any flow. Default: warn."""
+    DATA_STORE_WITHOUT_DATA = "data-store-without-data"
+    """Data stores without an asset in `data`. Assets the store only names with
+    `assets` don't count. Default: warn."""
     PAIRED_FLOWS_NOT_OPPOSITE = "paired-flows-not-opposite"
     """Request/response pairs whose flows don't run in opposite directions.
     Default: warn."""

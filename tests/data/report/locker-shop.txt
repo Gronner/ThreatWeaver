@@ -575,6 +575,7 @@ Pickup shop 14 / 17
 3 findings: 0 at level deny, 3 at level warn.
 8.1 Lints
 Lint Level Findings
+data-store-without-data warn 0
 disconnected-element warn 0
 eliminated-threat-still-present warn 0
 factor-without-rationale warn 0
