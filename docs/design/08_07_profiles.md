@@ -88,7 +88,7 @@ override parts of it:
 profile = generic.profile.derive(
     "shop",
     add=[no_audit_logging],                    # rules the parent doesn't have
-    replace=[tampering_unencrypted_flow],      # same ID as a rule of the parent
+    replace=[tampering_unauthenticated_flow],  # same ID as a rule of the parent
     remove=[generic.repudiation_data_store],   # rules, or rule IDs
     rating_scheme=acme_risk,                   # KEEP (the default), None or a scheme
     lints=LintConfig({Lint.UNTREATED_RISK_ABOVE: LintLevel.DENY}),

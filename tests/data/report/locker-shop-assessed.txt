@@ -7,7 +7,7 @@ Report date: 2027-01-15
 Profile: pickup
 Rating scheme: acme.risk-4x4, levels LOW, MEDIUM, HIGH, CRITICAL
 Size: 7 elements, 9 flows, 3 trust boundaries, 7 assets, 5 controls
-Threats: 37 threats: 36 identified by 17 rules, 1 added manually, 2 of them only because a value is missing
+Threats: 38 threats: 37 identified by 17 rules, 1 added manually, 3 of them only because a value is missing
 Assumptions: 1 assumption: 1 unvalidated, 0 validated, 0 invalid
 1.1 Rating scheme
 Factor Values, lowest first
@@ -76,12 +76,13 @@ Name and ID From To Crosses boundary
 Confirm order
 f-confirm
 Orders API Customer yes
-Data: Order data; Paired with: Place order; Properties: encrypted: yes, protocol: https
+Data: Order data; Paired with: Place order; Properties: authenticated: yes, encrypted: yes, 
+protocol: https
 Place order
 f-order
 Customer Orders API yes
-Data: Card data, Order data; Paired with: Confirm order; Properties: encrypted: no, 
-protocol: https
+Data: Card data, Order data; Paired with: Confirm order; Properties: authenticated: no, 
+encrypted: no
 Unlock door
 locker-berlin/f-unlock
 Locker controller 
@@ -104,7 +105,7 @@ yes
 Store order
 orders/f-store
 Orders API Orders database no
-Data: Order data; Paired with: –; Properties: encrypted: no
+Data: Order data; Paired with: –; Properties: authenticated: no, encrypted: no
 Locker sync (request)
 sync-berlin-request
 Orders API Locker controller 
@@ -112,7 +113,7 @@ Orders API Locker controller
 controller)
 yes
 Data: Order data; Paired with: Locker sync (response) (sync-berlin-response); Properties: 
-encrypted: yes
+authenticated: yes, encrypted: yes
 Pickup shop 3 / 19
 === page 4 ===
 Name and ID From To Crosses boundary
@@ -123,21 +124,21 @@ Locker controller
 controller)
 Orders API yes
 Data: Order data; Paired with: Locker sync (request) (sync-berlin-request); Properties: 
-encrypted: no
+authenticated: no, encrypted: no
 Locker sync (request)
 sync-paris-request
 Orders API Locker controller 
 (locker-paris/controller)
 yes
 Data: Order data; Paired with: Locker sync (response) (sync-paris-response); Properties: 
-encrypted: yes
+authenticated: yes, encrypted: yes
 Locker sync (response)
 sync-paris-response
 Locker controller 
 (locker-paris/controller)
 Orders API yes
 Data: Order data; Paired with: Locker sync (request) (sync-paris-request); Properties: 
-encrypted: yes
+authenticated: yes, encrypted: yes
 3.4 Assets
 ID Name Carried, held or named 
 by
@@ -184,12 +185,12 @@ brand
 Pickup shop 4 / 19
 === page 5 ===
 4 Mitigation status
-3 of 37 threats (8 %) are settled. 2 are complete: verified, or accepted (an acceptance can’t be verified). 1 is closed by 
-triage: not applicable or duplicate. 34 are open.
-Complete: 2 Closed by triage: 1 Open: 34
+3 of 38 threats (8 %) are settled. 2 are complete: verified, or accepted (an acceptance can’t be verified). 1 is closed by 
+triage: not applicable or duplicate. 35 are open.
+Complete: 2 Closed by triage: 1 Open: 35
 4.1 Threats by status
 Status Threats
-Identified, no decision yet 32
+Identified, no decision yet 33
 Triaged, not applicable or duplicate 1
 Rated 1
 Treated, not verified 2
@@ -207,7 +208,7 @@ MEDIUM 1 2
 HIGH 1 1
 CRITICAL 2 1
 A threat without a treatment keeps its rating. Threats that are not rated are not counted. In every table of this 
-section, a full bar stands for the number of all threats (37).
+section, a full bar stands for the number of all threats (38).
 4.4 Threats in the risk matrix
 The number of threats per cell. Rows: Likelihood, columns: Impact.
 Before treatment
@@ -341,6 +342,7 @@ unauthenticated-
 safety-flow
 Unlock door accepts commands from anyone Identified (undecided) –
 STRIDE.D.flow Unlock door can be disrupted Identified –
+STRIDE.T.flow Data on Unlock door can be tampered with Identified (undecided) –
 5.8 Door lock locker-paris/lock
 Rule or threat Threat Status Risk
 STRIDE.R.external-entity Door lock can deny its actions Identified –
@@ -415,12 +417,13 @@ ID: STRIDE.T.flow@f-order
 Element: Place order f-order
 Category: Tampering
 Status: Verified
+Description: An attacker may change or forge messages on Place order without the receiver detecting it.
 Affected assets: Card data, Order data
 Rating: CRITICAL
 • Likelihood: LIKELY – Orders cross the internet.
-• Impact: MAJOR – A changed order ships goods to the wrong address.
 Pickup shop 8 / 19
 === page 9 ===
+• Impact: MAJOR – A changed order ships goods to the wrong address.
 Treatment: Mitigate: The client signs every order.
 Controls: Signed orders (implemented)
 Residual risk: MEDIUM
@@ -467,10 +470,10 @@ Element: Locker controller locker-berlin/controller
 Category: Tampering
 Status: Identified
 Description: An attacker may change the code, the configuration or the memory of Locker controller.
-6.13 Unlock door can be disrupted
-ID: STRIDE.D.flow@locker-berlin/f-unlock
 Pickup shop 9 / 19
 === page 10 ===
+6.13 Unlock door can be disrupted
+ID: STRIDE.D.flow@locker-berlin/f-unlock
 Element: Unlock door locker-berlin/f-unlock
 Category: Denial of service
 Status: Identified
@@ -518,10 +521,10 @@ Description: An attacker may make Locker controller do something that its caller
 6.19 Locker controller can disclose information
 ID: STRIDE.I.process@locker-paris/controller
 Element: Locker controller locker-paris/controller
-Category: Information disclosure
-Status: Identified
 Pickup shop 10 / 19
 === page 11 ===
+Category: Information disclosure
+Status: Identified
 Description: Locker controller may reveal information to someone who shouldn't see it, for example through errors, 
 logs or side channels.
 6.20 Actions of Locker controller can be denied
@@ -559,45 +562,54 @@ Description: Unlock door may be blocked or slowed down, so that Unlock command d
 Affected assets: Unlock command (locker-paris/command), Injury to a person at the locker (locker-paris/injury)
 Controls on the element: Lock checks the controller's identity (locker-paris/lock-auth) (implemented), Commands 
 carry a MAC (locker-paris/lock-signing) (implemented)
-6.25 Door lock can deny its actions
+6.25 Data on Unlock door can be tampered with
+ID: STRIDE.T.flow@locker-paris/f-unlock
+Element: Unlock door locker-paris/f-unlock
+Category: Tampering
+Status: Identified (undecided: a value is missing)
+Description: An attacker may change or forge messages on Unlock door without the receiver detecting it.
+Affected assets: Unlock command (locker-paris/command), Injury to a person at the locker (locker-paris/injury)
+Relevant controls: Commands carry a MAC (locker-paris/lock-signing) (implemented)
+Other controls on the element: Lock checks the controller's identity (locker-paris/lock-auth) (implemented)
+Pickup shop 11 / 19
+=== page 12 ===
+6.26 Door lock can deny its actions
 ID: STRIDE.R.external-entity@locker-paris/lock
 Element: Door lock locker-paris/lock
 Category: Repudiation
 Status: Identified
 Description: Door lock may deny having sent or done something, and nothing in the system proves otherwise.
-6.26 Door lock can be spoofed
+6.27 Door lock can be spoofed
 ID: STRIDE.S.external-entity@locker-paris/lock
 Element: Door lock locker-paris/lock
 Category: Spoofing
 Status: Identified
-Pickup shop 11 / 19
-=== page 12 ===
 Description: An attacker may pose as Door lock.
-6.27 No audit logging in Orders API
+6.28 No audit logging in Orders API
 ID: SHOP.no-audit-logging@orders/api
 Element: Orders API orders/api
 Category: Repudiation
 Status: Identified
-6.28 Orders API can be made unavailable
+6.29 Orders API can be made unavailable
 ID: STRIDE.D.process@orders/api
 Element: Orders API orders/api
 Category: Denial of service
 Status: Identified
 Description: An attacker may keep Orders API from serving requests, for example by exhausting its resources.
-6.29 Orders API can be made to do more than intended
+6.30 Orders API can be made to do more than intended
 ID: STRIDE.E.process@orders/api
 Element: Orders API orders/api
 Category: Elevation of privilege
 Status: Identified
 Description: An attacker may make Orders API do something that its caller isn't allowed to do.
-6.30 Orders API can disclose information
+6.31 Orders API can disclose information
 ID: STRIDE.I.process@orders/api
 Element: Orders API orders/api
 Category: Information disclosure
 Status: Identified
 Description: Orders API may reveal information to someone who shouldn't see it, for example through errors, logs 
 or side channels.
-6.31 Actions of Orders API can be denied
+6.32 Actions of Orders API can be denied
 ID: STRIDE.R.process@orders/api
 Element: Orders API orders/api
 Category: Repudiation
@@ -610,45 +622,47 @@ Treatment: Accept: Disputes are handled by support.
 Residual risk: MEDIUM
 • Likelihood: UNLIKELY – Few disputes.
 • Impact: MODERATE – Small amounts.
-6.32 Orders API can be spoofed
+Pickup shop 12 / 19
+=== page 13 ===
+6.33 Orders API can be spoofed
 ID: STRIDE.S.process@orders/api
 Element: Orders API orders/api
 Category: Spoofing
 Status: Identified
 Description: An attacker may pose as Orders API to the elements it talks to.
-6.33 Orders API can be tampered with
+6.34 Orders API can be tampered with
 ID: STRIDE.T.process@orders/api
 Element: Orders API orders/api
 Category: Tampering
-Pickup shop 12 / 19
-=== page 13 ===
 Status: Identified
 Description: An attacker may change the code, the configuration or the memory of Orders API.
-6.34 Data in Orders database can be tampered with
+6.35 Data in Orders database can be tampered with
 ID: STRIDE.T.data-store@orders/db
 Element: Orders database orders/db
 Category: Tampering
 Status: Identified
 Description: An attacker may change Order data in Orders database.
 Affected assets: Order data
-6.35 Data on Store order can be tampered with
+6.36 Data on Store order can be tampered with
 ID: STRIDE.T.flow@orders/f-store
 Element: Store order orders/f-store
 Category: Tampering
 Status: Identified
+Description: An attacker may change or forge messages on Store order without the receiver detecting it.
 Affected assets: Order data
-6.36 Locker sync (response) is unencrypted, but its counterpart Locker sync (request) is 
+6.37 Locker sync (response) is unencrypted, but its counterpart Locker sync (request) is 
 encrypted
 ID: SHOP.flow-weaker-than-counterpart@sync-berlin-response
 Element: Locker sync (response) sync-berlin-response
 Category: Information disclosure
 Status: Identified
 Affected assets: Order data
-6.37 Data on Locker sync (response) can be tampered with
+6.38 Data on Locker sync (response) can be tampered with
 ID: STRIDE.T.flow@sync-berlin-response
 Element: Locker sync (response) sync-berlin-response
 Category: Tampering
 Status: Identified
+Description: An attacker may change or forge messages on Locker sync (response) without the receiver detecting it.
 Affected assets: Order data
 Pickup shop 13 / 19
 === page 14 ===
@@ -679,7 +693,7 @@ Kinds: Integrity; Mitigates: STRIDE.T.flow@f-order
 Pickup shop 14 / 19
 === page 15 ===
 8 Lint summary
-34 findings: 0 at level deny, 34 at level warn.
+35 findings: 0 at level deny, 35 at level warn.
 8.1 Lints
 Lint Level Findings
 data-store-without-data warn 0
@@ -695,7 +709,7 @@ orphaned-assessment warn 0
 paired-flows-not-opposite warn 0
 residual-above-rating warn 0
 treatment-relies-on-invalid-assumption deny 0
-unassessed-threat warn 32
+unassessed-threat warn 33
 untreated-risk-above warn 0
 unvalidated-assumption warn 1
 unverified-treatment allow not evaluated
@@ -874,6 +888,12 @@ identified: the assessment has no valid
 entry for it
 STRIDE.T.data-
 store@orders/db, orders/db
+warn unassessed-threat threat 'STRIDE.T.flow@locker-paris/f-
+unlock' is identified: the assessment has 
+no valid entry for it
+STRIDE.T.flow@locker-
+paris/f-unlock, locker-
+paris/f-unlock
 warn unassessed-threat threat 'STRIDE.T.flow@orders/f-store' is 
 identified: the assessment has no valid 
 entry for it
@@ -943,6 +963,6 @@ STRIDE.R.process Repudiation Process 3 –
 STRIDE.S.external-entity Spoofing ExternalEntity 3 –
 STRIDE.S.process Spoofing Process 3 –
 STRIDE.T.data-store Tampering DataStore 1 –
-STRIDE.T.flow Tampering Flow 3 –
+STRIDE.T.flow Tampering Flow 4 –
 STRIDE.T.process Tampering Process 3 –
 Pickup shop 19 / 19

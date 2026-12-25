@@ -79,6 +79,7 @@ def expected_threats() -> list[str]:
         "STRIDE.T.data-store@orders/db",
         "STRIDE.T.flow@f-order",
         "STRIDE.T.flow@orders/f-store",
+        "STRIDE.T.flow@locker-paris/f-unlock",
         "STRIDE.T.flow@sync-berlin-response",
         "STRIDE.I.flow@f-order",
         "STRIDE.D.flow@f-order",
@@ -96,6 +97,7 @@ def expected_threats() -> list[str]:
 UNDECIDED = [
     "SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock",
     "STRIDE.D.flow@f-order",
+    "STRIDE.T.flow@locker-paris/f-unlock",
 ]
 
 LINT_NOT_APPLICABLE = (
@@ -107,7 +109,7 @@ LINT_NOT_APPLICABLE = (
 
 def test_the_locker_shop_without_an_assessment() -> None:
     analysis = analyze(locker_shop.model)
-    assert len(analysis.threats) == 37
+    assert len(analysis.threats) == 38
     assert sorted(ids(analysis)) == expected_threats()
     assert {threat.status for threat in analysis.threats} == {Status.IDENTIFIED}
     assert sorted(t.id for t in analysis.threats if t.undecided) == UNDECIDED
@@ -118,7 +120,7 @@ def test_the_locker_shop_without_an_assessment() -> None:
     }
     (unassessed,) = findings(analysis, "unassessed-threat")
     assert unassessed.message == (
-        "37 threats are identified: there is no assessment yet"
+        "38 threats are identified: there is no assessment yet"
     )
     (not_applicable,) = findings(analysis, "lint-config-not-applicable")
     assert not_applicable.message == LINT_NOT_APPLICABLE
@@ -151,7 +153,7 @@ def test_the_locker_shop_with_the_assessment() -> None:
     assert assessed_lines(analysis) == ASSESSED_LINES
     assert all(line in analysis.text().splitlines() for line in ASSESSED_LINES)
     assert Counter(finding.lint for finding in analysis.lints) == {
-        "unassessed-threat": 32,
+        "unassessed-threat": 33,
         "unvalidated-assumption": 1,
         "lint-config-not-applicable": 1,
     }
@@ -160,13 +162,17 @@ def test_the_locker_shop_with_the_assessment() -> None:
     assert not_applicable.message == LINT_NOT_APPLICABLE
 
 
-ENCRYPTED_FLOWS = [
+ENCRYPTED_AND_AUTHENTICATED = [
     "f-confirm",
     "sync-berlin-request",
     "sync-paris-request",
     "sync-paris-response",
 ]
-LOW_AVAILABILITY_FLOWS = [*ENCRYPTED_FLOWS, "sync-berlin-response", "orders/f-store"]
+LOW_AVAILABILITY_FLOWS = [
+    *ENCRYPTED_AND_AUTHENTICATED,
+    "sync-berlin-response",
+    "orders/f-store",
+]
 
 # (element, rule) pairs that must not give a threat.
 NON_MATCHES = [
@@ -174,7 +180,7 @@ NON_MATCHES = [
     ("orders/db", "STRIDE.R.data-store"),  # the rule is removed
     *(
         (flow, rule)
-        for flow in ENCRYPTED_FLOWS
+        for flow in ENCRYPTED_AND_AUTHENTICATED
         for rule in (
             "STRIDE.T.flow",
             "STRIDE.I.flow",
@@ -184,6 +190,7 @@ NON_MATCHES = [
     ("orders/f-store", "STRIDE.I.flow"),
     ("orders/f-store", "SHOP.flow-weaker-than-counterpart"),
     *((flow, "STRIDE.D.flow") for flow in LOW_AVAILABILITY_FLOWS),
+    ("locker-berlin/f-unlock", "STRIDE.T.flow"),
     ("locker-berlin/f-unlock", "SAFETY.unauthenticated-safety-flow"),
 ]
 
@@ -237,11 +244,11 @@ def test_the_locker_shop_reports(assessed: bool) -> None:
     # numbers as the template prints them.
     assert "Size: 7 elements, 9 flows, 3 trust boundaries, 7 assets, 5 controls" in text
     assert (
-        "37 threats: 36 identified by 17 rules, 1 added manually, "
-        "2 of them only because a value is missing"
+        "38 threats: 37 identified by 17 rules, 1 added manually, "
+        "3 of them only because a value is missing"
     ) in text
     assert "1 assumption: 1 unvalidated, 0 validated, 0 invalid" in text
-    assert ("34 findings" if assessed else "3 findings") in text
+    assert ("35 findings" if assessed else "3 findings") in text
     assert "Trust in the shop's brand" in text
     if assessed:  # SR-RPT-04
         assert "Treated, not verified 2 Verified 1 4.2 Threats by treatment" in text
@@ -256,15 +263,15 @@ def test_the_status_report_template_with_the_assessment() -> None:
     pages = pages_of(analysis.report(template=STATUS_REPORT, creation_date=DATE))
     text = " ".join(pages.split())
     assert "1 Status of Pickup shop Model: pickup" in text
-    assert "3 of 37 threats (8 %) are settled. 2 are complete:" in text
-    assert "1 is closed by triage: not applicable or duplicate. 34 are open." in text
+    assert "3 of 38 threats (8 %) are settled. 2 are complete:" in text
+    assert "1 is closed by triage: not applicable or duplicate. 35 are open." in text
     assert (
         "1.1 Risk before and after treatment Risk level Rated After treatment "
         "LOW 0 0 MEDIUM 1 2 HIGH 1 1 CRITICAL 2 1 A threat without"
     ) in text
     assert "Before treatment MINOR MODERATE MAJOR SEVERE RARE" in text
     # A paragraph of its own, not the rest of the one before.
-    assert "all threats (37).\nThe number of threats per cell." in pages
+    assert "all threats (38).\nThe number of threats per cell." in pages
     # The two open threats with a high risk after treatment.
     details = text.split("2 Open threats with a high risk", 1)[1]
     assert [details.count(f"2.{number} ") for number in (1, 2, 3)] == [1, 1, 0]
@@ -284,7 +291,7 @@ def test_the_status_report_template_without_an_assessment() -> None:
     analysis = analyze(locker_shop.model)
     pages = pages_of(analysis.report(template=STATUS_REPORT, creation_date=DATE))
     text = " ".join(pages.split())
-    assert "0 of 37 threats (0 %) are settled." in text
+    assert "0 of 38 threats (0 %) are settled." in text
     assert "No threat is rated yet." in text
     assert (
         "2 Open threats with a high risk No threat matches the filter. Pickup shop"
@@ -350,10 +357,26 @@ def test_the_web_shop_with_cvss_matches_the_golden_ir_and_report() -> None:
     )
 
 
-def test_a_set_authenticated_removes_the_safety_threat() -> None:
+def test_the_locker_checks_message_authentication_even_within_one_boundary() -> None:
+    for authenticated in (False, None, True):
+        shop = locker_shop.build(paris_authenticated=authenticated)
+        analysis = analyze(shop.model, shop.assessment)
+        for rule in ("STRIDE.T.flow", "SAFETY.unauthenticated-safety-flow"):
+            threat_id = f"{rule}@locker-paris/f-unlock"
+            if authenticated:
+                assert threat_id not in ids(analysis)
+            else:
+                assert threat_id in ids(analysis)
+                threat = analysis.threat(threat_id)
+                assert threat.undecided is (authenticated is None)
+                assert threat.status is Status.IDENTIFIED
+
+
+def test_authenticated_commands_remove_the_safety_and_tampering_threats() -> None:
     shop = locker_shop.build(paris_authenticated=True)
     analysis = analyze(shop.model, shop.assessment)
     assert len(analysis.threats) == 36
+    assert "STRIDE.T.flow@locker-paris/f-unlock" not in ids(analysis)
     assert "SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock" not in ids(
         analysis
     )
@@ -366,7 +389,7 @@ def test_a_known_availability_removes_the_undecided_availability_threat() -> Non
     shop = locker_shop.build(card_availability=Level.LOW)
     analysis = analyze(shop.model, shop.assessment)
     assert "STRIDE.D.flow@f-order" not in ids(analysis)
-    assert len(analysis.threats) == 36
+    assert len(analysis.threats) == 37
 
 
 def test_the_default_flow_tampering_rule_needs_a_boundary() -> None:
