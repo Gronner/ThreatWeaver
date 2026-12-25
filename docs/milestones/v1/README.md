@@ -137,10 +137,21 @@ and is the smallest one that solves the problem.
   default, since the PDF has bookmarks and the outline can cost a page. Links
   from the threat tables to the details are on the roadmap.
 
-**Step 5: new lints.**
+**Step 5: new lints.** Each finding was assessed again and gets the smallest
+lint that solves the problem.
 
-- 15: A warning if a model has neither rules nor manual threats.
-- 30: A hint if a data store doesn't list an asset that a flow brings into it.
+- 15: `no-threat-sources` warns if a model has elements, but neither rules nor
+  manual threats. A forgotten profile gave no threats and no finding. Not done:
+  - A finding for a model without elements, since there is nothing to analyze.
+  - A finding for any model without threats, since rules that match nothing are
+    a valid result.
+  - A built-in profile as the default, since a model whose own profile was
+    forgotten would silently get the wrong rules.
+- 30: `data-store-without-data` warns if a data store lists no asset in `data`,
+  since most rules for data stores then find nothing. Not done:
+  - A finding for each asset that a flow brings into a store that doesn't list
+    it, since a flow into a store isn't always a write. A database that is asked
+    with a password would get it. The same goes for the other direction.
 
 **Step 6: release process.** Independent of the other steps. Each fix was
 assessed again and is the smallest one that solves the problem.
@@ -162,6 +173,16 @@ assessed again and is the smallest one that solves the problem.
 - 27: The steps that `just prepare-release` prints call the dry run optional and
   leave out P1. They name both and point to chapter 7.2. `just bench report`
   isn't one of them, since the report has no target.
+
+**Step 7: built-in profiles.**
+
+- 40: `STRIDE.T.flow` doesn't match an encrypted flow, but encryption alone
+  doesn't stop tampering. The condition becomes `~FlowProps.authenticated &
+  Flow.crosses_boundary`, and `authenticated` gets a docstring: the receiver
+  detects changed or forged messages. This comes before the next release
+  candidate.
+- Review the rules of `generic` and `simple` before 1.0, so that they can be
+  frozen.
 
 **Found during step 3**, independent of the other steps.
 
@@ -273,8 +294,10 @@ decisions are in the design and the ADRs.
 - **Decision 4: The stability policy for 1.0 is decided in work package 9**:
   semantic versioning of the Python API; which formats are public (the report
   data and the template interface; the IR stays internal); how deprecations
-  work; accepted ADRs are superseded instead of amended from 1.0 on. Four points
-  have to be settled before 1.0:
+  work; accepted ADRs are superseded instead of amended from 1.0 on. A minor
+  version may add lints at `allow` or `warn`, since new warnings don't break a
+  model. One at `deny` needs a major version, since `analyze` raises. Four
+  points have to be settled before 1.0:
   - Which Python names are public. Only the library creates the views of a
     result (`Threat`, `RatingView`, ...), so that they can get new fields, and
     helpers such as `threatweaver.model.element_schema` are internal.
