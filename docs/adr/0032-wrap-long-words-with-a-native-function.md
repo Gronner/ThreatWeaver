@@ -108,8 +108,10 @@ with fewer contents in the report.
 - Tables of a custom template with other fonts, sizes, insets, gutters or rules
   for cells wrap correctly, too, but take longer. The exception is a rule that
   only a later row or a certain text gets, e.g. `show table.cell.where(y: 7):
-  set text(size: 16pt)`. The sample doesn't show it, so a word in such a cell
-  can leave its column in a table of more than ten rows.
+  set text(size: 16pt)`. The sample doesn't show it, so in a table of more than
+  ten rows, a word in such a cell can leave its column, and a long flow or
+  control can be cut off at the end of the page. We accept that, since such a
+  rule is unusual in a generated report.
 - The core now does a small part of the layout, against the rule of ADR-0030. It
   still decides nothing about the look: the template gives the width and the
   font.
