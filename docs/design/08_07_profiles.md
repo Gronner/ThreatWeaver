@@ -55,9 +55,18 @@ reminder.
   (`not_applicable`, with the reason) or removes the rule in a derived profile.
   The description of `STRIDE.R.data-store` says that it applies only if the
   store holds logs.
-- A condition lets the model rule a threat out. A missing value is unknown
-  (ADR-0005): an asset without the level gives an undecided threat, a store or
-  flow without assets none.
+- An unset property can leave a threat undecided (ADR-0005). A condition over
+  `data` does not match an empty data list. This does not affect reminders or
+  rules that do not read `data`.
+- These conditions are choices of the built-in profiles, not requirements
+  of STRIDE. Flow tampering checks message protection at a trust boundary,
+  even when no data is listed. Disclosure and denial of service can also
+  matter within one trust zone. Data-store tampering depends on the integrity
+  requirement of the stored data.
+- The profiles check confidentiality from `HIGH` and integrity and
+  availability from `MEDIUM`. They check carried or stored data, not assets
+  that an element only affects. A profile that needs other thresholds or
+  considers all affected assets can replace the rules.
 - The IDs are `STRIDE.<letter of the category>.<element type>`, the Python
   names `<category>_<element_type>` (`spoofing_process`, `tampering_flow`,
   `disclosure_data_store`, `denial_of_service_flow`,
@@ -68,13 +77,15 @@ reminder.
   itself, since threats belong to DFD elements.
 - The built-in profiles need no properties besides those of `FlowProps`
   (`encrypted` and `authenticated`), the assets and the derived
-  `crosses_boundary`. The property schemas of the other element types stay empty.
+  `crosses_boundary`. Other element types keep empty property schemas.
 - **What a user can rely on** ([ADR-0029](../adr/0029-derived-profiles-and-the-generic-rule-set.md)):
   from 1.0 the ID, target type and category of a rule of `generic` never
   change, and no rule is removed before 2.0. A minor version may add rules and
-  change conditions, titles and descriptions, since both change which threats
-  a model has, so the changelog lists them. A patch version changes none. A
-  user who needs a fixed behavior replaces the rule in a derived profile.
+  change conditions, titles and descriptions. A patch version changes none.
+  A changed condition can add or remove threats or change whether they
+  are undecided. Check the changelog and review the assessment after an
+  update. Replace a rule to keep its behavior, or pin the package version
+  to keep the whole rule set.
 - The built-in profiles set the lint `untreated-risk-above` to `warn` with the
   threshold `RiskLevel.HIGH`. `RiskLevel` is the level scale of the simple
   scheme and of CVSS (8.6), so it fits both.
