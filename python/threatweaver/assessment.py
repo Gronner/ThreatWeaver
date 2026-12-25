@@ -26,10 +26,8 @@ __all__ = [
     "Eliminate",
     "Entry",
     "Mitigate",
-    "ThreatReference",
     "Transfer",
     "Treatment",
-    "Triage",
     "Verification",
 ]
 

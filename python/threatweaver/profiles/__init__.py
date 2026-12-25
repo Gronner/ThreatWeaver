@@ -16,6 +16,8 @@ from threatweaver.rating import RatingScheme, RatingT, SchemeRatingT, SimpleRati
 from threatweaver.rating import simple as simple_scheme
 from threatweaver.rules import Rule
 
+__all__ = ["KEEP", "Keep", "Profile"]
+
 
 class Keep(Enum):
     """The type of `KEEP`."""

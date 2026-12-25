@@ -51,6 +51,24 @@ if TYPE_CHECKING:
     from threatweaver.profiles import Profile
     from threatweaver.rules import ManualThreat
 
+__all__ = [
+    "Asset",
+    "Assumption",
+    "AssumptionStatus",
+    "Boundary",
+    "Component",
+    "Control",
+    "ControlKind",
+    "DataStore",
+    "Element",
+    "ExternalEntity",
+    "Flow",
+    "Model",
+    "Process",
+    "RequestResponse",
+    "request_response",
+]
+
 PropsT = TypeVar("PropsT", bound=Props, covariant=True, default=Props)
 ExternalEntityPropsT = TypeVar(
     "ExternalEntityPropsT",
