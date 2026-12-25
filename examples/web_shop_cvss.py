@@ -64,7 +64,8 @@ place_order = Flow(
     customer,
     api,
     data=[card_data, order_data],
-    props=FlowProps(encrypted=False),
+    # Before the signing mitigation in the assessment.
+    props=FlowProps(encrypted=False, authenticated=False),
     controls=[order_signing],
 )
 confirm_order = Flow(
@@ -73,7 +74,7 @@ confirm_order = Flow(
     api,
     customer,
     data=[order_data],
-    props=FlowProps(encrypted=True),
+    props=FlowProps(encrypted=True, authenticated=True),
     pair=place_order,
 )
 store_order = Flow(

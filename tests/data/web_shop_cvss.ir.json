@@ -447,6 +447,10 @@
       ],
       "schema": "threatweaver.props.FlowProps",
       "props": {
+        "authenticated": {
+          "type": "bool",
+          "value": true
+        },
         "encrypted": {
           "type": "bool",
           "value": true
@@ -475,6 +479,10 @@
       ],
       "schema": "threatweaver.props.FlowProps",
       "props": {
+        "authenticated": {
+          "type": "bool",
+          "value": false
+        },
         "encrypted": {
           "type": "bool",
           "value": false
@@ -957,7 +965,7 @@
               {
                 "op": "prop",
                 "schema": "threatweaver.props.FlowProps",
-                "name": "encrypted"
+                "name": "authenticated"
               }
             ]
           },
@@ -969,7 +977,7 @@
         ]
       },
       "title": "Data on {{ target.name }} can be tampered with",
-      "description": "{{ target.name }} crosses a trust boundary without encryption.",
+      "description": "{{ target.name }} crosses a trust boundary. An attacker may change or forge messages without the receiver detecting it.",
       "addressed_by": [
         {
           "type": "enum",
