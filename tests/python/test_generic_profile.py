@@ -345,7 +345,25 @@ def test_disclosure_of_a_flow_needs_confidential_data_and_no_encryption() -> Non
     unknown = flow_between(encrypted=False, data=data(None))
     assert undecided(unknown, rule_id) == ["f"]
     description = next(t for t in unknown.threats if t.rule_id == rule_id).description
-    assert description == "A is sent unencrypted."
+    assert description == (
+        "An attacker may read sensitive data in transit. Data carried by F: A."
+    )
+
+
+def test_disclosure_lists_carried_data_without_claiming_it_is_all_confidential() -> (
+    None
+):
+    password = asset_with("password", "confidentiality", Level.HIGH)
+    search = asset_with("search-term", "confidentiality", Level.LOW)
+    for encrypted in (None, False):
+        analysis = flow_between(encrypted=encrypted, data=[password, search])
+        threat = analysis.threat("STRIDE.I.flow@f")
+        assert threat.undecided is (encrypted is None)
+        assert threat.title == "Data on F can be disclosed"
+        assert threat.description == (
+            "An attacker may read sensitive data in transit."
+            " Data carried by F: PASSWORD, SEARCH-TERM."
+        )
 
 
 def test_denial_of_service_of_a_flow_looks_at_the_availability_of_its_data() -> None:

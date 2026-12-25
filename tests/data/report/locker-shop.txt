@@ -226,7 +226,7 @@ Place order is unencrypted, but its counterpart
 Confirm order is encrypted
 Identified –
 STRIDE.D.flow Place order can be disrupted Identified (undecided) –
-STRIDE.I.flow Confidential data sent unencrypted over Place order Identified –
+STRIDE.I.flow Data on Place order can be disclosed Identified –
 STRIDE.T.flow Data on Place order can be tampered with Identified –
 5.3 Locker controller locker-berlin/controller
 Rule or threat Threat Status Risk
@@ -324,12 +324,12 @@ Status: Identified (undecided: a value is missing)
 Description: Place order may be blocked or slowed down, so that Card data, Order data doesn't arrive.
 Affected assets: Card data, Order data
 Controls on the element: Signed orders (implemented)
-6.5 Confidential data sent unencrypted over Place order
+6.5 Data on Place order can be disclosed
 ID: STRIDE.I.flow@f-order
 Element: Place order f-order
 Category: Information disclosure
 Status: Identified
-Description: Card data, Order data is sent unencrypted.
+Description: An attacker may read sensitive data in transit. Data carried by Place order: Card data, Order data.
 Affected assets: Card data, Order data
 Controls on the element: Signed orders (implemented)
 6.6 Data on Place order can be tampered with

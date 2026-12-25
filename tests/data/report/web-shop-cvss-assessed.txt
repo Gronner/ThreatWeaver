@@ -122,8 +122,8 @@ STRIDE.T.data-store Data in Orders database can be tampered with Identified –
 5.4 Place order f-order
 Rule or threat Threat Status Risk
 STRIDE.D.flow Place order can be disrupted Identified (undecided) –
-STRIDE.I.flow Confidential data sent unencrypted 
-over Place order
+STRIDE.I.flow Data on Place order can be 
+disclosed
 Rated HIGH (8.7)
 STRIDE.T.flow Data on Place order can be 
 tampered with
@@ -206,12 +206,12 @@ Status: Identified (undecided: a value is missing)
 Description: Place order may be blocked or slowed down, so that Card data, Order data doesn't arrive.
 Affected assets: Card data, Order data
 Controls on the element: Signed orders (implemented)
-6.12 Confidential data sent unencrypted over Place order
+6.12 Data on Place order can be disclosed
 ID: STRIDE.I.flow@f-order
 Element: Place order f-order
 Category: Information disclosure
 Status: Rated
-Description: Card data, Order data is sent unencrypted.
+Description: An attacker may read sensitive data in transit. Data carried by Place order: Card data, Order data.
 Affected assets: Card data, Order data
 Rating: HIGH (8.7)
 • Attack vector: NETWORK – The flow crosses the internet.
