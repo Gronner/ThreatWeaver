@@ -70,9 +70,11 @@ class FlowProps(Props):
     `encrypted` means that encryption protects the data from disclosure
     in transit to the intended recipient.
 
-    `authenticated` means that the receiver detects changed or forged
-    messages, for example by verifying a MAC or a signature. It does not
-    mean that a user is logged in or that a sender is authorized.
+    `authenticated` means that the receiver detects changes or forgeries
+    in transit, for example by verifying a MAC or a signature. It says
+    nothing about the sender's identity, login or permissions. For HTTPS
+    with server verification, set it to `True` in both directions even
+    without a client certificate.
 
     Set the two properties independently. A signed message can be
     authenticated without being encrypted. Leave a property unset if its
