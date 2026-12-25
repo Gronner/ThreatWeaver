@@ -29,23 +29,27 @@ interface. [Chapter 8.14](../design/08_14_stability.md) says what belongs to it
 and which version may change what. It can be amended when the library grows. A
 change that takes back a promise needs a new ADR and a major version.
 
-- **A Python name is public if it is in the `__all__` of a module whose path has
-  no underscore.** It is public under every path that exports it, e.g. as
-  `threatweaver.Flow` and `threatweaver.model.Flow`. Only the library creates
-  the objects of a result, so they can get new fields.
+- **A Python name is public if it is in the `__all__` of a module and no part of
+  the module's path starts with an underscore.** It is public under every path
+  that exports it, e.g. as `threatweaver.Flow` and `threatweaver.model.Flow`.
+  Only the library creates the objects of a result, so they can get new fields.
 - **What users extend grows only in a major version.** They derive their own
-  classes from the built-in property schemas and from `Asset`, and a new
-  property or attribute there can collide with one of theirs.
-- **A pickled object belongs to the version that wrote it.**
+  classes from the element types, `Asset`, the property schemas and the classes
+  for ratings and scales. A new property or attribute there can collide with one
+  of theirs.
+- **A pickled object isn't guaranteed to work with another version** than the
+  one that wrote it.
 - **Only the newest version gets fixes, and only from `main`.** There are no
-  maintenance branches. If `main` already has a new feature or a candidate, a
-  fix comes with the next minor version.
+  maintenance branches. If `main` already has a new feature, a breaking change
+  or a candidate, a fix comes with the next version from `main`, which can be a
+  minor or a major one.
 - **A minor version may drop a Python or operating system version** that no
   longer gets security updates
   ([ADR-0015](0015-python-3-12-and-abi3-wheels.md),
   [ADR-0025](0025-wheel-platform-matrix.md)).
-- **A minor version may add lints at `allow` or `warn`.** One at `deny` needs a
-  major version, since `analyze` raises for its findings.
+- **A minor version may add lints at `allow` or `warn`** if they need no
+  configuration. One at `deny` needs a major version, since `analyze` raises for
+  its findings.
 
 [ADR-0029](0029-derived-profiles-and-the-generic-rule-set.md) stays the policy
 for the rules of `generic`, and ADR-0030 the one for the template package.
@@ -73,7 +77,9 @@ for the rules of `generic`, and ADR-0030 the one for the template package.
   Type checkers don't warn about all internal names.
 - A public module can't be renamed or removed before 2.0.
 - A user who needs a fix may have to take a minor version, whose rules can add
-  or remove threats. The changelog lists these changes (ADR-0029).
-- A pickle of a model or a threat can't be kept and read after an update.
-- A new property of `FlowProps` or a new attribute of `Asset` has to wait for
-  2.0, even if it is useful. Until then, users add it in a subclass.
+  or remove threats (ADR-0029), or a major one, which can break their code. The
+  changelog lists these changes.
+- A pickle of a model or a threat may not work after an update.
+- A new property of `FlowProps` or a new attribute of `Flow` or `Asset` has to
+  wait for 2.0, even if it is useful. Until then, users add it in a subclass,
+  and their feedback shows which ones the library needs.
