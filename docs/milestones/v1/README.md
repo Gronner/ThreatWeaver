@@ -250,7 +250,10 @@ example in the README doesn't run with 0.1.0-rc.1.
     inherited rating scheme.
   - Docstrings: `Analysis.report` raises `ReportError` for the report and
     `OSError` for writing the file. The ID of a manual threat contains the
-    component path (`ManualThreat`, `Threat.id`).
+    component path (`Threat.id`; `ManualThreat` says so already).
+    `Entry.duplicate_of` takes a justification as its last argument. A call
+    without one is told to give a threat ID, even if it did, so the message
+    has to name the justification as well.
   - SR-PROP-02 and chapter 1 promise custom properties for all model elements,
     but only DFD elements and assets have them. Correct the wording.
   - Stale statements, to be checked first: `Model("m")` without a name (8.6),
