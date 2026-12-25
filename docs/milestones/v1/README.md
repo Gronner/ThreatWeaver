@@ -11,10 +11,11 @@ the decisions stay as they were.
 
 What is left, in this order:
 
-1. The part of work package 9 that the documentation builds on: the stability
-   policy and the public names.
-2. The user documentation (work package 8).
-3. The rest of work package 9: a release candidate, and then 1.0.
+1. The user documentation (work package 8).
+2. The rest of work package 9: a release candidate, and then 1.0.
+
+The stability policy and the public names of work package 9 are done, since the
+API reference depends on them.
 
 ## Work packages
 
@@ -264,9 +265,15 @@ assessed again and is the smallest one that solves the problem.
   - A generic element type gets its schema from a named subclass (8.2):
     `class MailWorker(Worker[MailProps, str])`, not
     `Worker[MailProps, str](...)`.
-- A Python API reference generated from the docstrings and stubs
-  (SR-USE-02.1) with Sphinx (decision 1). Missing docstrings are written
-  first.
+- A Python API reference generated from the docstrings and stubs (SR-USE-02.1)
+  with Sphinx (decision 1). Missing docstrings are written first. It has the
+  public names of chapter 8.14. These attributes and methods of public classes
+  are left out, by the configuration of Sphinx and not by a note in their
+  docstrings: `Assessment.entries`; `Entry.threat`, `ratings`, `treatments`,
+  `verifications` and `triages`; `node` of the expressions; `LintConfig.over`
+  and `on_scale`; `Component.all_elements`; the attributes of `Prop`. So are the
+  constructors of the results, the entries and the expressions. The docstrings
+  say how to get these objects.
 - Rust API documentation with `cargo doc` for contributors (SR-USE-02.2), with
   the `missing_docs` lint.
 - A docs build in CI, and versioned docs on GitHub Pages (decision 6).
@@ -303,12 +310,8 @@ assessed again and is the smallest one that solves the problem.
 
 ### 9. Release 1.0
 
-Before work package 8, since the API reference depends on it:
-
-- The stability policy (decision 4) and the public Python names. Changes that
-  break something come before the documentation and the release candidate.
-
-After work package 8:
+The stability policy (decision 4) and the public Python names are done. What is
+left comes after work package 8:
 
 - A release candidate, 1.0.0-rc.1, as in chapter 7.2, with a dry run of
   `release.yaml` on all platforms and the check of P1, since the engine and the

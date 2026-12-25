@@ -19,10 +19,8 @@ before 1.0 (work package 7) is done.
 
 What is left, planned in the [v1 milestone](milestones/v1/README.md):
 
-1. The stability policy and the public Python names, since the API documentation
-   depends on them.
-2. A user guide, and API documentation generated for Python and Rust.
-3. A release candidate, and then 1.0. The milestone document is deleted before
+1. A user guide, and API documentation generated for Python and Rust.
+2. A release candidate, and then 1.0. The milestone document is deleted before
    the release.
 
 ## Maintenance with a deadline
