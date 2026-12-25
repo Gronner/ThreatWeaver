@@ -616,7 +616,7 @@
         }
       },
       "title": "{{ target.name }} can be disrupted",
-      "description": "{{ target.name }} may be blocked or slowed down, so that {{ data | map(attribute='name') | join(', ') }} doesn't arrive.",
+      "description": "An attacker may block or delay {{ target.name }}. Data carried by the flow: {{ data | map(attribute='name') | join(', ') }}.",
       "addressed_by": [
         {
           "type": "enum",
