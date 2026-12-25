@@ -227,6 +227,37 @@ example in the README doesn't run with 0.1.0-rc.1.
   a built-in profile: `Model(lints=LintConfig(untreated_risk_above=...))`.
   The guide says that a data store lists what it keeps in `data=`, since a flow
   into it doesn't add its assets.
+- The guide also explains these, each with a short example. They work as
+  designed, but a user can get a wrong impression from the result:
+  - Draw the boundaries first. `STRIDE.T.flow` only concerns flows that cross
+    one, and nothing says so if a model has no boundary.
+  - A flow from an outer element into a component is created outside the
+    component and connected to one of its ports. With
+    `Component("shop", flows=[user_to_api])`, `user` becomes a part of `shop`.
+    If `shop` is in a boundary, the flow no longer crosses it, and
+    `STRIDE.T.flow` disappears.
+  - An assessment entry belongs to a threat ID, not to the facts behind it. If a
+    flow whose risk was accepted carries patient records later, it stays
+    accepted. Review the entries of an element after changing its data,
+    endpoints or controls.
+  - Check the eliminated threats after a rename. `Eliminate` for a mistyped ID
+    is listed as eliminated, since a threat that is gone is what it expects.
+  - Rules compare enum members by their value if it is an integer, else in the
+    order of declaration. With text values, declare the lowest member first.
+  - Python can't compare the levels of a rating (`RiskLevel.LOW <
+    RiskLevel.HIGH` raises `TypeError`). Compare their `.value`.
+  - `request_response` gives the response no properties of the request. Set
+    `response_props`, too.
+  - Two flows with the same `FlowProps` object share it, so changing it changes
+    both.
+  - Leave out a property that isn't known. `None` is rejected unless the type
+    allows it, also for `confidentiality`, `integrity` and `availability`,
+    although the signature in chapter 8.1 shows `None` as their default.
+  - The names in the diagram get small in long chains. A custom template with a
+    landscape page gives them more room.
+  - A generic element type gets its schema from a named subclass (8.2):
+    `class MailWorker(Worker[MailProps, str])`, not
+    `Worker[MailProps, str](...)`.
 - A Python API reference generated from the docstrings and stubs
   (SR-USE-02.1) with Sphinx (decision 1). Missing docstrings are written
   first.
@@ -319,8 +350,17 @@ decisions are in the design and the ADRs.
   data and the template interface; the IR stays internal); how deprecations
   work; accepted ADRs are superseded instead of amended from 1.0 on. A minor
   version may add lints at `allow` or `warn`, since new warnings don't break a
-  model. One at `deny` needs a major version, since `analyze` raises. Four
-  points have to be settled before 1.0:
+  model. One at `deny` needs a major version, since `analyze` raises.
+  Decided on 2026-12-25, for the names that the library and its users share:
+  - Rule IDs that start with `STRIDE.` are reserved for the library, since a
+    minor version may add rules (8.7). A new one would collide with a rule of
+    the same ID that a user adds with `Profile.derive(add=...)`. Replacing a
+    built-in rule under its ID stays possible.
+  - Built-in schemas get new properties only in a major version. A new
+    `FlowProps.port` of type `int` would break a subclass that declares `port`
+    as `str`. ADR-0029 already says this for v1.
+
+  Four points have to be settled before 1.0:
   - Which Python names are public. Only the library creates the views of a
     result (`Threat`, `RatingView`, ...), so that they can get new fields, and
     helpers such as `threatweaver.model.element_schema` are internal.
