@@ -4,6 +4,7 @@ The model and the assessment are lowered to the IR and handed to the native
 core in one call. The core keeps the result. The classes here are read-only
 views on it. They only look up and format what the core computed: enum IDs
 become members of the enums that were lowered, and dates become `date`s.
+`analyze` creates them.
 """
 
 from __future__ import annotations
@@ -425,7 +426,7 @@ class LintFinding:
 
 
 class Analysis:
-    """The result of analyzing a model."""
+    """The result of analyzing a model. `analyze` creates it."""
 
     def __init__(
         self,

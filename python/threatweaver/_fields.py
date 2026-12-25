@@ -156,7 +156,10 @@ class Schema:
 
 
 class Prop[T]:
-    """A typed property. Class access yields `Expr[T]`, instance access `T`."""
+    """A typed property. Class access yields `Expr[T]`, instance access `T`.
+
+    Declare one with `prop`.
+    """
 
     def __init__(self, *, default: T = _MISSING, required: bool = False) -> None:
         self.default = default

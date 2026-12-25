@@ -165,8 +165,10 @@ def _reference(arguments: Sequence[object]) -> ThreatReference:
 class Entry(Generic[RatingT]):
     """The decisions about one threat. Methods record and return the entry.
 
-    The lists hold every call in call order. A method called twice is reported
-    by lowering, so a mistake isn't swallowed silently.
+    A method called twice is reported by `analyze`, so a mistake isn't swallowed
+    silently.
+
+    `Assessment.threat` creates the entries.
     """
 
     def __init__(self, threat: ThreatReference) -> None:
