@@ -1386,7 +1386,7 @@ fn with_a_matrix(size: usize, suffix: &str) -> Value {
 fn the_progress_bar_has_a_legend_with_the_numbers() {
     let text = status_text("progress", &locker_shop());
     assert!(
-        text.contains("Complete: 2 Closed by triage: 1 Open: 34"),
+        text.contains("Complete: 2 Closed by triage: 1 Open: 35"),
         "{text}"
     );
 }
@@ -1394,7 +1394,7 @@ fn the_progress_bar_has_a_legend_with_the_numbers() {
 #[test]
 fn bars_are_as_long_as_their_part_of_all_threats() {
     let (boxes, _) = marks_of(&status_of("bars", &locker_shop()));
-    // 37 threats, by status: 32 identified, 1 triaged, 1 rated, 2 treated and 1
+    // 38 threats, by status: 33 identified, 1 triaged, 1 rated, 2 treated and 1
     // verified. By treatment: 1 accept, 1 mitigate, 1 transfer, 0 eliminate,
     // which has no bar. The progress bar and its legend come first.
     let bars: Vec<f64> = boxes
@@ -1403,16 +1403,16 @@ fn bars_are_as_long_as_their_part_of_all_threats() {
         .skip(2)
         .map(|mark| mark.width)
         .collect();
-    let full = bars[0] / 32.0;
+    let full = bars[0] / 33.0;
     let numbers: Vec<f64> = bars.iter().map(|width| (width / full).round()).collect();
-    assert_eq!(numbers, [32.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0]);
+    assert_eq!(numbers, [33.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0]);
     for (bar, number) in bars.iter().zip(&numbers) {
         assert!((bar / full - number).abs() < 0.01, "{bars:?}");
     }
-    // The row with all threats would fill its column: 37 parts are less than
+    // The row with all threats would fill its column: 38 parts are less than
     // the 1.2 of 2.2 parts of the table, and more than half of it.
     let page = 595.28 - 2.0 * 56.69;
-    assert!(full * 37.0 < page * 1.2 / 2.2 && full * 37.0 > page * 0.4);
+    assert!(full * 38.0 < page * 1.2 / 2.2 && full * 38.0 > page * 0.4);
 }
 
 #[test]
@@ -1431,11 +1431,11 @@ fn the_risk_table_has_a_bar_per_level_in_its_color() {
     };
     assert!(widths(RAMP[0]).is_empty());
     let one = widths(RAMP[2])[0];
-    // A full bar stands for all 37 threats, not for the 4 rated ones. The column
+    // A full bar stands for all 38 threats, not for the 4 rated ones. The column
     // is 1.5 of 4 parts of the table, less the insets of the cell, the number
     // (three digits of 0.55em) and the gap.
     let column = (595.28 - 2.0 * 56.69) * 1.5 / 4.0 - 2.0 * 5.0 - 3.0 * 5.5 - 6.0;
-    assert!((one * 37.0 - column).abs() < 0.5, "{one} of {column}");
+    assert!((one * 38.0 - column).abs() < 0.5, "{one} of {column}");
     for (color, expected) in [
         (RAMP[1], [1.0, 2.0]),
         (RAMP[2], [1.0, 1.0]),

@@ -56,12 +56,12 @@ const BLOCKS: &[Block] = &[
     block(
         "progress",
         true,
-        "3 of 37 threats (8 %) are settled. 2 are complete:",
+        "3 of 38 threats (8 %) are settled. 2 are complete:",
     ),
     block(
         "status-chart",
         true,
-        "Status Threats Identified, no decision yet 32",
+        "Status Threats Identified, no decision yet 33",
     ),
     block("treatment-chart", true, "Treatment Threats Accept 1"),
     block(
@@ -85,7 +85,7 @@ const BLOCKS: &[Block] = &[
     block(
         "lint-summary",
         false,
-        "34 findings: 0 at level deny, 34 at level warn.",
+        "35 findings: 0 at level deny, 35 at level warn.",
     ),
     block("lint-table", false, "Lint Level Findings"),
     block("lint-findings", true, "Level Lint Finding Concerns warn"),
@@ -117,7 +117,7 @@ impl Block {
     fn headings(&self) -> usize {
         match self.name {
             "threats-by-element" => elements_with_threats().len(),
-            "threat-details" => 37,
+            "threat-details" => 38,
             _ => 0,
         }
     }
@@ -538,7 +538,7 @@ fn progress_reserves_zero_and_a_hundred_percent_for_the_endpoints() {
     }
 }
 
-const FULL_BAR: &str = "A full bar stands for the number of all threats (37).";
+const FULL_BAR: &str = "A full bar stands for the number of all threats (38).";
 
 #[test]
 fn a_chart_says_what_a_full_bar_stands_for_unless_told_not_to() {
@@ -556,7 +556,7 @@ fn a_chart_says_what_a_full_bar_stands_for_unless_told_not_to() {
     let text = status_text("bar-legend", &locker_shop());
     assert!(!text.contains(FULL_BAR), "{text}");
     let sentence =
-        "In every table of this section, a full bar stands for the number of all threats (37).";
+        "In every table of this section, a full bar stands for the number of all threats (38).";
     assert_eq!(text.matches(sentence).count(), 1, "{text}");
 }
 
@@ -716,8 +716,8 @@ fn the_details_show_the_threats_the_filter_selects() {
         let calls = format!("#threat-details(data{filter})");
         text_with_headings("details", &ir, &calls, headings)
     };
-    assert_eq!(detailed(&text("", 37)), 37);
-    assert_eq!(detailed(&text(", filter: threat => threat.open", 34)), 34);
+    assert_eq!(detailed(&text("", 38)), 38);
+    assert_eq!(detailed(&text(", filter: threat => threat.open", 35)), 35);
     let some = text(", filter: threat => threat.element_id == \"orders/db\"", 1);
     assert_eq!(detailed(&some), 1);
     assert!(

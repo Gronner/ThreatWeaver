@@ -653,6 +653,10 @@
       ],
       "schema": "threatweaver.props.FlowProps",
       "props": {
+        "authenticated": {
+          "type": "bool",
+          "value": true
+        },
         "encrypted": {
           "type": "bool",
           "value": true
@@ -685,13 +689,13 @@
       ],
       "schema": "threatweaver.props.FlowProps",
       "props": {
-        "encrypted": {
+        "authenticated": {
           "type": "bool",
           "value": false
         },
-        "protocol": {
-          "type": "str",
-          "value": "https"
+        "encrypted": {
+          "type": "bool",
+          "value": false
         }
       },
       "component": null,
@@ -891,6 +895,10 @@
       ],
       "schema": "threatweaver.props.FlowProps",
       "props": {
+        "authenticated": {
+          "type": "bool",
+          "value": false
+        },
         "encrypted": {
           "type": "bool",
           "value": false
@@ -919,6 +927,10 @@
       ],
       "schema": "threatweaver.props.FlowProps",
       "props": {
+        "authenticated": {
+          "type": "bool",
+          "value": true
+        },
         "encrypted": {
           "type": "bool",
           "value": true
@@ -947,6 +959,10 @@
       ],
       "schema": "threatweaver.props.FlowProps",
       "props": {
+        "authenticated": {
+          "type": "bool",
+          "value": false
+        },
         "encrypted": {
           "type": "bool",
           "value": false
@@ -975,6 +991,10 @@
       ],
       "schema": "threatweaver.props.FlowProps",
       "props": {
+        "authenticated": {
+          "type": "bool",
+          "value": true
+        },
         "encrypted": {
           "type": "bool",
           "value": true
@@ -1003,6 +1023,10 @@
       ],
       "schema": "threatweaver.props.FlowProps",
       "props": {
+        "authenticated": {
+          "type": "bool",
+          "value": true
+        },
         "encrypted": {
           "type": "bool",
           "value": true
@@ -1584,12 +1608,12 @@
           {
             "op": "prop",
             "schema": "threatweaver.props.FlowProps",
-            "name": "encrypted"
+            "name": "authenticated"
           }
         ]
       },
       "title": "Data on {{ target.name }} can be tampered with",
-      "description": "",
+      "description": "An attacker may change or forge messages on {{ target.name }} without the receiver detecting it.",
       "addressed_by": [
         {
           "type": "enum",

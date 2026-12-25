@@ -1366,8 +1366,8 @@ mod tests {
         assert_eq!(data["statistics"]["by_status"]["treated"], 1);
         assert_eq!(open_threats(&data), [RATED, IDENTIFIED]);
 
-        // The locker shop: 37 threats, 2 complete and 1 closed.
-        assert_eq!(open_threats(&data_of(&locker_shop())).len(), 34);
+        // The locker shop: 38 threats, 2 complete and 1 closed.
+        assert_eq!(open_threats(&data_of(&locker_shop())).len(), 35);
     }
 
     #[test]

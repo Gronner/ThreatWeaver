@@ -119,14 +119,18 @@ flow_weaker_than_counterpart = Rule(
     ),
 )
 
-# The shop wants every unencrypted flow reported, not only those that cross a
-# trust boundary. The ID is the one of the generic rule, so this replaces it.
-tampering_unencrypted_flow = Rule(
+# The shop checks message authentication even within a trust boundary.
+# The ID is the one of the generic rule, so this replaces it.
+tampering_unauthenticated_flow = Rule(
     id="STRIDE.T.flow",
     category=Stride.TAMPERING,
     target=Flow,
-    when=~FlowProps.encrypted,
+    when=~FlowProps.authenticated,
     title="Data on {{ target.name }} can be tampered with",
+    description=(
+        "An attacker may change or forge messages on {{ target.name }} without"
+        " the receiver detecting it."
+    ),
 )
 
 # -- The organization's risk matrix --------------------------------------------
@@ -181,7 +185,7 @@ def orders(id: str, order_data: Asset) -> Component:
         api,
         database,
         data=[order_data],
-        props=FlowProps(encrypted=False),
+        props=FlowProps(encrypted=False, authenticated=False),
     )
     return Component(id, "Orders", flows=[store], ports={"api": api})
 
@@ -189,7 +193,8 @@ def orders(id: str, order_data: Asset) -> Component:
 def locker(id: str, *, authenticated: bool | None = None) -> Component:
     """A pickup locker. Used twice, so every ID gets the prefix of its instance.
 
-    `authenticated=None` leaves the property unset: the rules treat it as unknown.
+    `authenticated` says whether the lock detects changed or forged
+    commands. `None` leaves that property unset.
     """
     controller = Process("controller", "Locker controller")
     lock = ExternalEntity("lock", "Door lock")
@@ -253,8 +258,8 @@ def build(
 ) -> LockerShop:
     """The example, with three details to change.
 
-    - `paris_authenticated`: whether the lock of `locker-paris` checks the
-      controller. Unset by default (unknown).
+    - `paris_authenticated`: whether the Paris lock detects changed or forged
+      commands. Unset by default (unknown).
     - `card_availability`: the availability of the card data. Unset by default.
     - `default_tampering`: keep the generic `STRIDE.T.flow` instead of replacing it.
     """
@@ -265,11 +270,11 @@ def build(
             unauthenticated_safety_flow,
             flow_weaker_than_counterpart,
         ],
-        replace=[] if default_tampering else [tampering_unencrypted_flow],
+        replace=[] if default_tampering else [tampering_unauthenticated_flow],
         remove=[generic.repudiation_data_store],  # the database holds no logs
     )
     tampering = (
-        generic.tampering_flow if default_tampering else tampering_unencrypted_flow
+        generic.tampering_flow if default_tampering else tampering_unauthenticated_flow
     )
 
     card_data = (
@@ -299,6 +304,7 @@ def build(
     customer = ExternalEntity("customer", "Customer")
     shop = orders("orders", order_data)
     berlin = locker("locker-berlin", authenticated=True)
+    # Leave both threats about message authentication in Paris open.
     paris = locker("locker-paris", authenticated=paris_authenticated)
 
     place_order = Flow(
@@ -307,7 +313,8 @@ def build(
         customer,
         shop.port("api"),
         data=[card_data, order_data],
-        props=FlowProps(protocol="https", encrypted=False),
+        # Before the signing mitigation in the assessment.
+        props=FlowProps(encrypted=False, authenticated=False),
         controls=[order_signing],
     )
     confirm_order = Flow(
@@ -316,7 +323,7 @@ def build(
         shop.port("api"),
         customer,
         data=[order_data],
-        props=FlowProps(protocol="https", encrypted=True),
+        props=FlowProps(protocol="https", encrypted=True, authenticated=True),
         pair=place_order,
     )
     # The request is encrypted. The response of Berlin isn't.
@@ -327,8 +334,8 @@ def build(
         berlin.port("controller"),
         data=[order_data],
         response_data=[order_data],
-        props=FlowProps(encrypted=True),
-        response_props=FlowProps(encrypted=False),
+        props=FlowProps(encrypted=True, authenticated=True),
+        response_props=FlowProps(encrypted=False, authenticated=False),
     )
     sync_paris = request_response(
         "sync-paris",
@@ -337,8 +344,8 @@ def build(
         paris.port("controller"),
         data=[order_data],
         response_data=[order_data],
-        props=FlowProps(encrypted=True),
-        response_props=FlowProps(encrypted=True),
+        props=FlowProps(encrypted=True, authenticated=True),
+        response_props=FlowProps(encrypted=True, authenticated=True),
     )
 
     # No element names this asset: it lives outside the diagram.
