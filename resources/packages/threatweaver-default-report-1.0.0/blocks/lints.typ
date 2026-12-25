@@ -3,10 +3,7 @@
 
 /// The IDs a finding concerns: threats, elements, assets and
 /// assumptions.
-#let concerns(finding) = {
-  let ids = (..finding.threats, ..finding.elements, ..finding.assets, ..finding.assumptions)
-  if ids.len() == 0 [–] else [#ids.map(id-text).join[, ]]
-}
+#let concerns(finding) = (..finding.threats, ..finding.elements, ..finding.assets, ..finding.assumptions)
 
 /// The number of findings per level, as a sentence.
 #let lint-summary(data) = {
@@ -43,15 +40,15 @@
     [Every lint that was evaluated found nothing.]
   } else {
     let ordered = findings.sorted(key: finding => if finding.level == "deny" { 0 } else { 1 })
-    table(
-      columns: (auto, 1.2fr, 2fr, 1.6fr),
-      table.header[Level][Lint][Finding][Concerns],
-      ..ordered.map(finding => (
+    fitted-table(
+      (auto, 1.2fr, 2fr, 1.6fr),
+      ([Level], [Lint], [Finding], [Concerns]),
+      ordered.map(finding => (
         if finding.level == "deny" { chip(palette.deny, strong(finding.level)) } else { chip(palette.warn, finding.level) },
-        fitted(id-text(finding.lint)),
-        fitted(finding.message),
-        fitted(concerns(finding)),
-      )).flatten(),
+        fit-id(finding.lint),
+        fit(finding.message),
+        fit-ids(concerns(finding)),
+      )),
     )
   }
 }

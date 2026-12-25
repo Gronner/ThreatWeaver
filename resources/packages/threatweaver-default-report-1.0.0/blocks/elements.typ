@@ -11,8 +11,8 @@
   }
 }
 
-/// A list of names, or a dash.
-#let names-text(ids, name) = if ids.len() == 0 { [–] } else { ids.map(name).join[, ] }
+/// The cell for properties. `repr` writes the same words, with quotes at most.
+#let fit-props(props) = fit(repr(props), body: props-text(props))
 
 /// The trust boundaries, what they are inside of and their elements.
 #let boundary-table(data) = {
@@ -21,15 +21,15 @@
   if data.boundaries.len() == 0 {
     [The model has no trust boundaries.]
   } else {
-    table(
-      columns: (1.3fr, 1fr, 1fr, 2fr),
-      table.header[ID][Name][Inside][Elements],
-      ..data.boundaries.map(boundary => (
-        fitted(id-text(boundary.id)),
-        fitted[#boundary.name#if boundary.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#boundary.description]]],
-        if boundary.parent == none [–] else { fitted(boundary-name(boundary.parent)) },
-        fitted(names-text(boundary.elements, element-name)),
-      )).flatten(),
+    fitted-table(
+      (1.3fr, 1fr, 1fr, 2fr),
+      ([ID], [Name], [Inside], [Elements]),
+      data.boundaries.map(boundary => (
+        fit-id(boundary.id),
+        fit-item(boundary),
+        if boundary.parent == none [–] else { fit(boundary-name(boundary.parent)) },
+        fit-names(boundary.elements.map(element-name)),
+      )),
     )
   }
 }
@@ -41,16 +41,16 @@
   if nodes.len() == 0 {
     [The model has no elements.]
   } else {
-    table(
-      columns: (1.5fr, 1fr, 1fr, 1fr, 1.2fr),
-      table.header[ID][Name][Type][Boundary][Properties],
-      ..nodes.map(element => (
-        fitted(id-text(element.id)),
-        fitted[#element.name#if element.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#element.description]]],
-        fitted(short-type(element.types.last())),
-        if element.boundary == none [–] else { fitted(boundary-name(element.boundary)) },
-        fitted(props-text(element.props)),
-      )).flatten(),
+    fitted-table(
+      (1.5fr, 1fr, 1fr, 1fr, 1.2fr),
+      ([ID], [Name], [Type], [Boundary], [Properties]),
+      nodes.map(element => (
+        fit-id(element.id),
+        fit-item(element),
+        fit(short-type(element.types.last())),
+        if element.boundary == none [–] else { fit(boundary-name(element.boundary)) },
+        fit-props(element.props),
+      )),
     )
   }
 }
@@ -83,21 +83,29 @@
     }
     detail-table(
       (1.5fr, 1fr, 1fr, auto),
-      table.header[Name and ID][From][To][Crosses boundary],
+      ([Name and ID], [From], [To], [Crosses boundary]),
       ordered.map(flow => {
         let summary = (
-          fitted[#flow.name \ #id-text(flow.id)],
-          fitted(element-name(flow.flow.source)),
-          fitted(element-name(flow.flow.destination)),
+          fit(flow.name + "\n" + flow.id, body: [#flow.name \ #id-text(flow.id)]),
+          fit(element-name(flow.flow.source)),
+          fit(element-name(flow.flow.destination)),
           if flow.flow.crosses_boundary [yes] else [no],
         )
-        let details = ([*Data:* #names-text(flow.flow.data, asset-name)],)
+        let assets = if flow.flow.data.len() == 0 { "–" } else { flow.flow.data.map(asset-name).join(", ") }
+        let words = "Data: " + assets
+        let details = ([*Data:* #assets],)
         if paired {
-          details.push([*Paired with:* #if flow.flow.pair == none [–] else [#flow-name(flow.flow.pair)]])
+          let other = if flow.flow.pair == none { "–" } else { flow-name(flow.flow.pair) }
+          words += "; Paired with: " + other
+          details.push([*Paired with:* #other])
         }
         let props = props-text(flow.props, empty: none)
-        if props != none { details.push([*Properties:* #props]) }
-        (summary, [#details.join[; ]#if flow.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#flow.description]]])
+        if props != none {
+          words += "; Properties: " + repr(flow.props)
+          details.push([*Properties:* #props])
+        }
+        let body = [#details.join[; ]#if flow.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#flow.description]]]
+        (summary, fit(words + "\n" + flow.description, body: body))
       }),
     )
   }
@@ -111,15 +119,15 @@
   if data.assets.len() == 0 {
     [The model has no assets.]
   } else {
-    table(
-      columns: (1.3fr, 1fr, 1.2fr, 1.2fr),
-      table.header[ID][Name][#if named [Carried, held or named by] else [Carried or held by]][Properties],
-      ..data.assets.map(asset => (
-        fitted(id-text(asset.id)),
-        fitted[#asset.name#if asset.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#asset.description]]],
-        fitted(names-text(asset.elements, element-name)),
-        fitted(props-text(asset.props)),
-      )).flatten(),
+    fitted-table(
+      (1.3fr, 1fr, 1.2fr, 1.2fr),
+      ([ID], [Name], if named [Carried, held or named by] else [Carried or held by], [Properties]),
+      data.assets.map(asset => (
+        fit-id(asset.id),
+        fit-item(asset),
+        fit-names(asset.elements.map(element-name)),
+        fit-props(asset.props),
+      )),
     )
   }
 }

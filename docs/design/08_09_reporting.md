@@ -157,10 +157,19 @@ analysis.report(
   only when all are settled. Otherwise it shows "<1 %" or ">99 %" if rounding
   would give either endpoint.
 
-  In tables of up to 200 entries, a flow or control and its details stay on one
-  page if they are short. Longer entries can break, since Typst cuts off rows
-  that don't fit on a page. Larger tables skip the measurement of each entry to
-  save time and memory, so even short entries can break across pages.
+  A flow or control and its details stay on one page if they are short. Longer
+  entries can break, since Typst cuts off rows that don't fit on a page. The
+  length of the text tells the short ones. Only the others are measured, and
+  only in tables of up to 200 entries, since that lays out each of them twice.
+  In larger tables they can break.
+
+  Words that are wider than their column wrap. Typst has to lay out and measure
+  a cell to find them, and keeps the results until the report is done, which
+  once took most of the time and memory of a large report. So the
+  template first searches the text of a whole column for a word that could be
+  too wide, with an upper limit for the width of the letters in the bundled
+  fonts, and measures only the cells with such a word. With another font, letter
+  spacing or inset than those of `report-style`, it measures every cell.
 
   Long IDs in tables can wrap with invisible break characters. Copy a threat ID
   from the threat details instead, where the template adds no such characters.
