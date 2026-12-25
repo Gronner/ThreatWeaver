@@ -165,8 +165,8 @@ pub struct Orphan {
 #[derive(Debug)]
 pub struct Merged {
     pub threats: Vec<Threat>,
-    /// The state of every control some surviving entry references. A control
-    /// that isn't in the map is implemented.
+    /// The state of every control some entry references, also an orphaned one.
+    /// A control that isn't in the map is implemented.
     pub control_states: HashMap<String, ControlState>,
     pub eliminated: Vec<EliminatedThreat>,
     pub orphans: Vec<Orphan>,
@@ -206,10 +206,9 @@ pub fn merge(model: &Model, mut threats: Vec<Threat>) -> Result<Merged, Vec<Stri
                 _ => true,
             }
     };
-    let states = control_states(
-        model,
-        model.ir.assessment.iter().filter(|entry| counts(entry)),
-    );
+    // The state is about the control, so orphaned entries count, too. A rename
+    // would turn a planned control into an implemented one otherwise.
+    let states = control_states(model);
     // Eliminations survive their threat, so they count as well.
     let assumptions = assumption_views(
         model,
@@ -294,12 +293,9 @@ fn duplicates_of_duplicates(
 
 /// Whether each referenced control is planned or implemented. A control no
 /// entry references isn't in the map, and is implemented.
-fn control_states<'a>(
-    model: &Model,
-    entries: impl Iterator<Item = &'a EntryDefinition>,
-) -> HashMap<String, ControlState> {
+fn control_states(model: &Model) -> HashMap<String, ControlState> {
     let mut states: HashMap<String, ControlState> = HashMap::new();
-    for entry in entries {
+    for entry in &model.ir.assessment {
         let Some(TreatmentDefinition::Mitigate { controls, .. }) = &entry.treatment else {
             continue;
         };
