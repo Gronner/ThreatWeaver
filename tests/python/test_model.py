@@ -1,18 +1,27 @@
+from typing import TYPE_CHECKING, Any, Generic, TypeVar
+
 import pytest
+import typing_extensions
 
 from threatweaver import (
+    Analysis,
     Boundary,
     Component,
     Control,
     DataStore,
+    DataStoreProps,
+    Element,
     ExternalEntity,
     Flow,
     FlowProps,
+    Lint,
     Model,
     ModelError,
     Process,
     ProcessProps,
     Prop,
+    Props,
+    analyze,
     prop,
 )
 from threatweaver._lower import lower
@@ -46,6 +55,123 @@ def test_element_schema_is_inherited() -> None:
 
     assert element_schema(Sub) is MyFlowProps
     assert element_schema(Plain) is ProcessProps
+
+
+class AuditProps(ProcessProps):
+    audited: Prop[bool] = prop(required=True)
+
+
+class MailProps(AuditProps):
+    pass
+
+
+class KeyProps(DataStoreProps):
+    pass
+
+
+class HsmProps(KeyProps):
+    pass
+
+
+OldT = TypeVar("OldT", bound=AuditProps)
+DefaultT = typing_extensions.TypeVar("DefaultT", bound=AuditProps, default=MailProps)
+
+if TYPE_CHECKING:
+    TypingOnlyProps = AuditProps
+
+
+class Service[P: AuditProps](Process[P]): ...
+
+
+class BoundService(Service[AuditProps]): ...
+
+
+class Worker[P: AuditProps, Job](Process[P]): ...
+
+
+class MailWorker(Worker[MailProps, str]): ...
+
+
+class Swapped[Job, P: AuditProps](Process[P]): ...
+
+
+class Nested[Job, Q: AuditProps](Swapped[Job, Q]): ...
+
+
+class NestedWorker(Nested[str, MailProps]): ...
+
+
+class Queue[Job](Process[AuditProps]): ...
+
+
+class IntegerQueue(Queue[int]): ...
+
+
+class OldService(Process[OldT], Generic[OldT]): ...
+
+
+class DefaultService(Process[DefaultT]): ...
+
+
+class KeyStore(DataStore[KeyProps]): ...
+
+
+class HsmStore(KeyStore, DataStore[HsmProps]): ...
+
+
+class TypingOnlyService[P: TypingOnlyProps](Process[P]): ...
+
+
+class BoundTypingOnlyService(TypingOnlyService[AuditProps]): ...
+
+
+@pytest.mark.parametrize(
+    ("element_type", "schema"),
+    [
+        # An open parameter counts as its default, else as its bound.
+        (Service, AuditProps),
+        (Worker, AuditProps),
+        (Swapped, AuditProps),
+        (Nested, AuditProps),
+        (OldService, AuditProps),
+        (DefaultService, MailProps),
+        # The argument is followed through the classes in between.
+        (BoundService, AuditProps),
+        (MailWorker, MailProps),
+        (NestedWorker, MailProps),
+        # The parameter is something else than the schema.
+        (Queue, AuditProps),
+        (IntegerQueue, AuditProps),
+        # The nearest class that names a schema counts.
+        (HsmStore, HsmProps),
+        # The bound doesn't exist at run time.
+        (TypingOnlyService, ProcessProps),
+        (BoundTypingOnlyService, AuditProps),
+    ],
+)
+def test_element_schema_of_a_generic_type(
+    element_type: type[Element[Any]], schema: type[Props]
+) -> None:
+    assert element_schema(element_type) is schema
+
+
+def missing_properties(analysis: Analysis) -> list[tuple[str, ...]]:
+    return [
+        finding.elements
+        for finding in analysis.lints
+        if finding.lint is Lint.MISSING_REQUIRED_PROPERTY
+    ]
+
+
+def test_a_generic_type_has_the_properties_of_its_schema() -> None:
+    unset: list[Element[Any]] = [Service("a", "A"), MailWorker("b", "B")]
+    model = Model("m", "M", elements=unset)
+    assert missing_properties(analyze(model, raise_on_deny=False)) == [("a",), ("b",)]
+    given: list[Element[Any]] = [
+        Service("a", "A", AuditProps(audited=True)),
+        MailWorker("b", "B", MailProps(audited=True)),
+    ]
+    assert missing_properties(analyze(Model("m", "M", elements=given))) == []
 
 
 def test_props_default_to_an_instance_of_the_schema() -> None:

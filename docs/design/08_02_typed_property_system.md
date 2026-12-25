@@ -71,6 +71,10 @@ class KeyStore(DataStore[KeyStoreProps]):
   default type argument (`Flow` means `Flow[FlowProps]`). The defaults (PEP 696)
   come from `typing_extensions`, which makes it a runtime dependency of the
   Python package ([ADR-0015](../adr/0015-python-3-12-and-abi3-wheels.md)).
+- An element type may have type parameters of its own
+  (`class Worker[P: AuditProps, Job](Process[P])`). Its schema is the argument
+  that reaches `Element`, so `Worker[MailProps, str]` has `MailProps`. A
+  parameter without an argument counts as its default, else as its bound.
 
 - Built-in element types come with built-in schemas (e.g. `FlowProps` with
   `protocol`, `encrypted`, `authenticated`).

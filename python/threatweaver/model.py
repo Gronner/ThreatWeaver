@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import inspect
 import typing
 from collections.abc import Iterable, Iterator, Mapping, Sequence
@@ -405,23 +406,57 @@ def request_response(
 def element_schema(cls: type[Element[Any]]) -> type[Props]:
     """The property schema bound to an element type.
 
-    It is the type argument given to the generic base (`Process[WebAppProps]`),
-    or the default of the type variable (`Flow` means `Flow[FlowProps]`).
+    It is the type argument that reaches `Element` (`Process[WebAppProps]`), also
+    through the type parameters of the classes in between. A parameter that is
+    still open counts as its default (`Flow` means `Flow[FlowProps]`), else as its
+    bound.
     """
     fallback: type[Props] | None = None
     for klass in cls.__mro__:
         for base in getattr(klass, "__orig_bases__", ()):
-            origin = typing.get_origin(base)
-            if not (isinstance(origin, type) and issubclass(origin, Element)):
-                continue
-            (arg,) = typing.get_args(base) or (None,)
-            if isinstance(arg, type) and issubclass(arg, Props):
-                return arg
-            if isinstance(arg, _TYPE_VARS) and fallback is None:
-                default = getattr(arg, "__default__", None)
-                if isinstance(default, type) and issubclass(default, Props):
-                    fallback = default
+            argument = _schema_argument(base)
+            if (schema := _as_schema(argument)) is not None:
+                return schema
+            if isinstance(argument, _TYPE_VARS) and fallback is None:
+                fallback = _schema_of_parameter(argument)
     return fallback or Props
+
+
+def _as_schema(value: object) -> type[Props] | None:
+    return value if isinstance(value, type) and issubclass(value, Props) else None
+
+
+def _schema_argument(base: object) -> object:
+    """What a generic base passes on to `Element`: a schema or a type parameter.
+
+    `AuditProps` for `Worker[AuditProps, str]` with `class Worker[P, J](Process[P])`.
+    `None` if the base is no element type or has no type arguments.
+    """
+    origin: Any = typing.get_origin(base)
+    if not (isinstance(origin, type) and issubclass(origin, Element)):
+        return None
+    arguments = typing.get_args(base)
+    if origin is Element:
+        return arguments[0]
+    generic = cast("Any", origin)
+    for parent in generic.__orig_bases__:
+        argument = _schema_argument(parent)
+        if argument is not None:
+            given = zip(generic.__parameters__, arguments, strict=False)
+            return next((value for name, value in given if name is argument), argument)
+    return None
+
+
+def _schema_of_parameter(parameter: Any) -> type[Props] | None:
+    """The default of a type parameter, else its bound, if that is a schema."""
+    for name in ("__default__", "__bound__"):
+        # Python evaluates them on access. A name that is only imported for the
+        # type checkers doesn't exist then.
+        with contextlib.suppress(NameError):
+            schema = _as_schema(getattr(parameter, name, None))
+            if schema is not None:
+                return schema
+    return None
 
 
 # --------------------------------------------------------------------------
