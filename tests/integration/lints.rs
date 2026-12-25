@@ -342,6 +342,30 @@ fn the_registry_has_stable_ids_and_the_documented_default_levels() {
     }
 }
 
+#[test]
+fn a_lint_is_evaluated_unless_it_is_off_or_its_threshold_does_not_fit() {
+    let evaluated = |ir: &Value| {
+        let settings = run(ir).lint_settings;
+        let setting = settings
+            .iter()
+            .find(|setting| setting.id == "untreated-risk-above");
+        setting.unwrap().evaluated
+    };
+    let mut ir = golden();
+    for setting in run(&ir).lint_settings {
+        let on = setting.level != Level::Allow;
+        assert_eq!(setting.evaluated, on, "{}", setting.id);
+    }
+    threshold(&mut ir, "MEDIUM");
+    assert!(!evaluated(&ir));
+    set_level(&mut ir, "untreated-risk-above", "warn");
+    assert!(evaluated(&ir));
+    // The threshold of the profile is on another scale than the scheme.
+    ir["lints"]["untreated_risk_above"] =
+        json!({"id": "threatweaver.props.Level", "variant": "HIGH", "layer": "profile"});
+    assert!(!evaluated(&ir));
+}
+
 // -- per lint ---------------------------------------------------------------
 
 #[test]

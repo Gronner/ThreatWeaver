@@ -33,7 +33,7 @@ use crate::render::props;
 use crate::threat::{Category, Threat};
 
 /// The version of the shape of the data.
-pub const FORMAT_VERSION: u32 = 9;
+pub const FORMAT_VERSION: u32 = 10;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ReportData {
@@ -259,6 +259,8 @@ pub struct LintSummary {
     pub level: Level,
     /// The level the core gives the lint without configuration.
     pub default: Level,
+    /// Whether the lint ran. If not, no findings say nothing.
+    pub evaluated: bool,
     pub findings: usize,
 }
 
@@ -414,6 +416,7 @@ fn lints(analysis: &Analysis) -> LintsData {
                 id: setting.id,
                 level: setting.level,
                 default: setting.default,
+                evaluated: setting.evaluated,
                 findings: analysis
                     .lints
                     .iter()
@@ -857,7 +860,7 @@ mod tests {
     #[test]
     fn the_model_and_its_scheme() {
         let data = data_of(&golden());
-        assert_eq!(data["format_version"], 9);
+        assert_eq!(data["format_version"], 10);
         assert_eq!(data["model"]["name"], "Web shop");
         assert_eq!(data["profile"], "shop");
         assert_eq!(data["rating_scheme"]["id"], "threatweaver.rating.simple");
@@ -1652,6 +1655,7 @@ mod tests {
             ]
         );
         assert_eq!(lints["by_lint"][0]["default"], "warn");
+        assert_eq!(lints["by_lint"][0]["evaluated"], true);
         let findings = lints["findings"].as_array().unwrap();
         assert_eq!(findings.len(), 2);
         assert_eq!(findings[0]["lint"], "orphaned-assessment");
