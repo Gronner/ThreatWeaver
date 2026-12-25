@@ -6,8 +6,15 @@ requirements are done, and the [roadmap](../../roadmap.md) what is in v1. This
 document is deleted before the release of 1.0. What is still valid then moves to
 the design, the ADRs or the roadmap.
 
-Work packages 1 to 7 and 10 to 12 are done. The numbers of the packages and of
+Work packages 1 to 7 and 10 to 13 are done. The numbers of the packages and of
 the decisions stay as they were.
+
+What is left, in this order:
+
+1. The part of work package 9 that the documentation builds on: the stability
+   policy and the public names.
+2. The user documentation (work package 8).
+3. The rest of work package 9: a release candidate, and then 1.0.
 
 ## Work packages
 
@@ -15,9 +22,12 @@ Each work package is a task of its own that starts with a plan.
 
 ### 13. Review findings
 
+Done. The list stays until this document is deleted, since it also says what was
+left out and why.
+
 Two reviews of the whole project before work package 8 found defects and gaps.
-They are fixed before the user documentation is written, so that it describes
-the final behavior. This package comes first, although its number is higher.
+They were fixed before the user documentation is written, so that it describes
+the final behavior.
 
 One bookmark per step, each reviewed and merged before the next. For every
 finding, a failing test comes first, also to confirm those that nobody has
@@ -207,10 +217,6 @@ assessed again and is the smallest one that solves the problem.
   had run one of them, since the threads of rayon don't exist there. Such a
   process starts threads of its own for each call (8.10).
 
-**Then**: check P1, since the engine and the report changed, do a dry run of
-`release.yaml` on all platforms, and publish a new release candidate. The
-example in the README doesn't run with 0.1.0-rc.1.
-
 ### 8. User documentation
 
 - Explain how to model TLS, message authentication and controls (8.7).
@@ -297,20 +303,30 @@ example in the README doesn't run with 0.1.0-rc.1.
 
 ### 9. Release 1.0
 
-- Release candidates through `release.yaml` (chapter 7.2). The first one,
-  0.1.0-rc.1, is published: it ran the tag-only jobs (PyPI with attestations,
-  the GitHub release, Dependency-Track) and made SR-DIST-01 and SR-DIST-07 to
-  10 true. Its release notes also list four documentation commits that
-  aren't in the release (the changelog was generated on top of them).
-- The stability policy (decision 4), the ADRs that are still *Proposed* then,
-  and the step from "amended in place" to "superseded" for ADRs.
+Before work package 8, since the API reference depends on it:
+
+- The stability policy (decision 4) and the public Python names. Changes that
+  break something come before the documentation and the release candidate.
+
+After work package 8:
+
+- A release candidate, 1.0.0-rc.1, as in chapter 7.2, with a dry run of
+  `release.yaml` on all platforms and the check of P1, since the engine and the
+  report changed. The first candidate, 0.1.0-rc.1, ran the tag-only jobs (PyPI
+  with attestations, the GitHub release, Dependency-Track) and made SR-DIST-01
+  and SR-DIST-07 to 10 true. The example in the README doesn't run with it.
 - Run `just bench report` with the check of P1 and compare it with
   `benchmarks/README.md`. Check peak memory as well as time. The report shows
   more than at the time of those numbers, so it takes longer (ADR-0032).
+  Record the new numbers there.
 - Say in the release notes (in the draft on GitHub, chapter 7.2) that a report
   can now need a font with `fonts=`. It shows the properties of flows and the
   descriptions of flows and boundaries. Before, it left them out, also if they
   had characters without a font, e.g. emoji.
+- Accept the ADRs that are still *Proposed*. From 1.0 on, accepted ADRs are
+  superseded and no longer amended.
+- Go through "Done when", delete this document and release 1.0.0 with the same
+  steps as the candidate.
 
 ## Done when
 
