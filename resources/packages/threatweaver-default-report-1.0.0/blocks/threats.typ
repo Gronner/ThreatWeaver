@@ -11,15 +11,15 @@
   // table, which would lay it out twice.
   let is-long(rating) = rating != none and rating.level.variant.len() > 16
   let wrap = threats.any(threat => is-long(threat.rating) or is-long(threat.residual))
-  table(
-    columns: if wrap { (110pt, 1fr, auto, 140pt) } else { (1.6fr, 3fr, auto, auto) },
-    table.header[Rule or threat][Threat][Status][Risk],
-    ..threats.map(threat => (
-      fitted[#id-text(threat.rule_id)#if threat.manual [ \ manual threat]],
-      if threat.title == "" [–] else { fitted(threat.title) },
+  fitted-table(
+    if wrap { (110pt, 1fr, auto, 140pt) } else { (1.6fr, 3fr, auto, auto) },
+    ([Rule or threat], [Threat], [Status], [Risk]),
+    threats.map(threat => (
+      fit(threat.rule_id, body: [#id-text(threat.rule_id)#if threat.manual [ \ manual threat]]),
+      if threat.title == "" [–] else { fit(threat.title) },
       [#nice(threat.status)#if threat.undecided [ (undecided)]],
       risk-text(threat, color, width: if wrap { 130pt - 2 * chip-inset }),
-    )).flatten(),
+    )),
   )
 }
 

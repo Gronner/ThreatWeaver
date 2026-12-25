@@ -48,10 +48,7 @@
 
 /// The IDs an assumption relates to: elements, boundaries, assets and
 /// controls.
-#let related-ids(assumption) = {
-  let ids = (..assumption.elements, ..assumption.boundaries, ..assumption.assets, ..assumption.controls)
-  if ids.len() == 0 [–] else [#ids.map(id-text).join[, ]]
-}
+#let related-ids(assumption) = (..assumption.elements, ..assumption.boundaries, ..assumption.assets, ..assumption.controls)
 
 /// The assumptions with their status, what they relate to and the threats that
 /// rely on them.
@@ -59,20 +56,20 @@
   if data.assumptions.len() == 0 {
     [The model has no assumptions.]
   } else {
-    table(
-      columns: (1.2fr, 2fr, auto, 1.1fr, 1.9fr),
-      table.header[ID][Assumption][Status][Relates to][Relied on by],
-      ..data.assumptions.map(assumption => (
-        fitted(id-text(assumption.id)),
-        fitted[
+    fitted-table(
+      (1.2fr, 2fr, auto, 1.1fr, 1.9fr),
+      ([ID], [Assumption], [Status], [Relates to], [Relied on by]),
+      data.assumptions.map(assumption => (
+        fit-id(assumption.id),
+        fit((assumption.name, assumption.description, ..assumption.evidence).join("\n"), body: [
           #assumption.name
           #if assumption.description != "" [ \ #assumption.description]
           #if assumption.evidence.len() > 0 [ \ Evidence: #assumption.evidence.join[, ]]
-        ],
+        ]),
         assumption-status(assumption.status),
-        fitted(related-ids(assumption)),
-        if assumption.threats.len() == 0 [–] else { fitted(assumption.threats.map(id-text).join[, ]) },
-      )).flatten(),
+        fit-ids(related-ids(assumption)),
+        fit-ids(assumption.threats),
+      )),
     )
   }
 }

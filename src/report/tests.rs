@@ -1638,32 +1638,287 @@ fn a_page_doesnt_start_with_the_details_of_an_entry_on_the_page_before() {
     }
 }
 
-#[test]
-fn large_control_tables_can_split_entries_without_losing_details() {
-    let calls = r#"
-#set page(height: 420pt, header: none, footer: none)
-#let controls = range(count).map(i => (
+/// The page of each entry's ID and of its details in a table of `count` controls
+/// with up to 16 words of description, on pages of this height.
+fn pages_of_controls(count: usize, height: usize) -> Vec<(usize, usize)> {
+    let calls = format!(
+        r#"
+#set page(height: {height}pt, header: none, footer: none)
+#let controls = range({count}).map(i => (
   ..data.controls.first(), id: "control-" + str(i), evidence: ("proof-" + str(i),),
   description: "word " * calc.rem(i, 17),
 ))
 #control-table((..data, controls: controls))
-"#;
-    for count in [200, 201] {
-        let calls = format!("#let count = {count}\n{calls}");
-        let pages = pages_text(&section_of("many-controls", &locker_shop(), &calls));
-        let page_of = |word: &str| {
-            pages
-                .iter()
-                .position(|page| page.split_whitespace().any(|item| item == word))
-                .unwrap_or_else(|| panic!("missing {word}"))
-        };
-        let mut split = false;
-        for index in 0..count {
-            let summary = page_of(&format!("control-{index}"));
-            let evidence = page_of(&format!("proof-{index}"));
-            split |= summary != evidence;
+"#
+    );
+    let name = format!("controls-{count}-{height}");
+    let pages = pages_text(&section_of(&name, &locker_shop(), &calls));
+    let page_of = |word: String| {
+        pages
+            .iter()
+            .position(|page| page.split_whitespace().any(|item| item == word))
+            .unwrap_or_else(|| panic!("missing {word}"))
+    };
+    (0..count)
+        .map(|index| {
+            (
+                page_of(format!("control-{index}")),
+                page_of(format!("proof-{index}")),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn short_entries_stay_on_one_page_in_tables_of_any_size() {
+    for count in [200, 201, 400] {
+        for (index, (summary, details)) in pages_of_controls(count, 842).into_iter().enumerate() {
+            assert_eq!(summary, details, "entry {index} of {count}");
         }
-        assert_eq!(split, count > 200);
+    }
+}
+
+#[test]
+fn only_large_tables_can_split_longer_entries() {
+    // Longer than a third of the page by the estimate. Tables of up to 200
+    // entries measure it then.
+    for (count, splits) in [(200, false), (201, true)] {
+        let pages = pages_of_controls(count, 420);
+        assert_eq!(
+            pages.iter().any(|(summary, details)| summary != details),
+            splits,
+            "{count}"
+        );
+    }
+}
+
+/// Words from narrow to very wide letters, of lengths around the point where
+/// they stop to fit into a column. Every one is different, as IDs are.
+fn words_near_the_column_width() -> Vec<String> {
+    let mut words = Vec::new();
+    for letters in [
+        "i", "m", "W", "@", "0", "G", "\u{42e}", "-1", "--1", "aB_", "x/9", "\u{152}",
+    ] {
+        for length in (8..=20).chain([24, 30, 40, 70, 90]) {
+            words.push(letters.chars().cycle().take(length).collect());
+        }
+    }
+    words
+}
+
+/// Every table with cells that wrap: its name, and an entry for a `word` (Typst
+/// code). The flow table shows an ID once. Fields that share a cell have an entry each, since a word in one of
+/// them would hide that another isn't checked.
+const TABLES: &[(&str, &[&str])] = &[
+    (
+        "boundary",
+        &[
+            "(..first, id: word, name: word, parent: word, elements: (word,))",
+            "(..first, description: word)",
+        ],
+    ),
+    (
+        "element",
+        &[
+            "(..first, id: word, name: word, types: (word,), boundary: word, props: (key: word))",
+            "(..first, description: word, props: (key: (\"a\", word)))",
+        ],
+    ),
+    (
+        "flow",
+        &[
+            "(..first, id: str(index), name: word, flow: (..first.flow, source: word, destination: word))",
+            "(..first, id: word)",
+            "(..first, id: str(index), description: word)",
+            "(..first, id: str(index), props: (key: word))",
+            "(..first, id: str(index), flow: (..first.flow, data: (word,)))",
+            "(..first, id: str(index), flow: (..first.flow, pair: word))",
+        ],
+    ),
+    (
+        "asset",
+        &[
+            "(..first, id: word, name: word, elements: (word,), props: (key: word))",
+            "(..first, description: word)",
+        ],
+    ),
+    (
+        "control",
+        &[
+            "(..first, id: word, name: word, elements: (word,), evidence: (word,))",
+            "(..first, description: word, mitigates: (word,))",
+            "(..first, kinds: ((variant: word),))",
+        ],
+    ),
+    (
+        "assumption",
+        &[
+            "(..first, id: word, name: word, elements: (word,), threats: (word,))",
+            "(..first, description: word, controls: (word,))",
+            "(..first, evidence: (word,))",
+        ],
+    ),
+    ("threat", &["(..first, rule_id: word, title: word)"]),
+    (
+        "finding",
+        &[
+            "(..first, lint: word, message: word, threats: (word,))",
+            "(..first, assets: (word,))",
+        ],
+    ),
+    (
+        "rule",
+        &["(..first, id: word, target: word, references: (word,), category: (variant: word))"],
+    ),
+    (
+        "eliminated",
+        &[
+            "(..first, id: word, treatment: (..first.treatment, rationale: word, change_reference: word))",
+            "(..first, treatment: (..first.treatment, assumptions: (word,)))",
+        ],
+    ),
+    (
+        "orphan",
+        &["(..first, threat_id: word, message: word, suggestions: (word,))"],
+    ),
+];
+
+/// The table with an entry for each of `words`, a list as Typst code.
+fn table_of(table: &str, entry: &str, words: &str) -> String {
+    let (first, call) = match table {
+        "boundary" => (
+            "data.boundaries.first()",
+            "boundary-table((..data, boundaries: entries))",
+        ),
+        "element" => (
+            "data.elements.find(element => element.kind != \"flow\")",
+            "element-table((..data, elements: entries))",
+        ),
+        "flow" => (
+            "data.elements.find(element => element.flow != none and element.flow.pair != none)",
+            "flow-table((..data, elements: entries))",
+        ),
+        "asset" => (
+            "data.assets.first()",
+            "asset-table((..data, assets: entries))",
+        ),
+        "control" => (
+            "data.controls.first()",
+            "control-table((..data, controls: entries))",
+        ),
+        "assumption" => (
+            "data.assumptions.first()",
+            "assumption-table((..data, assumptions: entries))",
+        ),
+        "threat" => (
+            "data.threats.first()",
+            "threats-by-element((..data, threats: entries))",
+        ),
+        "finding" => (
+            "data.lints.findings.first()",
+            "lint-findings((..data, lints: (..data.lints, findings: entries)))",
+        ),
+        "rule" => ("data.rules.first()", "rule-table((..data, rules: entries))"),
+        // Its assumptions are looked up by their ID.
+        "eliminated" => (
+            "data.eliminated.first()",
+            "eliminated-table((..data, eliminated: entries, assumptions: WORDS.map(word => \
+             (..data.assumptions.first(), id: word, name: word))))",
+        ),
+        "orphan" => (
+            "data.orphans.first()",
+            "orphan-table((..data, orphans: entries))",
+        ),
+        _ => unreachable!("{table}"),
+    };
+    let call = call.replace("WORDS", words);
+    format!(
+        "#{{ let first = {first}\nlet entries = {words}.enumerate().map(((index, word)) => {entry})\n{call} }}"
+    )
+}
+
+/// A model that has an entry for each of `TABLES`.
+fn with_every_table() -> Value {
+    let mut ir = with_an_elimination();
+    ir["assumptions"] = with_assumptions()["assumptions"].clone();
+    let gone = "STRIDE.T.flow@orders/gone";
+    let entries = ir["assessment"].as_array_mut().unwrap();
+    entries.last_mut().unwrap()["threat"] = json!(gone);
+    entries[0]["threat"] = json!("STRIDE.T.flow@orders/renamed");
+    ir
+}
+
+/// Check a table with all of the words, and tables with a single one, since a
+/// column with a longer word doesn't show that a shorter one is found, too.
+fn check_words(name: &str, ir: &Value, style: &str, table: &str, entry: &str) {
+    let words = words_near_the_column_width();
+    let list = |words: &[String]| -> String {
+        let quoted: String = words.iter().map(|word| format!("{word:?}, ")).collect();
+        format!("({quoted})")
+    };
+    let mut calls = vec![style.to_owned(), table_of(table, entry, &list(&words))];
+    let short = |word: &&String| word.chars().count() <= 20;
+    // A usual, a wide and a joined word are enough here.
+    let kinds = |word: &&String| ["0", "W", "-1"].iter().any(|start| word.starts_with(start));
+    for word in words.iter().filter(short).filter(kinds) {
+        calls.push(table_of(table, entry, &list(std::slice::from_ref(word))));
+    }
+    check_table(name, ir, &calls.join("\n"));
+}
+
+#[test]
+fn words_near_the_width_of_a_column_stay_in_every_table() {
+    let ir = with_every_table();
+    for (table, entries) in TABLES {
+        for (index, entry) in entries.iter().enumerate() {
+            check_words(&format!("words-{table}-{index}"), &ir, "", table, entry);
+        }
+    }
+}
+
+#[test]
+fn words_stay_in_their_cells_with_the_style_of_a_custom_template() {
+    let ir = with_every_table();
+    for (style, set) in [
+        ("font", "#set text(font: \"DejaVu Sans Mono\")"),
+        ("size", "#set text(size: 14pt)"),
+        ("small", "#set text(size: 6pt)"),
+        ("tracking", "#set text(tracking: 2pt)"),
+        ("inset", "#set table(inset: 12pt)"),
+        ("gutter", "#set table(column-gutter: 15pt)"),
+    ] {
+        for (table, entries) in TABLES {
+            if ["element", "control"].contains(table) {
+                for (index, entry) in entries.iter().enumerate() {
+                    check_words(&format!("{style}-{table}-{index}"), &ir, set, table, entry);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_table_can_be_on_a_page_that_is_as_wide_as_its_content() {
+    let words = "(\"short\", \"averylongwordwithoutanyplacetobreak\")";
+    let calls: Vec<String> = TABLES
+        .iter()
+        .map(|(table, entries)| table_of(table, entries[0], words))
+        .collect();
+    let calls = format!("#set page(width: auto, height: auto)\n{}", calls.join("\n"));
+    let text = pages_text(&section_of("auto-width", &with_every_table(), &calls)).join(" ");
+    let letters = text.replace([' ', '\u{200b}'], "");
+    assert!(letters.contains("averylongword"), "{text}");
+}
+
+#[test]
+fn a_table_in_a_figure_is_counted_as_a_table() {
+    for table in ["element", "flow", "control", "rule"] {
+        let calls = format!("= Tables\n#figure({table}-table(data), caption: [Shown])");
+        let directory = template_of(&format!("figure-{table}"), &calls);
+        let ir = locker_shop();
+        let text = pages_of(&ir, &with_template(&directory)).join(" ");
+        assert!(text.contains("Table 1"), "{table}: {text}");
+        pdf_of(&ir, &with_template(&directory));
     }
 }
 

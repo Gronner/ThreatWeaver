@@ -33,30 +33,27 @@
     [No threat was eliminated.]
   } else {
     let assumption-text = assumption-texts(data.assumptions)
+    let assumption-name = namer(data.assumptions)
     let level-is-factor = data.rating_scheme.level_is_factor
-    table(
-      columns: (1.6fr, 2fr, 1fr, auto),
-      table.header[Threat][Rationale][Change][Verified],
-      ..data.eliminated.map(threat => {
-        let details = elimination-details(threat, level-is-factor)
-        let summary = (
-          fitted(id-text(threat.id)),
-          fitted[
-            #threat.treatment.rationale
-            #if threat.treatment.assumptions.len() > 0 [ \ Relies on: #threat.treatment.assumptions.map(assumption-text).join[, ]]
-          ],
-          if threat.treatment.change_reference == none [–] else { fitted(threat.treatment.change_reference) },
-          if threat.verification == none [no] else [yes],
-        )
-        if details.len() == 0 {
-          summary
-        } else {
-          // No line between the two rows, since they belong together.
-          summary.map(cell => table.cell(stroke: (bottom: none), cell))
-          (table.cell(colspan: 4, stroke: (top: none), terms(..details)),)
-        }
-      }).flatten(),
-    )
+    let rows = ()
+    let details = ()
+    for threat in data.eliminated {
+      let treatment = threat.treatment
+      // An assumption with its status is content, and its name can wrap.
+      let words = (treatment.rationale, ..treatment.assumptions.map(assumption-name)).join("\n")
+      rows.push((
+        fit-id(threat.id),
+        fit(words, body: [
+          #treatment.rationale
+          #if treatment.assumptions.len() > 0 [ \ Relies on: #treatment.assumptions.map(assumption-text).join[, ]]
+        ]),
+        if treatment.change_reference == none [–] else { fit(treatment.change_reference) },
+        if threat.verification == none [no] else [yes],
+      ))
+      let items = elimination-details(threat, level-is-factor)
+      details.push(if items.len() > 0 { terms(..items) })
+    }
+    fitted-table((1.6fr, 2fr, 1fr, auto), ([Threat], [Rationale], [Change], [Verified]), rows, details: details)
   }
 }
 
@@ -66,14 +63,14 @@
   if data.orphans.len() == 0 {
     [Every assessment entry names a threat.]
   } else {
-    table(
-      columns: (1.6fr, 2fr, 1.4fr),
-      table.header[Entry][Reason][Did you mean],
-      ..data.orphans.map(orphan => (
-        fitted(id-text(orphan.threat_id)),
-        fitted(orphan.message),
-        if orphan.suggestions.len() == 0 [–] else { fitted(orphan.suggestions.map(id-text).join[, ]) },
-      )).flatten(),
+    fitted-table(
+      (1.6fr, 2fr, 1.4fr),
+      ([Entry], [Reason], [Did you mean]),
+      data.orphans.map(orphan => (
+        fit-id(orphan.threat_id),
+        fit(orphan.message),
+        fit-ids(orphan.suggestions),
+      )),
     )
   }
 }
