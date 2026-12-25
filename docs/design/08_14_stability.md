@@ -5,15 +5,15 @@ From 1.0 on, ThreatWeaver follows [Semantic Versioning](https://semver.org)
 break the public interface, a minor version adds to it, and a patch version only
 fixes. Pre-releases promise nothing.
 
-## What is public
+## Public interface
 
 - **Python names** in the `__all__` of a module whose path has no underscore:
   `threatweaver` and its modules `analysis`, `assessment`, `errors`, `lints`,
   `model`, `profiles` (with `generic` and `simple`), `props`, `rating` (with
   `cvss31` and `cvss40`) and `rules`. The API reference lists them. A name is
   public under every path that exports it.
-- **Their parameters, attributes and methods**, unless they start with an
-  underscore or their docstring says that they are internal.
+- **Their parameters, attributes and methods** that the API reference describes,
+  and the operators of rule expressions (`&`, `|`, `~` and the comparisons).
 - **IDs**: the format of element and threat IDs (8.3), the IDs of the built-in
   rules and profiles (8.7) and of the lints (8.8).
 - **Rule templates**: the variables a title or a description can use (8.4).
@@ -30,25 +30,24 @@ Everything else is internal, in particular:
   bytes only with the same version of the library.
 
 The objects of a result (`Analysis`, `Threat`, `LintFinding`, the views and so
-on) are public to read. Only the library creates them, so their constructors are
-internal.
+on) are public to read. `analyze` creates them, and they can get new fields.
 
-## What may change when
+## Changes by version
 
 | Change | Version |
 |--------|---------|
 | Remove or rename something public, or change what it means | Major |
-| Add a name, an optional parameter, or a field of a result | Minor |
 | Add a property to a built-in schema, or an attribute to `Asset` or `Props`, since it could collide with one in a subclass of a user | Major |
 | Add a member to a scale (`Level`, `RiskLevel`, those of CVSS), since tables and matrices need every member | Major |
-| Add a member to another enum, e.g. `Lint` or `Status` | Minor |
 | Reject a model that was valid | Major |
-| Add a lint at `allow` or `warn`, or change a level between these two | Minor |
 | Add a lint at `deny`, or raise one to `deny` | Major |
-| Add a rule to `generic`, or change the condition, title or description of one | Minor |
 | Remove a rule of `generic`, or change its ID, target or category | Major |
-| Add keys to the report data | Minor |
 | Remove a key of the report data, or change what it holds | Major |
+| Add a name, an optional parameter, or a field of a result | Minor |
+| Add a member to another enum, e.g. `Lint` or `Status` | Minor |
+| Add a lint at `allow` or `warn`, or change a level between these two | Minor |
+| Add a rule to `generic`, or change the condition, title or description of one | Minor |
+| Add keys to the report data | Minor |
 | Drop a Python or operating system version that no longer gets security updates | Minor |
 | Correct a wrong result, e.g. of a rating, or a crash | Patch |
 
