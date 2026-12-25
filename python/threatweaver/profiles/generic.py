@@ -6,10 +6,14 @@ Magazine, 2006; Shostack, "Threat Modeling: Designing for Security", 2014,
 Appendix B): an external entity is open to S and R, a process to S, T, R, I, D
 and E, a data store to T, R, I and D, a data flow to T, I and D.
 
-A rule without a condition is a reminder: it produces a threat for every element
-of its type, which the user triages or removes in a derived profile. The rules for
-data stores and flows have conditions over the assets and the properties of flows
-(chapter 8.7). The IDs are `STRIDE.<letter>.<element type>`, the Python names
+A rule without a condition is a reminder: it produces a threat for every
+element of its type. This includes repudiation of a data store, which
+applies only if the store holds logs. Other data-store rules check the
+levels of stored data. Flow rules check message authentication at trust
+boundaries, encryption of confidential data and the availability of
+carried data (chapter 8.7). Unset properties can leave threats undecided.
+
+The IDs are `STRIDE.<letter>.<element type>`, the Python names
 `<category>_<element type>`.
 """
 
@@ -151,9 +155,12 @@ tampering_flow = Rule(
     id="STRIDE.T.flow",
     category=Stride.TAMPERING,
     target=Flow,
-    when=~FlowProps.encrypted & Flow.crosses_boundary,
+    when=~FlowProps.authenticated & Flow.crosses_boundary,
     title="Data on {{ target.name }} can be tampered with",
-    description="{{ target.name }} crosses a trust boundary without encryption.",
+    description=(
+        "{{ target.name }} crosses a trust boundary. An attacker may change or"
+        " forge messages without the receiver detecting it."
+    ),
 )
 
 disclosure_flow = Rule(

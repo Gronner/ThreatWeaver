@@ -63,6 +63,22 @@ class DataStoreProps(Props):
 
 
 class FlowProps(Props):
+    """Properties of a flow.
+
+    `protocol` names the protocol. It does not set the other properties.
+
+    `encrypted` means that encryption protects the data from disclosure
+    in transit to the intended recipient.
+
+    `authenticated` means that the receiver detects changed or forged
+    messages, for example by verifying a MAC or a signature. It does not
+    mean that a user is logged in or that a sender is authorized.
+
+    Set the two properties independently. A signed message can be
+    authenticated without being encrypted. Leave a property unset if its
+    value is unknown.
+    """
+
     protocol: Prop[str] = prop()
     encrypted: Prop[bool] = prop()
     authenticated: Prop[bool] = prop()

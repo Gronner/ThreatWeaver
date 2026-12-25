@@ -177,7 +177,7 @@ def shop_model(
         customer,
         api,
         data=[card_data, order_data],
-        props=FlowProps(encrypted=False),
+        props=FlowProps(encrypted=False, authenticated=False),
     )
     f_confirm = Flow(
         "f-confirm",
@@ -185,7 +185,7 @@ def shop_model(
         api,
         customer,
         data=[order_data],
-        props=FlowProps(encrypted=True),
+        props=FlowProps(encrypted=True, authenticated=True),
         pair=f_order,
     )
     f_store = Flow(
@@ -277,6 +277,7 @@ def test_a_data_store_rule_looks_at_the_level_of_its_assets(
 def flow_between(
     *,
     encrypted: bool | None,
+    authenticated: bool | None = None,
     data: list[Asset] | None = None,
     crossing: bool = True,
     nested: bool = False,
@@ -284,6 +285,8 @@ def flow_between(
     source = ExternalEntity("source", "Source")
     destination = Process("destination", "Destination")
     props = FlowProps() if encrypted is None else FlowProps(encrypted=encrypted)
+    if authenticated is not None:
+        props.authenticated = authenticated
     flow = Flow("f", "F", source, destination, data=data or [], props=props)
     boundaries = [Boundary("a", "A", [source]), Boundary("b", "B", [destination])]
     if nested:
@@ -298,15 +301,35 @@ def flow_between(
     return analyze(model, raise_on_deny=False)
 
 
-def test_tampering_of_a_flow_needs_no_encryption_and_a_crossing() -> None:
+@pytest.mark.parametrize("encrypted", [True, False, None])
+def test_flow_tampering_depends_on_message_authentication_and_a_crossing(
+    encrypted: bool | None,
+) -> None:
     rule_id = "STRIDE.T.flow"
-    assert found(flow_between(encrypted=False), rule_id) == ["f"]
-    assert found(flow_between(encrypted=True), rule_id) == []
-    assert found(flow_between(encrypted=False, crossing=False), rule_id) == []
-    unknown = flow_between(encrypted=None)
-    assert found(unknown, rule_id) == ["f"]
-    assert undecided(unknown, rule_id) == ["f"]
-    assert found(flow_between(encrypted=False, nested=True), rule_id) == ["f"]
+    for authenticated, matches, unknown in (
+        (True, [], []),
+        (False, ["f"], []),
+        (None, ["f"], ["f"]),
+    ):
+        internal = flow_between(
+            encrypted=encrypted, authenticated=authenticated, crossing=False
+        )
+        assert found(internal, rule_id) == []
+        for nested in (False, True):
+            crossing = flow_between(
+                encrypted=encrypted, authenticated=authenticated, nested=nested
+            )
+            assert found(crossing, rule_id) == matches
+            assert undecided(crossing, rule_id) == unknown
+
+
+def test_undecided_tampering_does_not_assert_missing_encryption() -> None:
+    threat = flow_between(encrypted=None).threat("STRIDE.T.flow@f")
+    assert threat.undecided
+    assert threat.description == (
+        "F crosses a trust boundary. An attacker may change or forge messages"
+        " without the receiver detecting it."
+    )
 
 
 def test_disclosure_of_a_flow_needs_confidential_data_and_no_encryption() -> None:

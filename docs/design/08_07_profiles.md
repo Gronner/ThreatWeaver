@@ -46,7 +46,7 @@ reminder.
 | `DataStore` | `STRIDE.T.data-store` | an asset in `data` with `integrity >= MEDIUM` |
 | `DataStore` | `STRIDE.I.data-store` | an asset in `data` with `confidentiality >= HIGH` |
 | `DataStore` | `STRIDE.D.data-store` | an asset in `data` with `availability >= MEDIUM` |
-| `Flow` | `STRIDE.T.flow` | not encrypted, and the flow crosses a boundary |
+| `Flow` | `STRIDE.T.flow` | not authenticated, and the flow crosses a boundary |
 | `Flow` | `STRIDE.I.flow` | not encrypted, and an asset in `data` has `confidentiality >= HIGH` |
 | `Flow` | `STRIDE.D.flow` | an asset in `data` with `availability >= MEDIUM` |
 
@@ -67,8 +67,8 @@ reminder.
   stores and flows, which isn't in the chart, and threats of a trust boundary
   itself, since threats belong to DFD elements.
 - The built-in profiles need no properties besides those of `FlowProps`
-  (`encrypted`), the assets and the derived `crosses_boundary`. The property
-  schemas of the other element types stay empty.
+  (`encrypted` and `authenticated`), the assets and the derived
+  `crosses_boundary`. The property schemas of the other element types stay empty.
 - **What a user can rely on** ([ADR-0029](../adr/0029-derived-profiles-and-the-generic-rule-set.md)):
   from 1.0 the ID, target type and category of a rule of `generic` never
   change, and no rule is removed before 2.0. A minor version may add rules and
@@ -78,6 +78,24 @@ reminder.
 - The built-in profiles set the lint `untreated-risk-above` to `warn` with the
   threshold `RiskLevel.HIGH`. `RiskLevel` is the level scale of the simple
   scheme and of CVSS (8.6), so it fits both.
+
+## Describing the protection of a flow
+
+`encrypted` means that encryption protects the data from disclosure in transit
+to the intended recipient. `authenticated` means that the receiver detects
+changed or forged messages, for example by verifying a MAC or a signature.
+A signed message can be authenticated without being encrypted.
+
+For a flow protected throughout by TLS with proper peer verification,
+set `encrypted=True` and `authenticated=True`. Neither follows from
+`protocol="https"`. If TLS ends at a proxy, describe the protection of
+each flow separately. An authenticated message does not establish that
+its sender is allowed to perform the requested action.
+
+A property describes the flow in the scenario being analyzed. A control
+records a safeguard and does not set a property. When analyzing a threat
+before a mitigation, describe that initial state in the properties and
+record the mitigation in the assessment.
 
 ## Deriving and overriding
 

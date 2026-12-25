@@ -52,11 +52,12 @@ Name and ID From To Crosses boundary
 Confirm order
 f-confirm
 Orders API Customer yes
-Data: Order data; Paired with: Place order; Properties: encrypted: yes
+Data: Order data; Paired with: Place order; Properties: authenticated: yes, encrypted: yes
 Place order
 f-order
 Customer Orders API yes
-Data: Card data, Order data; Paired with: Confirm order; Properties: encrypted: no
+Data: Card data, Order data; Paired with: Confirm order; Properties: authenticated: no, 
+encrypted: no
 Store order
 f-store
 Orders API Orders database no
@@ -233,7 +234,8 @@ Web shop 7 / 13
 Element: Place order f-order
 Category: Tampering
 Status: Verified
-Description: Place order crosses a trust boundary without encryption.
+Description: Place order crosses a trust boundary. An attacker may change or forge messages without the receiver 
+detecting it.
 Affected assets: Card data, Order data
 Rating: HIGH (8.7)
 • Attack vector: NETWORK – The flow crosses the internet.
