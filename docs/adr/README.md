@@ -16,8 +16,8 @@ documentation links here.
 4. Once agreed, set the status to *Accepted*.
 
 Until version 1.0 is released, accepted ADRs may be amended in place. From
-version 1.0 on, they are immutable. To change a decision, write a new ADR and
-set the old one's status to *Superseded by ...*.
+version 1.0 on, they are immutable except for their status. To change a
+decision, write a new ADR and set the old one's status to *Superseded by ...*.
 
 ## Index
 
@@ -55,3 +55,4 @@ set the old one's status to *Superseded by ...*.
 | [0030](0030-report-templates-from-facts-and-blocks.md) | Report templates from facts and blocks | Accepted |
 | [0031](0031-performance-target-checked-by-hand.md) | A performance target that is checked by hand | Accepted |
 | [0032](0032-wrap-long-words-with-a-native-function.md) | Wrap long words with a native function | Accepted |
+| [0033](0033-stability-policy-from-1-0-on.md) | Stability policy from 1.0 on | Proposed |

@@ -257,7 +257,9 @@ dry run before the tag.
 ([ADR-0027](../adr/0027-releases-on-pypi-with-trusted-publishing.md))
 
 A release tag is the version in `Cargo.toml`, without a `v` (`0.1.0`,
-`0.1.0-rc.1`). The Python package has its PEP 440 form (`0.1.0rc1`). The
+`0.1.0-rc.1`). The Python package has its PEP 440 form (`0.1.0rc1`). What has
+changed since the last version decides whether the next one is a major, a minor
+or a patch version (8.14). `just prepare-release` doesn't check that. The
 maintainer releases a version like this:
 
 1. On a new change on top of an up-to-date `main` (`jj git fetch`, `jj new
