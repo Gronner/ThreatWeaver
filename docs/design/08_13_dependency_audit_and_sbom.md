@@ -17,6 +17,12 @@ request, so a broken audit or SBOM build shows up before merging.
   wheel. Development tools aren't part of it. The Python runtime dependency
   (`typing_extensions`) isn't in it either: it isn't bundled in the wheel, but
   installed next to it by the package installer.
+- The wheel has an SBOM of its own (`sboms/` in its `.dist-info` directory,
+  7.2), which maturin adds ([PEP 770](https://peps.python.org/pep-0770/)).
+  Scanners of an installation can find the Rust crates with it, but it lists
+  only those.
+  The complete SBOM, with the bundled resources below, is the one that
+  `just sbom` writes and the GitHub release has.
 - There are no scheduled audits. The SBOM is uploaded to a Dependency-Track
   server, which watches for newly published vulnerabilities. It tracks two
   things: the current `main` branch (one version per commit) and the latest
@@ -42,7 +48,8 @@ request, so a broken audit or SBOM build shows up before merging.
 - Bundled non-crate resources are compiled into the native module: the diagraph
   Typst package with its WebAssembly module (Graphviz, expat and emscripten's
   runtime inside), the fonts, the default template and its package. They're
-  inventoried in the repository, in the SBOM and in the license notices:
+  inventoried in the repository, in the complete SBOM and in the license
+  notices:
   - `resources/packages/diagraph-0.3.8/SOURCE.md` has the source URL and the
     checksums of the archive and the WebAssembly module (the published build,
     unmodified), `resources/fonts/FONTS.md` the version and SHA-256 of every
