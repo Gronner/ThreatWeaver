@@ -29,8 +29,9 @@ class ManualThreat:
 
     It has one target `element`, which must be part of the model (also one
     inside a component), and the threat ID `<id>@<full element ID>`. Several
-    manual threats may target one element. The ID is unique among manual
-    threats and is not the ID of a rule of the profile. `title` and
+    manual threats may target one element. For an element inside a
+    component, its path is put in front of the ID. With it, the ID is unique
+    among manual threats and is not the ID of a rule of the profile. `title` and
     `description` are plain text, not templates. `references` are plain
     strings, e.g. CAPEC or CWE IDs: `Sequence[str]` accepts a `str`, which
     lowering rejects. `addressed_by` is as for rules (the default comes from the

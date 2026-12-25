@@ -292,6 +292,23 @@ def test_the_core_reports_the_id_of_a_rule() -> None:
     ]
 
 
+def test_a_threat_inside_a_component_may_have_the_id_of_a_rule() -> None:
+    # The component path tells the two threats apart.
+    rule_id = three_rules.spoofing.id
+    customer = ExternalEntity("customer", "Customer")
+    model = Model(
+        "m",
+        "M",
+        profile=three_rules.profile,
+        components=[Component("shop", "Shop", elements=[customer])],
+        threats=[ManualThreat(rule_id, "X", element=customer)],
+    )
+    assert [(threat.id, threat.manual) for threat in analyze(model).threats] == [
+        (f"{rule_id}@shop/customer", False),
+        (f"shop/{rule_id}@shop/customer", True),
+    ]
+
+
 def test_the_core_reports_bad_ids_and_empty_titles() -> None:
     plain = shop()
     plain.model.threats.extend(
