@@ -55,9 +55,11 @@ and users need to know what they can rely on when they update the library.
 - A model that adopts `generic` gets many threats from the reminders, e.g. six
   per process. They are the checklist of STRIDE per element and are triaged
   or removed, which the user decides.
-- A new minor version of the library can add threats to an existing model.
-  The changelog says so, and a replaced rule or a derived profile pins the
-  behavior.
+- A new minor version can add or remove threats or change whether they
+  are undecided. An assessment entry can become an orphan. The changelog
+  names the affected rules and describes the change. To keep a rule's
+  behavior, replace it with a rule of your own. To keep the whole rule
+  set unchanged, pin the package version.
 - The stability policy for the whole API is decided before 1.0 (see the
   [roadmap](../roadmap.md)) and may restate this one.
 - The built-in element types get no new properties in v1. Properties such as
