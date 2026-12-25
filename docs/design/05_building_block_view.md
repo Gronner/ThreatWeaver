@@ -253,6 +253,7 @@ Analysis ──▶ data::build ──▶ data.json ──┐
 | `report::data` | `ReportData`, the facts of the report as serializable types, with a format version (8.9). It computes the statistics, and holds nothing about the presentation except the diagram. |
 | `report::dot` | `Diagram`: the DOT text of the overview diagram, the same in pieces that name the risk levels to color, the texts of its labels, and whether the model is too large to draw. |
 | `report::world` | `ReportWorld`, the file system of the Typst compiler. It holds the report data, the bundled fonts, packages and default template, and gives access to a custom template directory. |
+| `report::wrap` | `wrap-words`, a function for the default template: the places where a word can wrap that is wider than its column ([ADR-0032](../adr/0032-wrap-long-words-with-a-native-function.md)). |
 | `report` | `generate` and `Options`. It checks the language code, runs the template (layout), writes the pages as PDF (export) and turns the errors of Typst into messages with a location. |
 
 - Only `report::world` reads the file system: extra fonts, and files inside the

@@ -61,10 +61,10 @@
       ([ID], [Assumption], [Status], [Relates to], [Relied on by]),
       data.assumptions.map(assumption => (
         fit-id(assumption.id),
-        fit((assumption.name, assumption.description, ..assumption.evidence).join("\n"), body: [
-          #assumption.name
-          #if assumption.description != "" [ \ #assumption.description]
-          #if assumption.evidence.len() > 0 [ \ Evidence: #assumption.evidence.join[, ]]
+        fit((assumption.name, assumption.description, ..assumption.evidence).join("\n"), body: wrap => [
+          #wrap(assumption.name)
+          #if assumption.description != "" [ \ #wrap(assumption.description)]
+          #if assumption.evidence.len() > 0 [ \ Evidence: #wrap(assumption.evidence.join(", "))]
         ]),
         assumption-status(assumption.status),
         fit-ids(related-ids(assumption)),

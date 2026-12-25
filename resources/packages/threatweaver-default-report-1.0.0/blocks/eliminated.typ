@@ -39,13 +39,12 @@
     let details = ()
     for threat in data.eliminated {
       let treatment = threat.treatment
-      // An assumption with its status is content, and its name can wrap.
       let words = (treatment.rationale, ..treatment.assumptions.map(assumption-name)).join("\n")
       rows.push((
         fit-id(threat.id),
-        fit(words, body: [
-          #treatment.rationale
-          #if treatment.assumptions.len() > 0 [ \ Relies on: #treatment.assumptions.map(assumption-text).join[, ]]
+        fit(words, body: wrap => [
+          #wrap(treatment.rationale)
+          #if treatment.assumptions.len() > 0 [ \ Relies on: #treatment.assumptions.map(id => assumption-text(id, wrap: wrap)).join[, ]]
         ]),
         if treatment.change_reference == none [–] else { fit(treatment.change_reference) },
         if threat.verification == none [no] else [yes],

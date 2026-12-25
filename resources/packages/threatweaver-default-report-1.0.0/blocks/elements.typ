@@ -1,18 +1,19 @@
 // Trust boundaries, elements, flows and assets as tables.
 #import "../style.typ": *
 
-/// The properties that are set, as `name: value, ...`.
-#let props-text(props, empty: [–]) = {
+/// The properties that are set, as `name: value, ...`. `wrap` is the function of
+/// a `fit`.
+#let props-text(props, wrap, empty: [–]) = {
   let set-props = props.pairs().filter(((_, value)) => value != none)
   if set-props.len() == 0 {
     empty
   } else {
-    set-props.map(((name, value)) => [#name: #show-value(value)]).join[, ]
+    set-props.map(((name, value)) => [#wrap(name + ":") #show-value(value, wrap)]).join[, ]
   }
 }
 
-/// The cell for properties. `repr` writes the same words, with quotes at most.
-#let fit-props(props) = fit(repr(props), body: props-text(props))
+/// The cell for properties. `repr` is about as long as what it shows.
+#let fit-props(props) = fit(repr(props), body: props-text.with(props))
 
 /// The trust boundaries, what they are inside of and their elements.
 #let boundary-table(data) = {
@@ -86,26 +87,22 @@
       ([Name and ID], [From], [To], [Crosses boundary]),
       ordered.map(flow => {
         let summary = (
-          fit(flow.name + "\n" + flow.id, body: [#flow.name \ #id-text(flow.id)]),
+          fit(flow.name + "\n" + flow.id, body: wrap => [#wrap(flow.name) \ #wrapped-id(flow.id, wrap)]),
           fit(element-name(flow.flow.source)),
           fit(element-name(flow.flow.destination)),
           if flow.flow.crosses_boundary [yes] else [no],
         )
         let assets = if flow.flow.data.len() == 0 { "–" } else { flow.flow.data.map(asset-name).join(", ") }
-        let words = "Data: " + assets
-        let details = ([*Data:* #assets],)
-        if paired {
-          let other = if flow.flow.pair == none { "–" } else { flow-name(flow.flow.pair) }
-          words += "; Paired with: " + other
-          details.push([*Paired with:* #other])
+        let other = if flow.flow.pair == none { "–" } else { flow-name(flow.flow.pair) }
+        let body(wrap) = {
+          let details = ([*Data:* #wrap(assets)],)
+          if paired { details.push([*Paired with:* #wrap(other)]) }
+          let props = props-text(flow.props, wrap, empty: none)
+          if props != none { details.push([*Properties:* #props]) }
+          [#details.join[; ]#small-text(flow.description, wrap)]
         }
-        let props = props-text(flow.props, empty: none)
-        if props != none {
-          words += "; Properties: " + repr(flow.props)
-          details.push([*Properties:* #props])
-        }
-        let body = [#details.join[; ]#if flow.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#flow.description]]]
-        (summary, fit(words + "\n" + flow.description, body: body))
+        let words = "Data: Paired with: Properties: " + assets + other + repr(flow.props) + "\n" + flow.description
+        (summary, fit(words, body: body))
       }),
     )
   }

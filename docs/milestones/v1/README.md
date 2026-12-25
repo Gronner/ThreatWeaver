@@ -305,9 +305,8 @@ example in the README doesn't run with 0.1.0-rc.1.
 - The stability policy (decision 4), the ADRs that are still *Proposed* then,
   and the step from "amended in place" to "superseded" for ADRs.
 - Run `just bench report` with the check of P1 and compare it with
-  `benchmarks/README.md`. Check peak memory as well as time. Large flow and
-  control tables skip entry measurements (chapter 8.9), but fitting text into
-  cells still costs time and memory.
+  `benchmarks/README.md`. Check peak memory as well as time. The report shows
+  more than at the time of those numbers, so it takes longer (ADR-0032).
 - Say in the release notes (in the draft on GitHub, chapter 7.2) that a report
   can now need a font with `fonts=`. It shows the properties of flows and the
   descriptions of flows and boundaries. Before, it left them out, also if they
