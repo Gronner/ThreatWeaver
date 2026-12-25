@@ -421,6 +421,19 @@ def test_an_entry_with_an_old_rule_id_is_an_orphan(old_id: str) -> None:
 # -- relevant controls ---------------------------------------------------------
 
 
+def test_repudiation_leaves_room_for_proof_of_external_actions() -> None:
+    receipts = Control(
+        "receipts", "Signed receipts", kinds=[ControlKind.NON_REPUDIATION]
+    )
+    customer = ExternalEntity("customer", "Customer", controls=[receipts])
+    threat = run(customer).threat("STRIDE.R.external-entity@customer")
+    assert [control.id for control in threat.relevant_controls] == ["receipts"]
+    assert threat.description == (
+        "Customer may deny having sent or done something. Check whether"
+        " the system can prove otherwise."
+    )
+
+
 def test_relevant_controls_follow_the_category_of_the_rule() -> None:
     signing = Control("signing", "Signed", kinds=[ControlKind.INTEGRITY])
     source, destination = ExternalEntity("s", "S"), Process("d", "D")

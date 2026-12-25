@@ -43,8 +43,8 @@ repudiation_external_entity = Rule(
     target=ExternalEntity,
     title="{{ target.name }} can deny its actions",
     description=(
-        "{{ target.name }} may deny having sent or done something, and nothing in"
-        " the system proves otherwise."
+        "{{ target.name }} may deny having sent or done something. Check whether"
+        " the system can prove otherwise."
     ),
 )
 

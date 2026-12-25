@@ -377,7 +377,7 @@ ID: STRIDE.R.external-entity@customer
 Element: Customer customer
 Category: Repudiation
 Status: Identified
-Description: Customer may deny having sent or done something, and nothing in the system proves otherwise.
+Description: Customer may deny having sent or done something. Check whether the system can prove otherwise.
 6.2 Customer can be spoofed
 ID: STRIDE.S.external-entity@customer
 Element: Customer customer
@@ -485,7 +485,7 @@ ID: STRIDE.R.external-entity@locker-berlin/lock
 Element: Door lock locker-berlin/lock
 Category: Repudiation
 Status: Identified
-Description: Door lock may deny having sent or done something, and nothing in the system proves otherwise.
+Description: Door lock may deny having sent or done something. Check whether the system can prove otherwise.
 6.15 Door lock can be spoofed
 ID: STRIDE.S.external-entity@locker-berlin/lock
 Element: Door lock locker-berlin/lock
@@ -577,7 +577,7 @@ ID: STRIDE.R.external-entity@locker-paris/lock
 Element: Door lock locker-paris/lock
 Category: Repudiation
 Status: Identified
-Description: Door lock may deny having sent or done something, and nothing in the system proves otherwise.
+Description: Door lock may deny having sent or done something. Check whether the system can prove otherwise.
 6.27 Door lock can be spoofed
 ID: STRIDE.S.external-entity@locker-paris/lock
 Element: Door lock locker-paris/lock

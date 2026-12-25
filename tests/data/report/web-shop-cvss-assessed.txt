@@ -173,7 +173,7 @@ ID: STRIDE.R.external-entity@customer
 Element: Customer customer
 Category: Repudiation
 Status: Identified
-Description: Customer may deny having sent or done something, and nothing in the system proves otherwise.
+Description: Customer may deny having sent or done something. Check whether the system can prove otherwise.
 6.8 Customer can be spoofed
 ID: STRIDE.S.external-entity@customer
 Element: Customer customer
