@@ -131,14 +131,15 @@ can connect to them.
 ```python
 def ota_backend(id: str) -> Component:
     api = Process("api", "OTA API")
-    keys = KeyStore("keys", "Signing keys",
+    signing_key = Asset("signing-key", "Signing key")
+    keys = KeyStore("keys", "Signing keys", data=[signing_key],
                     props=KeyStoreProps(hsm_backed=True, key_types=[KeyType.ECDSA_P256]))
     image = Asset("image", "Firmware image")
     signing = Control("signing", "Image signing", kinds=[ControlKind.INTEGRITY])
     sign = Flow("f-sign", "Sign image", api, keys, data=[image], controls=[signing])
     return Component(id, "OTA backend",
                      flows=[sign],
-                     controls=[signing], assets=[image],
+                     controls=[signing], assets=[signing_key, image],
                      ports={"api": api})
 
 eu = ota_backend("ota-eu")

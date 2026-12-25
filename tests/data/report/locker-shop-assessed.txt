@@ -682,6 +682,7 @@ Pickup shop 14 / 19
 34 findings: 0 at level deny, 34 at level warn.
 8.1 Lints
 Lint Level Findings
+data-store-without-data warn 0
 disconnected-element warn 0
 eliminated-threat-still-present warn 0
 factor-without-rationale warn 0
@@ -741,15 +742,15 @@ identified: the assessment has no valid
 entry for it
 STRIDE.D.flow@f-order, f-
 order
+Pickup shop 15 / 19
+=== page 16 ===
+Level Lint Finding Concerns
 warn unassessed-threat threat 'STRIDE.D.flow@locker-berlin/f-
 unlock' is identified: the assessment has 
 no valid entry for it
 STRIDE.D.flow@locker-
 berlin/f-unlock, locker-
 berlin/f-unlock
-Pickup shop 15 / 19
-=== page 16 ===
-Level Lint Finding Concerns
 warn unassessed-threat threat 'STRIDE.D.flow@locker-paris/f-
 unlock' is identified: the assessment has 
 no valid entry for it
@@ -842,15 +843,15 @@ has no valid entry for it
 STRIDE.S.external-
 entity@locker-berlin/lock, 
 locker-berlin/lock
+Pickup shop 16 / 19
+=== page 17 ===
+Level Lint Finding Concerns
 warn unassessed-threat threat 'STRIDE.S.external-entity@locker-
 paris/lock' is identified: the assessment 
 has no valid entry for it
 STRIDE.S.external-
 entity@locker-paris/lock, 
 locker-paris/lock
-Pickup shop 16 / 19
-=== page 17 ===
-Level Lint Finding Concerns
 warn unassessed-threat threat 'STRIDE.S.process@locker-berlin/
 controller' is identified: the assessment 
 has no valid entry for it

@@ -207,6 +207,8 @@ example in the README doesn't run with 0.1.0-rc.1.
   rating schemes shows what to do about the finding
   `lint-config-not-applicable`, which a scheme with its own level scale gets on
   a built-in profile: `Model(lints=LintConfig(untreated_risk_above=...))`.
+  The guide says that a data store lists what it keeps in `data=`, since a flow
+  into it doesn't add its assets.
 - A Python API reference generated from the docstrings and stubs
   (SR-USE-02.1) with Sphinx (decision 1). Missing docstrings are written
   first.

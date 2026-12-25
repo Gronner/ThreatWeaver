@@ -26,8 +26,10 @@ from threatweaver import (
     Accept,
     Analysis,
     Assessment,
+    Asset,
     Assumption,
     AssumptionStatus,
+    DataStore,
     Eliminate,
     Flow,
     Lint,
@@ -119,6 +121,12 @@ def missing_required() -> Built:
 def no_sources() -> Built:
     source, destination = Process("a", "A"), Process("b", "B")
     flow = Flow("f", "Flow", source, destination, data=[order_data])
+    return Model("m", "M", flows=[flow]), None
+
+
+def empty_store() -> Built:
+    store = DataStore("db", "DB")
+    flow = Flow("f", "Flow", Process("a", "A"), store, data=[order_data])
     return Model("m", "M", flows=[flow]), None
 
 
@@ -275,6 +283,7 @@ CASES = [
     Case(Lint.DISCONNECTED_ELEMENT, LintLevel.WARN, disconnected, (), ("lonely",)),
     Case(Lint.FLOW_WITHOUT_DATA, LintLevel.WARN, no_data, (), ("f",)),
     Case(Lint.NO_THREAT_SOURCES, LintLevel.WARN, no_sources, (), ()),
+    Case(Lint.DATA_STORE_WITHOUT_DATA, LintLevel.WARN, empty_store, (), ("db",)),
     Case(
         Lint.PAIRED_FLOWS_NOT_OPPOSITE,
         LintLevel.WARN,
@@ -378,6 +387,7 @@ def test_the_lint_ids_are_stable() -> None:
         "treatment-relies-on-invalid-assumption",
         "lint-config-not-applicable",
         "no-threat-sources",
+        "data-store-without-data",
     }
     assert {case.lint for case in CASES} == set(Lint)
 
@@ -586,6 +596,44 @@ def test_a_model_with_only_manual_threats_needs_no_profile() -> None:
 
 def test_an_empty_model_has_no_finding() -> None:
     assert analyze(Model("m", "M")).lints == ()
+
+
+class Archive(DataStore):
+    """A store type of the user."""
+
+
+@pytest.mark.parametrize(
+    "store",
+    [
+        DataStore("db", "DB"),
+        DataStore("db", "DB", assets=[order_data]),
+        Archive("db", "DB"),
+    ],
+    ids=["nothing", "only a named asset", "a type of the user"],
+)
+def test_a_store_without_data_is_one_finding(store: DataStore[Any]) -> None:
+    # However many flows it has.
+    app = Process("app", "App")
+    flows = [
+        Flow("f-read", "Read", store, app, data=[order_data]),
+        Flow("f-write", "Write", app, store, data=[order_data]),
+    ]
+    analysis = analyze(Model("m", "M", profile=spoofing_only, flows=flows))
+    assert [(str(f), f.elements) for f in analysis.lints] == [
+        ("warn data-store-without-data: data store 'db' stores no asset", ("db",))
+    ]
+
+
+def test_a_store_needs_not_list_everything_its_flows_carry() -> None:
+    # The password only opens the database, which doesn't keep it.
+    password = Asset("db-password", "Password of the database")
+    app, store = Process("app", "App"), DataStore("db", "DB", data=[order_data])
+    flows = [
+        Flow("f-ask", "Query", app, store, data=[password]),
+        Flow("f-answer", "Result", store, app, data=[order_data]),
+    ]
+    analysis = analyze(Model("m", "M", profile=spoofing_only, flows=flows))
+    assert analysis.lints == ()
 
 
 # -- deny ------------------------------------------------------------------------

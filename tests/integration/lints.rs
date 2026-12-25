@@ -180,6 +180,12 @@ fn cases() -> Vec<Case> {
             expected: vec![expect(&[], &[], &[])],
         },
         Case {
+            lint: "data-store-without-data",
+            default: Level::Warn,
+            trigger: |ir| element(ir, "orders/db")["store"]["data"] = json!([]),
+            expected: vec![expect(&[], &["orders/db"], &[])],
+        },
+        Case {
             lint: "flow-without-data",
             default: Level::Warn,
             trigger: |ir| element(ir, "f-confirm")["flow"]["data"] = json!([]),
@@ -330,7 +336,7 @@ fn the_registry_has_stable_ids_and_the_documented_default_levels() {
         .collect();
     expected.sort();
     assert_eq!(settings, expected);
-    assert_eq!(settings.len(), 16);
+    assert_eq!(settings.len(), 17);
     for setting in &analysis.lint_settings {
         assert_eq!(setting.level, setting.default, "{}", setting.id);
     }
@@ -881,6 +887,7 @@ fn all_findings_are_collected_and_sorted() {
     assert_eq!(
         lints,
         [
+            "data-store-without-data",
             "disconnected-element",
             "factor-without-rationale",
             "flow-without-data",
