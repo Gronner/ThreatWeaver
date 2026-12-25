@@ -23,8 +23,12 @@ Rule(
     target=Flow,
     when=~FlowProps.encrypted
          & Flow.data.any(Asset.confidentiality >= Level.HIGH),
-    title="Confidential data sent unencrypted over {{ target.name }}",
-    description="{{ data | map(attribute='name') | join(', ') }} ...",
+    title="Data on {{ target.name }} can be disclosed",
+    description=(
+        "An attacker may read sensitive data in transit."
+        " Data carried by {{ target.name }}: "
+        "{{ data | map(attribute='name') | join(', ') }}."
+    ),
     addressed_by=[ControlKind.CONFIDENTIALITY],  # the default for category I
 )
 ```

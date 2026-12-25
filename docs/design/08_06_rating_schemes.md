@@ -141,7 +141,9 @@ without a profile. Its single factor is the risk level itself:
 profile = Profile("simple", rules=[...], rating_scheme=simple)
 
 a.threat(generic.tampering_flow, f_order).rate(
-    SimpleRating(level=RiskLevel.HIGH.because("Orders cross the internet unencrypted."))
+    SimpleRating(
+        level=RiskLevel.HIGH.because("Orders can be altered in transit.")
+    )
 ).treat(
     Mitigate(
         "The client signs every order. The API rejects orders with a bad signature.",

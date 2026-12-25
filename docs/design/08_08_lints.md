@@ -108,8 +108,9 @@ names the threat and its element as usual. No lint is specific to them.
   valid entry for it`. On a first run nothing is assessed yet, and a finding for
   each threat would hide the ones that say something about the model. `analyze`
   without an assessment, or with an `Assessment` without entries, therefore
-  gives a single finding: `37 threats are identified: there is no assessment
-  yet`. It names no IDs, since it concerns every threat of `Analysis.threats`.
+  gives a single finding. For the locker shop it reads `38 threats are
+  identified: there is no assessment yet`. It names no IDs, since it concerns
+  every threat of `Analysis.threats`.
   At level `deny` it fails like any other finding. A model without threats has
   none.
 - `unvalidated-assumption` has one finding per assumption, which names only
