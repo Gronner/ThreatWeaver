@@ -70,7 +70,8 @@ analysis.report(
   | `rules` | The rules of the profile with category, target type, the unrendered title and description templates, references and how many threats each produced. Manual threats aren't rules and aren't listed here |
   | `diagram` | See below |
 
-  Any change of the shape raises `format_version`. The default template doesn't
+  Any change of the shape raises `format_version`. From 1.0 on, only a major
+  version removes or changes a key (8.14). The default template doesn't
   show `component`, since the ID of a control or asset starts with the path of
   its owner, or `open`. Custom templates can use them.
 - The core generates the **DOT** text of the overview diagram (boundaries as

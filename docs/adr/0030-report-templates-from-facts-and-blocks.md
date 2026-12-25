@@ -79,8 +79,8 @@ template directory, which was tried with all six packages.
 - Custom templates can compose a report from single parts, and they stay correct
   when a rule of the core changes.
 - The report data, the blocks and the sections are interfaces that others build
-  on. The report data has a format version. What is stable from 1.0 on is
-  decided with the stability policy (see the [roadmap](../roadmap.md)).
+  on. The report data has a format version. What is stable from 1.0 on is in
+  the stability policy ([ADR-0033](0033-stability-policy-from-1-0-on.md)).
 - A new fact for a template needs a change in the core and a new version of the
   report data.
 - The default report is a test of the blocks, since it is made of them.

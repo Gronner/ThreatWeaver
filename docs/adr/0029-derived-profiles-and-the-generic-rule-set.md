@@ -60,8 +60,8 @@ and users need to know what they can rely on when they update the library.
   names the affected rules and describes the change. To keep a rule's
   behavior, replace it with a rule of your own. To keep the whole rule
   set unchanged, pin the package version.
-- The stability policy for the whole API is decided before 1.0 (see the
-  [roadmap](../roadmap.md)) and may restate this one.
+- The stability policy for the whole API
+  ([ADR-0033](0033-stability-policy-from-1-0-on.md)) builds on this one.
 - The built-in element types get no new properties in v1. Properties such as
   `authenticated` on a process or `stores_logs` on a data store could turn
   reminders into conditions. They would change the built-in schemas, and they

@@ -20,3 +20,4 @@ Each section has a file of its own:
 - [8.11 Error Handling and Diagnostics](08_11_error_handling_and_diagnostics.md)
 - [8.12 Testing](08_12_testing.md)
 - [8.13 Dependency Audit and SBOM](08_13_dependency_audit_and_sbom.md)
+- [8.14 Stability](08_14_stability.md)
