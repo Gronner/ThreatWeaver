@@ -54,3 +54,4 @@ set the old one's status to *Superseded by ...*.
 | [0029](0029-derived-profiles-and-the-generic-rule-set.md) | Derived profiles and the generic rule set | Accepted |
 | [0030](0030-report-templates-from-facts-and-blocks.md) | Report templates from facts and blocks | Accepted |
 | [0031](0031-performance-target-checked-by-hand.md) | A performance target that is checked by hand | Accepted |
+| [0032](0032-wrap-long-words-with-a-native-function.md) | Wrap long words with a native function | Proposed |

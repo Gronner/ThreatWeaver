@@ -1885,7 +1885,14 @@ fn words_stay_in_their_cells_with_the_style_of_a_custom_template() {
         ("small", "#set text(size: 6pt)"),
         ("tracking", "#set text(tracking: 2pt)"),
         ("inset", "#set table(inset: 12pt)"),
+        ("inset-x", "#set table(inset: (x: 12pt))"),
+        ("inset-columns", "#set table(inset: (2pt, 12pt))"),
+        (
+            "inset-function",
+            "#set table(inset: (x, _) => if x == 0 { 2pt } else { 12pt })",
+        ),
         ("gutter", "#set table(column-gutter: 15pt)"),
+        ("gutters", "#set table(column-gutter: (5pt, 20pt))"),
     ] {
         for (table, entries) in TABLES {
             if ["element", "control"].contains(table) {

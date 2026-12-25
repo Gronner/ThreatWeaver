@@ -63,7 +63,8 @@
 }
 
 /// An ID, in a monospaced font. IDs wrap after `/` and `-`.
-#let id-text(id) = text(font: mono, size: 0.88em, id)
+#let id-scale = 0.88
+#let id-text(id) = text(font: mono, size: id-scale * 1em, id)
 
 /// `INFORMATION_DISCLOSURE` as `Information disclosure`.
 #let nice(name) = {
@@ -98,28 +99,33 @@
   } else { id }
 }
 
-/// `name`, with invisible places where a word that is wider than `width` can
-/// wrap: after a character that joins words, e.g. `_`, `-`, `/`, `@` or `=`, or
-/// anywhere in a part that is still too wide. Needs a `context`.
-#let wrappable(name, width) = {
-  let fits(part) = measure(strong(part)).width <= width
-  let break-up(word) = {
-    let parts = word.matches(regex("[^_/.,:;=&?@-]+[_/.,:;=&?@-]*|[_/.,:;=&?@-]+")).map(match => match.text)
-    parts.map(part => if fits(part) { part } else { part.clusters().join("\u{200b}") }).join("\u{200b}")
-  }
-  name.split(" ").map(word => if fits(word) { word } else { break-up(word) }).join(" ")
-}
+/// A function that adds invisible places to wrap to the words of a text that are
+/// wider than `width`: after a character that joins words, e.g. `_`, `-`, `/`,
+/// `@` or `=`, or anywhere in a part that is still too wide. The core has it,
+/// since measuring in Typst takes most of the time and memory of a large report
+/// (ADR-0032). The places can survive copying from the PDF. Needs a `context`.
+#let wrapper(width) = sys.inputs.wrap-words.with(
+  width: width,
+  font: if type(text.font) == array { text.font } else { (text.font,) },
+  size: text.size,
+  tracking: text.tracking.to-absolute(),
+)
 
-/// A property value as text.
-#let show-value(value) = {
+/// `name` for a place of this width, which can be exactly the one of the name.
+/// `wrapper` adds up the letters without kerning, so it can find such a name too
+/// wide. Only for a few names, since it measures them. Needs a `context`.
+#let wrappable(name, width) = if measure(strong(name)).width <= width { name } else { (wrapper(width))(name) }
+
+/// A property value as text. `wrap` is the function of a `fit`.
+#let show-value(value, wrap) = {
   if value == none {
     [–]
   } else if type(value) == array {
-    value.map(item => show-value(item)).join[, ]
+    value.map(item => show-value(item, wrap)).join[, ]
   } else if type(value) == bool {
     if value [yes] else [no]
   } else {
-    [#value]
+    [#wrap(str(value))]
   }
 }
 
@@ -128,63 +134,45 @@
 /// wider than `width` wraps, if one is given.
 #let level-text(rating, color, width: none) = chip(color(rating.level.variant))[#if width == none [#rating.level.variant] else [#context wrappable(rating.level.variant, width)]#if rating.value != none [ (#rating.value)]]
 
-// Measure only long runs between natural breaks. A line breaks after a hyphen or
-// a slash, but not before a digit. Of the symbols, only those of ASCII belong to
-// a run: a missing glyph can report the break next to it as missing, too.
-#let long-token = regex("(?:[\\p{Latin}\\p{Greek}\\p{Cyrillic}\\d[!-~&&[^/-]]]|[/-]+\\d){4,}\\p{P}*")
-
-/// Only for cells with an assigned width, never an auto column. Leave natural
-/// breaks after slashes and hyphens alone. Extra breaks can survive PDF copy.
-#let fitted(body) = layout(space => {
-  show long-token: token => context wrappable(token.text, space.width)
-  body
-})
-
 /// A cell of `fitted-table` or `detail-table` whose words must stay inside its
-/// column. `words` is the text of the cell, `body` what it shows, if that isn't
-/// just the text. A word that is missing in `words` can leave the column.
-#let fit(words, body: auto) = (words: words, body: if body == auto [#words] else { body })
+/// column. `words` is its text. If it shows more than just that, `body` is a
+/// function that returns what it shows. It gets the function of `wrapper` for
+/// the column and has to call it for every text of the user.
+#let fit(words, body: auto) = (words: words, body: body)
 
-/// Cells for an ID, a list of IDs or names, and the name of an item with its
-/// description below.
-#let fit-id(id) = fit(id, body: id-text(id))
-#let fit-ids(ids) = if ids.len() == 0 [–] else { fit(ids.join(", "), body: ids.map(id-text).join[, ]) }
+/// What cells show: an ID, and the name of an item with its description below.
+#let wrapped-id(id, wrap) = id-text(wrap(id, font: mono, scale: id-scale))
+#let small-text(body, wrap) = if body != "" [ \ #text(size: 8.5pt, fill: luma(80))[#wrap(body, size: 8.5pt)]]
+#let name-and-description(item, wrap) = [#wrap(item.name)#small-text(item.description, wrap)]
+
+/// Cells for an ID, a list of IDs or names, and an item with its description.
+#let fit-id(id) = fit(id, body: wrapped-id.with(id))
+#let fit-ids(ids) = if ids.len() == 0 [–] else { fit(ids.join(", "), body: wrap => ids.map(id => wrapped-id(id, wrap)).join[, ]) }
 #let fit-names(names) = if names.len() == 0 [–] else { fit(names.join(", ")) }
-#let fit-item(item) = fit(
-  item.name + "\n" + item.description,
-  body: [#item.name#if item.description != "" [ \ #text(size: 8.5pt, fill: luma(80))[#item.description]]],
-)
+#let fit-item(item) = fit(item.name + "\n" + item.description, body: name-and-description.with(item))
 
-// Most words are much shorter than their column, but `fitted` costs a layout, a
-// show rule and a measurement per cell, and Typst keeps all of it until the
-// report is done. So the words of a whole column are searched first, for one
-// that could be too wide. That is a single call of a function that Typst has
-// built in, and those aren't cached.
-//
-// A word is counted in units of 5.75pt. At 10pt, no common character is wider in
-// the bundled fonts (IDs are set at 0.88em). Wider ones count twice, like all
-// beyond ASCII. A line doesn't break between a hyphen or a slash and a digit.
-#let unit = 5.75
-#let in-units(words) = (
-  words
-    .replace(regex("[/-]{2,}\\d"), "0" * 200)
-    .replace(regex("[/-]\\d"), "00")
-    .replace(regex("[@%MWmwOQHNUGDKRBPC&]|[^\\x00-\\x7e]"), "00")
-)
+/// The part of the inset of a cell that makes its column narrower.
+#let horizontal-inset(column) = {
+  let inset = table.inset
+  if type(inset) == function { inset = inset(column, 1) }
+  if type(inset) == array { inset = inset.at(calc.rem(column, inset.len())) }
+  let sides = if type(inset) == dictionary {
+    ("left", "right").map(side => inset.at(side, default: inset.at("x", default: inset.at("rest", default: 0pt))))
+  } else {
+    (inset, inset)
+  }
+  sides.map(side => measure(h(side)).width).sum()
+}
 
-/// Finds a word that may be wider than `width`, a number of points.
-#let too-long(width) = regex("[^\\s/-]{" + str(calc.max(int(width / unit), 0) + 1) + ",}")
-
-/// The widths of the columns without their inset, as numbers of points for a
-/// text of 10pt. Zero, so that every word is measured, if the style isn't the
-/// one of `report-style`: another font or inset, or a page without a width.
-/// Needs a `context`.
+/// The widths of the columns without their inset. Needs a `context`.
 #let column-widths(columns, header, rows, width) = {
-  let known = (
-    text.font == sans.map(lower) and text.tracking == 0pt and table.column-gutter == () and table.inset == (left: 5pt, right: 5pt, top: 4pt, bottom: 4pt)
-  )
-  if not known or width.pt().is-infinite() { return columns.map(_ => 0) }
-  let free = width
+  let insets = range(columns.len()).map(horizontal-inset)
+  let gutters = table.column-gutter
+  if gutters != () {
+    for index in range(columns.len() - 1) {
+      width -= measure(h(gutters.at(calc.min(index, gutters.len() - 1)))).width
+    }
+  }
   let shares = 0
   for (index, column) in columns.enumerate() {
     if type(column) == fraction {
@@ -192,46 +180,32 @@
     } else if column == auto {
       // As wide as its widest cell, or narrower. Most have a few different ones.
       let bodies = rows.map(row => row.at(index)).dedup()
-      free -= measure(stack(strong(header.at(index)), ..bodies)).width + 10pt
+      width -= measure(stack(strong(header.at(index)), ..bodies)).width + insets.at(index)
     } else {
-      free -= column
+      width -= column
     }
   }
-  // The descriptions keep their 8.5pt in a smaller text.
-  let scale = 10pt / calc.max(text.size, 8.5pt)
-  columns.map(column => {
-    let outer = if type(column) == fraction { free * (column / 1fr / shares) } else if column == auto { 0pt } else { column }
-    calc.max((outer - 10pt).pt() * scale, 0)
+  // On a page without a width, a column with a share of it has none.
+  if width.pt().is-infinite() { width = 0pt }
+  columns.zip(insets).map(((column, inset)) => {
+    let outer = if type(column) == fraction { width * (column / 1fr / shares) } else if column == auto { 0pt } else { column }
+    calc.max(outer - inset, 0pt)
   })
 }
 
-/// The rows with the bodies of their cells. Only a cell with a word that may be
-/// too wide is `fitted`. The loops are on purpose: Typst caches every call of a
-/// function of the template, also the one `map` gets.
+/// The rows with what their cells of `fit` show. The loops are on purpose: Typst
+/// caches every call of a function of the template, also the one `map` gets.
 #let fitted-cells(rows, widths) = {
-  let columns = widths.map(_ => ())
-  for row in rows {
-    for (index, cell) in row.enumerate() {
-      if type(cell) == dictionary { columns.at(index).push(cell.words) }
-    }
-  }
-  let limits = ()
-  for (index, width) in widths.enumerate() {
-    let limit = too-long(width)
-    limits.push(if in-units(columns.at(index).join("\n", default: "")).contains(limit) { limit })
-  }
+  let wrappers = widths.map(wrapper)
   let result = ()
   for row in rows {
     let cells = ()
     for (index, cell) in row.enumerate() {
-      let limit = limits.at(index)
-      cells.push(if type(cell) != dictionary {
-        cell
-      } else if limit != none and in-units(cell.words).contains(limit) {
-        fitted(cell.body)
-      } else {
-        cell.body
-      })
+      if type(cell) == dictionary {
+        let wrap = wrappers.at(index)
+        cell = if cell.body == auto [#wrap(cell.words)] else { (cell.body)(wrap) }
+      }
+      cells.push(cell)
     }
     result.push(cells)
   }
@@ -281,7 +255,7 @@
   // out the short ones first. A line is 14pt, a character 6.5pt, which is more
   // than usual. If a rare text is higher than that, it still fits on a page.
   let height(words, width) = {
-    let lines = words.len() * 6.5 / calc.max(width, 20) + words.matches("\n").len() + 1
+    let lines = words.len() * 6.5pt / calc.max(width, 20pt) + words.matches("\n").len() + 1
     lines * 14pt
   }
   let cells = ()
@@ -325,9 +299,9 @@
 #let assumption-texts(assumptions) = {
   let lookup = by-id(assumptions)
   let assumption-name = namer(assumptions)
-  id => {
+  (id, wrap: name => name) => {
     let assumption = lookup.at(id)
-    [#assumption-name(id) (#if assumption.status == "invalid" [*invalid*] else [#assumption.status])]
+    [#wrap(assumption-name(id)) (#if assumption.status == "invalid" [*invalid*] else [#assumption.status])]
   }
 }
 

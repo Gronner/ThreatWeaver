@@ -7,6 +7,7 @@
 pub mod data;
 pub mod dot;
 pub mod world;
+mod wrap;
 
 #[cfg(test)]
 pub(crate) mod testing;

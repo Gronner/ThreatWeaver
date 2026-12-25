@@ -163,13 +163,12 @@ analysis.report(
   only in tables of up to 200 entries, since that lays out each of them twice.
   In larger tables they can break.
 
-  Words that are wider than their column wrap. Typst has to lay out and measure
-  a cell to find them, and keeps the results until the report is done, which
-  once took most of the time and memory of a large report. So the
-  template first searches the text of a whole column for a word that could be
-  too wide, with an upper limit for the width of the letters in the bundled
-  fonts, and measures only the cells with such a word. With another font, letter
-  spacing or inset than those of `report-style`, it measures every cell.
+  Words that are wider than their column wrap. The template works out the widths
+  of the columns, and the core adds the places to wrap with `wrap-words`, a
+  function that knows the fonts of the report. Measuring the words in Typst took
+  most of the time and memory of a large report
+  ([ADR-0032](../adr/0032-wrap-long-words-with-a-native-function.md)). The
+  function is internal, like everything that the package doesn't export.
 
   Long IDs in tables can wrap with invisible break characters. Copy a threat ID
   from the threat details instead, where the template adds no such characters.

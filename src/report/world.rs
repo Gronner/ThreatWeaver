@@ -18,6 +18,8 @@ use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World};
 
+use super::wrap;
+
 /// The entry point of a template.
 pub const MAIN: &str = "main.typ";
 /// The file the data of the report is available as, next to the entry point.
@@ -172,6 +174,8 @@ impl ReportWorld {
             "diagram-risk-colors".into(),
             Value::Bool(environment.diagram_risk_colors),
         );
+        // For the default template only, so chapter 8.9 doesn't promise it.
+        inputs.insert(wrap::NAME.into(), Value::Func(wrap::function()));
         let library = Library::builder().with_inputs(inputs).build();
         let main = RootedPath::new(
             VirtualRoot::Project,
