@@ -159,16 +159,20 @@ analysis.report(
 
   A flow or control and its details stay on one page if they are short. Longer
   entries can break, since Typst cuts off rows that don't fit on a page. The
-  length of the text tells the short ones. Only the others are measured, and
-  only in tables of up to 200 entries, since that lays out each of them twice.
-  In larger tables they can break.
+  length of the text and its number of lines tell the short ones. Only the
+  others are measured, and only in tables of up to 200 entries, since that lays
+  out each of them twice. In larger tables they can break.
 
-  Words that are wider than their column wrap. The template works out the widths
-  of the columns, and the core adds the places to wrap with `wrap-words`, a
-  function that knows the fonts of the report. Measuring the words in Typst took
-  most of the time and memory of a large report
-  ([ADR-0032](../adr/0032-wrap-long-words-with-a-native-function.md)). The
-  function is internal, like everything that the package doesn't export.
+  Words that are wider than their column wrap. The core adds the places to wrap
+  with `wrap-words`, a function that knows the fonts of the report, since
+  measuring the words in Typst took most of the time and memory of a large
+  report ([ADR-0032](../adr/0032-wrap-long-words-with-a-native-function.md)).
+  The function is internal, like everything that the package doesn't export.
+
+  Both are fastest with the fonts, insets and spacing of `report-style`. If a
+  custom template changes them, also with a rule for cells, the tables ask Typst
+  for the width and style of each cell, and measure every entry in tables of up
+  to 200. A rule for a single later row or a certain text isn't noticed.
 
   Long IDs in tables can wrap with invisible break characters. Copy a threat ID
   from the threat details instead, where the template adds no such characters.
