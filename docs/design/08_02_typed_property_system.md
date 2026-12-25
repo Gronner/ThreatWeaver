@@ -73,8 +73,11 @@ class KeyStore(DataStore[KeyStoreProps]):
   Python package ([ADR-0015](../adr/0015-python-3-12-and-abi3-wheels.md)).
 - An element type may have type parameters of its own
   (`class Worker[P: AuditProps, Job](Process[P])`). Its schema is the argument
-  that reaches `Element`, so `Worker[MailProps, str]` has `MailProps`. A
-  parameter without an argument counts as its default, else as its bound.
+  that reaches `Element`, so `class MailWorker(Worker[MailProps, str])` has
+  `MailProps`. A parameter without an argument counts as its default, else as
+  its bound. Only a named subclass binds a schema: `Worker[MailProps, str](...)`
+  creates a plain `Worker`, which has `AuditProps`, although type checkers
+  accept `MailProps` there.
 
 - Built-in element types come with built-in schemas (e.g. `FlowProps` with
   `protocol`, `encrypted`, `authenticated`).
