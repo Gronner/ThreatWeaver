@@ -168,8 +168,11 @@ disclosure_flow = Rule(
     category=Stride.INFORMATION_DISCLOSURE,
     target=Flow,
     when=~FlowProps.encrypted & Flow.data.any(Asset.confidentiality >= Level.HIGH),
-    title="Confidential data sent unencrypted over {{ target.name }}",
-    description=f"{_DATA} is sent unencrypted.",
+    title="Data on {{ target.name }} can be disclosed",
+    description=(
+        "An attacker may read sensitive data in transit."
+        f" Data carried by {{{{ target.name }}}}: {_DATA}."
+    ),
 )
 
 denial_of_service_flow = Rule(
