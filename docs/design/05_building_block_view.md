@@ -74,7 +74,7 @@ Important interfaces:
 | `analysis` | The `Analysis` result: runs parse, validate, evaluate, merge and the lints in order and keeps the result. |
 | `assessment` | Merges the assessment with the threats: status derivation, orphan detection, assumption propagation. |
 | `rating` | Generic engine for data-defined schemes (the combination vocabulary). CVSS v3.1 and v4.0 through the `cvss` crate. Residual computation. |
-| `lint` | The lint registry (ID, default level, declarative check), the validation of the level configuration and the findings. It runs after the assessment merge, for every lint that isn't `allow`. |
+| `lint` | The lint registry (ID, default level, declarative check), the validation of the level configuration and the findings. It runs after the assessment merge, for every enabled and applicable lint (8.8). |
 | `report` | `report::data` builds the report data model, `report::dot` generates the DOT of the overview diagram, `report::world` is the Typst world (virtual files, bundled fonts and packages), and `report::generate` compiles the template to a PDF. The bundled resources are in `resources/`. |
 
 ## 5.3 Level 3
@@ -168,7 +168,7 @@ Vec<Threat>
    ▼
 Merged
    │
-   │  lint::run              every lint that isn't `allow`
+   │  lint::run              every enabled and applicable lint (8.8)
    ▼
 Analysis
 ```

@@ -27,12 +27,13 @@ pub struct Analysis {
     pub assumptions: Vec<AssumptionView>,
     /// The level of every lint, sorted by lint ID.
     pub lint_settings: Vec<Setting>,
-    /// What the lints found, sorted. Lints at level `allow` didn't run.
+    /// What the lints found, sorted. Not every lint runs, see
+    /// [`Setting::evaluated`].
     pub lints: Vec<Finding>,
 }
 
 /// Parse and validate the IR, evaluate the rules, merge the assessment, then
-/// run the lints that aren't `allow`.
+/// run every enabled and applicable lint (chapter 8.8).
 ///
 /// All problems are collected and returned together. The merge only runs if
 /// nothing was found before. Lint findings are no problems: they are part of
