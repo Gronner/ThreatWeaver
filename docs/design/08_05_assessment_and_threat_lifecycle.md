@@ -97,8 +97,10 @@ and return the entry, so calls can be chained:
   entries counts as *planned* until one of them is verified, and as
   *implemented* from then on. A control no treatment references is
   *implemented*: it describes what already exists.
-  - Only entries that survive the merge count. An orphaned `Mitigate` entry
-    doesn't make a control planned.
+  - Orphaned entries count, too, since the state is about the control and not
+    about the threat. Otherwise renaming an element would turn a planned
+    control into an implemented one. If the threat is gone for good, the
+    control stays planned until the user removes the orphaned entry.
   - Without an assessment, every control is implemented. Which controls are
     planned is recorded only in the assessment. The state is derived during
     the analysis and never stored in the model, so the model stays free of
@@ -117,8 +119,8 @@ and return the entry, so calls can be chained:
   may rely on the same assumption, but one treatment lists it only once.
   A treatment that relies on an *invalid* assumption is flagged (below), and
   the lint `treatment-relies-on-invalid-assumption` reports it (8.8). Like
-  the control states, the flag is derived during the analysis, and only
-  entries that survive the merge count.
+  the control states, the flag is derived during the analysis. Unlike for
+  them, only entries that survive the merge count.
 - **Verification** confirms that a treatment has been implemented. It records
   evidence references (e.g. tests, reviews, audits), and optionally a date and
   who verified it. `Mitigate`, `Transfer` and `Eliminate` can be verified.

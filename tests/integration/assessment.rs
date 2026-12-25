@@ -648,18 +648,35 @@ fn a_control_may_come_from_another_element() {
 }
 
 #[test]
-fn an_orphaned_mitigation_does_not_make_a_control_planned() {
+fn an_orphaned_mitigation_keeps_its_control_planned() {
+    let planned = [("order-signing".to_owned(), "planned".to_owned())];
     let mut ir = golden();
     attach_control(&mut ir, "orders/api", "order-signing");
     entry(&mut ir, TAMPERING)["verification"] = Value::Null;
-    assert_eq!(
-        control_states(&run(&ir), REPUDIATION),
-        [("order-signing".to_owned(), "planned".to_owned())]
-    );
+    assert_eq!(control_states(&run(&ir), REPUDIATION), planned);
     // The flow is encrypted, so the mitigated threat is gone and its entry is orphaned.
-    element(&mut ir, "f-order")["props"]["encrypted"] = json!({"type": "bool", "value": true});
+    let mut encrypted = ir.clone();
+    element(&mut encrypted, "f-order")["props"]["encrypted"] =
+        json!({"type": "bool", "value": true});
+    assert_eq!(control_states(&run(&encrypted), REPUDIATION), planned);
+    // The flow has another ID than the entry, as after a rename.
+    entry(&mut ir, TAMPERING)["threat"] = json!("STRIDE.T.flow-tampering@f-old");
+    let analysis = run(&ir);
+    assert_eq!(status(&analysis, TAMPERING), "identified");
+    assert_eq!(control_states(&analysis, TAMPERING), planned);
+    assert_eq!(control_states(&analysis, REPUDIATION), planned);
+}
+
+#[test]
+fn an_orphaned_verified_mitigation_still_implements_its_control() {
+    let mut ir = golden();
+    // An unverified mitigation of the same control, whose threat is generated.
+    let mut second = with(rated(REPUDIATION, "HIGH"), "treatment", mitigate());
+    second["treatment"]["controls"] = json!(["order-signing"]);
+    add_entry(&mut ir, second);
+    entry(&mut ir, TAMPERING)["threat"] = json!("STRIDE.T.flow-tampering@f-old");
     assert_eq!(
-        control_states(&run(&ir), REPUDIATION),
+        control_states(&run(&ir), TAMPERING),
         [("order-signing".to_owned(), "implemented".to_owned())]
     );
 }

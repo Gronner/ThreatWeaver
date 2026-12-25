@@ -15,9 +15,8 @@ pub struct Analysis {
     pub model: Model,
     /// Sorted by element ID, then rule ID.
     pub threats: Vec<Threat>,
-    /// Whether the controls a surviving `Mitigate` references are planned. A
-    /// control that isn't in the map is implemented, see
-    /// [`Analysis::control_state`].
+    /// Whether the controls a `Mitigate` references are planned. A control that
+    /// isn't in the map is implemented, see [`Analysis::control_state`].
     control_states: HashMap<String, ControlState>,
     /// `Eliminate` entries whose threat isn't generated, sorted like threats.
     pub eliminated: Vec<EliminatedThreat>,
@@ -74,8 +73,8 @@ pub fn analyze(text: &str) -> Result<Analysis, Vec<String>> {
 }
 
 impl Analysis {
-    /// Whether a control is planned or implemented. Without a surviving
-    /// `Mitigate` entry that references it, it is implemented.
+    /// Whether a control is planned or implemented. Without a `Mitigate` entry
+    /// that references it, it is implemented.
     pub fn control_state(&self, id: &str) -> ControlState {
         self.control_states
             .get(id)
