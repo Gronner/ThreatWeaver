@@ -57,7 +57,10 @@ def _compared(value: object) -> Node:
 
 
 class Expr[T]:
-    """A typed rule expression. `T` is the type of the value it yields."""
+    """A typed rule expression. `T` is the type of the value it yields.
+
+    A property on a class gives one, e.g. `FlowProps.encrypted`.
+    """
 
     __slots__ = ("node",)
 
@@ -177,7 +180,10 @@ class PairExpr(_Related):
 
 
 class ListExpr[T](_Related):
-    """An expression yielding the related objects of type `T`."""
+    """An expression yielding the related objects of type `T`.
+
+    A relation on a class gives one, e.g. `Flow.data`.
+    """
 
     __slots__ = ()
 
