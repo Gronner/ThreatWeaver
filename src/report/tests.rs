@@ -1639,6 +1639,35 @@ fn a_page_doesnt_start_with_the_details_of_an_entry_on_the_page_before() {
 }
 
 #[test]
+fn large_control_tables_can_split_entries_without_losing_details() {
+    let calls = r#"
+#set page(height: 420pt, header: none, footer: none)
+#let controls = range(count).map(i => (
+  ..data.controls.first(), id: "control-" + str(i), evidence: ("proof-" + str(i),),
+  description: "word " * calc.rem(i, 17),
+))
+#control-table((..data, controls: controls))
+"#;
+    for count in [200, 201] {
+        let calls = format!("#let count = {count}\n{calls}");
+        let pages = pages_text(&section_of("many-controls", &locker_shop(), &calls));
+        let page_of = |word: &str| {
+            pages
+                .iter()
+                .position(|page| page.split_whitespace().any(|item| item == word))
+                .unwrap_or_else(|| panic!("missing {word}"))
+        };
+        let mut split = false;
+        for index in 0..count {
+            let summary = page_of(&format!("control-{index}"));
+            let evidence = page_of(&format!("proof-{index}"));
+            split |= summary != evidence;
+        }
+        assert_eq!(split, count > 200);
+    }
+}
+
+#[test]
 fn details_that_are_longer_than_a_page_are_complete() {
     let words = |prefix: &str| -> Vec<String> {
         (0..2000).map(|index| format!("{prefix}{index}")).collect()
