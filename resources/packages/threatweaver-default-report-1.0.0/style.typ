@@ -151,28 +151,27 @@
 #let fit-names(names) = if names.len() == 0 [–] else { fit(names.join(", ")) }
 #let fit-item(item) = fit(item.name + "\n" + item.description, body: name-and-description.with(item))
 
-/// The part of the inset of a cell that makes its column narrower.
-#let horizontal-inset(column) = {
-  let inset = table.inset
-  if type(inset) == function { inset = inset(column, 1) }
-  if type(inset) == array { inset = inset.at(calc.rem(column, inset.len())) }
-  let sides = if type(inset) == dictionary {
-    ("left", "right").map(side => inset.at(side, default: inset.at("x", default: inset.at("rest", default: 0pt))))
-  } else {
-    (inset, inset)
-  }
-  sides.map(side => measure(h(side)).width).sum()
+/// Whether cells look as `report-style` makes them, so that `column-widths` and
+/// `short-height` are right. A template can also style cells with rules that a
+/// `context` outside of them doesn't see. So a small table is measured: it shows
+/// rules for all cells, for columns and for the first rows, but not one for a
+/// certain later row or text. Needs a `context`.
+#let has-usual-style(columns) = {
+  let known = (
+    text.font == sans.map(lower) and text.tracking == 0pt and text.spacing == 100% + 0pt and par.leading == 0.6em and table.column-gutter == () and table.inset == (left: 5pt, right: 5pt, top: 4pt, bottom: 4pt)
+  )
+  if not known { return false }
+  let sample = strong[Wi0 \ Wi0]
+  let cell = measure(sample)
+  let row = range(columns).map(_ => sample)
+  let sizes = measure(table(columns: columns, table.header(..row), ..row, ..row, ..row))
+  let same(left, right) = calc.abs((left - right).pt()) < 0.01
+  same(sizes.width, columns * (cell.width + 10pt)) and same(sizes.height, 4 * (cell.height + 8pt))
 }
 
-/// The widths of the columns without their inset. Needs a `context`.
+/// The widths of the columns without their inset, in the usual style. Needs a
+/// `context`.
 #let column-widths(columns, header, rows, width) = {
-  let insets = range(columns.len()).map(horizontal-inset)
-  let gutters = table.column-gutter
-  if gutters != () {
-    for index in range(columns.len() - 1) {
-      width -= measure(h(gutters.at(calc.min(index, gutters.len() - 1)))).width
-    }
-  }
   let shares = 0
   for (index, column) in columns.enumerate() {
     if type(column) == fraction {
@@ -180,32 +179,44 @@
     } else if column == auto {
       // As wide as its widest cell, or narrower. Most have a few different ones.
       let bodies = rows.map(row => row.at(index)).dedup()
-      width -= measure(stack(strong(header.at(index)), ..bodies)).width + insets.at(index)
+      width -= measure(stack(strong(header.at(index)), ..bodies)).width + 10pt
     } else {
       width -= column
     }
   }
-  // On a page without a width, a column with a share of it has none.
-  if width.pt().is-infinite() { width = 0pt }
-  columns.zip(insets).map(((column, inset)) => {
+  columns.map(column => {
     let outer = if type(column) == fraction { width * (column / 1fr / shares) } else if column == auto { 0pt } else { column }
-    calc.max(outer - inset, 0pt)
+    calc.max(outer - 10pt, 0pt)
   })
 }
 
-/// The rows with what their cells of `fit` show. The loops are on purpose: Typst
-/// caches every call of a function of the template, also the one `map` gets.
+/// What a cell of `fit` shows. Without a `wrap` for its column, it asks for its
+/// own width and style.
+#let shown(cell, wrap) = {
+  if type(cell) != dictionary { return cell }
+  let show-with(wrap) = if cell.body == auto [#wrap(cell.words)] else { (cell.body)(wrap) }
+  if wrap == none { layout(space => show-with(wrapper(space.width))) } else { show-with(wrap) }
+}
+
+/// The widths of the columns if they are known, otherwise `none`. A layout per
+/// cell takes about a third more time and half more memory for a large report,
+/// but in a small table, less than looking at the style. Needs a
+/// `context`.
+#let known-widths(columns, header, rows, width) = {
+  if rows.len() > 10 and not width.pt().is-infinite() and has-usual-style(columns.len()) {
+    column-widths(columns, header, rows, width)
+  }
+}
+
+/// The rows with what their cells show. The loops are on purpose: Typst caches
+/// every call of a function of the template, also the one `map` gets.
 #let fitted-cells(rows, widths) = {
-  let wrappers = widths.map(wrapper)
+  let wrappers = if widths != none { widths.map(wrapper) }
   let result = ()
   for row in rows {
     let cells = ()
     for (index, cell) in row.enumerate() {
-      if type(cell) == dictionary {
-        let wrap = wrappers.at(index)
-        cell = if cell.body == auto [#wrap(cell.words)] else { (cell.body)(wrap) }
-      }
-      cells.push(cell)
+      cells.push(shown(cell, if wrappers != none { wrappers.at(index) }))
     }
     result.push(cells)
   }
@@ -220,7 +231,7 @@
 /// A table with cells of `fit`. An `auto` column can't have such cells.
 /// `details` has the content of a row below each row, or `none`.
 #let fitted-table(columns, header, rows, details: ()) = sized-table(space => {
-  let cells = fitted-cells(rows, column-widths(columns, header, rows, space.width))
+  let cells = fitted-cells(rows, known-widths(columns, header, rows, space.width))
   for (index, detail) in details.enumerate() {
     if detail != none {
       // No line between the two rows, since they belong together.
@@ -230,6 +241,18 @@
   }
   table(columns: columns, table.header(..header), ..cells.flatten())
 })
+
+// What Typst breaks a line at, also as `repr` writes it in a string.
+#let line-end = regex("\r\n|[\n\r\u{b}\u{c}\u{85}\u{2028}\u{2029}]|\\\\(n|r|u\\{(b|c|85|2028|2029)\\})")
+
+/// About how high a text is in the usual style: a line is 14pt, a letter 6.5pt,
+/// which is more than usual. A rare text is up to 2.5 times as high. Needs a
+/// `context`.
+#let short-height(words, width) = {
+  let scale = calc.max(text.size / 10pt, 1)
+  let lines = words.len() * 6.5pt * scale / calc.max(width, 20pt) + words.matches(line-end).len() + 1
+  lines * 14pt * scale
+}
 
 /// A table whose entries have a row of details below all cells but the last.
 /// `entries` has pairs of the cells and the details, a cell of `fit` or `none`.
@@ -241,23 +264,16 @@
 /// Only the last column can be `auto`. The details would widen another one.
 #let detail-table(columns, header, entries) = sized-table(space => {
   let summaries = entries.map(entry => entry.first())
-  let widths = column-widths(columns, header, summaries, space.width)
-  let details-width = widths.slice(0, -1).sum()
+  let widths = known-widths(columns, header, summaries, space.width)
+  let details-width = if widths != none { widths.slice(0, -1).sum() }
   let bodies = fitted-cells(summaries, widths)
-  let details = fitted-cells(entries.map(entry => (entry.last(),)), (details-width,))
+  let details = fitted-cells(entries.map(entry => (entry.last(),)), if widths != none { (details-width,) })
   let limit = calc.min(200pt, space.height / 3)
   let rows(summary, detail, breakable) = (
     ..summary.slice(0, -1).map(cell => table.cell(stroke: (bottom: none), inset: (bottom: 3pt), cell)),
     table.cell(rowspan: 2, breakable: breakable, summary.last()),
     table.cell(colspan: columns.len() - 1, stroke: (top: none), inset: (top: 3pt), detail),
   )
-  // Measuring lays out a second table per entry. So the length of the text rules
-  // out the short ones first. A line is 14pt, a character 6.5pt, which is more
-  // than usual. If a rare text is higher than that, it still fits on a page.
-  let height(words, width) = {
-    let lines = words.len() * 6.5pt / calc.max(width, 20pt) + words.matches("\n").len() + 1
-    lines * 14pt
-  }
   let cells = ()
   for (index, (summary, detail)) in entries.enumerate() {
     let body = bodies.at(index)
@@ -266,11 +282,16 @@
       continue
     }
     let detail-body = details.at(index).first()
-    let estimate = 0pt
-    for (column, cell) in summary.enumerate() {
-      if type(cell) == dictionary { estimate = calc.max(estimate, height(cell.words, widths.at(column))) }
+    // Measuring lays out a second table per entry. So the length of the text
+    // rules out the short ones first, if the style is known. If one is higher
+    // than it seems, it still fits on a page: the limit is a third of it.
+    let breakable = widths == none or {
+      let height = 0pt
+      for (column, cell) in summary.enumerate() {
+        if type(cell) == dictionary { height = calc.max(height, short-height(cell.words, widths.at(column))) }
+      }
+      height + short-height(detail.words, details-width) > limit
     }
-    let breakable = estimate + height(detail.words, details-width) > limit
     // In a large table that costs too much, so a longer entry can break.
     if breakable and entries.len() <= 200 {
       breakable = measure(width: space.width, table(columns: columns, ..rows(body, detail-body, true))).height > limit

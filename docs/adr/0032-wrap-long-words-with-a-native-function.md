@@ -26,11 +26,17 @@ gives facts and the template draws them. The core doesn't know the columns.
 ## Decision
 
 **The template decides the width, the core breaks the words.** We will give the
-template a function written in Rust, `wrap-words` (`src/report/wrap.rs`). A
-table of the default package asks once for its width, works out the widths of
-its columns, and passes every text of the user through the function with the
+template a function written in Rust, `wrap-words` (`src/report/wrap.rs`). The
+tables of the default package pass every text of the user through it, with the
 width, font and size of its place. The function adds up the widths of the
 letters from the fonts of the report. It changes only words that are too wide.
+
+**A table works out the widths of its columns only if its style is the one of
+`report-style`.** It compares the settings and measures a small sample table,
+which shows most rules of a custom template for tables and cells. With another
+style, and in tables of up to ten rows, each cell asks Typst for its width and
+style with a `layout` of its own. That is always right, but for 500 services it
+took about a third more time and half more memory when every cell did it.
 
 - It is a function of the default package and not part of its interface. It is
   in `sys.inputs`, since that needs no change to Typst's standard library.
@@ -41,8 +47,9 @@ letters from the fonts of the report. It changes only words that are too wide.
   as a direct dependency.
 
 **The length of its text tells whether an entry is short enough to stay on one
-page.** Only the longer ones are measured, and only in tables of up to 200
-entries.
+page**, if the style is the one of `report-style`. Only the longer ones are
+measured, and only in tables of up to 200 entries. In larger tables they can
+break.
 
 ## Measurements
 
@@ -55,10 +62,12 @@ clients have words of 30 letters and more.
 
 | Services | Measured in Typst | Large tables not measured | Columns searched first | Native function |
 |----------|-------------------|---------------------------|------------------------|-----------------|
-| 25 | 1.87 s, 605 MiB | 1.88 s, 620 MiB | 0.95 s, 197 MiB | 0.95 s, 191 MiB |
-| 100 | 7.32 s, 2,178 MiB | 4.04 s, 1,276 MiB | 1.61 s, 442 MiB | 1.57 s, 443 MiB |
-| 500 | 36.93 s, 10,351 MiB | 20.48 s, 5,781 MiB | 8.12 s, 1,913 MiB | 7.86 s, 1,852 MiB |
-| 100, long words | 11.02 s, 2,423 MiB | 6.29 s, 1,420 MiB | 7.49 s, 1,113 MiB | 2.61 s, 492 MiB |
+| 25 | 1.87 s, 605 MiB | 1.88 s, 620 MiB | 0.95 s, 197 MiB | 0.96 s, 202 MiB |
+| 100 | 7.32 s, 2,178 MiB | 4.04 s, 1,276 MiB | 1.61 s, 442 MiB | 1.65 s, 462 MiB |
+| 500 | 36.93 s, 10,351 MiB | 20.48 s, 5,781 MiB | 8.12 s, 1,913 MiB | 8.41 s, 2,081 MiB |
+| 100, long words | 11.02 s, 2,423 MiB | 6.29 s, 1,420 MiB | 7.49 s, 1,113 MiB | 2.72 s, 510 MiB |
+
+The last column was measured after the others, on the same day.
 
 The first column is revision `1411002d`, the second `eea3d514`, which skipped
 the second layout of the entries in tables of more than 200. Before the tables
@@ -96,8 +105,11 @@ with fewer contents in the report.
 
 - The time and memory of a report grow with its content again, also for models
   with long IDs.
-- Fonts, letter spacing, insets and gutters of a custom template are taken into
-  account, without a list of letter widths to maintain.
+- Tables of a custom template with other fonts, sizes, insets, gutters or rules
+  for cells wrap correctly, too, but take longer. The exception is a rule that
+  only a later row or a certain text gets, e.g. `show table.cell.where(y: 7):
+  set text(size: 16pt)`. The sample doesn't show it, so a word in such a cell
+  can leave its column in a table of more than ten rows.
 - The core now does a small part of the layout, against the rule of ADR-0030. It
   still decides nothing about the look: the template gives the width and the
   font.
@@ -108,5 +120,9 @@ with fewer contents in the report.
   line. That was already so for its data.
 - A new table has to pass the texts of the user through the function. The tests
   check this for every table with words of many widths.
-- The width is the sum of the letters in bold, without kerning. A word that just
-  fits can get places to wrap that it doesn't need.
+- The width is the sum of the letters without kerning, each as wide as in
+  regular or bold. In a table, a word that just fits can get places to wrap that
+  it doesn't need.
+- Only words of ASCII, Latin, Greek and Cyrillic letters get places to wrap, as
+  before. A long word of another script that Typst doesn't break, e.g. Hebrew or
+  Arabic, can still leave its column.

@@ -1528,7 +1528,7 @@ fn assert_text_stays_in_its_cells(boxes: &[Mark], runs: &[Mark]) {
     for run in runs {
         for cell in &cells {
             if (cell.x..cell.x + cell.width).contains(&(run.x + 0.01))
-                && (cell.y..cell.y + cell.height).contains(&run.y)
+                && (cell.y + 0.01..cell.y + cell.height + 0.01).contains(&run.y)
             {
                 assert!(
                     run.x + run.width <= cell.x + cell.width + 0.01,
@@ -1876,24 +1876,11 @@ fn words_near_the_width_of_a_column_stay_in_every_table() {
     }
 }
 
-#[test]
-fn words_stay_in_their_cells_with_the_style_of_a_custom_template() {
+/// Check the tables of elements and controls with each style, which is set after
+/// the one of the report.
+fn check_styles(styles: &[(&str, &str)]) {
     let ir = with_every_table();
-    for (style, set) in [
-        ("font", "#set text(font: \"DejaVu Sans Mono\")"),
-        ("size", "#set text(size: 14pt)"),
-        ("small", "#set text(size: 6pt)"),
-        ("tracking", "#set text(tracking: 2pt)"),
-        ("inset", "#set table(inset: 12pt)"),
-        ("inset-x", "#set table(inset: (x: 12pt))"),
-        ("inset-columns", "#set table(inset: (2pt, 12pt))"),
-        (
-            "inset-function",
-            "#set table(inset: (x, _) => if x == 0 { 2pt } else { 12pt })",
-        ),
-        ("gutter", "#set table(column-gutter: 15pt)"),
-        ("gutters", "#set table(column-gutter: (5pt, 20pt))"),
-    ] {
+    for (style, set) in styles {
         for (table, entries) in TABLES {
             if ["element", "control"].contains(table) {
                 for (index, entry) in entries.iter().enumerate() {
@@ -1902,6 +1889,78 @@ fn words_stay_in_their_cells_with_the_style_of_a_custom_template() {
             }
         }
     }
+}
+
+#[test]
+fn words_stay_in_their_cells_with_the_text_style_of_a_template() {
+    check_styles(&[
+        ("font", "#set text(font: \"DejaVu Sans Mono\")"),
+        ("size", "#set text(size: 14pt)"),
+        ("small", "#set text(size: 6pt)"),
+        ("tracking", "#set text(tracking: 2pt)"),
+    ]);
+}
+
+#[test]
+fn words_stay_in_their_cells_with_the_insets_of_a_template() {
+    check_styles(&[
+        ("inset", "#set table(inset: 12pt)"),
+        ("inset-x", "#set table(inset: (x: 12pt))"),
+        ("inset-columns", "#set table(inset: (2pt, 12pt))"),
+        (
+            "inset-function",
+            "#set table(inset: (x, _) => if x == 0 { 2pt } else { 12pt })",
+        ),
+        ("inset-empty", "#set table(inset: ())"),
+        (
+            "inset-rows",
+            "#set table(inset: (_, y) => if calc.even(y) { 14pt } else { 2pt })",
+        ),
+    ]);
+}
+
+#[test]
+fn words_stay_in_their_cells_with_the_gutters_of_a_template() {
+    check_styles(&[
+        ("gutter", "#set table(column-gutter: 15pt)"),
+        ("gutters", "#set table(column-gutter: (5pt, 20pt))"),
+        ("gutter-auto", "#set table(column-gutter: auto)"),
+        ("gutter-fraction", "#set table(column-gutter: 1fr)"),
+        ("gutter-ratio", "#set table(column-gutter: 5%)"),
+    ]);
+}
+
+#[test]
+fn words_stay_in_their_cells_with_rules_for_cells_in_a_template() {
+    check_styles(&[
+        ("cell-set", "#set table.cell(inset: 14pt)"),
+        ("cell-size", "#show table.cell: set text(size: 16pt)"),
+        (
+            "cell-font",
+            "#show table.cell: set text(font: \"DejaVu Sans Mono\")",
+        ),
+        (
+            "cell-inset",
+            "#show table.cell: set table.cell(inset: 14pt)",
+        ),
+        (
+            "cell-column",
+            "#show table.cell.where(x: 1): set text(size: 16pt)",
+        ),
+        (
+            "cell-row",
+            "#show table.cell.where(y: 2): set text(size: 16pt)",
+        ),
+    ]);
+}
+
+#[test]
+fn words_stay_in_their_cells_with_rules_for_tables_in_a_template() {
+    check_styles(&[
+        ("table-size", "#show table: set text(size: 16pt)"),
+        ("table-narrow", "#show table: it => block(width: 60%, it)"),
+        ("table-padding", "#show table: it => pad(x: 60pt, it)"),
+    ]);
 }
 
 #[test]
@@ -1960,6 +2019,127 @@ fn details_that_are_longer_than_a_page_are_complete() {
     let shown: std::collections::HashSet<&str> = shown.split([' ', ',']).collect();
     for word in ["e", "d", "f"].iter().flat_map(|prefix| words(prefix)) {
         assert!(shown.contains(word.as_str()), "{word} is cut off");
+    }
+}
+
+/// The words that are on a page, and not below its end.
+fn words_on_pages(document: &PagedDocument, height: f64) -> std::collections::HashSet<String> {
+    let mut runs = Vec::new();
+    for page in document.pages() {
+        collect_marks(&page.frame, Point::zero(), &mut Vec::new(), &mut runs);
+    }
+    runs.iter()
+        .filter(|run| run.y < height)
+        .flat_map(|run| run.content.split([' ', ',', ';']))
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn details_with_many_lines_are_complete_whatever_separates_the_lines() {
+    // The entries are short in letters. Only their lines make them longer than
+    // the page.
+    for (name, separator) in [
+        ("lf", "\n"),
+        ("crlf", "\r\n"),
+        ("cr", "\r"),
+        ("vt", "\u{b}"),
+        ("ff", "\u{c}"),
+        ("nel", "\u{85}"),
+        ("ls", "\u{2028}"),
+        ("ps", "\u{2029}"),
+    ] {
+        let text = (0..65)
+            .map(|index| format!("e{index}"))
+            .collect::<Vec<_>>()
+            .join(separator);
+        for count in [1, 20, 201] {
+            for (field, table) in [
+                ("evidence: (text,)", "control"),
+                ("description: text", "control"),
+                ("description: text", "flow"),
+                ("props: (key: text)", "flow"),
+                ("name: text", "flow"),
+            ] {
+                let calls = format!(
+                    "#let text = {text:?}\n\
+                     #let flow = data.elements.find(element => element.kind == \"flow\")\n\
+                     #let short = if \"{table}\" == \"flow\" {{ (..flow, name: \"F\", description: \"\", props: (:)) }} \
+                     else {{ (..data.controls.first(), name: \"C\", description: \"\", kinds: (), evidence: (\"E\",), mitigates: ()) }}\n\
+                     #let entries = range({count}).map(i => (..short, id: \"i\" + str(i)))\n\
+                     #let _ = entries.insert(0, (..short, id: \"long\", {field}))\n\
+                     #{table}-table((..data, controls: entries, elements: entries))"
+                );
+                // The names of the elements aren't there, so their IDs show.
+                let document = section_of(&format!("lines-{name}"), &locker_shop(), &calls);
+                let shown = words_on_pages(&document, 842.0 - 2.4 * 28.35);
+                for index in 0..65 {
+                    let word = format!("e{index}");
+                    assert!(
+                        shown.contains(&word),
+                        "{table} of {count} with {field}, {name}: {word} is cut off"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn details_are_complete_with_the_style_of_a_custom_template() {
+    let words = (0..100)
+        .map(|index| format!("d{index}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    for (name, style) in [
+        ("size", "#set text(size: 30pt)"),
+        ("leading", "#set par(leading: 4em)"),
+        ("cell-size", "#show table.cell: set text(size: 30pt)"),
+        ("cell-leading", "#show table.cell: set par(leading: 4em)"),
+        ("tracking", "#set text(tracking: 15pt)"),
+        ("spacing", "#set text(spacing: 60pt)"),
+    ] {
+        for count in [1, 20, 201] {
+            let calls = format!(
+                "#set page(height: 700pt)\n{style}\n\
+                 #let controls = range({count}).map(i => (..data.controls.first(), id: \"c\" + str(i), \
+                 evidence: if i == 0 {{ ({words:?},) }} else {{ () }}))\n\
+                 #control-table((..data, controls: controls))"
+            );
+            let document = section_of(&format!("long-{name}-{count}"), &locker_shop(), &calls);
+            let shown = words_on_pages(&document, 700.0);
+            for index in 0..100 {
+                assert!(
+                    shown.contains(&format!("d{index}")),
+                    "{name}, {count}: d{index} is cut off"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn long_words_of_latin_greek_and_cyrillic_letters_stay_in_their_cells() {
+    let words = [
+        "MəlumatTəhlükəsizliyiXidməti",
+        "Mə\u{301}lumatTə\u{301}hlükə\u{301}sizliyiXidmə\u{301}ti",
+        "e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}e\u{301}",
+        "ΥπηρεσίαΑσφάλειαςΠληροφοριών",
+        "СлужбаИнформационнойБезопасности",
+        "ŠifrovanáSlužbaBezpečnostiInformácií",
+    ];
+    let list = format!("{words:?}").replace('[', "(").replace(']', ",)");
+    let list = list.replace("\\u{301}", "\u{301}");
+    for (table, entries) in TABLES {
+        let calls: Vec<String> = entries
+            .iter()
+            .map(|entry| table_of(table, entry, &list))
+            .collect();
+        check_table(
+            &format!("scripts-{table}"),
+            &with_every_table(),
+            &calls.join("\n"),
+        );
     }
 }
 

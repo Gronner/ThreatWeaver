@@ -12,8 +12,8 @@ use typst::comemo::Tracked;
 use typst::diag::SourceResult;
 use typst::engine::Engine;
 use typst::foundations::{
-    Args, Array, CastInfo, Context, Func, IntoValue, NativeFuncData, NativeFuncPtr, Scope, Str,
-    Value,
+    Args, Array, CastInfo, Context, Func, IntoValue, NativeFuncData, NativeFuncPtr, Regex, Scope,
+    Str, Value,
 };
 use typst::layout::{Abs, Length};
 use typst::text::{FontInstance, FontStretch, FontStyle, FontVariant, FontVariations, FontWeight};
@@ -49,8 +49,9 @@ pub fn function() -> Func {
 
 /// `wrap-words(text, width: 80pt, font: ("source sans 3",), size: 10pt,
 /// scale: 1.0, tracking: 0pt)`: the text for a column of this width. The size of
-/// the letters is `size * scale`. Words are measured in bold, since a style of
-/// the template can make any cell bold.
+/// the letters is `size * scale`. A letter counts as wide as it is in regular or
+/// bold, since a style of the template can make any cell bold, and not every
+/// letter is wider then.
 ///
 /// If an argument is given twice, the last one counts. So a template can set
 /// them for a column and change one for a cell.
@@ -67,14 +68,18 @@ fn wrap_words(engine: &mut Engine, _: Tracked<Context>, args: &mut Args) -> Sour
     if text.len() as f64 * (size * WIDEST_LETTER + tracking) <= width {
         return Ok(text.into_value());
     }
-    let fonts = bold_fonts(engine, &families, size);
+    let fonts = fonts_of(engine, &families, size);
     let advance = |character: char| {
-        let em = fonts.iter().find_map(|font| {
-            let glyph = font.ttf().glyph_index(character)?;
-            Some(font.x_advance(glyph.0)?.get())
+        let em = fonts.iter().find_map(|variants| {
+            let advances = variants.iter().filter_map(|font| {
+                let glyph = font.ttf().glyph_index(character)?;
+                Some(font.x_advance(glyph.0)?.get())
+            });
+            advances.reduce(f64::max)
         });
-        // Typst takes another font then. Few letters are wider than this.
-        em.unwrap_or(1.0) * size + tracking
+        // Typst takes another font then. Few letters are wider than 1 em.
+        let em = em.unwrap_or(if is_mark(character) { 0.0 } else { 1.0 });
+        em * size + tracking
     };
     Ok(match wrapped(&text, width, advance) {
         Some(wrapped) => wrapped.into_value(),
@@ -82,11 +87,15 @@ fn wrap_words(engine: &mut Engine, _: Tracked<Context>, args: &mut Args) -> Sour
     })
 }
 
-/// The fonts of the families that the report has, in the order in which Typst
-/// tries them.
-fn bold_fonts(engine: &Engine, families: &Array, size: f64) -> Vec<FontInstance> {
-    let bold = FontVariant::new(FontStyle::Normal, FontWeight::BOLD, FontStretch::NORMAL);
-    let book = engine.world.book();
+/// The regular and the bold font of each family that the report has, in the
+/// order in which Typst tries them.
+fn fonts_of(engine: &Engine, families: &Array, size: f64) -> Vec<[FontInstance; 2]> {
+    let font = |family: &str, weight| {
+        let variant = FontVariant::new(FontStyle::Normal, weight, FontStretch::NORMAL);
+        let index = engine.world.book().select(family, variant)?;
+        let font = engine.world.font(index)?;
+        Some(font.instantiate(variant, Abs::pt(size), &FontVariations::default()))
+    };
     families
         .iter()
         .filter_map(|family| match family {
@@ -98,19 +107,35 @@ fn bold_fonts(engine: &Engine, families: &Array, size: f64) -> Vec<FontInstance>
             },
             _ => None,
         })
-        .filter_map(|name| book.select(&name, bold))
-        .filter_map(|index| engine.world.font(index))
-        .map(|font| font.instantiate(bold, Abs::pt(size), &FontVariations::default()))
+        .filter_map(|name| {
+            Some([
+                font(&name, FontWeight::REGULAR)?,
+                font(&name, FontWeight::BOLD)?,
+            ])
+        })
         .collect()
 }
 
 /// Whether a character belongs to a word that only wraps where a break is added:
-/// ASCII, Latin, Greek and Cyrillic. There is no break next to any other one: if
-/// no font has it, Typst would report the break as missing, too.
+/// ASCII, and Latin, Greek and Cyrillic letters with their marks. There is no
+/// break next to any other one: if no font has it, Typst would report the break
+/// as missing, too.
 fn in_word(character: char) -> bool {
-    character.is_ascii_graphic()
-        || character.is_alphabetic()
-            && matches!(character, '\u{aa}'..='\u{24f}' | '\u{370}'..='\u{52f}' | '\u{1e00}'..='\u{1fff}')
+    static OTHER: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"[\p{Latin}\p{Greek}\p{Cyrillic}\p{M}\d]").expect("the pattern is valid")
+    });
+    if character.is_ascii() {
+        character.is_ascii_graphic()
+    } else {
+        OTHER.is_match(character.encode_utf8(&mut [0; 4]))
+    }
+}
+
+/// Whether a character is a mark on the one before it, as in a decomposed `é`.
+fn is_mark(character: char) -> bool {
+    static MARK: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\p{M}").expect("the pattern is valid"));
+    !character.is_ascii() && MARK.is_match(character.encode_utf8(&mut [0; 4]))
 }
 
 /// `text` with breaks in the words that are wider than `width`, or `None` if
@@ -165,7 +190,7 @@ fn break_up(word: &str, width: f64, advance: &impl Fn(char) -> f64, output: &mut
             output.push_str(part);
         } else {
             for (index, character) in part.chars().enumerate() {
-                if index > 0 {
+                if index > 0 && !is_mark(character) {
                     output.push(BREAK);
                 }
                 output.push(character);
@@ -235,9 +260,20 @@ mod tests {
     }
 
     #[test]
+    fn a_mark_stays_with_its_letter() {
+        assert_eq!(
+            wrap("e\u{301}e\u{301}e\u{301}", 5.0),
+            "e\u{301}|e\u{301}|e\u{301}"
+        );
+    }
+
+    #[test]
     fn letters_beyond_ascii_count_and_other_scripts_get_no_break() {
         assert_eq!(wrap("Straßenöl", 5.0), "S|t|r|a|ß|e|n|ö|l");
         assert_eq!(wrap("Ключница", 5.0), "К|л|ю|ч|н|и|ц|а");
+        // Letters from several blocks of Unicode.
+        assert_eq!(wrap("Məlumat", 5.0), "M|ə|l|u|m|a|t");
+        assert_eq!(wrap("ɓɗƴꜧⱥ", 4.0), "ɓ|ɗ|ƴ|ꜧ|ⱥ");
         assert_eq!(wrap("漢字漢字漢字漢字", 5.0), "漢字漢字漢字漢字");
         assert_eq!(wrap("🔒abcdef🔒", 5.0), "🔒a|b|c|d|e|f🔒");
     }
