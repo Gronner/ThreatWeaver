@@ -106,6 +106,7 @@ unauthenticated_safety_flow = Rule(
         SafetyAsset.severity >= Severity.MAJOR
     ),
     title="Forged commands on {{ target.name }} may cause an unauthorized action",
+    addressed_by=[ControlKind.INTEGRITY, ControlKind.AUTHORIZATION],
 )
 
 flow_weaker_than_counterpart = Rule(

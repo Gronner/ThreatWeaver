@@ -201,7 +201,7 @@ def test_the_locker_shop_has_none_of_the_non_matches() -> None:
         assert f"{rule_id}@{element}" not in present, f"{rule_id}@{element}"
 
 
-def test_unknown_message_authentication_does_not_imply_unrestricted_access() -> None:
+def test_the_safety_title_describes_possible_command_forgery() -> None:
     safety = analyze(locker_shop.model).threat(
         "SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock"
     )
@@ -218,7 +218,10 @@ def test_the_locker_shop_affected_assets_and_relevant_controls() -> None:
     assert [c.id for c in tampering.relevant_controls] == ["order-signing"]
     safety = analysis.threat("SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock")
     assert safety.affected_assets == ("locker-paris/command", "locker-paris/injury")
-    assert [c.id for c in safety.relevant_controls] == ["locker-paris/lock-auth"]
+    assert [c.id for c in safety.relevant_controls] == [
+        "locker-paris/lock-auth",
+        "locker-paris/lock-signing",
+    ]
     assert sorted(c.id for c in safety.controls) == [
         "locker-paris/lock-auth",
         "locker-paris/lock-signing",
