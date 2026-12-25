@@ -95,6 +95,8 @@ no_audit_logging = Rule(
     title="No audit logging in {{ target.name }}",
 )
 
+# This rule covers commands forged in transit, not whether the lock accepts
+# a command from a client that opens its own connection.
 unauthenticated_safety_flow = Rule(
     id="SAFETY.unauthenticated-safety-flow",
     category=Stride.ELEVATION_OF_PRIVILEGE,
@@ -194,7 +196,7 @@ def locker(id: str, *, authenticated: bool | None = None) -> Component:
     """A pickup locker. Used twice, so every ID gets the prefix of its instance.
 
     `authenticated` says whether the lock detects changed or forged
-    commands. `None` leaves that property unset.
+    commands in transit. `None` leaves that property unset.
     """
     controller = Process("controller", "Locker controller")
     lock = ExternalEntity("lock", "Door lock")
@@ -259,7 +261,7 @@ def build(
     """The example, with three details to change.
 
     - `paris_authenticated`: whether the Paris lock detects changed or forged
-      commands. Unset by default (unknown).
+      commands in transit. Unset by default (unknown).
     - `card_availability`: the availability of the card data. Unset by default.
     - `default_tampering`: keep the generic `STRIDE.T.flow` instead of replacing it.
     """
@@ -304,7 +306,7 @@ def build(
     customer = ExternalEntity("customer", "Customer")
     shop = orders("orders", order_data)
     berlin = locker("locker-berlin", authenticated=True)
-    # Leave both threats about message authentication in Paris open.
+    # By default, both threats about message authentication in Paris stay open.
     paris = locker("locker-paris", authenticated=paris_authenticated)
 
     place_order = Flow(

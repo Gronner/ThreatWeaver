@@ -93,15 +93,21 @@ reminder.
 ## Describing the protection of a flow
 
 `encrypted` means that encryption protects the data from disclosure in transit
-to the intended recipient. `authenticated` means that the receiver detects
-changed or forged messages, for example by verifying a MAC or a signature.
-A signed message can be authenticated without being encrypted.
+to the intended recipient. `authenticated` means message integrity in transit:
+the receiver detects changes or forgeries, for example by verifying a MAC or a
+signature. A signed message can be authenticated without being encrypted.
 
-For a flow protected throughout by TLS with proper peer verification,
-set `encrypted=True` and `authenticated=True`. Neither follows from
-`protocol="https"`. If TLS ends at a proxy, describe the protection of
-each flow separately. An authenticated message does not establish that
-its sender is allowed to perform the requested action.
+For HTTPS between a browser and an API, set `encrypted=True` and
+`authenticated=True` on both the request and the response if the browser
+verifies the server and TLS protects the whole connection. The API need not
+require a client certificate. TLS protects the request in transit even when
+the API does not know who sent it. A client opening its own connection and
+sending an unauthorized command is a separate threat.
+
+Neither property follows from `protocol="https"`. If TLS ends at a proxy,
+describe the protection of each flow separately. On a boundary crossing,
+`encrypted=True` alone leaves `STRIDE.T.flow` undecided. Set `authenticated`
+when you know whether the flow protects message integrity.
 
 A property describes the flow in the scenario being analyzed. A control
 records a safeguard and does not set a property. When analyzing a threat
