@@ -321,7 +321,7 @@ ID: STRIDE.D.flow@f-order
 Element: Place order f-order
 Category: Denial of service
 Status: Identified (undecided: a value is missing)
-Description: Place order may be blocked or slowed down, so that Card data, Order data doesn't arrive.
+Description: An attacker may block or delay Place order. Data carried by the flow: Card data, Order data.
 Affected assets: Card data, Order data
 Controls on the element: Signed orders (implemented)
 6.5 Data on Place order can be disclosed
@@ -384,7 +384,7 @@ ID: STRIDE.D.flow@locker-berlin/f-unlock
 Element: Unlock door locker-berlin/f-unlock
 Category: Denial of service
 Status: Identified
-Description: Unlock door may be blocked or slowed down, so that Unlock command doesn't arrive.
+Description: An attacker may block or delay Unlock door. Data carried by the flow: Unlock command.
 Affected assets: Unlock command (locker-berlin/command), Injury to a person at the locker (locker-berlin/injury)
 Controls on the element: Lock checks the controller's identity (locker-berlin/lock-auth) (implemented), Commands 
 carry a MAC (locker-berlin/lock-signing) (implemented)
@@ -460,7 +460,7 @@ ID: STRIDE.D.flow@locker-paris/f-unlock
 Element: Unlock door locker-paris/f-unlock
 Category: Denial of service
 Status: Identified
-Description: Unlock door may be blocked or slowed down, so that Unlock command doesn't arrive.
+Description: An attacker may block or delay Unlock door. Data carried by the flow: Unlock command.
 Affected assets: Unlock command (locker-paris/command), Injury to a person at the locker (locker-paris/injury)
 Controls on the element: Lock checks the controller's identity (locker-paris/lock-auth) (implemented), Commands 
 carry a MAC (locker-paris/lock-signing) (implemented)

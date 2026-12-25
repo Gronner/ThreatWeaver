@@ -182,8 +182,8 @@ denial_of_service_flow = Rule(
     when=Flow.data.any(Asset.availability >= Level.MEDIUM),
     title="{{ target.name }} can be disrupted",
     description=(
-        f"{{{{ target.name }}}} may be blocked or slowed down, so that {_DATA}"
-        " doesn't arrive."
+        "An attacker may block or delay {{ target.name }}."
+        f" Data carried by the flow: {_DATA}."
     ),
 )
 

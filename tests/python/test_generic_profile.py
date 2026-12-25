@@ -497,8 +497,8 @@ def test_every_title_and_description_renders_for_bare_elements() -> None:
         "Loaded store may become unavailable, and with it Vault."
     )
     assert descriptions["STRIDE.D.flow@f-order"] == (
-        "Place order may be blocked or slowed down, so that Card data, Order data"
-        " doesn't arrive."
+        "An attacker may block or delay Place order."
+        " Data carried by the flow: Card data, Order data."
     )
 
 

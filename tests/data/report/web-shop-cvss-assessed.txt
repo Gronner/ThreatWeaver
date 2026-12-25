@@ -203,7 +203,7 @@ ID: STRIDE.D.flow@f-order
 Element: Place order f-order
 Category: Denial of service
 Status: Identified (undecided: a value is missing)
-Description: Place order may be blocked or slowed down, so that Card data, Order data doesn't arrive.
+Description: An attacker may block or delay Place order. Data carried by the flow: Card data, Order data.
 Affected assets: Card data, Order data
 Controls on the element: Signed orders (implemented)
 6.12 Data on Place order can be disclosed
