@@ -97,6 +97,28 @@ def test_a_constructor_that_is_not_public_is_reported(tmp_path: Path) -> None:
     ]
 
 
+def test_a_type_without_its_type_variables_is_reported(tmp_path: Path) -> None:
+    complete = (
+        '<dt class="sig sig-object py" id="threatweaver.prop">prop(<dl><dd>'
+        "<em>default</em></dd></dl>) &#x2192; <a>Prop</a><span>[</span>T<span>]</span>"
+        "</dt>\n<dd></dd>"
+    )
+    assert problems(tmp_path, NAMES, page=complete) == []
+    page = complete.replace("<span>[</span>T<span>]</span>", "")
+    assert problems(tmp_path, NAMES, page=page) == [
+        "threatweaver.prop is shown without the type Prop[T]"
+    ]
+
+
+def test_the_types_of_functions_aliases_and_attributes_are_expected() -> None:
+    types = check_reference.expected_types(threatweaver)
+    assert types["threatweaver.rating.composed_scheme"] >= {"RatingScheme[R, X]"}
+    assert types["threatweaver.rating.Factor"] == {"Rated[S]"}
+    assert types["threatweaver.rating.MatrixRating.impact"] == {"Factor[I]"}
+    # From an overload.
+    assert types["threatweaver.Assessment.threat"] == {"Rule[E]"}
+
+
 class Example:
     def __init__(self) -> None:
         self.shown = 1

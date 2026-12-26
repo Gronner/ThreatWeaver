@@ -351,7 +351,8 @@ to be there: `just docs` builds the one of the source tree, and `just docs
 
 After the build, `just docs` compares the reference of the Python API with the
 installed package (`scripts/check_reference.py`). Every public name and member
-(8.14) has to be in it, and no others.
+(8.14) has to be in it, and no others. The signatures have to show the arguments
+of generic types, which Sphinx drops in some cases.
 
 GitHub Pages serves the site at <https://gronner.github.io/ThreatWeaver/>:
 
