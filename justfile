@@ -104,6 +104,16 @@ docs wheel="":
     rm -rf target/docs/html target/docs/doctrees
     {{ if wheel == "" { "PYTHONPATH=python " } else { "" } }}target/docs/environment/bin/sphinx-build --fail-on-warning --keep-going --doctree-dir target/docs/doctrees docs/site target/docs/html
 
+# Pack the built documentation into dist/docs-<version>.zip for a release.
+docs-archive version:
+    uv run --no-project python scripts/docs_site.py archive target/docs/html {{ dist }}/docs-{{ version }}.zip
+
+# Assemble the site with all versions in target/docs/site/, from the built
+# documentation and the archives of the releases in target/docs/releases/.
+docs-site:
+    mkdir -p target/docs/releases
+    uv run --no-project python scripts/docs_site.py assemble target/docs/html target/docs/releases target/docs/site
+
 # Everything CI runs.
 ci: lint test audit sbom notices-check docs
 
