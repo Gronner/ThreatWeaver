@@ -20,8 +20,9 @@ We will make rating schemes pluggable. Every scheme turns its input factors into
 a **risk level** on an ordered scale (e.g. none, low, medium, high, critical).
 The lowest level stands for a removed or fully mitigated risk. Its name is up to
 the scheme (`none` in the built-in scale, but an organization's matrix may start
-at `low`). The risk level is the only result all schemes share. Reports, status
-overviews and lints rely on it alone.
+at `low`). The risk level is the only result all schemes share. When the
+original and residual levels are equal, the `residual-above-rating` lint also
+compares the numerical risk values if both ratings have one.
 
 Beyond that, schemes provide what their standard or method defines:
 

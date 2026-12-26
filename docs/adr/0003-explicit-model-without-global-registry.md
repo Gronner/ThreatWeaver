@@ -16,10 +16,12 @@ functions or modules to build parts of a model, and creates hidden global state.
 
 We will make model elements plain values that know nothing of any model. A
 `Model` is constructed explicitly from the flows and elements passed to it.
-Everything reachable from them (flow endpoints, assets, controls) is collected
-automatically. Trust boundaries, elements no flow reaches, assumptions and
-manual threats are passed explicitly. A boundary lists its children (ADR-0018),
-which are collected with it. There is no global or implicit registration.
+Collection follows structural references, such as flow endpoints, component
+members, assets and controls. A reference in a property value doesn't bring
+its target into the model. Trust boundaries, otherwise unreachable elements,
+assumptions and manual threats are passed explicitly. A boundary lists its
+children (ADR-0018), which are collected with it. There is no global or
+implicit registration.
 
 ## Consequences
 
@@ -27,6 +29,5 @@ which are collected with it. There is no global or implicit registration.
   functions, imported from modules and reused across models.
 - Several models can exist in one interpreter without interfering.
 - Tests can build small models in isolation.
-- Elements and boundaries that aren't reachable, aren't listed by a passed
-  boundary and aren't passed explicitly are silently not part of the model. The `disconnected-element` lint can only check
-  elements that are part of the model.
+- Elements and boundaries outside the collected structure aren't part of the
+  model. The `disconnected-element` lint can only check elements in the model.

@@ -48,8 +48,9 @@ in the color.
 - An incompatible change gets a new version. Typst imports exactly the version
   that a template names, so the library ships the old one next to it until its
   own next major version.
-- Only `threat-details` takes a filter. The numbers of the charts come from the
-  statistics of the core and always cover all threats.
+- Only `threat-details` takes a filter. It doesn't affect the charts. The bar
+  charts use the core's statistics. For the heat maps, Typst counts ratings
+  with factors in each cell before and after treatment.
 - An unknown element is an error, so that a typo doesn't read like "no threats".
 
 **Risk levels get their color from their rank in the scale**: pale yellow,

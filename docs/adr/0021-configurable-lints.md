@@ -19,10 +19,11 @@ We will implement checks as lints with stable IDs (e.g. `unassessed-threat`,
 `orphaned-assessment`, `missing-required-property`) and the
 levels `allow`, `warn` and `deny`, similar to Rust's Clippy. Profiles provide
 default levels, and users override them in Python per model or per analysis.
-`deny` findings make `analyze` raise by default. The exception carries all
-findings, not only the first. Missing required properties
-are a lint rather than a hard error, so incomplete models can still be analyzed. For rules, such a property
-is unset (ADR-0005).
+`deny` findings make `analyze` raise `LintError` by default. The exception's
+`findings` contains all `deny` findings. Its `analysis.lints` includes warnings
+as well. Missing required properties are a lint rather than a hard error, so
+incomplete models can still be analyzed. For rules, such a property is unset
+(ADR-0005).
 
 ## Consequences
 
