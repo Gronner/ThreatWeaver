@@ -26,10 +26,12 @@ from threatweaver.profiles import Profile
 from threatweaver.rules import ManualThreat
 
 IR = dict[str, Any]
+"""A part of the document, or all of it."""
 
 TWIN_IN_THE_MODEL = (
     "it has another object with this ID, use the same object in both places"
 )
+"""The hint for an object that has a twin with its ID in the model."""
 
 DEEPEST_LEVEL = 127
 """How deep the JSON parser of the core lets objects and arrays be nested."""
@@ -62,11 +64,14 @@ def type_id(cls: type[Any]) -> str:
 
 
 def as_profile(value: object) -> Profile[Any] | None:
+    """The value if it is a profile, else `None`."""
     return cast("Profile[Any]", value) if isinstance(value, Profile) else None
 
 
 @dataclass
 class Collected:
+    """What the model reaches, by the identity of the objects."""
+
     elements: dict[int, Element[Any]] = field(default_factory=lambda: {})
     components: dict[int, Component] = field(default_factory=lambda: {})
     boundaries: dict[int, Boundary] = field(default_factory=lambda: {})

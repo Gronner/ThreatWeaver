@@ -48,6 +48,7 @@ class Rules(Schemas):
     """Lowers rules, their expression trees and manual threats."""
 
     def _rules(self) -> list[IR]:
+        """Lower the rules of the profile. A rule that is listed twice counts once."""
         profile = self.profile
         if profile is None:
             return []
@@ -72,6 +73,7 @@ class Rules(Schemas):
         return sorted(lowered, key=lambda entry: entry["id"])
 
     def _rule(self, rule: Rule[Any], rule_id: str) -> IR:
+        """Lower a rule. A condition too deep for the core gets another grouping."""
         target = rule.target
         where = f"rule '{rule_id}'"
         if not (isinstance(target, type) and issubclass(target, Element)):
@@ -145,7 +147,9 @@ class Rules(Schemas):
         level: int,
         compared_with: Any = None,
     ) -> IR:
-        """`level` is how deep the node is nested in the JSON of the IR.
+        """Lower a node of a condition with everything below it.
+
+        `level` is how deep the node is nested in the JSON of the IR.
 
         `compared_with` is the type a literal is compared with, if it is known.
         """
@@ -396,6 +400,7 @@ def _is_asset_class(cls: object) -> bool:
 
 
 def _rel_item(node: Node) -> type[Any] | None:
+    """The class of the related objects, `None` if the node is no relation."""
     if node.op == "of_type":
         cls = node.args[1]
         return cls if _is_asset_class(cls) else None

@@ -1,6 +1,8 @@
 """Type stubs for the native module `threatweaver._core`."""
 
-def version() -> str: ...
+def version() -> str:
+    """The version of the native core, which is the one of the package."""
+
 def analyze(ir: str, /) -> Analysis:
     """Validate the IR (a JSON document), evaluate the rules, merge the assessment.
 

@@ -50,6 +50,7 @@ def _rated(member: Scale, rationale: str | None) -> Scale | Rated[Scale]:
 
 
 def _components(vector: object, label: str, problems: list[str]) -> list[str]:
+    """The parts of a vector string between the slashes, with its prefix."""
     if not isinstance(vector, str):
         problems.append(f"{label}: the vector must be a string, got {shown(vector)}")
         return []
@@ -111,6 +112,7 @@ def _fields(
     rationales: object,
     problems: list[str],
 ) -> dict[str, Any]:
+    """The factors of the given metrics, by field, with their rationales."""
     # Whatever the caller passes, so every item is checked.
     if rationales is not None and not isinstance(rationales, Mapping):
         problems.append(

@@ -31,6 +31,7 @@ class Assessments(Schemes):
     """Lowers the entries. Ratings are checked against the rating scheme."""
 
     def _assessment(self) -> list[IR]:
+        """Lower the entries of the assessment, which must belong to this model."""
         if self.assessment is None:
             return []
         if not isinstance(self.assessment, Assessment):
@@ -67,6 +68,7 @@ class Assessments(Schemes):
         )
 
     def _entry(self, entry: Entry) -> IR:
+        """Lower an entry. It has at most one rating, treatment and so on."""
         threat_id = self._threat_id(entry.threat, "")
         subject = f"assessment entry '{threat_id}'"
         for name, calls in (
@@ -224,6 +226,7 @@ class Assessments(Schemes):
         return {"factors": factors}
 
     def _treatment(self, treatment: object, subject: str) -> IR | None:
+        """Lower a treatment with its residual and the IDs it refers to."""
         if not isinstance(treatment, (Accept, Mitigate, Transfer, Eliminate)):
             self.problems.append(f"{subject}: {shown(treatment)} is not a treatment")
             return None

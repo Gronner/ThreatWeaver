@@ -28,6 +28,7 @@ class Node:
 
 
 def lit(value: object) -> Node:
+    """The node of a plain value."""
     return Node("lit", (value,))
 
 
@@ -44,13 +45,14 @@ def condition(value: object) -> Node:
 
 
 def _operand(value: object) -> Node:
+    """The node of an operand, which is an expression or a plain value."""
     if isinstance(value, Expr):
         return value.node
     return lit(value)
 
 
 def _compared(value: object) -> Node:
-    """The right side of `==` and `!=`. A relation raises, as on the left side."""
+    """The right side of ``==`` and ``!=``. A relation raises, as on the left side."""
     if isinstance(value, _Related):
         raise TypeError(value._misuse)  # pyright: ignore[reportPrivateUsage]
     return _operand(value)

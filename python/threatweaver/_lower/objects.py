@@ -145,6 +145,7 @@ class Objects(Schemas):
         return innermost, parent
 
     def _boundary(self, boundary: Boundary, parent: dict[int, int | None]) -> IR:
+        """Lower a boundary. `parent` comes from `_boundaries`."""
         parent_id = parent[object_id(boundary)]
         boundary_id = self.boundary_ids[object_id(boundary)]
         return {
@@ -156,6 +157,7 @@ class Objects(Schemas):
     # ------------------------------------------------------------- elements
 
     def _element_types(self, cls: type[Any]) -> list[str]:
+        """The type chain from `Element` down to the class, as IDs."""
         self._check_schema_chain(cls)
         return [
             self._type_id_of(klass)
@@ -164,6 +166,7 @@ class Objects(Schemas):
         ]
 
     def _element(self, element: Element[Any], boundary_of: dict[int, int]) -> IR:
+        """Lower a DFD element or a flow. `boundary_of` comes from `_boundaries`."""
         element_id = self.element_ids[object_id(element)]
         schema = self._element_schemas[type(element)]
         self._schema(schema)
@@ -232,6 +235,7 @@ class Objects(Schemas):
         return result
 
     def _endpoint(self, endpoint: Any, flow_id: str) -> str:
+        """The ID of the source or the destination of a flow. Empty for a wrong one."""
         if isinstance(endpoint, Component):
             self._report_once(
                 f"flow '{flow_id}': endpoint '{self._full_id(endpoint)}' is a"
@@ -299,6 +303,7 @@ class Objects(Schemas):
         }
 
     def _component_ref(self, component: Component | None) -> str | None:
+        """The ID of the component that owns a control or an asset, if any."""
         return None if component is None else self._full_id(component)
 
     def _assumption(self, assumption: Assumption) -> IR:

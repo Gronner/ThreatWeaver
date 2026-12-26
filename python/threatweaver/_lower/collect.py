@@ -25,6 +25,10 @@ class Collecting(State):
     # -------------------------------------------------------------- collect
 
     def _collect(self) -> None:
+        """Follow the references of the model to everything they reach.
+
+        The controls come later, with the IDs of the elements they belong to.
+        """
         collected = self.collected
         pending: list[Any] = [
             *self.model.flows,
@@ -97,6 +101,7 @@ class Collecting(State):
         self._report_once(problem)
 
     def _add_component_tree(self, root: Component, pending: list[Any]) -> None:
+        """Collect a component and those inside it. `pending` gets their elements."""
         self.collected.components[object_id(root)] = root
         # An owned asset belongs to the model with its component, also if no
         # element names it.
@@ -111,6 +116,7 @@ class Collecting(State):
 
     @staticmethod
     def _component_path(component: Component | None) -> list[Component]:
+        """The component and the ones around it, the outermost first."""
         path: list[Component] = []
         while component is not None:
             path.append(component)
@@ -162,6 +168,8 @@ class Collecting(State):
         return f"{self._full_id(element.component)}/{local_id}"
 
     def _assign_ids(self) -> None:
+        """Give every object its full ID, and collect the controls."""
+
         def register(kind: str, full_id: str, obj: Any, target: dict[int, str]) -> None:
             target[object_id(obj)] = full_id
             # An ID that isn't a string has been reported, and is no duplicate of
@@ -238,6 +246,7 @@ class Collecting(State):
             )
 
     def _check_owner(self, kind: str, obj: Control | Asset) -> None:
+        """Check the local ID of an owned object, and that its owner is in the model."""
         owner = obj.component
         if owner is None:
             return

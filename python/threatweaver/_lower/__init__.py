@@ -11,8 +11,9 @@ and everything else is up to the core.
 
 The format is documented in chapter 8.10 of the design documentation.
 
-Each module holds the passes of one topic as a class. They share the `State` of
-one lowering, and `_Lowering` puts them together and runs them in order.
+Each module holds the passes of one topic as a class. They share the
+`state.State` of one lowering, and `_Lowering` puts them together and runs them
+in order.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from threatweaver.lints import LintConfig
 from threatweaver.model import Model
 
 IR_VERSION = 7
+"""The version of the format. The core reads only this one."""
 
 
 def lower(
@@ -75,6 +77,7 @@ class _Lowering(Objects, Rules, Assessments, Lints):
     """All passes together."""
 
     def run(self) -> IR:
+        """Run the passes in order. Raises `ModelError` with all problems at the end."""
         header = self._header()
         self._collect()
         self._assign_ids()
