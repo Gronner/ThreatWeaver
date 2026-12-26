@@ -70,11 +70,13 @@ audit: audit-rust audit-python
 audit-rust:
     cargo deny --locked check
 
-# Audits the hashed uv.lock, so it needs only the dev tools in the venv
-# (`uv sync --no-install-project` is enough), not a build of the native module.
-# The groups that aren't in `dev` (the documentation) have to be asked for.
+# Audits the hashed uv.lock with all dependency groups, without a build of the
+# native module. pip-audit silently skips packages whose Python marker doesn't
+# fit its own interpreter, and those of the documentation need a newer Python
+# than the library. So it runs in an environment of its own with `docs_python`.
 audit-python:
-    uv export --locked --all-groups --no-emit-project --quiet | uv run --no-sync pip-audit -r /dev/stdin --disable-pip --require-hashes
+    UV_PROJECT_ENVIRONMENT=target/audit/environment uv sync --quiet --locked --no-install-project --only-group dev --python {{ docs_python }}
+    uv export --locked --all-groups --no-emit-project --quiet --python {{ docs_python }} | target/audit/environment/bin/pip-audit -r /dev/stdin --disable-pip --require-hashes
 
 # Generate the CycloneDX 1.7 SBOM (sbom.json, or <name>.json) of the Rust
 # dependencies, plus the bundled fonts and diagraph (resources/sbom-components.json).
@@ -91,8 +93,9 @@ notices:
 notices-check:
     python3 scripts/notices.py check
 
-# The Python version that builds the documentation. Sphinx needs a newer one than
-# the library, and the version decides how signatures look. Bump it by hand.
+# The Python version that builds the documentation and audits the dependencies.
+# Sphinx needs a newer one than the library, and the version decides how
+# signatures look. Bump it by hand.
 docs_python := "3.15"
 
 # Build the documentation site into target/docs/html/, with warnings as errors.

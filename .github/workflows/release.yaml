@@ -112,8 +112,6 @@ jobs:
         with:
           # Bump by hand, Dependabot only updates the action.
           just-version: "1.59.0"
-      - name: Install dev tools
-        run: uv sync --no-install-project
       - name: Audit
         run: just audit
 

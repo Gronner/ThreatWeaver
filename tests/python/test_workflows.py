@@ -451,3 +451,17 @@ def test_the_pages_workflow_writes_nothing_but_the_site() -> None:
         ("cache", "false"),
         ("enable-cache", "false"),
     ]
+
+
+def test_the_audit_covers_the_documentation_tools() -> None:
+    # pip-audit silently skips packages that its own Python can't install, so
+    # both commands need the Python of the documentation.
+    recipe = text_of(ROOT / "justfile").split("\naudit-python:\n", 1)[1]
+    sync, export = recipe.split("\n\n", 1)[0].splitlines()
+    environment = "target/audit/environment"
+    assert f"UV_PROJECT_ENVIRONMENT={environment} uv sync " in sync
+    assert sync.endswith("--python {{ docs_python }}")
+    exported, audited = export.split(" | ")
+    assert "--all-groups" in exported
+    assert exported.endswith("--python {{ docs_python }}")
+    assert audited.startswith(f"{environment}/bin/pip-audit ")

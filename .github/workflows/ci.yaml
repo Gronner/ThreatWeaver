@@ -117,9 +117,6 @@ jobs:
         with:
           # Bump by hand, Dependabot only updates the action.
           just-version: "1.59.0"
-      - name: Install dev tools
-        # No native build needed, the audit reads uv.lock.
-        run: uv sync --no-install-project
       - name: Audit
         run: just audit
 
