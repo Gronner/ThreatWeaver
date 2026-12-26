@@ -141,7 +141,7 @@ Setup time is kept low with caches:
 - The `docs` job of `ci.yaml` reads the Rust cache of the `test` job, which has
   the same dev build, and writes none.
 - The lint and audit jobs skip the native build. pyright reads the stubs in
-  `python/`, and `pip-audit` reads `uv.lock`.
+  `python/`, and `pip-audit` reads `uv.lock`, in an environment of its own.
 - The editable install of the dev environment (`just setup`) is built with the
   dev profile (`editable-profile` in `pyproject.toml`), and `maturin develop`
   in `just test` reuses that build. Dependencies are built with
@@ -398,4 +398,4 @@ excepted). Dependabot doesn't see the tool versions in the workflow inputs
 Dependabot's `github-actions` entry also covers the actions of the wheel and
 release workflows. The pinned `just` version, the Rust toolchain of the wheel
 builds, the container images of the wheel tests and the Python version of the
-documentation build are bumped by hand, too.
+documentation build and the audit are bumped by hand, too.

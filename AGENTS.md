@@ -48,7 +48,9 @@ same recipes. What the table in CONTRIBUTING.md leaves out:
   a stale native module. A plain `pytest` doesn't rebuild it.
 - `just audit`: `cargo deny check` (advisories, licenses, bans, sources; config
   in `deny.toml`) and `pip-audit` on the hashed `uv.lock` with all dependency
-  groups (needs only `uv sync --no-install-project`).
+  groups. pip-audit runs in an environment of its own (`target/audit/`, Python
+  `docs_python`), since it silently skips packages that its Python can't
+  install.
 - `just sbom [name]`: CycloneDX 1.7 SBOM of the Rust dependencies, plus the
   bundled fonts and diagraph from `resources/sbom-components.json` (merged by
   `scripts/merge_sbom.py`, which checks the list against the files).
@@ -120,7 +122,7 @@ Chapter 7.2 describes the workflows, the caches and the release process.
   digests of the container images and `docs_python` in the `justfile`.
   CONTRIBUTING.md names the versions of the three cargo tools, too. Dependabot
   does the rest.
-- The lint and audit jobs skip the native build (`uv sync --no-install-project`;
+- The lint job skips the native build (`uv sync --no-install-project`;
   pyright reads the stubs via `extraPaths`).
 
 ## Doc conventions
