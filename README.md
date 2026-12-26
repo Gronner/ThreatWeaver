@@ -139,13 +139,10 @@ toolchain, and report generation needs no system dependencies or network access.
 Other platforms build the source distribution, which needs a stable Rust
 toolchain.
 
-ThreatWeaver is a mixed Python/Rust project built with
-[maturin](https://www.maturin.rs). Contributors need a stable Rust toolchain,
-[uv](https://docs.astral.sh/uv/) and [just](https://just.systems): `just setup`
-installs the development environment, `just test` runs the tests, and
-`just wheel` builds a release wheel. How wheels are built, tested and released
-is described in the [deployment view](docs/design/07_deployment_view.md).
-Changes are listed in the [changelog](CHANGELOG.md).
+[CONTRIBUTING.md](https://github.com/Gronner/ThreatWeaver/blob/main/CONTRIBUTING.md)
+says how to build ThreatWeaver from the repository and how to contribute, and
+[SECURITY.md](https://github.com/Gronner/ThreatWeaver/blob/main/SECURITY.md) how
+to report a vulnerability. Changes are listed in the [changelog](CHANGELOG.md).
 
 ## License
 
