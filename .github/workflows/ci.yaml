@@ -155,3 +155,37 @@ jobs:
       - name: Check
         # Needs only Python from the runner, the script has no dependencies.
         run: just notices-check
+
+  # Publishes nothing, pages.yaml does that from main.
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          # The dev build of the test job is the one needed here. Only read its
+          # cache, a copy would take up space.
+          cache-shared-key: test
+          cache-save-if: false
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # The uv cache (keyed on uv.lock) is on by default. Also cache the
+          # downloaded Python builds.
+          cache-python: true
+      - name: Setup just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          # Bump by hand, Dependabot only updates the action.
+          just-version: "1.59.0"
+      - name: Install dev environment
+        run: just setup
+      - name: Build
+        run: just docs
