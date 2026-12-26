@@ -170,11 +170,10 @@ generated ──────────┴─ any other entry ─────�
   *verified* like any other treatment. The lint
   `eliminated-threat-still-present` reports it.
 - Status and the `undecided` marker (8.10) are independent. An undecided threat
-  is assessed like any other and keeps its marker. Once the missing value is
-  set, the threat either stays (and is no longer undecided) or disappears, and
-  then its entry is orphaned. Either way, the entry isn't lost silently.
-- Only threats have a status. An orphaned entry has no threat, so it's
-  reported separately.
+  is assessed like any other and keeps its marker. Once the condition is
+  decided, the threat stays without the marker or disappears. In the latter
+  case its entry is orphaned unless it documents an elimination.
+- Only threats have a status. Orphaned entries are reported separately.
 - A `duplicate_of` entry whose target isn't generated is orphaned as well (see
   below). Its own threat then has no valid entry and is *identified*, so it
   isn't closed by a triage that no longer points anywhere.
@@ -263,14 +262,15 @@ results over as JSON (`threats_json`, `eliminated_json`, `orphans_json`,
   among them that address its rule or manual threat, 8.4), `affected_assets`
   (the IDs of the carried, stored and named assets, sorted),
   `relies_on_invalid_assumption`, `triage`, `rating`, `treatment`, `residual`
-  and `verification`. Each of the last five is `None` if not recorded. The
-  treatment lists the `assumptions` it relies on, sorted by ID. A rating view
+  and `verification`. An absent triage, rating, treatment or verification is
+  `None`. The treatment lists its `assumptions` sorted by ID. A rating view
   lists its factors (name, value as a member of the Python scale, rationale),
   the risk level as a member of the level scale, the risk `value` (a
   `decimal.Decimal`, `None` if the scheme has none) and the `vector` (the CVSS
-  vector string, otherwise `None`). `residual` is computed by the core and marks
-  which factors the treatment changed. It's set for every treatment, including
-  `Accept` (equal to the rating) and an `Eliminate` without a residual (no
+  vector string, otherwise `None`). The core computes `residual` for every
+  treatment. It marks explicitly supplied factors, even if the value is the
+  same. Without a treatment, `residual` is `None`. For `Accept` it equals the
+  rating. An `Eliminate` without an explicit residual has a result too (no
   factors, the lowest level, 8.6).
 - `analysis.eliminated`: the `Eliminate` entries whose threat isn't generated,
   with the same assessment fields, `relies_on_invalid_assumption`, and the IDs
@@ -305,8 +305,9 @@ results over as JSON (`threats_json`, `eliminated_json`, `orphans_json`,
   A duplicate shows `triaged, duplicate of <threat ID>`. A treated or verified
   threat shows `risk <rating> -> <residual>` if the two levels or risk values
   differ, and `risk <rating>` otherwise. With a scheme that has a risk value, it
-  follows the level: `risk HIGH (8.7) -> MEDIUM (5.9)`. An `Eliminate` without a
-  rating shows the lowest level, e.g. `residual risk NONE`. An orphan with
+  follows the level: `risk HIGH (8.7) -> MEDIUM (5.9)`. For an `Eliminate`
+  without a rating, a current threat shows the lowest level, e.g. `residual
+  risk NONE`. A removed threat shows the change reference. An orphan with
   suggestions ends with `(did you mean '<id>', ...?)`. Undecided threats keep
   the suffix `(undecided: a value is missing)`, and threats and eliminated
   threats whose treatment relies on an invalid assumption end with `(relies on

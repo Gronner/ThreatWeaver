@@ -6,6 +6,7 @@
 | Profile ID | Any text. It isn't part of any other ID | Profile author |
 | Element ID (local) | `[a-z0-9][a-z0-9-]*` | User-provided |
 | Element ID (full) | Local IDs of the enclosing component instances and the element, joined by `/`, e.g. `ota-eu/api` | Derived |
+| Component ID | Like an element ID, with the path of the enclosing components in front. Components and DFD elements share a namespace | User-provided local ID, derived full ID |
 | Control ID (local) | Like a local element ID | User-provided |
 | Control ID (full) | The local ID, with the component path of the component that owns the control in front, like an element: `ota-eu/signing`. Without an owner, the local ID, unique in the whole model | Derived |
 | Asset ID (local) | Like a local element ID. Elements and assets have separate ID namespaces | User-provided |
@@ -17,9 +18,9 @@
 | Manual threat ID (full) | The local ID, with the component path of its element in front, like an element: `ota-eu/supply-chain` for a threat on `ota-eu/api`, `supply-chain` for a top-level element. Unique in the whole model. Not the ID of a rule of the profile, because rules and manual threats share the namespace of threat IDs. That only concerns threats on top-level elements, since the path tells the others apart | Derived |
 | Threat ID | `<rule-or-threat-id>@<full-element-id>`, e.g. `STRIDE.T.flow@ota-eu/f-sign` | Derived |
 
-- IDs are unique within their kind. Duplicates are a validation error. Reusing
-  the *same* Python object in several places is allowed. Two *different* objects
-  with the same full ID are not.
+- IDs are unique within their namespace. Duplicates are a validation error.
+  Reusing the *same* Python object in several places is allowed. Two *different*
+  objects in the same namespace with the same full ID are not.
 - The component path of a control or an asset comes from the component that
   owns it (`Component(controls=..., assets=...)`), never from the elements that
   use it. Otherwise the ID would change when a second element starts to use the
@@ -37,6 +38,6 @@
   part keeps the format of generated threats.
 - Short IDs (e.g. `TM-0042`) backed by a lock file are postponed (see the
   [roadmap](../roadmap.md)).
-- Renaming an element ID changes the IDs of its threats. Their assessment
-  entries then show up as orphaned, and the user re-keys them. Assisted renaming
-  is a possible future extension.
+- Changing an element or rule ID changes its threat IDs. Object references
+  resolve to the current IDs. Entries that still name the old IDs are orphaned
+  unless they document an elimination (8.5).

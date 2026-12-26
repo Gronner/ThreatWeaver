@@ -115,11 +115,11 @@ names the threat and its element as usual. No lint is specific to them.
   none.
 - `unvalidated-assumption` has one finding per assumption, which names only
   the assumption: `assumption 'vpn-only' is unvalidated`.
-  `treatment-relies-on-invalid-assumption` has one finding per treatment, which
-  names the threat (and its element), and all the invalid assumptions it
-  relies on: `threat 'X': the 'mitigate' treatment relies on the invalid
-  assumption 'vpn-only'` (with two or more: `the invalid assumptions 'a',
-  'b'`).
+  `treatment-relies-on-invalid-assumption` has one finding per affected
+  treatment. It names the threat, its element unless the threat is eliminated,
+  and all the invalid assumptions it relies on: `threat 'X': the 'mitigate'
+  treatment relies on the invalid assumption 'vpn-only'` (with two or more:
+  `the invalid assumptions 'a', 'b'`).
 - Findings are sorted by lint ID, then by their threat IDs, assumption IDs,
   asset IDs, element IDs and message, so they don't depend on the order of
   the IR. They are read through `Analysis.lints`, a tuple of `LintFinding`

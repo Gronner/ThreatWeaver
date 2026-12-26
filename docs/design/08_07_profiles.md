@@ -18,11 +18,10 @@ In `examples/`, the quickstart uses `simple`, and the larger models use
   rule objects live in `threatweaver.profiles.generic`
   (`generic.tampering_flow`, ...), and `simple.profile` holds the same objects,
   so an entry names a threat with them under either profile.
-- Standard profiles (e.g. ISO/SAE 21434 with damage scenarios, IEC 62443) are
-  Python packages that use the same extension points as users do.
-- A model uses at most one profile. Profiles can't be combined. A model without
-  a profile has no rules and rates with the simple scheme, which keeps minimal
-  models and tests short.
+- A package for a standard can use the same extension points as any user.
+- A model uses at most one profile. Profiles can't be combined. Without a
+  profile a model has no rules. It uses the simple scheme unless the model
+  specifies a scheme of its own.
 - A profile has an `id`, its `rules`, a `rating_scheme` (the simple scheme if
   none is given), `lints` (a `LintConfig`, 8.8) and a `template`, a directory
   with a report template (8.9) or none.
