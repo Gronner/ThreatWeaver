@@ -2,6 +2,7 @@
 
 - It leaves out constructors that users don't call.
 - It corrects defaults and types that autodoc shows as they are inside.
+- It keeps type variables as the arguments of a type, e.g. `Prop[T]`.
 - It links names across modules, and names of the standard library.
 - It warns of single backticks whose text Sphinx would change.
 
@@ -150,7 +151,24 @@ def link(app: Any, env: Any, node: Any, content: Any) -> Any:
     return None
 
 
+def keep_type_variables() -> None:
+    """Show `Prop[T]` and not only `Prop`.
+
+    Sphinx drops the arguments of a type if all of them are type variables of the
+    module `typing`. That is meant for `Dict[KT, VT]`, but the type variables of
+    `def prop[T]` belong to that module, too. There is no option or event for it.
+    `scripts/check_reference.py` notices if this stops working.
+    """
+    typing_of_sphinx: Any = import_module("sphinx.util.typing")
+
+    def is_system_type_variable(type_: object) -> bool:
+        return False
+
+    typing_of_sphinx.is_system_TypeVar = is_system_type_variable
+
+
 def setup(app: Any) -> dict[str, bool]:
+    keep_type_variables()
     app.setup_extension("sphinx.ext.autodoc")
     app.connect("autodoc-process-signature", signature)
     app.connect("autodoc-process-docstring", check_backticks)

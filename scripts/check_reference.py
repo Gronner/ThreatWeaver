@@ -4,7 +4,8 @@
 
 It compares the built pages with the installed package. The public names are those in
 the `__all__` of the modules without an underscore in their path (chapter 8.14).
-Everything public has to be in the reference, and nothing else.
+Everything public has to be in the reference, and nothing else. The signatures have to
+show the arguments of generic types.
 
 HIDDEN and NO_CONSTRUCTOR are lists of their own next to those of the site, so that
 nothing gets hidden or shown by a mistake in one place.
@@ -20,8 +21,10 @@ import pkgutil
 import re
 import sys
 import textwrap
+import typing
 import zlib
 from enum import Enum
+from html import unescape
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
@@ -151,18 +154,81 @@ def shown_constructors(pages: str) -> set[str]:
     return found
 
 
+def annotations(value: object) -> list[str]:
+    """The annotations of a function, a type alias or an attribute, as in the source."""
+    if isinstance(value, typing.TypeAliasType):
+        return [str(value.__value__)]
+    if isinstance(value, property):
+        value = value.fget
+    value = getattr(value, "__func__", value)
+    if not inspect.isfunction(value):
+        return []
+    # The reference shows the overloads instead of the function itself.
+    functions = typing.get_overloads(value) or [value]
+    return [
+        str(annotation)
+        for function in functions
+        for annotation in inspect.get_annotations(function).values()
+    ]
+
+
+def generic_types(annotation: str) -> set[str]:
+    """The types whose arguments are all type variables, e.g. `Prop[T]`.
+
+    Sphinx drops these arguments unless the extension of the site prevents it.
+    """
+    return set(re.findall(r"\w+\[[A-Z](?:, [A-Z])*\]", annotation))
+
+
+def expected_types(package: ModuleType) -> dict[str, set[str]]:
+    """The generic types that the signature of each name has to show."""
+    found: dict[str, set[str]] = {}
+    for name in expected(package):
+        path, value = name.removeprefix(f"{package.__name__}.").split("."), package
+        owner: Any = None
+        for part in path:
+            owner, value = value, inspect.getattr_static(value, part, None)
+        shown = annotations(value)
+        if inspect.isclass(owner):
+            shown.append(str(inspect.get_annotations(owner).get(path[-1], "")))
+        if inspect.isclass(value):
+            shown = annotations(vars(value).get("__init__"))
+            if value.__name__ in NO_CONSTRUCTOR.split():
+                shown = []
+        if types := set[str]().union(*map(generic_types, shown)):
+            found[name] = types
+    return found
+
+
+def signatures(pages: str) -> dict[str, str]:
+    """The text of the signature of each name, with all of its overloads."""
+    return {
+        name: " ".join(unescape(re.sub(r"<[^>]+>", "", text)).split())
+        for name, text in re.findall(
+            r'<dt class="[^"]*" id="([\w.]+)">(.*?)</dt>\s*<dd>', pages, re.DOTALL
+        )
+    }
+
+
 def problems(html: Path, package: ModuleType) -> list[str]:
     names = documented((html / "objects.inv").read_bytes())
     wanted = expected(package)
     pages = "".join(
         page.read_text(encoding="utf-8") for page in sorted(html.rglob("*.html"))
     )
+    shown = signatures(pages)
     return [
         *(f"{name} is public, but not in the reference" for name in wanted - names),
         *(f"{name} is in the reference, but not public" for name in names - wanted),
         *(
             f"{name} is shown with a constructor, which isn't public"
             for name in shown_constructors(pages)
+        ),
+        *(
+            f"{name} is shown without the type {generic}"
+            for name, types in expected_types(package).items()
+            for generic in types
+            if name in shown and generic not in shown[name]
         ),
     ]
 
