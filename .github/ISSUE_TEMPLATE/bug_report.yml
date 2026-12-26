@@ -1,0 +1,51 @@
+name: Bug report
+description: Something doesn't work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please don't report vulnerabilities here. Use the [private form](https://github.com/Gronner/ThreatWeaver/security/advisories/new) instead.
+  - type: input
+    id: version
+    attributes:
+      label: ThreatWeaver version
+      description: The output of `python -c "import threatweaver; print(threatweaver.__version__)"`, or the commit.
+    validations:
+      required: true
+  - type: input
+    id: python-version
+    attributes:
+      label: Python version
+      description: The output of `python --version`.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: Operating system and architecture.
+      placeholder: Ubuntu 24.04, x86_64
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Minimal example
+      description: The smallest model that shows the problem. Leave out confidential details of your system.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: With the complete error message, if there is one.
+    validations:
+      required: true
