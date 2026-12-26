@@ -101,12 +101,14 @@ docs_python := "3.15"
 # Build the documentation site into target/docs/html/, with warnings as errors,
 # and check that the reference has all public names and no others.
 # Without `wheel` it documents the source tree, for which the native module is
-# built again first. A release passes its wheel.
+# built again first, and the internal API with the Rust core. A release passes
+# its wheel, and needs no Rust toolchain.
 docs wheel="":
     UV_PROJECT_ENVIRONMENT=target/docs/environment uv sync --locked --no-install-project --no-default-groups --group docs --python {{ docs_python }}
-    {{ if wheel == "" { "uv run maturin develop --uv" } else { "uv pip install --python target/docs/environment --no-deps " + wheel } }}
+    {{ if wheel == "" { "uv run maturin develop --uv && uv run --no-project python scripts/rust_docs.py build" } else { "uv pip install --python target/docs/environment --no-deps " + wheel } }}
     rm -rf target/docs/html target/docs/doctrees
     {{ if wheel == "" { "PYTHONPATH=python " } else { "" } }}target/docs/environment/bin/sphinx-build --fail-on-warning --keep-going --doctree-dir target/docs/doctrees docs/site target/docs/html
+    {{ if wheel == "" { "uv run --no-project python scripts/rust_docs.py add target/docs/html" } else { "" } }}
     {{ if wheel == "" { "PYTHONPATH=python " } else { "" } }}target/docs/environment/bin/python scripts/check_reference.py target/docs/html
 
 # Pack the built documentation into dist/docs-<version>.zip for a release.
