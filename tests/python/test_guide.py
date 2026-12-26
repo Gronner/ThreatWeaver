@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 
-from helpers import ROOT, run_python
+from helpers import ROOT, run_python, text_of
 
 GUIDE = ROOT / "docs/site/guide"
 
@@ -38,3 +39,57 @@ def test_quickstart_matches_the_guide(tmp_path: Path) -> None:
     example = ROOT / "examples/quickstart.py"
     assert program.rstrip() == example.read_text(encoding="utf-8").rstrip()
     assert run_python(tmp_path, str(example)) == output
+
+
+def listing(page: str, *languages: str) -> list[str]:
+    examples = blocks(GUIDE / f"{page}.md")
+    assert tuple(language for language, _ in examples) == languages
+    return [code for _, code in examples]
+
+
+def test_ci_rejects_the_untreated_risk(tmp_path: Path) -> None:
+    shutil.copy(ROOT / "examples/quickstart.py", tmp_path)
+    check, output, treatment, override = listing(
+        "lints", "python", "text", "python", "python"
+    )
+    script = tmp_path / "check.py"
+    script.write_text(check, encoding="utf-8")
+    assert run_python(tmp_path, script.name, expected_exit=1) == output
+    assert check.count("policy =") == 1
+    script.write_text(
+        check.replace("policy =", treatment + "\npolicy ="), encoding="utf-8"
+    )
+    assert run_python(tmp_path, script.name) == ""
+    assert run_python(tmp_path, "-c", override) == ""
+
+
+def test_the_guide_reports(tmp_path: Path) -> None:
+    shutil.copy(ROOT / "examples/quickstart.py", tmp_path)
+    (report,) = listing("report", "python")
+    assert run_python(tmp_path, "-c", report) == ""
+    overview = text_of((tmp_path / "locker.pdf").read_bytes())
+    assert "Parcel locker" in overview and "Check code" in overview
+    template, render = listing("template", "typst", "python")
+    directory = tmp_path / "status"
+    directory.mkdir()
+    (directory / "main.typ").write_text(template, encoding="utf-8")
+    assert run_python(tmp_path, "-c", render) == ""
+    status = text_of((tmp_path / "status.pdf").read_bytes())
+    assert "Status of Parcel locker" in status
+    assert "HIGH 2 1" in status and "LOW 0 1" in status
+    unassessed = render.replace("result", "initial")
+    assert run_python(tmp_path, "-c", unassessed) == ""
+    assert "HIGH 0 0" in text_of((tmp_path / "status.pdf").read_bytes())
+
+    # A local package with a transitive import needs no package registry.
+    vendor = directory / "vendor"
+    (vendor / "plot").mkdir(parents=True)
+    (vendor / "title.typ").write_text('#let title = "Local chart"', encoding="utf-8")
+    (vendor / "plot/lib.typ").write_text(
+        '#import "/vendor/title.typ": title\n#let chart = [#title]', encoding="utf-8"
+    )
+    (directory / "main.typ").write_text(
+        template + '\n#import "/vendor/plot/lib.typ": chart\n#chart', encoding="utf-8"
+    )
+    assert run_python(tmp_path, "-c", render) == ""
+    assert "Local chart" in text_of((tmp_path / "status.pdf").read_bytes())

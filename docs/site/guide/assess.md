@@ -54,3 +54,5 @@ of the deployed system, set the actual properties and review the old entries.
 [Verification](#threatweaver.Verification) records evidence. ThreatWeaver does
 not run that test. Use your own test records, not the fictional DB-7. The loop
 shows only rated threats. The rest still need review.
+
+Next: [Check the untreated risk in CI](lints.md).
