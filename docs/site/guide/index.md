@@ -7,6 +7,7 @@ read it and what stops someone from using it twice. Start with
 ## Working directory
 
 Use Python 3.12 or newer and the same version of ThreatWeaver as these pages.
+The package to install is `threatweaverlib`, the one to import `threatweaver`.
 The first candidate on PyPI (0.1.0-rc.1) is too old. For the development
 version, follow [Setup](repo:CONTRIBUTING.md) in a checkout, then activate
 its environment with `source .venv/bin/activate` on Linux or macOS, or
