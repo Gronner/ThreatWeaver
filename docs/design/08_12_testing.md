@@ -4,10 +4,10 @@ Each layer is tested where it lives:
 
 | Layer | Tool | Scope |
 |-------|------|-------|
-| Native core | `cargo test` | Unit tests per module (IR, validation, engine, ...) |
+| Native core | `cargo test` | Unit tests per module and integration tests of the core's public interface in one binary (`tests/integration/main.rs`) |
 | Python front end and boundary | `pytest` | Runs against the native module built with `maturin develop`, so the tests cover lowering and the call into the core |
 | Wheels | `pytest` | The same suite against each built wheel, installed into a fresh environment, on every platform of the matrix (7.2) |
-| Static typing | `pyright` (strict) | Checks the package, the tests and the example models. The typed API (8.2) is part of the contract. |
+| Static typing | `pyright` (strict) | Checks `python/`, `tests/python/`, `examples/`, `benchmarks/` and `docs/site/`. The typed API (8.2) is part of the contract. |
 
 Linting is part of the same pipeline: `cargo fmt --check` and `clippy` with
 warnings denied for Rust, `ruff check` and `ruff format --check` for Python.
@@ -32,9 +32,9 @@ The recipes live in the `justfile`, and CI calls the same ones (7.2).
   part of the review.
 - **A test must be able to fail.** A test of a check is tried by mutation: it
   has to fail if the check is removed or broken.
-- **Static misuse** is tested in `test_typing.py`, where a wrong call carries a
-  rule-specific `# pyright: ignore[...]`. An ignore that has no error to
-  suppress fails the check. Only pyright runs
+- **Static misuse** is tested in `tests/python/test_typing.py`, where a wrong
+  call carries a rule-specific `# pyright: ignore[...]`. An ignore with no error
+  to suppress fails the check. Only pyright runs
   ([ADR-0004](../adr/0004-typed-extensible-property-schemas.md), 8.6).
 - **Documents with facts about the code are tested**: the example of the README
   with its output, the code and output of the user guide
