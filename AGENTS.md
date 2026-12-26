@@ -139,7 +139,8 @@ Chapter 7.2 describes the workflows, the caches and the release process.
 - Requirement IDs are never reused or renumbered; gaps are expected. Postponed
   or dropped items go to `docs/roadmap.md`, not into the requirements.
 - The requirement trace names tests as `<path>::<name>`, without a short form.
-  Renaming a test or a file means updating it (`test_requirement_trace.py`).
+  Renaming a test or a file means updating it. A *done* row needs a test or
+  `No test: <reason>` as evidence (`test_requirement_trace.py`).
 - The design doesn't list messages. The tests hold the exact texts, 8.5 and 8.11
   have the rules.
 - Link decisions inline as `([ADR-0005](../adr/0005-....md))`.

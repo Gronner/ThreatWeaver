@@ -119,7 +119,7 @@ a commit SHA.
 | `sbom.yaml` | Pull request, push to `main`, manual | Generates the CycloneDX SBOM. Pushes to `main` and manual runs on `main` also upload it to Dependency-Track (see 8.13). |
 | `wheels.yaml` | Pull request or push to `main` matching the workflow's `build-paths` filter, manual, called by `release.yaml` | Checks the source distribution and runs the linters, then builds, checks and tests the Linux x86_64 wheel, or in a release all eight wheels and a wheel from the source distribution (see "Wheel builds") |
 | `build-wheel.yaml` | Called by `wheels.yaml` | Builds, checks and tests the wheel of one platform |
-| `release.yaml` | Push of a version-shaped tag (`X.Y.Z` or `X.Y.Z-…`), manual (dry run or TestPyPI) | Checks the tag against the version on tag pushes, runs `wheels.yaml` and prepares the release files. Only tag pushes trigger attestations, the draft GitHub release and uploads to PyPI and Dependency-Track (see "Release process"). |
+| `release.yaml` | Push of a version-shaped tag (`X.Y.Z` or `X.Y.Z-…`), manual (dry run or TestPyPI) | Checks the tag against the version when it runs on a tag, runs `wheels.yaml` and prepares the release files. Only tag pushes trigger attestations, the draft GitHub release and uploads to PyPI and Dependency-Track (see "Release process"). |
 | `pages.yaml` | Push to `main`, published GitHub release, manual | Assembles the documentation site and deploys it to GitHub Pages (see "Documentation site") |
 
 On a pull request with a warm cache, `wheels.yaml` should take at most 10
