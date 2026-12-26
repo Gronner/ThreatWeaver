@@ -12,7 +12,7 @@ result.report("locker.pdf", diagram_risk_colors=True)
 Open `locker.pdf`. Start with the system overview. The dashed line separates
 the phone from the operator's service.
 
-![Phone to Locker API (high), then Check code (low) to the database.](locker.png)
+![Phone to Locker API (high), then Check code (low) to database.](locker.png)
 
 The API is high because the pickup code can be reused. Follow the arrow to
 the database. The lookup is low after treatment. In the threat details, find

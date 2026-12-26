@@ -2,7 +2,7 @@
 
 Follow a pickup code from a phone to a parcel locker. Find out who could
 read it and what stops someone from using it twice. Start with
-[the model](model.md), or open the [finished example](repo:examples/quickstart.py).
+[the model](model.md) or open the [example](repo:examples/quickstart.py).
 
 ## Working directory
 
@@ -19,6 +19,7 @@ profiles and templates you trust. They are code. See the
 
 ```{toctree}
 :numbered:
+:maxdepth: 1
 
 model
 analyze
@@ -30,4 +31,12 @@ template
 properties
 rules
 rating
+```
+
+```{toctree}
+:caption: Further reading
+:maxdepth: 1
+
+concepts
+agents
 ```
