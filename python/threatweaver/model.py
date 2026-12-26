@@ -132,7 +132,7 @@ class AssetBase(Schema):
 
     @property
     def component(self) -> Component | None:
-        """The component that owns this asset (`Component(assets=[...])`)."""
+        """The component that owns this asset, set by `Component(assets=[...])`."""
         return self._component
 
     def __repr__(self) -> str:
@@ -142,27 +142,45 @@ class AssetBase(Schema):
 class Asset(AssetBase):
     """Something worth protecting: data, user safety, firmware IP, reputation.
 
-    The three levels say how much the security property matters for the asset.
-    They are optional, and an unset one is unknown in rules (ADR-0005). A
-    subclass adds typed properties, like a property schema does:
-
-        class SafetyAsset(Asset):
-            severity: Prop[Severity] = prop()
-
-        SafetyAsset("injury", "Injury to a person", severity=Severity.SEVERE)
-
     Flows carry assets and data stores hold them (`data=[...]`). Any element can
     name the assets it affects with `assets=[...]`, and `Model(assets=[...])`
     adds assets that no element names.
+
+    The levels `confidentiality`, `integrity` and `availability` say how much this
+    security property matters for the asset. They are optional. Rules can't tell the
+    value of one that is unset.
+
+    A subclass adds typed properties, as `Props` does. Its constructor takes them as
+    keyword arguments, too:
+
+    >>> from enum import Enum
+    >>> from threatweaver import Asset, Prop, prop
+    >>> class Severity(Enum):
+    ...     MINOR = 1
+    ...     SEVERE = 2
+    >>> class SafetyAsset(Asset):
+    ...     severity: Prop[Severity] = prop()
+    >>> injury = SafetyAsset("injury", "Injury", severity=Severity.SEVERE)
+    >>> injury.severity.name
+    'SEVERE'
+
+    A property can't have the name `component`: defining such a class raises
+    `TypeError`.
     """
 
     if TYPE_CHECKING:
         id: str = _positional(kw_only=False)
+        """The ID without the path of the component that owns the asset."""
         name: str = _positional(kw_only=False)
+        """The name in threats and reports."""
     description: str = ""
+    """The description in reports."""
     confidentiality: Prop[Level] = prop()
+    """How much it matters that nobody reads it without permission."""
     integrity: Prop[Level] = prop()
+    """How much it matters that nobody changes it without permission."""
     availability: Prop[Level] = prop()
+    """How much it matters that it is there when it is needed."""
 
 
 ASSET_ATTRIBUTES = ("id", "name", "description")
@@ -175,10 +193,12 @@ ASSET_ATTRIBUTES = ("id", "name", "description")
 
 
 class ControlKind(Enum):
-    """The security property a control provides: the six that STRIDE threats
-    violate. They are coarse on purpose. What a control exactly does goes in its
-    name, description and evidence. A profile with a finer taxonomy may use any
-    other `Enum` for the kinds of its controls."""
+    """The security property that a control provides.
+
+    The members are the six properties that STRIDE threats violate. They are coarse
+    on purpose. What a control does exactly is said by its name, description and
+    evidence. A control can also have members of an enum of your own as kinds.
+    """
 
     AUTHENTICATION = "authentication"
     INTEGRITY = "integrity"
@@ -189,17 +209,27 @@ class ControlKind(Enum):
 
 
 class Control:
-    """A security measure attached to elements with `controls=[...]`.
+    """A security measure. Attach it to elements with `controls=[...]`.
 
-    A control never suppresses a threat (ADR-0010). A component can own it
-    (`Component(controls=[...])`), which puts the component path in front of its
-    ID. The ID of a control without an owner must be unique in the whole model.
+    A control never removes a threat. The threats of its elements list it, and a
+    `Mitigate` can refer to it.
 
-    `kinds` say which security properties it provides (any number, members of
-    `ControlKind` or of an enum of a profile). A rule shows the controls of its
-    element whose kinds it addresses next to its threat. `evidence` are plain
-    strings (documents, tickets, test reports) in the user's order.
+    A component can own a control (`Component(controls=[...])`). The path of the
+    component is then in front of its ID. The ID of a control without an owner must
+    be unique in the model.
     """
+
+    id: str
+    """The ID without the path of the component that owns the control."""
+    name: str
+    """The name in reports."""
+    description: str
+    """The description in reports."""
+    kinds: list[Enum]
+    """The security properties it provides: members of `ControlKind` or of an enum
+    of your own. A threat shows the controls whose kinds address it."""
+    evidence: Sequence[str]
+    """References to documents, tickets or test reports, as a list of strings."""
 
     def __init__(
         self,
@@ -219,7 +249,7 @@ class Control:
 
     @property
     def component(self) -> Component | None:
-        """The component that owns this control."""
+        """The component that owns this control, set by `Component(controls=[...])`."""
         return self._component
 
     def __repr__(self) -> str:
@@ -232,15 +262,33 @@ class Control:
 
 
 class Element(Generic[PropsT]):
-    """A DFD element. Generic over its property schema (ADR-0004).
+    """An element of the data flow diagram.
 
-    `assets` are the assets it affects without carrying or holding them.
-    `affected_assets` on an instance lists the carried, held and named assets
-    without duplicates. On the class, both are relations for rules.
+    It is the base of `ExternalEntity`, `Process`, `DataStore` and `Flow`. To add
+    properties, derive a type from one of these four and give it a schema, as `Props`
+    shows. The type parameter is the property schema.
     """
 
+    id: str
+    """The ID without the path of its component. It has lower case letters, digits and
+    `-`."""
+    name: str
+    """The name in threats and reports."""
+    description: str
+    """The description in reports."""
+    controls: list[Control]
+    """The controls that protect it."""
     assets: Rel[Asset] = Rel(Asset)
+    """The assets that it affects without carrying or holding them.
+
+    On the class, as `Element.assets`, it is a `ListExpr` for rules.
+    """
     affected_assets: Affected[Asset] = Affected(Asset)
+    """All assets that it carries, holds or affects, each once.
+
+    On the class, as `Element.affected_assets`, it is a `ListExpr` for rules. It
+    can't be set, which raises `AttributeError`.
+    """
 
     def __init__(
         self,
@@ -262,13 +310,14 @@ class Element(Generic[PropsT]):
 
     @property
     def props(self) -> PropsT:
+        """The properties. Without `props` in the constructor, none has a value."""
         if self._props is None:
             self._props = cast("PropsT", element_schema(type(self))())
         return self._props
 
     @property
     def component(self) -> Component | None:
-        """The component this element belongs to."""
+        """The component that this element belongs to."""
         return self._component
 
     def __repr__(self) -> str:
@@ -276,17 +325,21 @@ class Element(Generic[PropsT]):
 
 
 class ExternalEntity(Element[ExternalEntityPropsT]):
-    """An actor or system outside the control of the model."""
+    """A person or a system outside of the system that you model."""
 
 
 class Process(Element[ProcessPropsT]):
-    """Something that transforms or routes data."""
+    """Something that processes or routes data, e.g. a service."""
 
 
 class DataStore(Element[DataStorePropsT]):
-    """Something that holds data at rest."""
+    """Something that keeps data, e.g. a database."""
 
     data: Rel[Asset] = Rel(Asset)
+    """The assets that it holds. A flow into it doesn't add any.
+
+    On the class, as `DataStore.data`, it is a `ListExpr` for rules.
+    """
 
     def __init__(
         self,
@@ -306,13 +359,35 @@ class DataStore(Element[DataStorePropsT]):
 
 
 class Flow(Element[FlowPropsT]):
-    """A one-way flow of data from a source to a destination (ADR-0019)."""
+    """A flow of data in one direction, from a source to a destination.
 
+    `request_response` creates two flows for a request and its response. The argument
+    `pair` and `pair_with` pair two flows that exist already. Both raise `ModelError`
+    if the other one isn't a flow, is the flow itself, or if one of the two already
+    has another counterpart.
+    """
+
+    source: Element[Any]
+    """The element that sends the data."""
+    destination: Element[Any]
+    """The element that receives the data."""
     data: Rel[Asset] = Rel(Asset)
+    """The assets that it carries.
+
+    On the class, as `Flow.data`, it is a `ListExpr` for rules.
+    """
     crosses_boundary: Derived[bool] = Derived()
+    """Whether the flow leaves or enters a trust boundary.
+
+    Only the conditions of rules can use it, as `Flow.crosses_boundary`. Reading it
+    on an instance raises `AttributeError`.
+    """
     pair: Counterpart[Flow[Any]] = Counterpart()
-    """The counterpart of a request/response pair. On the class, `where` and
-    `is_set` build rule conditions (8.4)."""
+    """The counterpart in a pair of request and response, or `None`.
+
+    On the class, as `Flow.pair`, it is a `PairExpr` for rules. Setting it raises
+    `AttributeError`, use `pair_with`.
+    """
 
     def __init__(
         self,
@@ -339,7 +414,11 @@ class Flow(Element[FlowPropsT]):
             self.pair_with(pair)
 
     def pair_with(self, other: Flow[Any]) -> None:
-        """Link this flow and `other` as request and response."""
+        """Make this flow and `other` a pair of request and response.
+
+        Raises `ModelError` if `other` isn't a flow or is this flow, or if one of the
+        two already has another counterpart.
+        """
         if not isinstance(cast("object", other), Flow):
             raise ModelError(
                 [f"flow '{id_text(self.id)}': the pair {shown(other)} is not a flow"]
@@ -359,10 +438,12 @@ class Flow(Element[FlowPropsT]):
 
 
 class RequestResponse(NamedTuple):
-    """The two paired flows of an interaction, as `request_response` creates them."""
+    """The two flows of a request and its response. `request_response` returns it."""
 
     request: Flow[Any]
+    """The flow from the source to the destination."""
     response: Flow[Any]
+    """The flow back, from the destination to the source."""
 
 
 def _with_suffix(text: str, suffix: str) -> str:
@@ -386,14 +467,24 @@ def request_response(
     response_controls: Sequence[Control] = (),
     description: str = "",
 ) -> RequestResponse:
-    """Create the request and the response flow of an interaction, paired.
+    """Create the flows of a request and its response, as a pair.
 
-    The request runs from `source` to `destination` and has the ID
-    `<id>-request` and the name `<name> (request)`. The response runs the
-    other way, with `<id>-response` and `<name> (response)`. The parameters
-    with the prefix `response_` are for the response, `data`, `props`, `assets`
-    and `controls` for the request, and the description is for both. The flows
-    keep their own IDs, properties and threats (ADR-0019).
+    >>> from threatweaver import ExternalEntity, Process, request_response
+    >>> customer = ExternalEntity("customer", "Customer")
+    >>> api = Process("api", "API")
+    >>> request, response = request_response("order", "Order", customer, api)
+    >>> request.id, response.id
+    ('order-request', 'order-response')
+    >>> response.name
+    'Order (response)'
+
+    The request runs from `source` to `destination`, the response back. Pass both to
+    the model or to a component. Each has its own properties and threats.
+
+    `response_data`, `response_props`, `response_assets` and `response_controls` are
+    for the response, `data`, `props`, `assets` and `controls` only for the request.
+    So the response doesn't get the properties of the request. The description is
+    for both.
     """
     request = Flow(
         _with_suffix(id, "-request"),
@@ -505,21 +596,41 @@ def _distinct[T](items: Iterable[T]) -> list[T]:
 
 
 class Component:
-    """A namespaced, reusable group of elements and flows.
+    """A group of elements and flows that can be used several times.
 
-    Element IDs inside a component are prefixed with the component's ID
-    (`ota-eu/api`). The elements of a component are the ones passed as
-    `elements`, the flows passed as `flows`, and the endpoints of those flows,
-    unless an endpoint already belongs to another component. An element belongs
-    to one component. Connections to elements outside are made by flows outside,
-    through ports.
+    The ID of the component is in front of the IDs of its elements, e.g.
+    ``ota-eu/api``. So a function that creates a component can be called twice in one
+    model. Components can be nested.
 
-    A component owns the `controls` and `assets` it is given, which puts its
-    path in front of their IDs. Ownership is explicit: using a control in an
-    element of the component doesn't make it the component's.
+    The elements of a component are those in `elements` and `flows`, and the ends of
+    these flows that don't belong to another component. An element belongs to one
+    component only.
 
-    Nothing is assigned if the constructor raises, so the elements stay free.
+    A flow to an element outside is created outside of the component, too. It
+    connects to a port:
+
+    >>> from threatweaver import Component, ExternalEntity, Flow, Process
+    >>> api, worker = Process("api", "API"), Process("worker", "Worker")
+    >>> jobs = Flow("jobs", "Jobs", api, worker)
+    >>> backend = Component("backend", "Backend", flows=[jobs], ports={"api": api})
+    >>> customer = ExternalEntity("customer", "Customer")
+    >>> order = Flow("order", "Order", customer, backend.port("api"))
+
+    A component owns the `controls` and `assets` that it is given, and its ID is in
+    front of theirs, too. A control or an asset that an element only uses doesn't
+    belong to the component.
+
+    Raises `ModelError` with all problems if an argument isn't a list of the right
+    objects, if one of them already belongs to another component, or if a port isn't
+    an element of the component. The objects stay free then.
     """
+
+    id: str
+    """The ID without the path of the enclosing component."""
+    name: str
+    """The name in reports."""
+    description: str
+    """The description in reports."""
 
     def __init__(
         self,
@@ -675,17 +786,18 @@ class Component:
 
     @property
     def parent(self) -> Component | None:
-        """The enclosing component."""
+        """The component that this one is nested in."""
         return self._parent
 
     @property
     def elements(self) -> tuple[Element[Any], ...]:
-        """The DFD elements (without flows) that belong directly to this one."""
+        """The elements that belong to this component, without flows and without those
+        of nested components."""
         return tuple(self._elements)
 
     @property
     def flows(self) -> tuple[Flow[Any], ...]:
-        """The flows that belong directly to this component."""
+        """The flows that belong to this component, without those of nested ones."""
         return tuple(self._flows)
 
     @property
@@ -695,21 +807,25 @@ class Component:
 
     @property
     def controls(self) -> tuple[Control, ...]:
-        """The controls this component owns."""
+        """The controls that this component owns."""
         return tuple(self._controls)
 
     @property
     def assets(self) -> tuple[Asset, ...]:
-        """The assets this component owns."""
+        """The assets that this component owns."""
         return tuple(self._assets)
 
     @property
     def ports(self) -> dict[str, Element[Any]]:
-        """The exposed elements by port name."""
+        """The elements that flows from outside can connect to, by the name of the
+        port."""
         return dict(self._ports)
 
     def port(self, name: str) -> Element[Any]:
-        """The element exposed under `name`, to connect outer flows to it."""
+        """The element with this port, as an end of a flow from outside.
+
+        Raises `KeyError` if there is no such port.
+        """
         try:
             return self._ports[name]
         except KeyError:
@@ -728,10 +844,20 @@ class Component:
 
 
 class Boundary:
-    """A trust boundary. Boundaries nest (ADR-0018).
+    """A trust boundary around elements, components and other boundaries.
 
-    The ID must be unique in the model, since it isn't namespaced by component.
+    An element is in one boundary only, apart from the boundaries around that one.
     """
+
+    id: str
+    """The ID, which must be unique in the model. Unlike the ID of an element, it
+    doesn't get the path of a component."""
+    name: str
+    """The name in reports."""
+    description: str
+    """The description in reports."""
+    children: list[Element[Any] | Component | Boundary]
+    """What is inside. A component stands for all of its elements."""
 
     def __init__(
         self,
@@ -759,8 +885,11 @@ class AssumptionStatus(Enum):
     """Whether an assumption has been checked, and what the check found."""
 
     UNVALIDATED = "unvalidated"
+    """Nobody has checked it yet."""
     VALIDATED = "validated"
+    """It has been checked and is true."""
     INVALID = "invalid"
+    """It has been checked and is wrong."""
 
 
 type Related = Element[Any] | Component | Boundary | Asset | Control
@@ -768,14 +897,27 @@ type Related = Element[Any] | Component | Boundary | Asset | Control
 
 
 class Assumption:
-    """A premise the model relies on, passed with `Model(assumptions=[...])`.
+    """Something that the model takes for granted. Pass it to the model:
+    `Model(assumptions=[...])`.
 
-    The status is part of the model: it is a statement about the system, not a
-    decision about a threat (ADR-0009). `relates_to` names model elements of
-    the model, it doesn't add them. `evidence` are plain strings, e.g. ticket or
-    document IDs. `Sequence[str]` accepts a `str`, which lowering rejects. The
-    ID must be unique in the model, since it isn't namespaced by component.
+    A treatment can say that it relies on an assumption, e.g.
+    `Mitigate(..., assumptions=[...])`.
     """
+
+    id: str
+    """The ID, which must be unique in the model. Unlike the ID of an element, it
+    doesn't get the path of a component."""
+    name: str
+    """The assumption in a few words."""
+    status: AssumptionStatus
+    """Whether it has been checked."""
+    description: str
+    """The description in reports."""
+    relates_to: list[Related]
+    """What it is about. These objects must be a part of the model already, since the
+    assumption doesn't add them."""
+    evidence: Sequence[str]
+    """References to tickets or documents, as a list of strings."""
 
     def __init__(
         self,
@@ -804,18 +946,47 @@ class Assumption:
 
 
 class Model(Generic[RatingT]):
-    """A threat model, built from explicitly passed values (ADR-0003).
+    """A threat model. Pass it to `analyze` to find its threats.
 
-    Everything reachable from the given flows, elements, components and
-    boundaries is part of the model: flow endpoints, carried, held and named
-    assets, boundary children and complete components. Assets that no element
-    names are part of it only if they are passed in `assets`, and assumptions
-    and manual threats only if they are passed in `assumptions` and `threats`.
+    The model has everything that its flows, elements, components and boundaries lead
+    to: the ends of the flows, the assets and controls of the elements, what is inside
+    of the boundaries and the complete components. So `elements`, `components` and
+    `assets` are only needed for what nothing else names. Assumptions and manual
+    threats always have to be passed.
 
-    The model rates with one scheme: `rating_scheme` if given, otherwise the
-    scheme of its profile, otherwise the simple scheme (8.6). Its type
-    parameter is the rating class of that scheme.
+    The ratings of its threats use one scheme: `rating_scheme` if it is given, else the
+    one of the profile, else the simple scheme (`threatweaver.rating.simple`). The
+    type parameter `RatingT` is the rating class of that scheme.
+
+    Creating a model checks nothing. `analyze` raises `ModelError` with all problems.
     """
+
+    id: str
+    """The ID: any text that isn't empty."""
+    name: str
+    """The name in reports."""
+    description: str
+    """The description in reports."""
+    profile: Profile[Any] | None
+    """The profile. Without one, the model only has its manual threats."""
+    rating_scheme: RatingScheme[Any, Any] | None
+    """The scheme that replaces the one of the profile, or `None`."""
+    lints: LintConfig
+    """The levels of lints that the model sets."""
+    flows: list[Flow[Any]]
+    """The flows that were passed, without those of components."""
+    elements: list[Element[Any]]
+    """The elements that were passed."""
+    components: list[Component]
+    """The components that were passed."""
+    boundaries: list[Boundary]
+    """The trust boundaries that were passed, without nested ones."""
+    assumptions: list[Assumption]
+    """The assumptions."""
+    threats: list[ManualThreat]
+    """The manual threats. `Analysis.threats` has these and those of the rules."""
+    assets: list[Asset]
+    """The assets that were passed."""
 
     @overload
     def __init__(
