@@ -6,9 +6,9 @@
 //! [`Diagram`] is for the report: the DOT of the overview diagram and the texts
 //! to put in it.
 //!
-//! Every list is sorted by ID, and the threats, eliminated threats and orphans
-//! keep the order of the analysis (element ID, then rule ID). The data
-//! therefore doesn't depend on the order of the IR.
+//! Model objects and rules are sorted by ID. Threats, eliminated threats and
+//! orphans keep the order of the analysis (element ID, then rule ID). Factors
+//! follow the scheme, and evidence and references keep the user's order.
 //!
 //! Unset properties are `null`, enum values are the name of their variant and
 //! references are IDs, as in the templates of rules (chapter 8.4).
@@ -887,6 +887,37 @@ mod tests {
             .map(|level| level["variant"].as_str().unwrap())
             .collect();
         assert_eq!(levels, ["NONE", "LOW", "MEDIUM", "HIGH", "CRITICAL"]);
+    }
+
+    #[test]
+    fn report_data_preserves_schema_ids_scale_ids_and_weights() {
+        let data = data_of(&locker_shop());
+        assert_eq!(
+            find(&data["assets"], "locker-berlin/injury")["schema"],
+            "locker_shop.SafetyAsset"
+        );
+        assert_eq!(
+            find(&data["elements"], "orders/api")["schema"],
+            "locker_shop.WebAppProps"
+        );
+        let scheme = &data["rating_scheme"];
+        assert_eq!(scheme["scale"], "locker_shop.AcmeLevel");
+        assert_eq!(
+            scheme["levels"],
+            json!([
+                {"variant": "LOW", "weight": 1},
+                {"variant": "MEDIUM", "weight": 2},
+                {"variant": "HIGH", "weight": 3},
+                {"variant": "CRITICAL", "weight": 4}
+            ])
+        );
+        let factors = &scheme["factors"];
+        assert_eq!(factors[0]["scale"], "locker_shop.Likelihood");
+        assert_eq!(factors[1]["scale"], "locker_shop.Impact");
+        assert_eq!(
+            factors[0]["variants"][2],
+            json!({"variant": "POSSIBLE", "weight": 3})
+        );
     }
 
     #[test]

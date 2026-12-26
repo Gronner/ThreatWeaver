@@ -173,7 +173,19 @@ def test_a_matrix_with_its_own_levels() -> None:
     ]
 
 
-def test_the_report_statistics_count_the_levels_of_the_scheme() -> None:
+def test_the_report_statistics_count_the_levels_of_the_scheme(tmp_path: Path) -> None:
+    template = write_template(
+        tmp_path / "template",
+        '#set document(title: "Risk counts")\n'
+        '#let data = json("data.json")\n'
+        "#for row in data.statistics.risk ["
+        "#row.variant/#row.weight/#row.initial/#row.residual ]",
+    )
+    pdf = analyze(*matrix_example()).report(template=template, creation_date=DATE)
+    assert compact(pdf) == "LOW/1/0/0MEDIUM/2/0/1HIGH/3/1/0CRITICAL/4/1/1"
+
+
+def test_the_initial_rating_marks_no_factor_as_changed() -> None:
     analysis = analyze(*matrix_example())
     assert [
         (factor.name, factor.changed)
@@ -735,6 +747,29 @@ def test_the_report_shows_the_matrix_and_the_marked_changes() -> None:
     assert "Likelihood:RARE(changed)\u2013Changinganorderneedsthekey." in text
     assert "Residualrisk" in text
     assert analysis.report(creation_date=DATE) == pdf
+
+
+def test_the_report_shows_a_directly_rated_level_with_a_computed_value() -> None:
+    scheme = composed_scheme(
+        "acme.points",
+        rating=SimpleRating,
+        residual=SimpleResidual,
+        levels=RiskLevel,
+        level="level",
+        value=Lookup("level", {level: level.value * 10 for level in RiskLevel}),
+    )
+    model = custom_model(scheme)
+    assessment = Assessment(model)
+    assessment.threat(TAMPERING).rate(
+        SimpleRating(level=RiskLevel.HIGH.because("Orders can be changed."))
+    )
+    text = compact(analyze(model, assessment).report(creation_date=DATE))
+    assert (
+        "RatingschemeFactorValues,lowestfirstLevelNONE,LOW,MEDIUM,HIGH,CRITICAL"
+        "Ratingsofthisschemehaveariskvalue." in text
+    )
+    assert "Rating:HIGH(30):Orderscanbechanged." in text
+    assert "Level:HIGH" not in text
 
 
 def test_the_report_of_a_custom_scheme_shows_values() -> None:
