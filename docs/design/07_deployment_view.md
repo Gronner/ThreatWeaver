@@ -175,6 +175,8 @@ the allow list extended before it is merged.
 | `actions/checkout@*` | All workflows |
 | `actions/upload-artifact@*` | `sbom.yaml`, `build-wheel.yaml`, `wheels.yaml`, `release.yaml` |
 | `actions/download-artifact@*` | `wheels.yaml`, `release.yaml` |
+| `actions/upload-pages-artifact@*` | `pages.yaml` (calls `actions/upload-artifact`) |
+| `actions/deploy-pages@*` | `pages.yaml` |
 | `actions/attest@*` | `release.yaml` (build provenance) |
 | `actions-rust-lang/setup-rust-toolchain@*` | All workflows that build Rust code |
 | `Swatinem/rust-cache@*` | Called by `setup-rust-toolchain` |

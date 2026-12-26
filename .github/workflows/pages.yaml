@@ -1,0 +1,106 @@
+name: pages
+
+# Publishes the documentation site on GitHub Pages (ADR-0034, chapter 7.2):
+# `/latest/` from main, a directory for each release and `/stable/`. Every run
+# assembles the whole site from the current main and the published releases, so
+# it doesn't matter if one is skipped or repeated. Nothing is written to the
+# repository. Pull requests only build the documentation (ci.yaml).
+on:
+  push:
+    branches:
+      - main
+  release:
+    types:
+      - published
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  # A deployment that has started is finished.
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # Fail if uv.lock is out of date.
+  UV_LOCKED: "1"
+
+jobs:
+  site:
+    name: Assemble the site
+    if: github.repository == 'Gronner/ThreatWeaver'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Also for a release, whose own ref is its tag.
+          ref: main
+          persist-credentials: false
+      - name: Setup toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          # As in a release, what is published isn't built from a cache.
+          cache: false
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Setup just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          # Bump by hand, Dependabot only updates the action.
+          just-version: "1.59.0"
+      - name: Install dev environment
+        run: just setup
+      - name: Build the documentation of main
+        run: just docs
+      - name: Download the documentation of the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PUBLISHED: ${{ github.event.release.tag_name }}
+        run: |
+          directory=target/docs/releases
+          mkdir -p "${directory}"
+          # shellcheck disable=SC2016  # The variables belong to jq.
+          gh api --paginate "repos/${GH_REPO}/releases" --jq '
+            .[] | select(.draft | not) | "docs-\(.tag_name).zip" as $file
+            | "\(.tag_name) \(any(.assets[]; .name == $file))"
+          ' > "${RUNNER_TEMP}/releases.txt"
+          while read -r tag has_docs; do
+            if [[ "${has_docs}" == "true" ]]; then
+              gh release download "${tag}" --pattern "docs-${tag}.zip" --dir "${directory}" < /dev/null
+            else
+              echo "::notice::Release ${tag} has no documentation."
+            fi
+          done < "${RUNNER_TEMP}/releases.txt"
+          # The list can lag behind the release that started this run.
+          if [[ -n "${PUBLISHED}" && ! -f "${directory}/docs-${PUBLISHED}.zip" ]]; then
+            gh release download "${PUBLISHED}" --pattern "docs-${PUBLISHED}.zip" --dir "${directory}"
+          fi
+      - name: Assemble the site
+        run: just docs-site
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: target/docs/site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: site
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # Allows main and the release tags only (chapter 7.2).
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
