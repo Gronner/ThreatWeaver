@@ -22,7 +22,7 @@
 
 | Building block | Responsibility |
 |----------------|----------------|
-| Python front end | The public, fully typed API: model elements, property schemas, rule expressions, assessment, rating scheme definitions, profiles, report options. Holds no logic beyond construction and lowering. |
+| Python front end | The public, fully typed API: model elements, property schemas, rule expressions, assessment, rating scheme definitions, profiles, report options. Lowers inputs, builds result views and raises exceptions. Holds no analysis logic. |
 | Native core | Validation, rule evaluation, threat identification, assessment merging and status, rating computation, lints, report generation. |
 | Bundled resources | The default Typst report template, fonts, and the vendored diagraph Typst package. Compiled into the native module or shipped as package data. |
 
@@ -30,9 +30,9 @@ Important interfaces:
 
 - **Python API**: the public interface (see [chapter 3](03_context_and_scope.md)).
 - **Lowering interface**: an internal, versioned intermediate representation
-  (IR) of model, rules, rating scheme and assessment. It's the only data that
-  crosses from Python to Rust. The result stays in the core behind an opaque
-  handle, and Python reads it as JSON into read-only views (threats, lints,
+  (IR) of model, rules, rating scheme and assessment. This is the input to the
+  native analysis call. The result stays in the core behind an opaque handle.
+  Python reads it as JSON into read-only views (threats, lints,
   assumptions). The report crosses back as the bytes of the PDF.
   `Analysis.report` writes them to a file if it is given a path.
 
@@ -70,7 +70,7 @@ Important interfaces:
 | `engine` | Rule expression evaluation over elements (parallel, three-valued), threat instantiation, manual threats. |
 | `render` | The titles and descriptions of rules: minijinja templates, compiled when the IR is indexed, checked by validation and rendered for each threat. |
 | `threat` | The threats, with category, affected assets and the `undecided` marker. |
-| `ids` | ID syntax, construction and indexing (`<threat-id>@<element-id>`, component namespaces). |
+| `ids` | ID syntax, construction and indexing (`<rule-or-threat-id>@<full-element-id>`, component namespaces). |
 | `analysis` | The `Analysis` result: runs parse, validate, evaluate, merge and the lints in order and keeps the result. |
 | `assessment` | Merges the assessment with the threats: status derivation, orphan detection, assumption propagation. |
 | `rating` | Generic engine for data-defined schemes (the combination vocabulary). CVSS v3.1 and v4.0 through the `cvss` crate. Residual computation. |
@@ -184,7 +184,8 @@ Analysis
 - **Validation makes the later stages safe.** It checks the types of rule
   conditions, renders every rule template for every element the rule targets
   (plain text only for one, 8.4), and checks the rating scheme and the
-  assessment entries. Evaluation and merge therefore don't expect to fail.
+  assessment entries. The merge checks for duplicates of duplicates once the
+  threats are known. Other errors in evaluation and merge are safety nets.
 - **Work on pairs of a rule and an element is parallel**, with rayon. The engine
   evaluates each pair independently and sorts the threats afterwards. Validation
   checks the templates of each rule independently and keeps the problems in the
@@ -278,6 +279,23 @@ maturin's mixed layout puts the Python package and the Rust crate side by side.
 |------|---------|
 | `python/threatweaver/` | Python front end, the stubs of the native module (`_core.pyi`) and `py.typed` |
 | `src/` | Rust crate `threatweaver-core`, built as the native module `threatweaver._core` |
+| `resources/` | Fonts, Typst packages, the default template and the list of bundled third-party components |
+| `examples/` | The guide's `quickstart.py`, two larger models and `templates/` |
+| `benchmarks/` | Workloads, measurements and [instructions](../../benchmarks/README.md) |
 | `tests/python/` | pytest tests and typing tests |
-| `docs/site/` | Sources of the documentation site for users ([ADR-0034](../adr/0034-documentation-with-sphinx-on-github-pages.md), 7.2). The other directories in `docs/` aren't part of the site |
-| `deny.toml`, `justfile`, `.github/workflows/` | Dependency policy, local and CI tasks, CI workflows (see 7.2) |
+| `tests/integration/` | Rust integration tests in one binary |
+| `tests/data/` | Fixtures, golden IR and expected report texts |
+| `scripts/` | Distribution checks, wheel tests, release preparation and documentation builds ([7.2](07_deployment_view.md#72-infrastructure-level-2)), SBOM and notices ([8.13](08_13_dependency_audit_and_sbom.md)) |
+| `docs/requirements/` | Stakeholder requirements and their trace to code and tests |
+| `docs/design/` | Architecture documentation |
+| `docs/adr/` | Architecture decisions |
+| `docs/milestones/`, `docs/roadmap.md` | Work packages and plans |
+| `docs/site/` | Sources of the site: `guide/`, `reference/` and `internal/` ([ADR-0034](../adr/0034-documentation-with-sphinx-on-github-pages.md)). The other directories in `docs/` aren't part of the site |
+| `docs/site/extensions/`, `docs/site/static/`, `docs/site/licenses/` | Sphinx extensions, style sheets and licenses of libraries in the theme. The [site build](07_deployment_view.md#documentation-site) uses `check_reference.py`, `rust_docs.py` and `docs_site.py` in `scripts/` |
+| `Cargo.toml`, `pyproject.toml`, `Cargo.lock`, `uv.lock` | Build configuration, dependencies and their locked versions |
+| `justfile`, `.github/workflows/`, `.github/dependabot.yml` | Local tasks, CI workflows and dependency updates (7.2) |
+| `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md` | Project conventions, contribution instructions and vulnerability reporting |
+| `.github/CODEOWNERS`, `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | Review ownership and templates for bug reports and pull requests |
+| `LICENSE`, `licenses/`, `THIRD-PARTY-NOTICES.md`, `THIRD-PARTY-LICENSES.md` | Project license, third-party license texts and notices |
+| `deny.toml`, `about.toml`, `about.hbs` | Dependency policy and license report settings |
+| `cliff.toml`, `CHANGELOG.md` | Configuration of git-cliff and the generated changelog |

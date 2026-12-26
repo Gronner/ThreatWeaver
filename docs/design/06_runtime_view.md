@@ -14,21 +14,20 @@ build elements,
 model, assessment
       │
       ├─ analyze(model, assessment)─▶ collect reachable elements,
-      │                               resolve component namespaces,
+      │                               resolve namespaces and type chains,
       │                               lower model, profile, rules,
       │                               rating scheme, assessment to IR
       │                                     │
       │                                     ├──── analyze(ir) ───────▶ release interpreter lock
       │                                     │                          1. validate schemas, IDs, references
-      │                                     │                          2. derive boundary crossings, type chains
+      │                                     │                          2. derive boundary crossings
       │                                     │                          3. evaluate rules per element (parallel)
       │                                     │                          4. instantiate threats with canonical IDs,
       │                                     │                             attach existing controls and assets
       │                                     │                          5. add manual threats
       │                                     │                          6. merge assessment: status, orphans,
-      │                                     │                             eliminations
-      │                                     │                          7. compute ratings and residual risk
-      │                                     │                          8. run lints
+      │                                     │                             eliminations, ratings and residual risk
+      │                                     │                          7. run lints
       │                                     │◀──── analysis result ────┘
       │◀────────── Analysis ───────────────┤
       │
@@ -69,6 +68,6 @@ Notes:
 1. A treatment for `STRIDE.S.external-entity@backend` references assumption
    `asm-vpn-only` ("The backend is only reachable through the corporate VPN").
 2. The modeler sets the assumption's status to *invalid*.
-3. On the next analysis, every treatment that references `asm-vpn-only` is
-   flagged, and the lint `treatment-relies-on-invalid-assumption` reports the
-   affected threats.
+3. On the next analysis, `treatment-relies-on-invalid-assumption` reports each
+   current or eliminated threat whose treatment relies on `asm-vpn-only`.
+   It skips orphaned entries.

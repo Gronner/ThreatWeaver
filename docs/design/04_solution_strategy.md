@@ -10,7 +10,7 @@
 | Model construction | Elements are plain values. A `Model` object is built explicitly from them. There is no global registry. | [0003](../adr/0003-explicit-model-without-global-registry.md) |
 | Properties | Typed property schemas are declared as Python classes and converted into Rust schemas for validation. | [0004](../adr/0004-typed-extensible-property-schemas.md) |
 | Rules | Rules are declarative expression trees built in Python and evaluated in Rust. No Python callables in v1. | [0005](../adr/0005-declarative-rules-without-python-callables.md) |
-| Identity | User-provided element IDs, namespaced by component instance. Canonical threat IDs `<rule-id>@<element-id>`. | [0006](../adr/0006-user-provided-element-ids-with-component-namespaces.md), [0007](../adr/0007-canonical-human-readable-threat-ids.md) |
+| Identity | User-provided element IDs, namespaced by component instance. Canonical threat IDs `<rule-or-threat-id>@<full-element-id>`. | [0006](../adr/0006-user-provided-element-ids-with-component-namespaces.md), [0007](../adr/0007-canonical-human-readable-threat-ids.md) |
 | Threat granularity | One threat per rule and element. | [0008](../adr/0008-one-threat-per-rule-and-element.md) |
 | Assessment | A separate assessment layer, written in Python, keyed by threat ID. | [0009](../adr/0009-separate-model-and-assessment-layers.md) |
 | Controls | Controls never suppress threats. They show up in the threat and its treatment. | [0010](../adr/0010-controls-do-not-suppress-threats.md) |
@@ -31,7 +31,7 @@
 | Traceability and stability | Explicit element IDs, deterministic threat IDs, orphan detection, eliminations that stay documented. |
 | Extensibility | Typed extension points (element subclasses, property schemas, rules, data-defined rating schemes, profiles, Typst templates) that all work without changing the library. |
 | Auditability | Ratings are always computed from recorded factors. Residual risk is a factor modification, never an override. Status is derived, not declared. |
-| Performance | The model crosses the Python/Rust boundary once. Rules are data and are evaluated in Rust without callbacks, so they can run in parallel. |
+| Performance | The model crosses the Python/Rust boundary once. The core evaluates rule–element pairs in parallel without Python callbacks. |
 
 ## Processing pipeline
 
@@ -40,8 +40,7 @@ Python front end                         Rust core
 ────────────────                         ─────────
 model elements ─┐                        ┌─▶ validate (schemas, references, IDs)
 rules ──────────┼─▶ lower to IR ───────▶ ├─▶ evaluate rules ─▶ threats (canonical IDs)
-assessment ─────┘   (one PyO3 call)      ├─▶ merge assessment ─▶ status, orphans
-                                         ├─▶ compute ratings and residual risk
+assessment ─────┘   (one PyO3 call)      ├─▶ merge assessment ─▶ status, orphans, ratings, residual risk
                                          ├─▶ run lints
                                          └─▶ analysis result ─▶ Typst + diagraph ─▶ PDF
 ```
