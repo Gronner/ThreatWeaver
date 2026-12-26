@@ -59,7 +59,8 @@ same recipes. What the table in CONTRIBUTING.md leaves out:
 - `just docs [wheel]`: builds the site with warnings as errors, in an
   environment of its own (`target/docs/environment`, group `docs`, Python
   `docs_python`), since Sphinx needs a newer Python than the library. It
-  rebuilds the native module first, or documents the given wheel instead.
+  rebuilds the native module first, or documents the given wheel instead. Then
+  `scripts/check_reference.py` compares the reference with the public names.
 - `just docs-archive <version>`, `just docs-site`: the archive of a release, and
   the site with all versions from the archives in `target/docs/releases/`. To
   try the switcher, serve `target/docs/site` as `/ThreatWeaver/`.
@@ -148,9 +149,21 @@ Chapter 7.2 describes the workflows, the caches and the release process.
 - Pages of the site link to files of the repository with `[text](repo:path)`,
   which points to the same version. `[text](#threatweaver.analyze)` links to a
   Python object, and a wrong name fails the build.
-- Read the built pages after a change of docstrings. A wrong name in single
-  backticks gives no warning, and autodoc joins the lines of an example that has
-  no `::` in front of it.
+- A new public name goes into a page of `docs/site/reference/`. Its members show
+  up by themselves, except for an attribute that is only set on `self`. Declare
+  such a one in the class, with a docstring. To hide a member, name it in
+  `:exclude-members:` and in `HIDDEN` of `scripts/check_reference.py`. A
+  constructor goes into `NO_CONSTRUCTOR` there and in
+  `docs/site/extensions/python_reference.py`.
+- Docstrings of public names are for users: no chapters, ADRs or internal names.
+  They say how a call fails if the call itself raises. Mistakes that `analyze`
+  reports are explained once, on the start page of the reference.
+- Single backticks in docstrings link to names. Text that ends with `<...>`,
+  such as the format of a threat ID, or starts with `~` or `!` needs double ones,
+  or Sphinx drops a part of it. `just docs` reports that and a wrong name of a
+  class or its member, but no misspelled parameter.
+- Examples in docstrings start with `>>>`. `test_docstrings.py` runs them.
+- Read the built pages after a change of docstrings.
 - The page `licenses` of the site takes the license texts from the installed
   packages. Those of the libraries inside the theme are in `docs/site/licenses/`
   and are checked by hand when the theme is updated.

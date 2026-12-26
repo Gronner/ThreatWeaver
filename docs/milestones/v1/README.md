@@ -229,7 +229,7 @@ the later steps have to know.
 |------|---------|-------|
 | 1. Repository files | `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/CODEOWNERS`, pull request template, bug report form | done |
 | 2. Documentation site | Sphinx, `just docs`, the build in CI, GitHub Pages with versions, the ADR for decisions 1 and 6 | done |
-| 3. Public API | missing docstrings, how calls fail, the Python reference, a test that it is complete | open |
+| 3. Public API | missing docstrings, how calls fail, the Python reference, a test that it is complete | done |
 | 4. Guide and README | `examples/quickstart.py`, tutorials, concepts, README with badges, links and classifiers in `pyproject.toml` | open |
 | 5. Internal API | `cargo doc` with private items and the internal Python modules, in a section of their own on the site | open |
 | 6. Corrections | stale statements in the design, the requirement trace, "Done when" | open |
@@ -277,6 +277,28 @@ What the later steps have to know from step 2:
 - Ruff formats the Python code in the pages of the site, too (step 4).
 - The job "Documentation" in `ci.yaml` is the one to extend with `cargo doc`.
   The release builds the site without a Rust toolchain so far (step 5).
+
+What the later steps have to know from step 3:
+
+- `docs/site/reference/` has a page for each topic. A name is documented as
+  `threatweaver.X` if `threatweaver` exports it, else under its module. The
+  guide links to it with `[text](#threatweaver.X)` (step 4).
+- The guide can rely on the start page of the reference for how mistakes are
+  reported. It says that most constructors raise nothing (step 4).
+- `just docs` fails for every name that isn't public and is documented with a
+  Python directive. The internal API needs an exception in
+  `scripts/check_reference.py`, and in `nitpick_ignore_regex` for the types it
+  names (step 5).
+- `docs/site/extensions/python_reference.py` hides constructors by the name of
+  the class, also in the internal API (step 5).
+- Left out in addition to the list below: the constructors of `RatingScheme`,
+  the exceptions, `RequestResponse`, `Treatment` and `Prop`, and `kind` and
+  `problems` of `RatingScheme`. `kind` of the treatments and `factors()` of the
+  ratings are public.
+- The blocks for report templates aren't in the reference. `Analysis.report`
+  only says what a template is (step 4).
+- Chapter 5.4 lacks `docs/site/extensions/` and `scripts/check_reference.py`
+  (step 6).
 
 Rules for all steps:
 

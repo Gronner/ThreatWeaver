@@ -184,8 +184,8 @@ shows what the row says.
 | ID | Status | Evidence | Gap |
 |----|--------|----------|-----|
 | SR-USE-01 | done | `analyze`, `LintError`, `Analysis.report`; `tests/python/test_v1_examples.py::test_an_example_runs_as_a_script` | |
-| SR-USE-02 | missing | `just docs` builds the documentation site | The site has only a small part of the Python API and nothing of the Rust one. |
-| SR-USE-02.1 | missing | docstrings on most classes, functions and methods that `threatweaver` exports | The rendered reference only has `analyze` and the exceptions. The four built-in schemas (`FlowProps` and the like) have no docstrings. |
+| SR-USE-02 | missing | `just docs` builds the documentation site with the reference of the Python API | The site has nothing of the Rust API. |
+| SR-USE-02.1 | done | `docs/site/reference/`; `just docs` checks that it has every public name and member (`scripts/check_reference.py`), `tests/python/test_check_reference.py::test_a_missing_name_is_reported`, `tests/python/test_docstrings.py::test_an_example_in_a_docstring_gives_its_output` | Templates are only described as an argument of `Analysis.report`. The blocks for them are in the guide (SR-USE-03). |
 | SR-USE-02.2 | missing | `//!` docs on every Rust module, `///` on most `pub` items | No `cargo doc` build and no `missing_docs` lint. |
 | SR-USE-03 | missing | | No user guide. |
 

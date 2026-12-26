@@ -39,8 +39,10 @@ The recipes live in the `justfile`, and CI calls the same ones (7.2).
 - **Documents with facts about the code are tested**: the example of the README
   with its output, the examples in `examples/`, the names of the blocks in 8.9,
   the list of allowed actions in 7.2, the links of the documentation site to the
-  repository and the
-  [requirement trace](../requirements/requirement-trace.md).
+  repository, the examples in the docstrings and the
+  [requirement trace](../requirements/requirement-trace.md). Whether the
+  reference of the Python API is complete needs the built site, so `just docs`
+  checks it (7.2) and not `pytest`.
 - **Code we use is not tested again.** The CVSS tests cover how we use the
   `cvss` crate and not its formulas: every generated member against the value of
   the crate, the levels at their boundaries, and a few published examples of

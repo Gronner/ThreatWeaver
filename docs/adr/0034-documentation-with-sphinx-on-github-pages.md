@@ -45,6 +45,11 @@ internal API.
   site.
 - Plain autodoc reads the docstrings, with `default_role = "py:obj"`. The
   docstrings stay as they are.
+- A small Sphinx extension of our own (`docs/site/extensions/`) corrects what
+  autodoc shows as it is inside, and leaves out constructors that users don't
+  call. It links to the names of Python's standard library with a table of the
+  names we use. So the build needs no network and no copy of the inventory of
+  the Python documentation, which has a license of its own.
 - The theme is pydata-sphinx-theme, since we don't want to maintain JavaScript
   of our own for a version switcher.
 - `just docs` builds the site with warnings as errors, locally as in CI. It uses
@@ -71,13 +76,17 @@ GitHub Pages will host the site:
   can only be fixed with a new version.
 - Released documentation keeps its switcher and reads the `versions.json` of the
   whole site. So the format of that file and its place have to stay compatible.
-- A wrong name in the single backticks of a docstring gives no warning, and
-  autodoc joins the lines of an example without `::` in front of it silently.
-  The built pages have to be read. Sphinx's nitpicky mode finds unknown names,
-  but also reports every parameter and type variable, so it is off for now.
-- A name in a docstring only becomes a link if it is documented in the same
-  module as the docstring. Documenting the names of `threatweaver` under that
-  module links most of them.
+- Autodoc joins the lines of an indented example without a warning. Examples
+  with `>>>` keep their lines, and they run as tests. The built pages still have
+  to be read.
+- Sphinx's nitpicky mode finds unknown names, but also reports every parameter
+  and ID in backticks. So it only counts what looks like a class, its member or
+  a full name. A misspelled parameter gives no warning.
+- Sphinx only links a name in a docstring if it is documented in the same module
+  as the docstring. The extension also looks it up in `threatweaver`,
+  `threatweaver.rating` and `threatweaver.profiles`.
+- The extension uses events of autodoc and the document tree of Sphinx, so an
+  update of Sphinx can break it.
 - The site contains files of Sphinx, the theme and the libraries inside it. It
   has a page with their licenses.
 - GitHub Pages allows 1 GB, which is enough for a few hundred versions.
