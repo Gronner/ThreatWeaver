@@ -68,6 +68,7 @@ from threatweaver.rating import Rated, RiskLevel, Scale, SimpleRating
 from threatweaver.rules import ManualThreat, Rule, Stride
 
 __version__ = version()
+"""The version of ThreatWeaver, e.g. `1.0.0`."""
 
 __all__ = [
     "Accept",

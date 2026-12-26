@@ -1,8 +1,6 @@
-"""Lint IDs and level configuration (chapter 8.8).
+"""Lints: the IDs of the checks over the model and the assessment, and their levels.
 
-A lint is a named check over the model and the assessment. This module only
-holds the IDs and the configuration. The core runs the checks, and the findings
-are read from `Analysis.lints`.
+`Analysis.lints` has their findings.
 """
 
 from __future__ import annotations
@@ -31,7 +29,9 @@ class LintLevel(Enum):
 
 
 class Lint(StrEnum):
-    """The IDs of the lints. They are a public interface and stay stable."""
+    """The IDs of the lints, which are checks over the model and the assessment.
+
+    The IDs don't change. Each member says which level the lint has by default."""
 
     MISSING_REQUIRED_PROPERTY = "missing-required-property"
     """Required properties without a value. Default: deny."""
@@ -77,21 +77,34 @@ class Lint(StrEnum):
 
 @dataclass(frozen=True)
 class LintConfig:
-    """The levels that are set for lints; the others keep the defaults.
+    """Sets the levels of lints. The others keep their level.
 
-    Configurations are layered, and a later one wins per lint: the defaults of
-    the core, then the profile (`Profile(lints=...)`), then the model
-    (`Model(lints=...)`), then the analysis call (`analyze(lints=...)`).
-    Unknown lint IDs are reported as `ModelError` by `analyze`.
+    A profile, a model and a call of `analyze` can each have a configuration. For each
+    lint, the call wins over the model, the model over the profile, and the profile
+    over the default.
+
+    >>> from threatweaver import Lint, LintConfig, LintLevel, RiskLevel
+    >>> strict = LintConfig(
+    ...     {
+    ...         Lint.UNASSESSED_THREAT: LintLevel.DENY,
+    ...         Lint.UNTREATED_RISK_ABOVE: LintLevel.DENY,
+    ...     },
+    ...     untreated_risk_above=RiskLevel.HIGH,
+    ... )
+
+    `analyze` raises `ModelError` for an unknown ID or level.
     """
 
     levels: Mapping[Lint | str, LintLevel] = field(default_factory=lambda: {})
+    """The level of each lint that is set, by a member of `Lint` or by its ID."""
     untreated_risk_above: Scale | None = field(default=None, kw_only=True)
-    """The lowest risk level `untreated-risk-above` reports. Needed as soon as
-    that lint isn't `allow`. It must be a member of the level scale of the
-    rating scheme. The threshold of a profile may be on the scale of the
-    profile's own scheme only; a model that replaces the scheme then gets
-    `lint-config-not-applicable` instead of a threshold."""
+    """The lowest risk level that `Lint.UNTREATED_RISK_ABOVE` reports.
+
+    The lint needs it at the levels `warn` and `deny`. It has to be a member of the
+    level scale of the rating scheme. If a model replaces the scheme of its profile by
+    one with another scale, the one of the profile doesn't count, and
+    `Lint.LINT_CONFIG_NOT_APPLICABLE` says so.
+    """
 
     def __post_init__(self) -> None:
         # A plain copy, so that the config doesn't change with the caller's

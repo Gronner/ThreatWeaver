@@ -1,12 +1,14 @@
-"""Rating scales, rated factor values and the rating schemes (chapter 8.6).
+"""Scales, ratings and rating schemes.
 
-A scale is an `enum.Enum` whose member values are integer weights. A rating
-class has one field per factor of its scheme. The core computes the risk level,
-the risk value and the residual risk from the factors, so nothing is calculated
-here. A scheme written in the combination vocabulary (`Sum`, `Max`, `Min`,
-`Lookup`, `Matrix`, `Thresholds`) is only described here and evaluated in the
-core. The simple scheme and the matrix are written in it.
+A scheme computes the risk level from the factors of a rating. A scale has the values
+of a factor, and a rating class has one field for each factor.
 """
+
+# The core computes the risk level, the risk value and the residual risk from the
+# factors, so nothing is calculated here. A scheme written in the combination
+# vocabulary (`Sum`, `Max`, `Min`, `Lookup`, `Matrix`, `Thresholds`) is only
+# described here and evaluated in the core. The simple scheme and the matrix are
+# written in it.
 
 from __future__ import annotations
 
@@ -47,31 +49,44 @@ __all__ = [
 ]
 
 type Factor[S: Scale] = S | Rated[S]
-"""A factor value: a member of the scale, or the member with its rationale."""
+"""The value of a factor: a member of the scale `S`, or a `Rated` one with a rationale.
+
+The fields of a rating class have this type, e.g. `Factor[RiskLevel]`.
+"""
 
 
 class Scale(Enum):
-    """Base of factor scales. The member values are integer weights.
+    """Base class of the scales of factors and risk levels.
 
-    Lowering checks that the values are integers. Members are ordered by their
-    weights, as enum values are in rule conditions.
+    A scale is an enum with integers as values. They are the weights that the steps of
+    a scheme compute with, and they give the order of the members.
+
+    >>> from threatweaver import Scale
+    >>> class Likelihood(Scale):
+    ...     RARE = 1
+    ...     LIKELY = 2
+
+    `analyze` reports a value that isn't an integer.
     """
 
     def because(self, rationale: str) -> Rated[Self]:
-        """This member together with the reason for choosing it."""
+        """This member with the reason for choosing it, as the value of a factor."""
         return Rated(self, rationale)
 
 
 @dataclass(frozen=True, slots=True)
 class Rated[S: Scale]:
-    """A factor value with its rationale (ADR-0024)."""
+    """The value of a factor with a rationale. `Scale.because` creates it."""
 
     value: S
+    """The member of the scale."""
     rationale: str | None = None
+    """The reason for choosing it."""
 
 
 class RiskLevel(Scale):
-    """The level scale of the simple scheme. The lowest member is `NONE`."""
+    """The risk levels of the simple scheme and of CVSS, and by default of a
+    `matrix`."""
 
     NONE = 0
     LOW = 1
@@ -82,9 +97,10 @@ class RiskLevel(Scale):
 
 @dataclass_transform(frozen_default=True, kw_only_default=True)
 class Rating:
-    """Base of the rating classes. A scheme's class has one field per factor.
+    """Base class of the ratings. A scheme has a subclass with a field for each factor.
 
-    Subclasses become frozen, keyword-only dataclasses.
+    A subclass becomes a frozen dataclass whose arguments are keywords.
+    `composed_scheme` shows one.
     """
 
     def __init_subclass__(cls, **options: Any) -> None:
@@ -92,7 +108,7 @@ class Rating:
         dataclass(frozen=True, kw_only=True)(cls)
 
     def factors(self) -> dict[str, object]:
-        """The factor values by name."""
+        """The values by the names of the factors, as they were given."""
         return {item.name: getattr(self, item.name) for item in fields(self)}  # pyright: ignore[reportArgumentType]
 
 
@@ -102,10 +118,11 @@ RatingT = TypeVar("RatingT", bound=Rating, default=Any)
 
 @dataclass_transform(frozen_default=True, kw_only_default=True)
 class Residual(Generic[RatingT]):
-    """Base of the residual classes: the factors a treatment changes.
+    """Base class of the residuals. A residual has the factors that a treatment changes.
 
-    `RatingT` is the rating class it modifies. A residual is not a rating, so
-    `rate()` rejects it. Subclasses become frozen, keyword-only dataclasses.
+    `RatingT` is the rating class that it belongs to. A subclass has the same fields as
+    that class, all optional. It becomes a frozen dataclass whose arguments are
+    keywords. `composed_scheme` shows one.
     """
 
     def __init_subclass__(cls, **options: Any) -> None:
@@ -113,7 +130,7 @@ class Residual(Generic[RatingT]):
         dataclass(frozen=True, kw_only=True)(cls)
 
     def factors(self) -> dict[str, object]:
-        """The factor values by name, without the ones that aren't given."""
+        """The values by the names of the factors, without those that stay the same."""
         return {
             item.name: value
             for item in fields(self)  # pyright: ignore[reportArgumentType]
@@ -122,18 +139,18 @@ class Residual(Generic[RatingT]):
 
 
 class SimpleRating(Rating):
-    """A rating of the simple scheme: the risk level is the only factor."""
+    """A rating of the simple scheme. The risk level is its only factor."""
 
     level: Factor[RiskLevel]
 
     @classmethod
     def residual(cls, *, level: Factor[RiskLevel] | None = None) -> SimpleResidual:
-        """The residual: the factors that change, the others keep their value."""
+        """A residual for a treatment. Without `level`, the risk level stays."""
         return SimpleResidual(level=level)
 
 
 class SimpleResidual(Residual[SimpleRating]):
-    """The residual of the simple scheme."""
+    """A residual of the simple scheme, as `SimpleRating.residual` creates it."""
 
     level: Factor[RiskLevel] | None = None
 
@@ -153,12 +170,15 @@ type Result = int | Scale
 """What a table cell or a bound gives: a number or a member of a scale."""
 
 type Step = str | Sum | Max | Min | Lookup | Matrix | Thresholds
-"""A step: the name of a factor, or a combination of steps."""
+"""A step of a `composed_scheme`: the name of a factor or a combination of steps."""
 
 
 @dataclass(frozen=True, slots=True, init=False)
 class Sum:
-    """The sum of the arguments. A member counts as its weight."""
+    """A step that gives the sum of its steps.
+
+    A member of a scale counts with its value.
+    """
 
     args: tuple[Step, ...]
 
@@ -168,7 +188,10 @@ class Sum:
 
 @dataclass(frozen=True, slots=True, init=False)
 class Max:
-    """The highest argument: a member if all are members of one scale."""
+    """A step that gives the highest value of its steps.
+
+    It is a member if all of them give members of the same scale, else a number.
+    """
 
     args: tuple[Step, ...]
 
@@ -178,7 +201,10 @@ class Max:
 
 @dataclass(frozen=True, slots=True, init=False)
 class Min:
-    """The lowest argument: a member if all are members of one scale."""
+    """A step that gives the lowest value of its steps.
+
+    It is a member if all of them give members of the same scale, else a number.
+    """
 
     args: tuple[Step, ...]
 
@@ -188,30 +214,38 @@ class Min:
 
 @dataclass(frozen=True, slots=True)
 class Lookup:
-    """A value for every member of the scale of `step`."""
+    """A step that gives a value for each member of a scale."""
 
     step: Step
+    """The step that gives the member."""
     table: Mapping[Scale, Result]
+    """The value for each member of its scale."""
 
 
 @dataclass(frozen=True, slots=True)
 class Matrix:
-    """A table of values: one row per member of the scale of `row`, with one
-    cell per member of the scale of `column`, lowest weight first."""
+    """A step that looks up a value in a table with two scales."""
 
     row: Step
+    """The step that gives the row."""
     column: Step
+    """The step that gives the column."""
     cells: Mapping[Scale, Sequence[Result]]
+    """A row for each member of the scale of `row`. A row has a cell for each member of
+    the scale of `column`, the lowest first."""
 
 
 @dataclass(frozen=True, slots=True)
 class Thresholds:
-    """The member of the largest bound at or below the value of `step`, else
-    `below`. Bounds are inclusive."""
+    """A step that turns a number into a member of a scale."""
 
     step: Step
+    """The step that gives the number."""
     below: Result
+    """The member for a number below all bounds."""
     at_least: Mapping[int, Result]
+    """The member from each bound on, the lowest bound first. A number that is equal to
+    a bound belongs to it."""
 
 
 # --------------------------------------------------------------------------
@@ -221,20 +255,28 @@ class Thresholds:
 
 @dataclass(frozen=True, slots=True)
 class RatingScheme(Generic[RatingT, ResidualT]):
-    """What the front end knows about a scheme. The core does the arithmetic."""
+    """A rating scheme. `matrix` and `composed_scheme` create one.
+
+    `simple` and the CVSS schemes exist already. The type parameters are the rating
+    class and the residual class.
+    """
 
     id: str
+    """The ID, which messages and reports show."""
     kind: str
     levels: type[Scale]
     """The scale of the risk level."""
     factors: Mapping[str, type[Scale]]
-    """The scale of each factor, in the order of the rating class's fields."""
+    """The scale of each factor by its name."""
     rating: type[RatingT]
+    """The rating class. Call it to rate a threat: `scheme.rating(...)`."""
     residual: type[ResidualT]
+    """The residual class. Call it for a treatment: `scheme.residual(...)`."""
     level: Step | None = None
-    """The step that gives the risk level."""
+    """The step that gives the risk level. `None` for CVSS."""
     value: Step | None = None
-    """The step that gives the risk value, if the scheme has one."""
+    """The step that gives the risk value. `None` for CVSS and if there is no such
+    value."""
     problems: tuple[str, ...] = ()
     """What is wrong with the scheme, reported when a model is lowered."""
 
@@ -248,20 +290,29 @@ simple = RatingScheme(
     residual=SimpleResidual,
     level="level",
 )
+"""The simple scheme. Its only factor is the risk level, a `RiskLevel`. Its ratings are
+`SimpleRating`."""
 
 
 class MatrixRating[L: Scale, I: Scale](Rating):
-    """A rating of a likelihood and impact matrix."""
+    """A rating of a `matrix`. Create it with `scheme.rating(...)`.
+
+    `L` is the scale of the likelihood and `I` the one of the impact.
+    """
 
     likelihood: Factor[L]
+    """How likely it is."""
     impact: Factor[I]
+    """How bad it would be."""
 
 
 class MatrixResidual[L: Scale, I: Scale](Residual[MatrixRating[L, I]]):
-    """The residual of a likelihood and impact matrix."""
+    """A residual of a `matrix`. Create it with `scheme.residual(...)`."""
 
     likelihood: Factor[L] | None = None
+    """The likelihood after the treatment, or `None` if it stays the same."""
     impact: Factor[I] | None = None
+    """The impact after the treatment, or `None` if it stays the same."""
 
 
 def member_name(member: object) -> str:
@@ -290,11 +341,32 @@ def matrix[L: Scale, I: Scale](
     cells: Mapping[L, Sequence[Scale]],
     levels: type[Scale] = RiskLevel,
 ) -> RatingScheme[MatrixRating[L, I], MatrixResidual[L, I]]:
-    """A likelihood and impact matrix (8.6).
+    """Create a rating scheme from a matrix of likelihood and impact.
 
-    `cells` has one row per member of `likelihood`, with one cell per member of
-    `impact`, lowest weight first. A cell is a member of `levels`. Mistakes in
-    the rows are reported when a model with the scheme is lowered.
+    `cells` has a row for each member of `likelihood`. A row has a cell for each member
+    of `impact`, the lowest first. A cell is a member of `levels`.
+
+    >>> from threatweaver import RiskLevel, Scale
+    >>> from threatweaver.rating import matrix
+    >>> class Likelihood(Scale):
+    ...     RARE = 1
+    ...     LIKELY = 2
+    >>> class Impact(Scale):
+    ...     MINOR = 1
+    ...     MAJOR = 2
+    >>> risk = matrix(
+    ...     "shop.risk",
+    ...     likelihood=Likelihood,
+    ...     impact=Impact,
+    ...     cells={
+    ...         Likelihood.RARE: [RiskLevel.LOW, RiskLevel.MEDIUM],
+    ...         Likelihood.LIKELY: [RiskLevel.MEDIUM, RiskLevel.HIGH],
+    ...     },
+    ... )
+    >>> rating = risk.rating(likelihood=Likelihood.RARE, impact=Impact.MAJOR)
+
+    It doesn't raise an exception for a mistake, e.g. a row that is too short.
+    `analyze` reports the mistakes for a model with the scheme.
     """
     problems: list[str] = []
     prefix = f"rating scheme '{id_text(id)}'"
@@ -515,11 +587,48 @@ def composed_scheme[R: Rating, X: Residual[Any]](
     level: Step,
     value: Step | None = None,
 ) -> RatingScheme[R, X]:
-    """A scheme composed from the combination vocabulary (8.6).
+    """Create a rating scheme from steps.
 
-    The factors are the fields of the rating class, `level` gives the risk
-    level and `value` the optional risk value. Mistakes are reported when a
-    model with the scheme is lowered.
+    - `rating`: the rating class. Each of its fields is a factor.
+    - `residual`: the residual class with the same fields. They are optional and have
+      the default `None`.
+    - `levels`: the scale of the risk level.
+    - `level`: the step that gives the risk level, a member of `levels`.
+    - `value`: the step that gives the risk value, a number. A scheme doesn't need one.
+
+    Every factor has to be used by `level` or `value`.
+
+    >>> from threatweaver import RiskLevel, Scale
+    >>> from threatweaver.rating import (
+    ...     Factor, Rating, Residual, Sum, Thresholds, composed_scheme
+    ... )
+    >>> class Harm(Scale):
+    ...     MINOR = 1
+    ...     MAJOR = 3
+    >>> class ShopRating(Rating):
+    ...     safety: Factor[Harm]
+    ...     money: Factor[Harm]
+    >>> class ShopResidual(Residual[ShopRating]):
+    ...     safety: Factor[Harm] | None = None
+    ...     money: Factor[Harm] | None = None
+    >>> harm = Sum("safety", "money")
+    >>> scheme = composed_scheme(
+    ...     "shop.harm",
+    ...     rating=ShopRating,
+    ...     residual=ShopResidual,
+    ...     levels=RiskLevel,
+    ...     level=Thresholds(
+    ...         harm,
+    ...         below=RiskLevel.LOW,
+    ...         at_least={4: RiskLevel.MEDIUM, 6: RiskLevel.HIGH},
+    ...     ),
+    ...     value=harm,
+    ... )
+    >>> list(scheme.factors)
+    ['safety', 'money']
+
+    Define the classes at the top level of a module. It doesn't raise an exception for
+    a mistake. `analyze` reports the mistakes for a model with the scheme.
     """
     factors, problems = _factors_of(id, rating, residual)
     return RatingScheme(

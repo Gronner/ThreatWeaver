@@ -1,9 +1,4 @@
-"""The assessment: the decisions about the threats of a model (chapter 8.5).
-
-An assessment is a separate object that references threats by ID
-(ADR-0009). It only records. Lowering turns it into IR entries, and the core
-checks the entries, derives the status of every threat and finds orphans.
-"""
+"""The assessment: the decisions about the threats of a model."""
 
 from __future__ import annotations
 
@@ -46,18 +41,19 @@ def _copy_sequences(record: object, *names: str) -> None:
 
 @dataclass(frozen=True, slots=True)
 class Treatment(Generic[RatingT]):
-    """Base of the treatments. The rationale comes first (ADR-0011).
+    """Base class of `Accept`, `Mitigate`, `Transfer` and `Eliminate`.
 
-    `RatingT` is the rating class of the scheme the treatment's residual belongs to.
-    A treatment without a residual fits every scheme.
+    Use it to annotate something that takes any of them. `RatingT` is the rating class
+    of the residual. A treatment without a residual fits every scheme.
 
-    `references` are ticket or requirement IDs, plain strings. `Sequence[str]`
-    accepts a `str`, which lowering rejects. `assumptions` are the assumptions
-    of the model the treatment relies on (SR-ASM-08).
+    All treatments take `references`, a list of strings such as ticket or requirement
+    IDs, and `assumptions`, the assumptions of the model that they rely on.
     """
 
     rationale: str
+    """The reason for the treatment. It must not be empty."""
     kind: ClassVar[str]
+    """The kind of the treatment, the same as `TreatmentView.kind`."""
 
     def __post_init__(self) -> None:
         _copy_sequences(self, "references", "assumptions", "controls")
@@ -65,17 +61,26 @@ class Treatment(Generic[RatingT]):
 
 @dataclass(frozen=True, slots=True)
 class Accept(Treatment[Any]):
-    """The risk is retained, with a justification. Its residual is the rating."""
+    """The risk stays as it is. The rationale says why that is acceptable.
+
+    The threat needs a rating, which is the residual risk, too.
+    """
 
     _: KW_ONLY
     references: Sequence[str] = ()
     assumptions: Sequence[Assumption] = ()
     kind: ClassVar[str] = "accept"
+    """Always `"accept"`."""
 
 
 @dataclass(frozen=True, slots=True)
 class Mitigate(Treatment[RatingT]):
-    """Controls reduce the risk. The residual is required."""
+    """Controls reduce the risk.
+
+    `residual` is required and says which factors of the rating they change. The
+    threat needs a rating. `controls` are the controls that do it. They can belong to
+    any element of the model.
+    """
 
     _: KW_ONLY
     residual: Residual[RatingT]
@@ -83,14 +88,15 @@ class Mitigate(Treatment[RatingT]):
     references: Sequence[str] = ()
     assumptions: Sequence[Assumption] = ()
     kind: ClassVar[str] = "mitigate"
+    """Always `"mitigate"`."""
 
 
 @dataclass(frozen=True, slots=True)
 class Transfer(Treatment[RatingT]):
     """The risk is shared with or moved to another party, e.g. a supplier.
 
-    Without a residual, it is the original rating. The party is named in the
-    rationale.
+    The rationale names the party. The threat needs a rating. Without `residual`, the
+    residual risk is the rating.
     """
 
     _: KW_ONLY
@@ -98,14 +104,19 @@ class Transfer(Treatment[RatingT]):
     references: Sequence[str] = ()
     assumptions: Sequence[Assumption] = ()
     kind: ClassVar[str] = "transfer"
+    """Always `"transfer"`."""
 
 
 @dataclass(frozen=True, slots=True)
 class Eliminate(Treatment[RatingT]):
-    """The cause is removed, usually by a model change.
+    """The cause of the threat is removed, usually by a change of the model.
 
-    `change_reference` names the change (an ADR, a commit, a ticket). Without a
-    residual, it is the lowest risk level. A rating is optional.
+    `change_reference` names the change, e.g. a decision record, a commit or a ticket.
+    The threat doesn't need a rating, unless there is a `residual`. Without one, the
+    residual risk is the lowest level.
+
+    The entry stays in the assessment when the threat is gone. `Analysis.eliminated`
+    lists it then.
     """
 
     _: KW_ONLY
@@ -114,15 +125,19 @@ class Eliminate(Treatment[RatingT]):
     references: Sequence[str] = ()
     assumptions: Sequence[Assumption] = ()
     kind: ClassVar[str] = "eliminate"
+    """Always `"eliminate"`."""
 
 
 @dataclass(frozen=True, slots=True)
 class Verification:
-    """Confirms that a treatment is implemented (ADR-0022)."""
+    """Confirms that a treatment is implemented. Pass it to `Entry.verify`."""
 
     evidence: Sequence[str]
+    """References to tests, reviews or audits, as a list with at least one string."""
     date: datetime.date | None = None
+    """When it was verified."""
     by: str | None = None
+    """Who verified it."""
 
     def __post_init__(self) -> None:
         _copy_sequences(self, "evidence")
@@ -167,12 +182,14 @@ def _reference(arguments: Sequence[object], then: str = "") -> ThreatReference:
 
 
 class Entry(Generic[RatingT]):
-    """The decisions about one threat. Methods record and return the entry.
+    """The decisions about one threat. `Assessment.threat` creates it.
 
-    A method called twice is reported by `analyze`, so a mistake isn't swallowed
-    silently.
+    Each method records a decision and returns the entry, so calls can be chained. An
+    entry has a triage (`not_applicable` or `duplicate_of`), or a rating, which a
+    treatment and a verification can follow. An `Eliminate` needs no rating.
 
-    `Assessment.threat` creates the entries.
+    The methods don't check what they record. `analyze` reports what doesn't fit, also
+    a method that was called twice.
     """
 
     def __init__(self, threat: ThreatReference) -> None:
@@ -183,22 +200,23 @@ class Entry(Generic[RatingT]):
         self.triages: list[Triage] = []
 
     def rate(self, rating: RatingT) -> Self:
-        """Record the rating, an instance of the rating class of the scheme."""
+        """Rate the threat, with the rating class of the scheme of the model, e.g.
+        `SimpleRating`."""
         self.ratings.append(rating)
         return self
 
     def treat(self, treatment: Treatment[RatingT]) -> Self:
-        """Record the treatment."""
+        """Record what is done about the threat."""
         self.treatments.append(treatment)
         return self
 
     def verify(self, verification: Verification) -> Self:
-        """Record that the treatment is implemented."""
+        """Confirm that the treatment is implemented. An `Accept` can't be verified."""
         self.verifications.append(verification)
         return self
 
     def not_applicable(self, justification: str) -> Self:
-        """Triage: the threat doesn't apply."""
+        """Close the threat, since it doesn't apply. The justification says why."""
         self.triages.append(Triage("not_applicable", justification))
         return self
 
@@ -211,10 +229,11 @@ class Entry(Generic[RatingT]):
     @overload
     def duplicate_of(self, threat_id: str, justification: str, /) -> Self: ...
     def duplicate_of(self, *arguments: Any) -> Self:
-        """Triage: another threat covers this one.
+        """Close the threat, since another one covers it.
 
-        The other threat is an ID string, a manual threat, or a rule and an
-        element as for `Assessment.threat`.
+        The other threat is named as for `Assessment.threat`: by a rule and an
+        element, by a manual threat or by its ID. The justification is the last
+        argument. Raises `TypeError` for other arguments.
         """
         *target, justification = arguments or ("",)  # none raise below
         reference = _reference(target, ", and then a justification")
@@ -226,7 +245,27 @@ class Entry(Generic[RatingT]):
 
 
 class Assessment(Generic[RatingT]):
-    """The assessment of one model. Pass it to `analyze` with that model."""
+    """The decisions about the threats of one model. Pass it to `analyze` with the
+    model.
+
+    >>> from threatweaver import (
+    ...     Assessment, Mitigate, Model, Process, RiskLevel, SimpleRating, analyze
+    ... )
+    >>> from threatweaver.profiles import simple
+    >>> api = Process("api", "API")
+    >>> model = Model("shop", "Shop", profile=simple.profile, elements=[api])
+    >>> assessment = Assessment(model)
+    >>> entry = assessment.threat("STRIDE.S.process@api").rate(
+    ...     SimpleRating(level=RiskLevel.HIGH.because("The network is open."))
+    ... ).treat(
+    ...     Mitigate("Mutual TLS", residual=SimpleRating.residual(level=RiskLevel.LOW))
+    ... )
+    >>> print(analyze(model, assessment).threat("STRIDE.S.process@api"))
+    STRIDE.S.process@api: treated, mitigate, risk HIGH -> LOW
+    """
+
+    model: Model[RatingT]
+    """The model that the assessment is for."""
 
     def __init__(self, model: Model[RatingT]) -> None:
         self.model = model
@@ -244,13 +283,17 @@ class Assessment(Generic[RatingT]):
     @overload
     def threat(self, threat_id: str, /) -> Entry[RatingT]: ...
     def threat(self, *arguments: Any) -> Entry[RatingT]:
-        """The entry for a threat, named by a rule and an element, by a manual
-        threat or by its ID.
+        """Create the entry for a threat. A threat can have one entry.
 
-        pyright checks that the element has the target type of the rule. An ID
-        string `<rule-id>@<element-id>` is for ports, elements inside
-        components and removed elements. A string that names no threat is
-        reported as an orphan.
+        The threat is named in one of three ways:
+
+        - by a rule and an element, e.g. `generic.tampering_flow` and a flow;
+        - by a manual threat;
+        - by its ID, ``<rule-id>@<element-id>``. Use it for elements inside of a
+          component and for ones that are no longer in the model.
+
+        Raises `TypeError` for other arguments. It doesn't check whether the threat
+        exists. `Analysis.orphans` has the entries whose threat doesn't.
         """
         entry = Entry[RatingT](_reference(arguments))
         self.entries.append(entry)

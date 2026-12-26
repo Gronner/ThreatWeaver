@@ -1,20 +1,17 @@
-"""The `generic` profile: STRIDE per element and the CVSS v4.0 rating scheme.
+"""The `generic` profile: STRIDE for each element, rated with CVSS v4.0.
 
-The rules follow the STRIDE-per-element chart of Hernan, Lambert, Ostwald and
-Shostack ("Uncover Security Design Flaws Using the STRIDE Approach", MSDN
-Magazine, 2006; Shostack, "Threat Modeling: Designing for Security", 2014,
-Appendix B): an external entity is open to S and R, a process to S, T, R, I, D
-and E, a data store to T, R, I and D, a data flow to T, I and D.
+The rules follow the chart of Hernan, Lambert, Ostwald and Shostack ("Uncover
+Security Design Flaws Using the STRIDE Approach", MSDN Magazine, 2006; Shostack,
+"Threat Modeling: Designing for Security", 2014, Appendix B). An external entity can
+have the threats S and R, a process S, T, R, I, D and E, a data store T, R, I and D,
+and a flow T, I and D.
 
-A rule without a condition is a reminder: it produces a threat for every
-element of its type. This includes repudiation of a data store, which
-applies only if the store holds logs. Other data-store rules check the
-levels of stored data. Flow rules check message authentication at trust
-boundaries, encryption of confidential data and the availability of
-carried data (chapter 8.7). Unset properties can leave threats undecided.
+A rule without a condition is a reminder: each element of its type gets the threat.
+The other rules look at the assets and properties of the element. If one of these is
+unset, the threat can be undecided (`Threat.undecided`).
 
-The IDs are `STRIDE.<letter>.<element type>`, the Python names
-`<category>_<element type>`.
+The IDs of the rules are ``STRIDE.<letter>.<element type>``, e.g. ``STRIDE.T.flow`` for
+`tampering_flow`.
 """
 
 from __future__ import annotations
@@ -55,6 +52,7 @@ spoofing_external_entity = Rule(
     title="{{ target.name }} can be spoofed",
     description="An attacker may pose as {{ target.name }}.",
 )
+"""Someone poses as the external entity. For every external entity."""
 
 repudiation_external_entity = Rule(
     id="STRIDE.R.external-entity",
@@ -66,6 +64,7 @@ repudiation_external_entity = Rule(
         " the system can prove otherwise."
     ),
 )
+"""The external entity denies what it did. For every external entity."""
 
 spoofing_process = Rule(
     id="STRIDE.S.process",
@@ -76,6 +75,7 @@ spoofing_process = Rule(
         "An attacker may pose as {{ target.name }} to the elements it talks to."
     ),
 )
+"""Someone poses as the process. For every process."""
 
 tampering_process = Rule(
     id="STRIDE.T.process",
@@ -87,6 +87,7 @@ tampering_process = Rule(
         " {{ target.name }}."
     ),
 )
+"""Someone changes the process or its configuration. For every process."""
 
 repudiation_process = Rule(
     id="STRIDE.R.process",
@@ -98,6 +99,7 @@ repudiation_process = Rule(
         " to whoever caused it."
     ),
 )
+"""The process acts without a record of who caused it. For every process."""
 
 disclosure_process = Rule(
     id="STRIDE.I.process",
@@ -109,6 +111,7 @@ disclosure_process = Rule(
         " for example through errors, logs or side channels."
     ),
 )
+"""The process reveals information. For every process."""
 
 denial_of_service_process = Rule(
     id="STRIDE.D.process",
@@ -120,6 +123,7 @@ denial_of_service_process = Rule(
         " by exhausting its resources."
     ),
 )
+"""The process is made unavailable. For every process."""
 
 elevation_of_privilege_process = Rule(
     id="STRIDE.E.process",
@@ -131,6 +135,7 @@ elevation_of_privilege_process = Rule(
         " allowed to do."
     ),
 )
+"""The process does more than its caller is allowed to do. For every process."""
 
 tampering_data_store = Rule(
     id="STRIDE.T.data-store",
@@ -140,6 +145,8 @@ tampering_data_store = Rule(
     title="Data in {{ target.name }} can be tampered with",
     description=f"An attacker may change {_DATA} in {{{{ target.name }}}}.",
 )
+"""Someone changes data in the store. For a data store that holds an asset with
+an integrity of `Level.MEDIUM` or higher."""
 
 repudiation_data_store = Rule(
     id="STRIDE.R.data-store",
@@ -151,6 +158,8 @@ repudiation_data_store = Rule(
         " be changed or deleted in {{ target.name }} without a trace."
     ),
 )
+"""Someone changes the log without a trace. For every data store, although it only
+applies to one with logs."""
 
 disclosure_data_store = Rule(
     id="STRIDE.I.data-store",
@@ -160,6 +169,8 @@ disclosure_data_store = Rule(
     title="Data in {{ target.name }} can be disclosed",
     description=f"Someone who shouldn't may read {_DATA} in {{{{ target.name }}}}.",
 )
+"""Someone reads data in the store. For a data store that holds an asset with a
+confidentiality of `Level.HIGH`."""
 
 denial_of_service_data_store = Rule(
     id="STRIDE.D.data-store",
@@ -169,6 +180,8 @@ denial_of_service_data_store = Rule(
     title="{{ target.name }} can be made unavailable",
     description=f"{{{{ target.name }}}} may become unavailable, and with it {_DATA}.",
 )
+"""The data store is made unavailable. For a data store that holds an asset with an
+availability of `Level.MEDIUM` or higher."""
 
 tampering_flow = Rule(
     id="STRIDE.T.flow",
@@ -181,6 +194,8 @@ tampering_flow = Rule(
         " forge messages without the receiver detecting it."
     ),
 )
+"""Someone changes or forges data on the way. For a flow that crosses a trust
+boundary and isn't `FlowProps.authenticated`."""
 
 disclosure_flow = Rule(
     id="STRIDE.I.flow",
@@ -193,6 +208,8 @@ disclosure_flow = Rule(
         f" Data carried by {{{{ target.name }}}}: {_DATA}."
     ),
 )
+"""Someone reads data on the way. For a flow that isn't `FlowProps.encrypted` and
+carries an asset with a confidentiality of `Level.HIGH`."""
 
 denial_of_service_flow = Rule(
     id="STRIDE.D.flow",
@@ -205,6 +222,8 @@ denial_of_service_flow = Rule(
         f" Data carried by the flow: {_DATA}."
     ),
 )
+"""Someone blocks or delays the flow. For a flow that carries an asset with an
+availability of `Level.MEDIUM` or higher."""
 
 profile = Profile(
     "generic",
@@ -231,3 +250,5 @@ profile = Profile(
         untreated_risk_above=RiskLevel.HIGH,
     ),
 )
+"""The profile. Its ratings are CVSS v4.0, see `threatweaver.rating.cvss40`. It sets
+`Lint.UNTREATED_RISK_ABOVE` to `LintLevel.WARN`, for `RiskLevel.HIGH` and higher."""

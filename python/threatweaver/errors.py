@@ -1,4 +1,4 @@
-"""Exceptions of the front end."""
+"""The exceptions."""
 
 from __future__ import annotations
 
@@ -21,12 +21,12 @@ def _printable(problems: Sequence[str]) -> list[str]:
 
 
 class ThreatWeaverError(Exception):
-    """Base class of the exceptions that ThreatWeaver raises on its own.
+    """Base class of the exceptions of ThreatWeaver.
 
     `except ThreatWeaverError` catches an invalid model, a report that can't be
-    generated and denied lint findings. The subclasses say which one it is and
-    carry the details. Misuse of the API in Python code (a `TypeError`, an unknown
-    port) isn't part of it.
+    generated and lint findings at level `deny`. The subclasses say which of these it
+    is and have the details. Some calls also raise built-in exceptions, e.g.
+    `KeyError` for an unknown port.
     """
 
     def __reduce__(self) -> tuple[Any, ...]:
@@ -39,10 +39,23 @@ class ThreatWeaverError(Exception):
 
 
 class ModelError(ThreatWeaverError):
-    """The model, the assessment or another argument is invalid.
+    """The model, the assessment or an argument is invalid.
 
-    Carries every problem found, not just the first.
+    `analyze` raises it, and so do some constructors and functions, e.g. `Component`.
+    It has all problems that were found and not only the first. The next call can find
+    others, since some checks only run if the ones before find nothing.
+
+    >>> from threatweaver import Model, ModelError, Process, analyze
+    >>> model = Model("shop", "Shop", elements=[Process("API", "API")])
+    >>> try:
+    ...     analyze(model)
+    ... except ModelError as error:
+    ...     print(len(error.problems))
+    1
     """
+
+    problems: list[str]
+    """The problems, one text each. Most name the ID of the object that is wrong."""
 
     def __init__(self, problems: Sequence[str]) -> None:
         self.problems = _printable(problems)
@@ -52,10 +65,11 @@ class ModelError(ThreatWeaverError):
 
 
 class ReportError(ThreatWeaverError):
-    """The report couldn't be generated. Carries every problem found.
+    """The report can't be generated. `Analysis.report` raises it."""
 
-    A problem in a custom template names the file, line and column.
-    """
+    problems: list[str]
+    """The problems, one text each. An error in a template has the file, line and
+    column if they are known."""
 
     def __init__(self, problems: Sequence[str]) -> None:
         self.problems = _printable(problems)
@@ -68,15 +82,17 @@ class ReportError(ThreatWeaverError):
 
 
 class LintError(ThreatWeaverError):
-    """Lints at level `deny` have findings. Carries all of them.
+    """Lints at level `deny` have findings.
 
-    `findings` are the findings at level `deny`. `analysis` is the complete
-    result, including the findings at other levels, so a report can still be
-    generated from it.
-
-    It can't be pickled, since it holds the analysis (ADR-0002). A worker process
-    calls `analyze` with `raise_on_deny=False` and returns the findings as text.
+    `analyze` raises it, unless `raise_on_deny` is false. It can't be pickled. A
+    worker process can call `analyze` with `raise_on_deny=False` and return the
+    findings as text.
     """
+
+    findings: tuple[LintFinding, ...]
+    """The findings at level `deny`."""
+    analysis: Analysis
+    """The complete result with all findings, e.g. to create a report from it."""
 
     def __init__(self, findings: Sequence[LintFinding], analysis: Analysis) -> None:
         self.findings = tuple(findings)
