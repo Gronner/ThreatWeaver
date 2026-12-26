@@ -33,8 +33,8 @@ cargo install --locked cargo-deny@0.22.3 cargo-cyclonedx@0.5.10
 cargo install --locked cargo-about@0.9.3 --features cli
 ```
 
-The recipes for the SBOM and the notices also call `python3`, which has to be
-3.11 or newer.
+The recipes for the SBOM and the notices also call the `python3` of your system,
+which has to be 3.12 or newer.
 
 ## Setup
 
