@@ -310,7 +310,8 @@ class Element(Generic[PropsT]):
 
     @property
     def props(self) -> PropsT:
-        """The properties. Without `props` in the constructor, none has a value."""
+        """The properties. Without `props` in the constructor, only those with a default
+        in the schema have a value."""
         if self._props is None:
             self._props = cast("PropsT", element_schema(type(self))())
         return self._props
@@ -954,11 +955,16 @@ class Model(Generic[RatingT]):
     `assets` are only needed for what nothing else names. Assumptions and manual
     threats always have to be passed.
 
+    An element brings the component that owns it into the model, but an asset or a
+    control doesn't. If the model uses one and nothing else leads to its component,
+    pass the component in `components`. Otherwise `analyze` raises `ModelError`.
+
     The ratings of its threats use one scheme: `rating_scheme` if it is given, else the
     one of the profile, else the simple scheme (`threatweaver.rating.simple`). The
     type parameter `RatingT` is the rating class of that scheme.
 
-    Creating a model checks nothing. `analyze` raises `ModelError` with all problems.
+    Creating a model checks nothing. `analyze` does, and raises `ModelError` with the
+    problems that it found.
     """
 
     id: str
