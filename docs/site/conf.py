@@ -1,5 +1,6 @@
 """Sphinx configuration of the documentation site (`just docs`, ADR-0034)."""
 
+import sys
 from importlib.metadata import distribution
 from pathlib import Path
 from typing import Any
@@ -8,6 +9,7 @@ import threatweaver
 
 SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent.parent
+sys.path.insert(0, str(SITE / "extensions"))
 
 # The documentation of a release is built from its wheel, `/latest/` from the
 # source tree. The name of the version is also its directory on the site.
@@ -20,12 +22,29 @@ project_copyright = "Gronner"
 # The banner of the theme calls a version with "dev" in it unstable.
 version = release = "dev" if from_source else threatweaver.__version__
 
-extensions = ["myst_parser", "sphinx.ext.autodoc"]
-exclude_patterns = ["licenses/*"]
+extensions = ["myst_parser", "sphinx.ext.autodoc", "python_reference"]
+exclude_patterns = ["licenses/*", "extensions/*"]
 
 # Single backticks in docstrings are code, and links if they name a documented
 # object.
 default_role = "py:obj"
+
+# Every public member is shown, also one without a docstring.
+autodoc_default_options = {"members": True, "undoc-members": True}
+autodoc_member_order = "bysource"
+# Defaults as they are in the source, e.g. `RiskLevel` and not `<enum 'RiskLevel'>`.
+autodoc_preserve_defaults = True
+# A longer signature has each parameter on a line of its own.
+python_maximum_signature_line_length = 80
+
+# A name that leads nowhere is an error. Backticks also have parameters, IDs and code
+# in them, so only what looks like a class, its member or a full name counts there.
+# Type variables have no entry of their own.
+nitpicky = True
+nitpick_ignore_regex = [
+    ("py:obj", r"(?!([A-Z][a-z]\w*|threatweaver)(\.\w+)*$).*"),
+    ("py:.*", r"(threatweaver\.\w+\.)?([A-Z]|\w+T)"),
+]
 
 # `[text](repo:path)` links to a file of the repository at the same version.
 myst_url_schemes: dict[str, Any] = {
@@ -38,6 +57,8 @@ myst_url_schemes: dict[str, Any] = {
 html_theme = "pydata_sphinx_theme"
 html_title = f"{project} {version_name}"
 html_copy_source = False
+html_static_path = ["static"]
+html_css_files = ["reference.css"]
 # The page stands alone, so its navigation would be empty.
 html_sidebars: dict[str, list[str]] = {"licenses": []}
 html_theme_options = {

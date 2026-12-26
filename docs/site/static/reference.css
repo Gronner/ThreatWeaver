@@ -1,0 +1,8 @@
+/* Long names in the reference would be cut off in a narrow window. */
+dt.sig {
+  overflow-wrap: anywhere;
+}
+
+dt.sig .pre {
+  white-space: normal;
+}

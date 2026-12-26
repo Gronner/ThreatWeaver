@@ -8,8 +8,7 @@ This documentation is being written. Until it is complete, the
 [README](repo:README.md) shows an example and how to install the library.
 
 - [User guide](guide/index.md): not written yet.
-- [Python reference](reference/index.md): `analyze` and the exceptions. The
-  other names are missing.
+- [Python reference](reference/index.md): all public classes and functions.
 - [Internal API](internal/index.md): not written yet. It is for people who work
   on ThreatWeaver itself.
 
