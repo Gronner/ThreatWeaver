@@ -433,3 +433,21 @@ def test_a_release_has_the_documentation_of_its_tested_wheel() -> None:
     # PyPI gets the wheels and the source distribution only.
     for job in ("pypi", "testpypi"):
         assert "mv release/*.whl release/*.tar.gz dist/" in jobs[job]
+
+
+def test_the_pages_workflow_writes_nothing_but_the_site() -> None:
+    pages = ROOT / ".github" / "workflows" / "pages.yaml"
+    assert "pull_request" not in text_of(pages).split("\njobs:\n", 1)[0]
+    jobs = jobs_of(pages)
+    writing = {
+        job: set(re.findall(r"^      ([\w-]+): write$", text, re.MULTILINE))
+        for job, text in jobs.items()
+    }
+    assert writing == {"site": set(), "deploy": {"pages", "id-token"}}
+    # A run for a release has the tag as its ref, but `/latest/` is main.
+    assert re.search(r"^          ref: main$", jobs["site"], re.MULTILINE)
+    # What is published is never built from a cache.
+    assert CACHE_SETTING.findall(jobs["site"]) == [
+        ("cache", "false"),
+        ("enable-cache", "false"),
+    ]
