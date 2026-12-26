@@ -62,6 +62,7 @@ class Schemas(Collecting):
                 )
 
     def _field_types(self, cls: type[Any]) -> dict[str, Any]:
+        """The resolved annotations of a class. Empty if they can't be resolved."""
         if cls not in self._hints:
             try:
                 self._hints[cls] = typing.get_type_hints(cls)
@@ -221,6 +222,7 @@ class Schemas(Collecting):
         return any(name in self._wrong_declarations[klass] for klass in cls.__mro__)
 
     def _schema(self, cls: type[Any]) -> None:
+        """Register the schema of a class and those of its bases."""
         if cls in self.schemas:
             return
         self.schemas[cls] = None  # guards against cycles
@@ -260,6 +262,7 @@ class Schemas(Collecting):
         }
 
     def _type(self, declared_type: Any, where: str) -> IR:
+        """Encode the declared type of a property, and register an enum in it."""
         if declared_type is bool:
             return {"type": "bool"}
         if declared_type is int:
@@ -360,6 +363,10 @@ class Schemas(Collecting):
         return encoded
 
     def _encode(self, value: Any, declared_type: Any, where: str) -> tuple[bool, IR]:
+        """Whether a value has the declared type, and its encoding.
+
+        The caller reports a value of the wrong type.
+        """
         invalid: tuple[bool, IR] = (False, {"type": "invalid"})
         if declared_type is bool:
             return (
@@ -471,6 +478,7 @@ class Schemas(Collecting):
         return {"type": "invalid"}
 
     def _float(self, value: float, where: str) -> IR:
+        """Encode a float. JSON has no infinity and no NaN."""
         if math.isfinite(value):
             return {"type": "float", "value": float(value)}
         self._report_once(f"{where}: {shown(value)} is not a finite number")
@@ -585,6 +593,7 @@ def _type_name(field_type: IR) -> str:
 
 
 def _describe(declared_type: Any) -> str:
+    """A declared type, for messages."""
     return (
         declared_type.__name__
         if isinstance(declared_type, type)

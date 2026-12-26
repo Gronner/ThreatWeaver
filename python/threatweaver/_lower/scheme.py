@@ -69,6 +69,7 @@ class Schemes(Schemas):
         return None
 
     def _rating_scheme(self) -> IR:
+        """Lower the scheme of the model. That of the profile is checked, too."""
         scheme = self._scheme()
         self._profile_scheme()
         for name in ("id", "kind"):
@@ -279,6 +280,7 @@ class Schemes(Schemas):
 
 
 def _as_scale(value: Any) -> type[Scale] | None:
+    """The value if it is a scale, else `None`."""
     return value if isinstance(value, type) and issubclass(value, Scale) else None
 
 

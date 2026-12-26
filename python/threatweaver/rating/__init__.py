@@ -318,7 +318,7 @@ class MatrixResidual[L: Scale, I: Scale](Residual[MatrixRating[L, I]]):
 
 
 def member_name(member: object) -> str:
-    """A member as in the source, `Scale.MEMBER`. Anything else as Python shows it."""
+    """A member as in the source, ``Scale.MEMBER``. Anything else as Python shows it."""
     return (
         f"{type(member).__name__}.{member.name}"
         if isinstance(member, Scale) and member.name in type(member).__members__

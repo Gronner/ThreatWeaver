@@ -18,12 +18,13 @@ from typing import Any, cast, overload
 from threatweaver._expr import Expr, ListExpr, Node, PairExpr
 
 _MISSING: Any = object()
+"""The default of a property that has none, since `None` can be one."""
 
 type StrPath = str | os.PathLike[str]
 """A file system path as an argument."""
 
-# Constructors take a parameter named `id`, which shadows the builtin.
 object_id = builtins.id
+"""The builtin `id`, which the parameter `id` of the constructors shadows."""
 
 
 class NotAList:
@@ -173,6 +174,7 @@ class Prop[T]:
 
     @property
     def has_default(self) -> bool:
+        """Whether `prop` was given a default, which can be `None`."""
         return self.default is not _MISSING
 
     def __set_name__(self, owner: type[Any], name: str) -> None:
