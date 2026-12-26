@@ -73,3 +73,5 @@ subdirectory such as `status/vendor`. Change every `@preview/...` import,
 including those inside dependencies, to a local path to the entry file.
 For example, `/vendor/plot/lib.typ` starts at the template directory, not your
 system root. Keep the bundled report import as it is.
+
+Next: [Give the API a property](properties.md).

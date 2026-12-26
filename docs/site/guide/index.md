@@ -27,4 +27,7 @@ assess
 lints
 report
 template
+properties
+rules
+rating
 ```

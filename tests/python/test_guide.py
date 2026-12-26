@@ -93,3 +93,18 @@ def test_the_guide_reports(tmp_path: Path) -> None:
     )
     assert run_python(tmp_path, "-c", render) == ""
     assert "Local chart" in text_of((tmp_path / "status.pdf").read_bytes())
+
+
+def test_extensions_build_on_the_locker(tmp_path: Path) -> None:
+    shutil.copy(ROOT / "examples/quickstart.py", tmp_path)
+    script = tmp_path / "extend.py"
+    (program,) = listing("properties", "python")
+    script.write_text(program, encoding="utf-8")
+    assert run_python(tmp_path, script.name) == ""
+    expected = ""
+    for name in ("rules", "rating"):
+        code, output = listing(name, "python", "text")
+        program += "\n\n" + code
+        expected += output
+        script.write_text(program, encoding="utf-8")
+        assert run_python(tmp_path, script.name) == expected
