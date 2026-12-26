@@ -98,7 +98,8 @@ notices-check:
 # signatures look. Bump it by hand.
 docs_python := "3.15"
 
-# Build the documentation site into target/docs/html/, with warnings as errors.
+# Build the documentation site into target/docs/html/, with warnings as errors,
+# and check that the reference has all public names and no others.
 # Without `wheel` it documents the source tree, for which the native module is
 # built again first. A release passes its wheel.
 docs wheel="":
@@ -106,6 +107,7 @@ docs wheel="":
     {{ if wheel == "" { "uv run maturin develop --uv" } else { "uv pip install --python target/docs/environment --no-deps " + wheel } }}
     rm -rf target/docs/html target/docs/doctrees
     {{ if wheel == "" { "PYTHONPATH=python " } else { "" } }}target/docs/environment/bin/sphinx-build --fail-on-warning --keep-going --doctree-dir target/docs/doctrees docs/site target/docs/html
+    {{ if wheel == "" { "PYTHONPATH=python " } else { "" } }}target/docs/environment/bin/python scripts/check_reference.py target/docs/html
 
 # Pack the built documentation into dist/docs-<version>.zip for a release.
 docs-archive version:
