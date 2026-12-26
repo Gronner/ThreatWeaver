@@ -95,6 +95,7 @@ impl Checked {
 }
 
 impl Checker<'_> {
+    /// Add a problem. `place` is the part of the scheme, `level` or `value`.
     fn problem(&mut self, place: &str, message: String) {
         self.problems.push(format!(
             "rating scheme '{}', {place}: {message}",
@@ -109,6 +110,7 @@ impl Checker<'_> {
             .map(|typed| Checked { kind: typed.kind })
     }
 
+    /// Like [`Self::check`], with the range of the result.
     fn step(&mut self, place: &str, step: &Step) -> Option<Typed> {
         match step {
             Step::Factor { name } => self.factor(place, name),
@@ -121,6 +123,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The lowest and the highest weight of a scale, which counts as used.
     fn scale_range(&mut self, place: &str, scale: &str) -> Option<(i128, i128)> {
         self.scales.insert(scale.to_owned());
         let Some(variants) = self.schemas.enum_variants(scale) else {
@@ -132,6 +135,7 @@ impl Checker<'_> {
         Some((i128::from(*min), i128::from(*max)))
     }
 
+    /// A factor gives a member of its scale. It counts as used.
     fn factor(&mut self, place: &str, name: &str) -> Option<Typed> {
         let Some(scale) = self.factors.get(name) else {
             self.problem(place, format!("unknown factor '{name}'"));
@@ -147,6 +151,7 @@ impl Checker<'_> {
         })
     }
 
+    /// The arguments of `sum`, `max` or `min`, which need at least one.
     fn arguments(&mut self, place: &str, operation: &str, args: &[Step]) -> Option<Vec<Typed>> {
         if args.is_empty() {
             self.problem(place, format!("'{operation}' needs at least one argument"));
@@ -157,6 +162,7 @@ impl Checker<'_> {
         typed.into_iter().collect()
     }
 
+    /// A sum gives a number, which has to fit into 64 bits for all ratings.
     fn sum(&mut self, place: &str, args: &[Step]) -> Option<Typed> {
         let typed = self.arguments(place, "sum", args)?;
         let min: i128 = typed.iter().map(|typed| typed.min).sum();
@@ -304,6 +310,7 @@ impl Checker<'_> {
         fine
     }
 
+    /// A lookup needs one entry for each variant of the scale of its argument.
     fn lookup(&mut self, place: &str, arg: &Step, table: &[LookupEntry]) -> Option<Typed> {
         let scale = self.member_argument(place, "lookup", arg);
         let covered = scale.as_deref().map(|scale| {
@@ -315,6 +322,8 @@ impl Checker<'_> {
         if covered == Some(true) { typed } else { None }
     }
 
+    /// A matrix needs one row for each variant of the row scale, and one cell
+    /// in it for each variant of the column scale.
     fn matrix(
         &mut self,
         place: &str,
@@ -354,6 +363,7 @@ impl Checker<'_> {
         if fine { typed } else { None }
     }
 
+    /// The bounds have to increase, and every result is a member of one scale.
     fn thresholds(
         &mut self,
         place: &str,
@@ -456,6 +466,8 @@ pub fn evaluate(step: &Step, factors: &[FactorResult], schemas: &Schemas) -> Opt
     }
 }
 
+/// `max` or `min`, which give a member under the same condition as in the
+/// check.
 fn extreme(
     args: &[Step],
     factors: &[FactorResult],
@@ -485,6 +497,7 @@ fn extreme(
     }
 }
 
+/// A result of a table or a bound, with the weight of a member.
 fn result(result: &StepResult, schemas: &Schemas) -> Option<Evaluated> {
     match result {
         StepResult::Int { value } => Some(Evaluated::Number(*value)),

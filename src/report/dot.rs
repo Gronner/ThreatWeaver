@@ -90,11 +90,13 @@ struct Dot {
 }
 
 impl Dot {
+    /// Add text to both versions.
     fn push(&mut self, text: &str) {
         self.plain.push_str(text);
         self.push_colored(text);
     }
 
+    /// Add text to the colored version only.
     fn push_colored(&mut self, text: &str) {
         if let Some(DotPart::Text(last)) = self.colored.last_mut() {
             last.push_str(text);
@@ -117,6 +119,7 @@ fn quote(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
+/// The Graphviz shape of an element.
 fn shape(kind: ElementKind) -> &'static str {
     match kind {
         ElementKind::ExternalEntity => "box",
@@ -226,6 +229,7 @@ struct Writer<'a> {
     children: HashMap<Option<&'a str>, Vec<&'a str>>,
     /// Boundaries that hold at least one node, directly or in a child.
     populated: HashSet<&'a str>,
+    /// The number of clusters so far, which the name of the next one has.
     clusters: usize,
 }
 
@@ -289,6 +293,7 @@ impl<'a> Writer<'a> {
         populated
     }
 
+    /// The elements outside of every boundary, then all clusters.
     fn top_level(&mut self, dot: &mut Dot, diagram: &mut Diagram) {
         self.scope(None, 1, dot, diagram);
     }

@@ -1,7 +1,7 @@
 //! The rule engine.
 //!
 //! A rule's condition is evaluated in three-valued logic
-//! ([ADR-0005](../docs/adr/0005-declarative-rules-without-python-callables.md)).
+//! ([ADR-0005](https://github.com/Gronner/ThreatWeaver/blob/main/docs/adr/0005-declarative-rules-without-python-callables.md)).
 //! Anything that depends on an unset property is *unknown*, and so is an
 //! optional one that is `none` where a value is needed. A rule produces a threat
 //! unless its condition is *false*, so a missing value never hides a threat.
@@ -41,6 +41,7 @@ impl std::ops::Not for Truth {
 }
 
 impl Truth {
+    /// False if one side is false, even if the other one is unknown.
     pub fn and(self, other: Self) -> Self {
         match (self, other) {
             (Self::False, _) | (_, Self::False) => Self::False,
@@ -49,6 +50,7 @@ impl Truth {
         }
     }
 
+    /// True if one side is true, even if the other one is unknown.
     pub fn or(self, other: Self) -> Self {
         !((!self).and(!other))
     }
@@ -77,6 +79,7 @@ enum RuntimeValue {
 }
 
 impl RuntimeValue {
+    /// The name of the type, for messages.
     fn kind(&self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -99,11 +102,13 @@ struct Object<'a> {
     props: &'a BTreeMap<String, Value>,
 }
 
+/// Evaluates conditions on one element, the target.
 struct Evaluator<'a> {
     model: &'a Model,
     element: &'a ElementDefinition,
 }
 
+/// The error says what doesn't fit. `evaluate` adds the rule and the element.
 type EvalResult<T> = Result<T, String>;
 
 /// Evaluate all rules on all elements. Threats come out sorted by element ID
@@ -176,6 +181,7 @@ fn manual_threat(manual: &ManualThreatDefinition, element: &ElementDefinition) -
     }
 }
 
+/// The threat of a rule on an element, `None` if the condition is false.
 fn evaluate(
     model: &Model,
     rule_index: usize,
@@ -236,6 +242,8 @@ impl Evaluator<'_> {
         }
     }
 
+    /// The value of a node. `object` is the target or, inside `any` and `all`,
+    /// the related asset.
     fn value(&self, expr: &Expr, object: Object<'_>) -> EvalResult<RuntimeValue> {
         match expr {
             Expr::Lit { value } => self.to_runtime_value(value),
@@ -325,6 +333,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// The values of the two arguments of a comparison or of `in`.
     fn value_pair(
         &self,
         args: &[Expr],
@@ -356,6 +365,7 @@ impl Evaluator<'_> {
         Ok(truth_value(combine(left, self.truth(right, object)?)))
     }
 
+    /// `<`, `<=`, `>` or `>=`. Unknown if a side is unknown or `none`.
     fn ordering(
         &self,
         args: &[Expr],
@@ -369,6 +379,7 @@ impl Evaluator<'_> {
         })
     }
 
+    /// A value of the IR, with the number of an enum variant looked up.
     fn to_runtime_value(&self, value: &Value) -> EvalResult<RuntimeValue> {
         Ok(match value {
             Value::Bool { value } => RuntimeValue::Bool(*value),
@@ -394,6 +405,7 @@ impl Evaluator<'_> {
         })
     }
 
+    /// A value that the core derives for the target.
     fn derived(&self, owner: &str, name: &str) -> EvalResult<RuntimeValue> {
         let element = self.element;
         if !element.types.iter().any(|type_id| type_id == owner) {
@@ -499,6 +511,7 @@ impl Evaluator<'_> {
     }
 }
 
+/// The argument of an operation that takes one.
 fn first(args: &[Expr]) -> EvalResult<&Expr> {
     match args {
         [only] => Ok(only),

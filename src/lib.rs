@@ -4,6 +4,15 @@
 //! it ([`validate`]), evaluates the rules ([`engine`]) and keeps the result
 //! ([`analysis`]), then runs the lints ([`lint`]). [`report`] turns the result
 //! into a PDF. [`bindings`] is the Python API.
+//!
+//! This documentation is for people who work on ThreatWeaver, and nothing in it
+//! is stable. The [internal API] leads from a task to the module, and has the
+//! internal Python modules. The comments refer to the chapters of the
+//! [architecture documentation] and to its [decision records] (ADR).
+//!
+//! [internal API]: https://gronner.github.io/ThreatWeaver/latest/internal/index.html
+//! [architecture documentation]: https://github.com/Gronner/ThreatWeaver/blob/main/docs/design/README.md
+//! [decision records]: https://github.com/Gronner/ThreatWeaver/blob/main/docs/adr/README.md
 
 pub mod analysis;
 pub mod assessment;

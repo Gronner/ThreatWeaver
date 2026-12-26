@@ -45,12 +45,14 @@ fn quoted(id: Option<&str>) -> String {
     id.map_or_else(|| "none".to_owned(), |id| format!("'{id}'"))
 }
 
+/// Runs the checks. Each method adds the problems of one part of the IR.
 struct Checker<'a> {
     model: &'a Model,
     problems: &'a mut Vec<String>,
 }
 
 impl Checker<'_> {
+    /// All checks, in the order in which the problems are reported.
     fn run(&mut self) {
         let model = self.model;
         if model.ir.model.id.is_empty() {
@@ -77,6 +79,7 @@ impl Checker<'_> {
             .extend(crate::lint::check_configuration(model));
     }
 
+    /// No enum has a variant twice.
     fn enums(&mut self) {
         for definition in &self.model.ir.enums {
             let mut names: Vec<&str> = Vec::new();
@@ -92,6 +95,8 @@ impl Checker<'_> {
         }
     }
 
+    /// The bases of the schemas exist, and the properties have valid types and
+    /// defaults.
     fn schemas(&mut self) {
         let schemas = &self.model.schemas;
         for schema in &self.model.ir.schemas {
@@ -125,6 +130,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The enum in a type exists.
     fn field_type(&mut self, location: &str, declared: &FieldType) {
         match declared {
             FieldType::Enum { id } if self.model.schemas.enum_variants(id).is_none() => {
@@ -149,6 +155,7 @@ impl Checker<'_> {
             })
     }
 
+    /// The schema has these properties, and the values match their types.
     fn props(&mut self, subject: &str, schema: &str, props: &BTreeMap<String, Value>) {
         for (name, value) in props {
             match self.model.schemas.field(schema, name) {
@@ -165,6 +172,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The IDs, parents and ports of the components.
     fn components(&mut self) {
         for component in &self.model.ir.components {
             let id = &component.id;
@@ -210,6 +218,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The IDs and parents of the boundaries, which can't form a cycle.
     fn boundaries(&mut self) {
         let model = self.model;
         for boundary in &model.ir.boundaries {
@@ -276,6 +285,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The IDs, types, schemas and values of the assets.
     fn assets(&mut self) {
         let model = self.model;
         for asset in &model.ir.assets {
@@ -293,6 +303,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The IDs, kinds and evidence of the controls.
     fn controls(&mut self) {
         let model = self.model;
         for control in &model.ir.controls {
@@ -325,6 +336,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The IDs, statuses, related objects and evidence of the assumptions.
     fn assumptions(&mut self) {
         let model = self.model;
         for assumption in &model.ir.assumptions {
@@ -370,6 +382,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The IDs, values and references of the DFD elements and the flows.
     fn elements(&mut self) {
         for element in &self.model.ir.elements {
             let subject = format!("element '{}'", element.id);
@@ -403,6 +416,8 @@ impl Checker<'_> {
         }
     }
 
+    /// The ID of an element is the path of its component, if it has one, then a
+    /// local ID.
     fn element_id(&mut self, subject: &str, element: &ElementDefinition) {
         let id = &element.id;
         if !is_full_id(id) {
@@ -427,6 +442,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The endpoints, the data and the counterpart of a flow.
     fn flow(&mut self, subject: &str, element: &ElementDefinition) {
         let is_flow = element.types.iter().any(|type_id| type_id == FLOW);
         let Some(flow) = &element.flow else {
@@ -479,6 +495,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The assets in a data store.
     fn store(&mut self, subject: &str, element: &ElementDefinition) {
         let Some(store) = &element.store else {
             return;
@@ -495,6 +512,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The IDs and the content of the rules.
     fn rules(&mut self) {
         for rule in &self.model.ir.rules {
             let subject = format!("rule '{}'", rule.id);
@@ -523,6 +541,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The IDs, elements, titles, categories and kinds of the manual threats.
     fn manual_threats(&mut self) {
         let model = self.model;
         for threat in &model.ir.manual_threats {
@@ -565,6 +584,8 @@ impl Checker<'_> {
         }
     }
 
+    /// The schema, the category, the kinds and the condition of a rule, also
+    /// against the elements it applies to.
     fn rule(&mut self, subject: &str, rule: &RuleDefinition) {
         if self.model.schemas.get(&rule.schema).is_none() {
             self.problems

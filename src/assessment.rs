@@ -44,6 +44,7 @@ pub enum ControlState {
     Implemented,
 }
 
+/// A control with its state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ControlView {
     pub id: String,
@@ -74,6 +75,7 @@ pub struct AssumptionView {
     pub threats: Vec<String>,
 }
 
+/// Why a threat needs no rating or treatment.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum TriageResult {
@@ -81,6 +83,7 @@ pub enum TriageResult {
     Duplicate { of: String, justification: String },
 }
 
+/// The treatment of a threat. Its residual is a part of [`Assessed`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TreatmentResult {
     pub kind: TreatmentKind,
@@ -91,6 +94,7 @@ pub struct TreatmentResult {
     /// The IDs of the assumptions it relies on, sorted. Only the IDs, since each
     /// [`AssumptionView`] lists all threats that rely on it.
     pub assumptions: Vec<String>,
+    /// Only an `Eliminate` has one: the change that removed the threat.
     pub change_reference: Option<String>,
 }
 
@@ -103,6 +107,7 @@ impl TreatmentResult {
     }
 }
 
+/// How a treatment was verified.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct VerificationResult {
     pub evidence: Vec<String>,
@@ -142,12 +147,16 @@ pub struct EliminatedThreat {
     pub relies_on_invalid_assumption: bool,
 }
 
+/// Why an entry is orphaned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OrphanReason {
     UnknownElement,
     UnknownRule,
+    /// The element and the rule or manual threat exist, but give no threat
+    /// together.
     NoMatch,
+    /// The threat exists, but not the one it is a duplicate of.
     UnknownDuplicateTarget,
 }
 
@@ -367,6 +376,7 @@ fn threat_order(id: &str) -> (String, String) {
     (element_id.to_owned(), rule_id.to_owned())
 }
 
+/// A control with its state, `None` for an unknown ID.
 fn control_view(
     model: &Model,
     id: &str,
@@ -454,6 +464,7 @@ fn set_controls(
     threat.assessment.controls = controls;
 }
 
+/// A treatment with the controls it references.
 fn treatment_result(
     model: &Model,
     treatment: &TreatmentDefinition,
@@ -622,6 +633,7 @@ fn assess(
     }
 }
 
+/// The result of an `Eliminate` entry whose threat isn't generated.
 fn eliminate(
     model: &Model,
     entry: &EntryDefinition,
@@ -726,6 +738,7 @@ fn explain(
     }
 }
 
+/// Why a rule gives no threat on an element.
 fn no_match(element: &ElementDefinition, rule: &RuleDefinition) -> String {
     if element.types.contains(&rule.target) {
         format!(
@@ -758,6 +771,7 @@ fn suggest<'a>(candidates: impl Iterator<Item = (&'a Threat, &'a str)>, old: &st
         .collect()
 }
 
+/// The result of an entry whose threat isn't generated.
 fn orphan(
     model: &Model,
     threats: &[Threat],

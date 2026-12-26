@@ -35,6 +35,7 @@ use crate::threat::{Category, Threat};
 /// The version of the shape of the data.
 pub const FORMAT_VERSION: u32 = 10;
 
+/// Everything a template can read, as `data.json`.
 #[derive(Debug, Clone, Serialize)]
 pub struct ReportData {
     pub format_version: u32,
@@ -59,6 +60,7 @@ pub struct ReportData {
     pub diagram: Diagram,
 }
 
+/// The texts of the model itself.
 #[derive(Debug, Clone, Serialize)]
 pub struct ModelData {
     pub id: String,
@@ -86,6 +88,7 @@ pub struct SchemeData {
     pub matrix: Option<MatrixData>,
 }
 
+/// A factor of the rating scheme with its scale.
 #[derive(Debug, Clone, Serialize)]
 pub struct SchemeFactorData {
     pub name: String,
@@ -107,12 +110,14 @@ pub struct MatrixData {
     pub cells: Vec<Vec<String>>,
 }
 
+/// A variant of a scale.
 #[derive(Debug, Clone, Serialize)]
 pub struct LevelData {
     pub variant: String,
     pub weight: i64,
 }
 
+/// A trust boundary with the elements directly in it.
 #[derive(Debug, Clone, Serialize)]
 pub struct BoundaryData {
     pub id: String,
@@ -125,6 +130,7 @@ pub struct BoundaryData {
     pub elements: Vec<String>,
 }
 
+/// A component with what belongs to it.
 #[derive(Debug, Clone, Serialize)]
 pub struct ComponentData {
     pub id: String,
@@ -139,6 +145,7 @@ pub struct ComponentData {
     pub assets: Vec<String>,
 }
 
+/// An asset with the elements that carry, hold or name it.
 #[derive(Debug, Clone, Serialize)]
 pub struct AssetData {
     pub id: String,
@@ -153,6 +160,7 @@ pub struct AssetData {
     pub elements: Vec<String>,
 }
 
+/// A DFD element or a flow with its threats.
 #[derive(Debug, Clone, Serialize)]
 pub struct ElementData {
     pub id: String,
@@ -179,16 +187,19 @@ pub struct ElementData {
     pub highest_level: Option<String>,
 }
 
+/// What only a flow has.
 #[derive(Debug, Clone, Serialize)]
 pub struct FlowData {
     pub source: String,
     pub destination: String,
     /// The IDs of the assets, sorted.
     pub data: Vec<String>,
+    /// The ID of its counterpart.
     pub pair: Option<String>,
     pub crosses_boundary: bool,
 }
 
+/// A control with its state, and where it is used.
 #[derive(Debug, Clone, Serialize)]
 pub struct ControlData {
     pub id: String,
@@ -219,6 +230,7 @@ pub struct ThreatData {
     pub element_kind: ElementKind,
 }
 
+/// A rule of the profile.
 #[derive(Debug, Clone, Serialize)]
 pub struct RuleData {
     pub id: String,
@@ -253,6 +265,7 @@ pub struct LintCounts {
     pub total: usize,
 }
 
+/// A lint with its level and the number of its findings.
 #[derive(Debug, Clone, Serialize)]
 pub struct LintSummary {
     pub id: &'static str,
@@ -298,6 +311,7 @@ pub struct AssumptionCounts {
     pub invalid: usize,
 }
 
+/// How many threats have each status.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct StatusCounts {
     pub identified: usize,
@@ -307,6 +321,7 @@ pub struct StatusCounts {
     pub verified: usize,
 }
 
+/// How many threats have each kind of treatment.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct TreatmentCounts {
     pub accept: usize,
@@ -428,6 +443,7 @@ fn lints(analysis: &Analysis) -> LintsData {
     }
 }
 
+/// The variants of a scale, lowest first.
 fn variants(model: &Model, scale: &str) -> Vec<LevelData> {
     ordered_variants(&model.schemas, scale)
         .into_iter()
