@@ -56,3 +56,4 @@ decision, write a new ADR and set the old one's status to *Superseded by ...*.
 | [0031](0031-performance-target-checked-by-hand.md) | A performance target that is checked by hand | Accepted |
 | [0032](0032-wrap-long-words-with-a-native-function.md) | Wrap long words with a native function | Accepted |
 | [0033](0033-stability-policy-from-1-0-on.md) | Stability policy from 1.0 on | Accepted |
+| [0034](0034-documentation-with-sphinx-on-github-pages.md) | Documentation with Sphinx on GitHub Pages | Proposed |
