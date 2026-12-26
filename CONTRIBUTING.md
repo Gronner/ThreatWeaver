@@ -77,6 +77,9 @@ agents.
   decision needs a new record.
 - The [deployment view](docs/design/07_deployment_view.md) says how wheels are
   built, tested and released.
+- The [internal API](https://gronner.github.io/ThreatWeaver/latest/internal/)
+  leads from a task to the module, and documents the Rust core and the internal
+  Python modules.
 - The [roadmap](docs/roadmap.md) says what comes next and what was postponed.
 
 ## Pull requests

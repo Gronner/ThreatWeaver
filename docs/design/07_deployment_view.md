@@ -354,6 +354,21 @@ installed package (`scripts/check_reference.py`). Every public name and member
 (8.14) has to be in it, and no others. The signatures have to show the arguments
 of generic types, which Sphinx drops in some cases.
 
+The section "Internal API" is for contributors and only in `/latest/`:
+
+- The pages in `docs/site/internal/` show the internal Python modules, and the
+  native module from its stubs. `check_reference.py` keeps them apart from the
+  reference: each internal module needs a page there, a public name must not be
+  on one, and the guide and the reference don't link to them.
+- `scripts/rust_docs.py` runs `cargo doc` with private items and puts the result
+  into `internal/rust/`. It fails for each warning of rustdoc, e.g. a broken
+  link, and for a type or function without documentation that is reachable from
+  outside the crate. Private items, `pub` items of private modules, fields and
+  variants aren't checked for documentation. The script also checks the links
+  from the pages of Sphinx.
+- `just docs <wheel>` leaves all of that out and needs no Rust toolchain. The
+  documentation of a release has one page there, which links to `/latest/`.
+
 GitHub Pages serves the site at <https://gronner.github.io/ThreatWeaver/>:
 
 | Path | Content |

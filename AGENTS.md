@@ -62,6 +62,8 @@ same recipes. What the table in CONTRIBUTING.md leaves out:
   `docs_python`), since Sphinx needs a newer Python than the library. It
   rebuilds the native module first, or documents the given wheel instead. Then
   `scripts/check_reference.py` compares the reference with the public names.
+  Without a wheel, it also builds the internal API with the Rust documentation
+  (`scripts/rust_docs.py`, output in `target/docs/rust/`).
 - `just docs-archive <version>`, `just docs-site`: the archive of a release, and
   the site with all versions from the archives in `target/docs/releases/`. To
   try the switcher, serve `target/docs/site` as `/ThreatWeaver/`.
@@ -159,6 +161,13 @@ Chapter 7.2 describes the workflows, the caches and the release process.
   `:exclude-members:` and in `HIDDEN` of `scripts/check_reference.py`. A
   constructor goes into `NO_CONSTRUCTOR` there and in
   `docs/site/extensions/python_reference.py`.
+- The internal API (`docs/site/internal/`) is only in `/latest/`. A new internal
+  Python module needs a page there. `[text](rust:ir/index.html)` links from
+  these pages to rustdoc. The guide and the reference don't link to them.
+- A Rust type or function needs a doc comment if it is reachable from outside
+  the crate, or `just docs` fails. It doesn't check the others, e.g. `pub` items
+  of the private module `rating::steps`. They, fields and variants get one if
+  the name doesn't say enough.
 - Docstrings of public names are for users: no chapters, ADRs or internal names.
   They say how a call fails if the call itself raises. Mistakes that `analyze`
   reports are explained once, on the start page of the reference.
