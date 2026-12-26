@@ -41,10 +41,15 @@ and users need to know what they can rely on when they update the library.
   | Data flow | `STRIDE.T.flow`, `STRIDE.I.flow`, `STRIDE.D.flow` |
 
 - **Stability from 1.0.** The ID, target type and category of a rule of
-  `generic` never change, and no rule is removed before 2.0. A minor version
-  may add rules and change conditions, titles and descriptions, and lists
-  them in the changelog. A patch version changes none. A user who needs a
-  fixed behavior replaces the rule in a derived profile.
+  `generic` never change, and no rule is added or removed before 2.0. A minor
+  version may change conditions, titles and descriptions, and lists them in the
+  changelog. A patch version changes none. A user who needs a fixed behavior
+  replaces the rule in a derived profile.
+- **Users can extend STRIDE.** They can add rules with IDs that start with
+  `STRIDE.` to a derived profile, and manual threats with such IDs. A new
+  built-in rule in `generic` could have the same ID as one of theirs, and their
+  model would no longer be valid. So the library extends STRIDE in new profiles,
+  which a model has to choose.
 - **The built-in profiles set `untreated-risk-above` to `warn`**, threshold
   `RiskLevel.HIGH`.
 
@@ -64,5 +69,5 @@ and users need to know what they can rely on when they update the library.
   ([ADR-0033](0033-stability-policy-from-1-0-on.md)) builds on this one.
 - The built-in element types get no new properties in v1. Properties such as
   `authenticated` on a process or `stores_logs` on a data store could turn
-  reminders into conditions. They would change the built-in schemas, and they
-  can be added later.
+  reminders into conditions. They would change the built-in schemas, so they
+  need a major version (ADR-0033).
