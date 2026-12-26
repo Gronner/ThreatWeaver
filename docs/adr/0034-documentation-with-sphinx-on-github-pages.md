@@ -52,6 +52,11 @@ internal API.
   the Python documentation, which has a license of its own.
 - The theme is pydata-sphinx-theme, since we don't want to maintain JavaScript
   of our own for a version switcher.
+- The internal API is only in `/latest/`, since only contributors need it, and
+  they work on `main`. It has pages for the internal Python modules, and the
+  output of `cargo doc` with private items for the Rust core. The documentation
+  of a release has a page that links to `/latest/` instead. So its build needs
+  no Rust toolchain, and its archive stays small.
 - `just docs` builds the site with warnings as errors, locally as in CI. It uses
   an environment of its own with a fixed Python version, since Sphinx needs a
   newer one than the library. The tools are a dependency group of their own.
@@ -89,7 +94,12 @@ GitHub Pages will host the site:
   update of Sphinx can break it.
 - The site contains files of Sphinx, the theme and the libraries inside it. It
   has a page with their licenses.
-- GitHub Pages allows 1 GB, which is enough for a few hundred versions.
+- GitHub Pages allows 1 GB, which is enough for a few hundred versions. The Rust
+  documentation has about 21 MB, but is there only once. As long as no release
+  has documentation, `/stable/` has a copy of it, too.
+- The Rust documentation has a design and a search of its own. Sphinx doesn't
+  know its pages, so a script of our own checks the links to them.
+- The search in `/latest/` finds internal names next to the public ones.
 - Nobody sees a preview of a pull request. Reviewers build the site themselves.
 - Read the Docs stays the alternative. It has versions and previews without any
   work, but shows ads and builds outside our CI.
