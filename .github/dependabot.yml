@@ -2,7 +2,8 @@
 # Pinned actions are updated together with their `# vX.Y.Z` comment.
 #
 # Not covered by Dependabot: the tool versions in workflow inputs
-# (`cargo-deny@...`, `cargo-cyclonedx@...`). Bump them by hand.
+# (`cargo-deny@...`, `cargo-about@...`, `cargo-cyclonedx@...`). Bump them
+# by hand in the workflows and in CONTRIBUTING.md.
 version: 2
 
 updates:

@@ -24,7 +24,7 @@ developer machine or a CI runner. There are no servers or services.
                                         │  └─ threatweaver._core (native, incl. Typst,   │
                                         │     diagraph WASM, fonts, default template)    │
                                         │ user repository: model.py, assessment, rules   │
-                                        │ output: report.pdf, results.json               │
+                                        │ output: report.pdf                             │
                                         └────────────────────────────────────────────────┘
 ```
 
@@ -108,17 +108,18 @@ threatweaverlib-<version>.dist-info/
 
 ### CI pipeline
 
-CI runs on GitHub Actions. All workflow steps call `just` recipes, so a
-contributor runs the same commands locally (`just ci` runs everything). The
-workflows pin every action to a commit SHA.
+CI runs on GitHub Actions. The workflows share `just` recipes with contributors.
+`just ci` runs `lint`, `test`, `audit`, `sbom`, `notices-check` and `docs`.
+Wheel builds and tests have separate recipes. The workflows pin every action to
+a commit SHA.
 
 | Workflow | Trigger | Content |
 |----------|---------|---------|
-| `ci.yaml` | Pull request, push to `main` | `lint` (including the workflows, with actionlint and zizmor), `test` (Python 3.12 and 3.15, to exercise the abi3 build), `audit` and `notices` jobs, and `docs`, which builds the documentation site |
-| `sbom.yaml` | Pull request, push to `main` | Generates the CycloneDX SBOM. On `main` it also uploads the SBOM to Dependency-Track (see 8.13). |
-| `wheels.yaml` | Pull request and push to `main` that change the build (code, resources, tests, manifests, lock files, `justfile`, the wheel scripts and workflows), manual, called by `release.yaml` | Checks the source distribution and runs the linters, then builds, checks and tests the Linux x86_64 wheel, or in a release all eight wheels and a wheel from the source distribution (see "Wheel builds") |
+| `ci.yaml` | Pull request, push to `main`, manual | `lint` (including the workflows, with actionlint and zizmor), `test` (Python 3.12 and 3.15, to exercise the abi3 build), `audit` and `notices` jobs, and `docs`, which builds the documentation site |
+| `sbom.yaml` | Pull request, push to `main`, manual | Generates the CycloneDX SBOM. Pushes to `main` and manual runs on `main` also upload it to Dependency-Track (see 8.13). |
+| `wheels.yaml` | Pull request or push to `main` matching the workflow's `build-paths` filter, manual, called by `release.yaml` | Checks the source distribution and runs the linters, then builds, checks and tests the Linux x86_64 wheel, or in a release all eight wheels and a wheel from the source distribution (see "Wheel builds") |
 | `build-wheel.yaml` | Called by `wheels.yaml` | Builds, checks and tests the wheel of one platform |
-| `release.yaml` | Tag that equals the version, manual (dry run or TestPyPI) | Checks, `wheels.yaml`, SBOM, documentation, checksums and attestations, draft GitHub release, PyPI, Dependency-Track (see "Release process") |
+| `release.yaml` | Push of a version-shaped tag (`X.Y.Z` or `X.Y.Z-…`), manual (dry run or TestPyPI) | Checks the tag against the version on tag pushes, runs `wheels.yaml` and prepares the release files. Only tag pushes trigger attestations, the draft GitHub release and uploads to PyPI and Dependency-Track (see "Release process"). |
 | `pages.yaml` | Push to `main`, published GitHub release, manual | Assembles the documentation site and deploys it to GitHub Pages (see "Documentation site") |
 
 On a pull request with a warm cache, `wheels.yaml` should take at most 10
@@ -200,7 +201,7 @@ its container. Local actions need no entry. Our reusable workflows
 
 ([ADR-0026](../adr/0026-wheel-builds-from-just-recipes.md))
 
-Each wheel is built on a native runner of its platform with `just wheel`
+Each platform wheel is built on a native runner with `just wheel`
 (`maturin build --profile <profile> --locked`). The Linux wheels are linked
 with zig (`maturin[zig]`, locked in `uv.lock`), which targets glibc 2.28 and
 musl from the runner. macOS wheels get `MACOSX_DEPLOYMENT_TARGET` from the
@@ -211,8 +212,8 @@ musl from the runner. macOS wheels get `MACOSX_DEPLOYMENT_TARGET` from the
 
 | Run | Wheels | Profile | Rust cache |
 |-----|--------|---------|------------|
-| Pull request, push to `main`, manual | `manylinux_2_28_x86_64` | `release-quick` (the release profile without LTO) | Dependencies restored, written on `main` only |
-| Release (`release.yaml`, tag or manual dry run) | All eight below, and a wheel from the source distribution | `release` (fat LTO) | None |
+| Pull request, push to `main`, manual | `manylinux_2_28_x86_64` | `release-quick` (no LTO, 16 codegen units instead of 1) | Dependencies restored, written on `main` only |
+| Release (`release.yaml`, tag or manual run) | All eight below | `release` (fat LTO) | None |
 
 With the dependencies cached, the quick wheel takes seconds to build instead
 of minutes, and it is 17.2 MB instead of 15.8 MB. It is checked and tested
@@ -231,11 +232,11 @@ dry run before the tag.
 | `win_amd64` | `windows-2025` | runner |
 | `win_arm64` | `windows-11-arm` | runner |
 
-- Each job checks its wheel with `just check-dist`. Then `scripts/test_wheel.py`
-  installs it into a fresh virtual environment, with the test dependencies
-  pinned in `uv.lock` (dependency group `test`), checks that `threatweaver` is
-  imported from that environment, and runs the whole Python test suite from the
-  checkout. The wheel is uploaded only after its tests have passed.
+- Each platform job checks its wheel with `just check-dist`. Then
+  `scripts/test_wheel.py` installs it into a fresh virtual environment with the
+  test dependencies pinned in `uv.lock` (group `test`). It checks that Python
+  imports `threatweaver` from that environment and runs the whole Python test
+  suite from the checkout. The job uploads the wheel only if its tests pass.
 - The container tests mount the repository read-only and run without network
   (SR-DIST-04, scenario O1). A first container of the same image downloads the
   test dependencies, with their hashes checked. The second one has no network
@@ -246,11 +247,13 @@ dry run before the tag.
   manylinux image runs on pull requests, too, bare Alpine only in a release run.
   The macOS and Windows tests have a network.
 - Fast checks gate the slow ones: the source distribution and the linters
-  (`just lint`) first, then the wheel builds. In a release these are the eight
-  wheels and a wheel built from the source distribution with a Rust toolchain
-  (`just wheel-from-sdist`, SR-DIST-10), which is tested, too, and a last job
-  checks the complete set (`just check-dist --complete`). The matrices keep
+  (`just lint`) first, then the wheel builds. The matrices keep
   `fail-fast: false`, so one run shows every platform that fails.
+- In release mode a separate job on `ubuntu-24.04` builds a wheel from the
+  source distribution with `uv build --wheel` (`just wheel-from-sdist`,
+  SR-DIST-10). It tests that wheel on Python 3.12 only, without `check-dist`
+  or upload. A final job checks the eight platform wheels and the source
+  distribution together (`just check-dist --complete`).
 - The container images of the tests are pinned by digest in the `justfile`, the
   Rust toolchain in the workflows. Dependabot doesn't see either: they are
   bumped by hand, like the tool versions in the workflow inputs.
@@ -375,7 +378,7 @@ GitHub Pages serves the site at <https://gronner.github.io/ThreatWeaver/>:
 |------|---------|
 | `/latest/` | The documentation of `main` |
 | `/<version>/` | The documentation of a release, as it was built then |
-| `/stable/` | A copy of the newest final release. Without one, of the newest pre-release with documentation, and without that, of `/latest/` |
+| `/stable/` | A copy of the newest final release with a documentation archive, falling back to the newest pre-release with an archive, then to `/latest/` |
 | `/versions.json` | The versions, for the switcher and the banner on old versions. All released versions read it, so its format has to stay compatible |
 | `/` | Leads to `/stable/` |
 
@@ -388,8 +391,9 @@ GitHub Pages serves the site at <https://gronner.github.io/ThreatWeaver/>:
   No job can write to the repository.
 - A run that a published release starts has its tag as ref. The environment
   `github-pages` therefore has to allow the release tags next to `main`.
-- To remove or replace the documentation of a release, change its file on GitHub
-  and start `pages.yaml` by hand.
+- If a documentation archive is lost, restore the original `docs-<version>.zip`
+  after checking it against `SHA256SUMS` and its attestation, then start
+  `pages.yaml` by hand. A new build is not a replacement for the attested file.
 - Pull requests build the site in `ci.yaml`. There is no preview.
 
 One-time setup, done by the maintainer:
@@ -413,7 +417,8 @@ per update for review. It never merges. It covers three ecosystems:
 
 New releases wait seven days before Dependabot proposes them (security updates
 excepted). Dependabot doesn't see the tool versions in the workflow inputs
-(`cargo-deny`, `cargo-cyclonedx`). They are bumped by hand.
+(`cargo-deny`, `cargo-about`, `cargo-cyclonedx`). Bump them by hand in the
+workflows and in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 Dependabot's `github-actions` entry also covers the actions of the wheel and
 release workflows. The pinned `just` version, the Rust toolchain of the wheel
