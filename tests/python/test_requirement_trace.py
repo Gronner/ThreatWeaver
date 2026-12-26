@@ -67,6 +67,13 @@ def problems_of_row(row: str) -> list[str]:
     problems += [f"not in backticks: {stray}" for stray in STRAY.findall(outside)]
     if "`" in outside:
         problems.append("a backtick without its counterpart")
+    _, _, status, evidence, *_ = row.split("|")
+    if (
+        status.strip() == "done"
+        and not any(TEST.fullmatch(span) for span in CODE_SPAN.findall(evidence))
+        and not re.search(r"\bNo test:\s+\S", evidence)
+    ):
+        problems.append("no test or reason")
     return problems
 
 
@@ -86,6 +93,13 @@ def test_every_requirement_and_scenario_has_one_row() -> None:
         text_of(SCENARIOS)
     )
     assert ROW_ID.findall(text_of(TRACE)) == expected
+
+
+def test_done_needs_a_test_or_a_reason_why_there_is_none() -> None:
+    assert problems_of_row("| X1 | done | `Flow` | |") == ["no test or reason"]
+    assert problems_of_row("| X1 | done | No test: | |") == ["no test or reason"]
+    assert not problems_of_row("| X1 | done | No test: checked by hand. | |")
+    assert not problems_of_row("| X1 | after v1 | | |")
 
 
 GOOD_RUST = "tests/integration/webshop.rs::id_syntax_is_checked"
