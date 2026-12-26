@@ -62,7 +62,8 @@ CI runs the same recipes. `just` without arguments lists all of them.
 | `just audit` | Check the dependencies for vulnerabilities and licenses |
 | `just sbom` | Write the SBOM to `sbom.json` |
 | `just notices` | Write `THIRD-PARTY-LICENSES.md` again |
-| `just ci` | Run the lints, the tests, the audit, the SBOM and the check of the notices |
+| `just docs` | Build the documentation site into `target/docs/html/` |
+| `just ci` | Run the lints, the tests, the audit, the SBOM, the check of the notices and the documentation |
 
 [AGENTS.md](AGENTS.md) has the details, the conventions for code, tests and
 documents, and the known pitfalls. It is written for people and for coding
