@@ -41,9 +41,11 @@ is the fallback if chaining turns out awkward under pyright or ruff format.
 
 A threat is referenced by rule and element objects where possible: a typo
 becomes an unknown name, and pyright checks the element against the rule's
-target type. Strings stay necessary for ports, elements inside components
-and removed elements. A typo in a string isn't silent: the entry is reported
-as an orphan with suggestions.
+target type. Object references use the current IDs even after a rename. A
+string keeps the ID as written, so it can also name a threat on a removed
+element. If no threat matches the ID, the entry is an orphan unless its
+treatment is `Eliminate`. In that case the analysis records an eliminated
+threat and can't distinguish a typo from an intentional elimination.
 
 ## Consequences
 

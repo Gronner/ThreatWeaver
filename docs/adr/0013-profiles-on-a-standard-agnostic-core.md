@@ -30,10 +30,10 @@ in examples, tests or documentation. Their concepts and methods may be used.
 Examples that need a scheme of that shape invent their scales, cells and
 thresholds.
 
-A model uses at most one profile. Without a profile, it has no rules and rates
-with the simple scheme, which keeps minimal models (e.g. in tests and examples)
-short. Profiles can't be combined, because each one brings its own rules, lint
-defaults and report templates. A profile prescribes a rating scheme, which a
+A model uses at most one profile. Without a profile, it has no rules and uses
+the simple scheme unless the model specifies another one. This default keeps
+minimal models short. Profiles can't be combined, since each has its own rules,
+lint defaults and report templates. A profile sets a rating scheme, which a
 model can replace by choosing another one explicitly (ADR-0012). A profile can
 be derived from another profile by adding, replacing or removing rules and by
 changing the scheme, the lint configuration and the template

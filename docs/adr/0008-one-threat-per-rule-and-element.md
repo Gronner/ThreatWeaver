@@ -16,7 +16,7 @@ on a data flow diagram works per element.
 ## Decision
 
 We will generate at most one threat per rule and element. The affected assets
-are attached to the threat and referenced in its description.
+are attached to the threat. Its description may mention them but need not.
 
 ## Consequences
 

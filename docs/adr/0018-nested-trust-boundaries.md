@@ -15,10 +15,11 @@ it hard to derive which flows cross them. Real systems have nested trust zones.
 ## Decision
 
 We will model trust boundaries as nested containers. A boundary lists its
-children, which are elements and other boundaries. This is the only place that
-records membership. Elements don't reference their boundary. Each element
-belongs to at most one innermost boundary, so listing an element in two
-boundaries is a validation error. Component instances don't imply boundaries.
+children: nodes, components and other boundaries, not flows. Listing a component
+includes its nodes. Component instances don't imply boundaries of their own.
+Nodes don't reference their boundary. Several boundaries can list the same
+node if they lie on one ancestor chain. The deepest one is its innermost
+boundary. Membership in unrelated boundaries is a validation error.
 The core derives from the boundary tree whether a flow crosses a boundary (the
 innermost boundaries of its endpoints differ), and rules can match on that.
 Diagrams render boundaries as nested clusters.

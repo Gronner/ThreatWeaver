@@ -38,5 +38,7 @@ This decision may be revisited in the future (e.g. automatic IDs).
 - A component function has to pass the controls and assets it creates to the
   component to get them namespaced.
 - Users have to come up with IDs, which adds some modeling effort.
-- Renaming an ID orphans its threats' assessment entries. The `orphaned-assessment`
-  lint reports this, but re-keying is manual.
+- Object references in an assessment follow ID changes. Users must update
+  string IDs themselves. If the old ID no longer matches a threat, the
+  `orphaned-assessment` lint reports the entry unless its treatment is
+  `Eliminate`. Such entries record eliminated threats instead.

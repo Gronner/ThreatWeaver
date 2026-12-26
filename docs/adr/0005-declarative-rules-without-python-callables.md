@@ -24,8 +24,9 @@ description templates are rendered in Rust as well.
 
 A property can be *unset*: it has no value and no default, e.g. an optional
 property the user left out, or a required one that's still missing in a draft.
-Conditions are evaluated in three-valued logic. Anything that uses an unset
-property (a comparison, a bare boolean property, its negation) is *unknown*.
+Conditions are evaluated in three-valued logic. A comparison with an unset
+property, a bare unset boolean property and its negation are *unknown*.
+Membership in an empty list is false even if the value sought is unset.
 `and`, `or` and `not` follow the usual rules: `false and unknown` is false,
 `true or unknown` is true, and every other combination with *unknown* stays
 unknown. A rule produces a threat unless its condition is false. So an unset
