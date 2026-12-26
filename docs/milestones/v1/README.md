@@ -6,13 +6,9 @@ requirements are done, and the [roadmap](../../roadmap.md) what is in v1. This
 document is deleted before the release of 1.0. What is still valid then moves to
 the design, the ADRs or the roadmap.
 
-Work packages 1 to 7 and 10 to 13 are done. The numbers of the packages and of
-the decisions stay as they were.
-
-What is left, in this order:
-
-1. The user documentation (work package 8).
-2. The rest of work package 9: a release candidate, and then 1.0.
+Work packages 1 to 8 and 10 to 13 are done. The numbers of the packages and of
+the decisions stay as they were. Work package 9 has the release candidate and
+the final release left.
 
 The stability policy and the public names of work package 9 are done, since the
 API reference depends on them.
@@ -232,7 +228,7 @@ the later steps have to know.
 | 3. Public API | missing docstrings, how calls fail, the Python reference, a test that it is complete | done |
 | 4. Guide and README | `examples/quickstart.py`, tutorials, concepts, README with badges, links and classifiers in `pyproject.toml` | done |
 | 5. Internal API | `cargo doc` with private items and the internal Python modules, in a section of their own on the site | done |
-| 6. Corrections | stale statements in the design, the requirement trace, "Done when" | open |
+| 6. Corrections | stale statements in the design, the requirement trace, "Done when" | done |
 
 What the later steps have to know from step 1:
 
@@ -330,6 +326,21 @@ What the later steps have to know from step 5:
 - The comments in the Rust code and in the internal Python modules refer to
   chapters and ADRs. A chapter that gets another number changes them (step 6).
 
+What work package 9 has to know from step 6:
+
+- Every requirement in scope is marked done. Every done row names a test.
+  The tests of the benchmark tools don't measure P1. The tests of the release
+  files don't show that installation from PyPI works. Repeat both manual
+  checks for the candidate. Keep the scope of the offline check clear (O1).
+- The guide examples run in the Python suite. The documentation and Pages
+  jobs passed on `9df3859a`. The Linux wheel job on that revision isn't the
+  full matrix. Check the examples on every release wheel in the dry run.
+- The decisions below are settled. No numbered ADR was still proposed at the
+  end of step 6. Check again before the freeze.
+- Review the installation instructions in the README and guide for each
+  release. Check the version switcher and the internal API link after
+  publication. Remove this document and its incoming links before 1.0.
+
 Rules for all steps:
 
 - Every example in the documentation runs as a test: README, guide and
@@ -425,8 +436,8 @@ The details that the steps have to cover:
   - Two flows with the same `FlowProps` object share it, so changing it changes
     both.
   - Leave out a property that isn't known. `None` is rejected unless the type
-    allows it, also for `confidentiality`, `integrity` and `availability`,
-    although the signature in chapter 8.1 shows `None` as their default.
+    allows it. Omit unknown levels of `confidentiality`, `integrity` and
+    `availability` (8.1).
   - The names in the diagram get small in long chains. A custom template with a
     landscape page gives them more room.
   - A generic element type gets its schema from a named subclass (8.2):
