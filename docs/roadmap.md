@@ -17,11 +17,8 @@ done and what is missing. The library itself has all features of v1. The
 [architecture documentation](design/README.md) describes them. The refactoring
 before 1.0 (work package 7) is done.
 
-What is left, planned in the [v1 milestone](milestones/v1/README.md):
-
-1. A user guide, and API documentation generated for Python and Rust.
-2. A release candidate, and then 1.0. The milestone document is deleted before
-   the release.
+The [v1 milestone](milestones/v1/README.md) covers the release candidate and
+the final release. The milestone document is deleted before 1.0.
 
 ## Maintenance with a deadline
 
