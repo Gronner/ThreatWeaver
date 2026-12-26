@@ -14,10 +14,12 @@ Core capabilities:
 
 1. **Modeling**: external entities, processes, data stores, one-way flows and
    nested trust boundaries, plus assets, controls, assumptions and
-   reusable components. All model elements carry typed, user-extensible properties.
+   reusable components. DFD elements and assets can carry custom typed
+   properties.
 2. **Threat generation**: declarative rules match DFD element types and
    properties and produce at most one threat per rule and DFD element. Each threat
-   gets a stable, human-readable ID (`<threat-id>@<element-id>`).
+   gets a stable, human-readable ID (`<rule-id>@<full-element-id>`). Manual
+   threats use their own ID with the component path instead of the rule ID.
 3. **Assessment**: triage, rating with a pluggable rating scheme, treatment
    decisions (accept, mitigate, eliminate, transfer), residual risk and
    verification of implemented treatments.

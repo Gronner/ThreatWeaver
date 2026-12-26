@@ -15,7 +15,7 @@
   author             schemes, templates ──▶│ ThreatWeaver │──────────────▶ │ Reviewer,     │
                                            │              │                │ product owner │
                                            └──────┬───────┘                └───────────────┘
-                                                  │ check findings, structured results
+                                                  │ check findings, Python result views
                                                   ▼
                                            ┌──────────────┐
                                            │ CI pipeline  │
@@ -27,7 +27,7 @@
 
 | Partner                  | Input to ThreatWeaver | Output from ThreatWeaver |
 |--------------------------|-----------------------|--------------------------|
-| Threat modeler           | Model and assessment as Python code | Check findings, PDF report, structured results |
+| Threat modeler           | Model and assessment as Python code | Check findings, PDF report, Python result views |
 | System architect / developer | Model parts, components, specialized element types | Check findings |
 | Rule and profile author  | Rules, element types, property schemas, rating schemes, lint defaults, report templates (as Python packages; templates in Typst) | — |
 | Reviewer / assessor      | — | PDF report |
@@ -55,11 +55,10 @@ Out of scope:
 │                                              │ lowers model once (PyO3 call)      │
 │                                              ▼                                    │
 │                                     threatweaver._core (native Rust extension)    │
-│                                              │                                    │
-└──────────────────────────────────────────────┼────────────────────────────────────┘
-                                               │ writes
-                                               ▼
-                                   file system: PDF report, JSON results
+│                                                                                   │
+└───────────────────────────────────────────────────────────────────────────────────┘
+
+  Analysis.report returns PDF bytes. Given a path, Python writes the PDF there.
 ```
 
 | Interface | Technology | Description |
@@ -67,5 +66,5 @@ Out of scope:
 | Python API | Python package `threatweaver` | The public API for models, rules, assessments, profiles and report generation. |
 | Native boundary | PyO3 extension module `threatweaver._core` | Internal. Receives the lowered model and assessment, returns results. |
 | Report output | PDF file | Produced by the embedded Typst compiler. |
-| Results output | JSON file (planned) | Structured analysis results (SR-RPT-07). |
+| Analysis result | Python views | Read-only access to the result held by the core. |
 | Templates and fonts | Bundled in the wheel; user-supplied directories | Typst templates and fonts. No network access. |
