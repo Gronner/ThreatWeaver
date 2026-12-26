@@ -14,7 +14,7 @@ __all__ = ["Expr", "ListExpr", "ManualThreat", "PairExpr", "Rule", "Stride"]
 
 
 class Stride(Enum):
-    """The STRIDE categories. The value is the letter used in rule IDs."""
+    """The STRIDE categories. The built-in rules have the value in their IDs."""
 
     SPOOFING = "S"
     TAMPERING = "T"
@@ -25,18 +25,31 @@ class Stride(Enum):
 
 
 class ManualThreat:
-    """A threat the user identified by hand, passed with `Model(threats=[...])`.
+    """A threat that you identified by hand. Pass it to the model:
+    `Model(threats=[...])`.
 
-    It has one target `element`, which must be part of the model (also one
-    inside a component), and the threat ID `<id>@<full element ID>`. Several
-    manual threats may target one element. For an element inside a
-    component, its path is put in front of the ID. With it, the ID is unique
-    among manual threats and is not the ID of a rule of the profile. `title` and
-    `description` are plain text, not templates. `references` are plain
-    strings, e.g. CAPEC or CWE IDs: `Sequence[str]` accepts a `str`, which
-    lowering rejects. `addressed_by` is as for rules (the default comes from the
-    category).
+    The threat has the ID ``<id>@<element-id>``. For an element inside a component,
+    the path of the component is in front of both parts, e.g.
+    ``ota-eu/supply-chain@ota-eu/api``. Several manual threats can be about the same
+    element.
     """
+
+    id: str
+    """The ID without the path of a component. With the path, it must differ from the
+    IDs of the other manual threats and of the rules of the profile."""
+    title: str
+    """The title. Plain text, not a template."""
+    element: Element[Any]
+    """The element with the threat, which can be a flow. It must be a part of the
+    model."""
+    description: str
+    """The description. Plain text, not a template."""
+    category: Enum | None
+    """The category: a member of `Stride` or of an enum of your own."""
+    addressed_by: list[Enum] | None
+    """The kinds of the controls that address the threat, as `Rule.addressed_by`."""
+    references: Sequence[str]
+    """References such as CAPEC or CWE IDs, as a list of strings."""
 
     def __init__(
         self,
@@ -62,18 +75,55 @@ class ManualThreat:
 
 
 class Rule[E: Element[Any]]:
-    """A rule produces at most one threat per matching element (ADR-0008).
+    """A rule finds threats. Each element of its target type gets one threat, unless
+    the condition is false for it.
 
-    `addressed_by` are the control kinds that address its threats. Without it, a
-    STRIDE category addresses the kind of the violated property, and any other
-    category none. An empty list means none, too.
-    `target` is the element type the rule applies to. It must be the type that
-    declares every property `when` uses (ADR-0023). `title` and `description`
-    are templates that the core renders.
+    >>> from threatweaver import Asset, Flow, FlowProps, Level, Rule, Stride
+    >>> clear_text = Rule(
+    ...     id="SHOP.I.clear-text",
+    ...     target=Flow,
+    ...     when=~FlowProps.encrypted
+    ...     & Flow.data.any(Asset.confidentiality >= Level.HIGH),
+    ...     category=Stride.INFORMATION_DISCLOSURE,
+    ...     title="Data on {{ target.name }} can be read",
+    ... )
+
+    If the condition depends on a property that is unset, there is a threat, too. It
+    is marked as undecided (`Threat.undecided`).
+
+    `title` and `description` are templates in the syntax of Jinja. They can use
+    `target`, `affected_assets`, `controls` and `relevant_controls`, for a flow or a
+    data store `data`, and for a flow `source`, `destination` and `pair`.
+    Expressions, filters, `if` and `for` work. An unknown name is a problem that
+    `analyze` reports.
 
     Profiles share their rules, so don't change the attributes of a rule. Write a
-    new one with the same ID and pass it to `Profile.derive(replace=[...])`.
+    new one with the same ID and pass it to `Profile.derive`.
     """
+
+    id: str
+    """The ID, which is the first part of the IDs of its threats."""
+    target: type[E]
+    """The element type. The rule is also for the types derived from it. It must be
+    the type that declares the properties in the condition."""
+    title: str
+    """The template of the title."""
+    when: Expr[bool] | None
+    """The condition. Without one, every element of the target type gets a threat."""
+    category: Enum | None
+    """The category: a member of `Stride` or of an enum of your own."""
+    addressed_by: list[Enum] | None
+    """The kinds of the controls that address the threats, for
+    `Threat.relevant_controls`.
+
+    With `None`, they follow from a category of `Stride`: it is the security property
+    that the threat violates, e.g. `ControlKind.INTEGRITY` for `Stride.TAMPERING`.
+    Any other category has none then.
+    """
+    description: str
+    """The template of the description."""
+    references: Sequence[str]
+    """References such as CAPEC or CWE IDs, as a list of strings."""
 
     def __init__(
         self,

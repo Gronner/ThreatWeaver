@@ -156,9 +156,13 @@ class Schema:
 
 
 class Prop[T]:
-    """A typed property. Class access yields `Expr[T]`, instance access `T`.
+    """A typed property of a property schema or an asset. Declare one with `prop`.
 
-    Declare one with `prop`.
+    `T` is the type of its value. On an instance, the property is that value.
+    Reading one without a value and without a default raises `AttributeError`. On
+    the class, the property is an `Expr` for the conditions of rules.
+
+    Declaring one on another class raises `TypeError`.
     """
 
     def __init__(self, *, default: T = _MISSING, required: bool = False) -> None:
@@ -209,7 +213,23 @@ class Prop[T]:
 
 
 def prop[T](*, default: T = _MISSING, required: bool = False) -> Prop[T]:
-    """Declare a property. Without a default, the property is unset until given."""
+    """Declare a property in a subclass of `Props` or `Asset`.
+
+    - `default`: the value of a property that isn't given. A list, dict, set or
+      tuple is copied for each instance. Without a default, the property is unset,
+      and rules can't tell its value.
+    - `required`: whether the lint `Lint.MISSING_REQUIRED_PROPERTY` reports an
+      object without a value.
+
+    >>> from threatweaver import DataStoreProps, Prop, prop
+    >>> class KeyStoreProps(DataStoreProps):
+    ...     hsm_backed: Prop[bool] = prop(default=False)
+    ...     algorithms: Prop[list[str]] = prop(required=True)
+    >>> KeyStoreProps().hsm_backed
+    False
+    >>> KeyStoreProps().is_set("algorithms")
+    False
+    """
     return Prop(default=default, required=required)
 
 
