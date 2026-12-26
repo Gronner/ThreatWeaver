@@ -55,24 +55,27 @@ it.
 | Reject a model that was valid | Major |
 | Add a lint at `deny`, or raise one to `deny` | Major |
 | Turn on a lint that needs a configuration, such as `untreated-risk-above` | Major |
-| Remove a rule of `generic`, or change its ID, target or category | Major |
+| Add a rule to `generic` or `simple`, remove one, or change its ID, target or category | Major |
 | Remove a key of the report data, or change what it holds | Major |
 | Add a name, an optional parameter, or a field of a result | Minor |
 | Add a member to another enum, e.g. `Lint` or `Status` | Minor |
 | Add a lint at `allow` or `warn`, or change a level between these two, if the lint needs no configuration | Minor |
-| Add a rule to `generic`, or change the condition, title or description of one | Minor |
+| Change the condition, title or description of a rule of `generic` or `simple` | Minor |
+| Add a profile with new rules | Minor |
 | Add keys to the report data | Minor |
 | Drop a Python or operating system version that no longer gets security updates | Minor |
 | Correct a wrong result, e.g. of a rating, or a crash | Patch |
 
 - A model is valid if `analyze` raises no `ModelError`. A minor version can
-  still cause a `LintError`: if a user sets `unassessed-threat` to `deny`, a new
-  rule of `generic` makes the analysis fail until its threats are assessed.
+  still cause a `LintError`: if a user sets `unassessed-threat` to `deny`, a
+  changed condition in `generic` that finds a new threat makes the analysis fail
+  until the threat is assessed.
 - Enums other than scales can grow in a minor version. Code that handles each
   member of `Status`, for example, needs a case for unknown ones.
-- Rule IDs that start with `STRIDE.` are reserved for the library, since a minor
-  version may add rules. Replacing a built-in rule under its ID stays possible
-  (8.7).
+- Users can extend STRIDE with rules and manual threats of their own, also with
+  IDs that start with `STRIDE.`. `generic` and `simple` get no new rules in a
+  minor version, so an update can't bring a rule with the same ID. New built-in
+  rules come in a new profile, which a model has to choose (8.7).
 - Every change of the report data raises its `format_version` (8.9), also one in
   a minor version. A template should not insist on one number.
 - The template package has a version of its own. An incompatible change gets a

@@ -81,14 +81,16 @@ reminder.
 - The built-in profiles need no properties besides those of `FlowProps`
   (`encrypted` and `authenticated`), the assets and the derived
   `crosses_boundary`. Other element types keep empty property schemas.
-- **What a user can rely on** ([ADR-0029](../adr/0029-derived-profiles-and-the-generic-rule-set.md)):
-  from 1.0 the ID, target type and category of a rule of `generic` never
-  change, and no rule is removed before 2.0. A minor version may add rules and
-  change conditions, titles and descriptions. A patch version changes none.
-  A changed condition can add or remove threats or change whether they
-  are undecided. Check the changelog and review the assessment after an
-  update. Replace a rule to keep its behavior, or pin the package version
-  to keep the whole rule set.
+- **What a user can rely on**
+  ([ADR-0029](../adr/0029-derived-profiles-and-the-generic-rule-set.md)): from
+  1.0 the ID, target type and category of a rule of `generic` never change, and
+  no rule is added or removed before 2.0. Users can add their own to a derived
+  profile, also with IDs that start with `STRIDE.`. New built-in rules come in a
+  new profile. A minor version may change conditions, titles and descriptions. A
+  patch version changes none. A changed condition can add or remove threats or
+  change whether they are undecided. Check the changelog and review the
+  assessment after an update. Replace a rule to keep its behavior, or pin the
+  package version to keep the whole rule set.
 - The built-in profiles set the lint `untreated-risk-above` to `warn` with the
   threshold `RiskLevel.HIGH`. `RiskLevel` is the level scale of the simple
   scheme and of CVSS (8.6), so it fits both.
