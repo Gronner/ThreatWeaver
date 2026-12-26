@@ -64,8 +64,12 @@ leak.treat(
     )
 )
 leak.verify(tw.Verification(evidence=["Test DB-7 rejects a wrong certificate."]))
+
+logs = assessment.threat(generic.repudiation_data_store, database)
+logs.not_applicable("The database holds pickup codes and no logs.")
+
 result = tw.analyze(model, assessment)
 if __name__ == "__main__":
     for threat in result.threats:
-        if threat.rating:
+        if threat.status is not tw.Status.IDENTIFIED:
             print(threat.id, threat.status.value)
