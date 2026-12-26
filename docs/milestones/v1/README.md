@@ -231,7 +231,7 @@ the later steps have to know.
 | 2. Documentation site | Sphinx, `just docs`, the build in CI, GitHub Pages with versions, the ADR for decisions 1 and 6 | done |
 | 3. Public API | missing docstrings, how calls fail, the Python reference, a test that it is complete | done |
 | 4. Guide and README | `examples/quickstart.py`, tutorials, concepts, README with badges, links and classifiers in `pyproject.toml` | done |
-| 5. Internal API | `cargo doc` with private items and the internal Python modules, in a section of their own on the site | open |
+| 5. Internal API | `cargo doc` with private items and the internal Python modules, in a section of their own on the site | done |
 | 6. Corrections | stale statements in the design, the requirement trace, "Done when" | open |
 
 What the later steps have to know from step 1:
@@ -314,6 +314,21 @@ What the later steps have to know from step 4:
   The README and guide distinguish the first candidate from the checkout. Check
   both installation notes at release time (work package 9). The Python badge
   reads the classifiers of the published distribution, not the checkout.
+
+What the later steps have to know from step 5:
+
+- The internal API is only in `/latest/`. A release has a page that links there
+  ([ADR-0034](../../adr/0034-documentation-with-sphinx-on-github-pages.md),
+  7.2). `/stable/` has a copy of it until the first release with documentation.
+- `just docs` fails if a Rust type or function that is reachable from outside
+  the crate has no documentation, or if an internal Python module has no page.
+  `scripts/rust_docs.py` is new and missing in chapter 5.4, like the other
+  scripts (step 6).
+- `docs/site/internal/index.md` leads from tasks to modules, and
+  `docs/site/internal/rust.md` lists the modules of the crate. A new module or a
+  renamed one changes them.
+- The comments in the Rust code and in the internal Python modules refer to
+  chapters and ADRs. A chapter that gets another number changes them (step 6).
 
 Rules for all steps:
 
