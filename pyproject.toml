@@ -45,6 +45,16 @@ test = [
     "pypdf>=7.4.1",
     "pytest",
 ]
+# What `just docs` needs. Not a part of `dev`, since Sphinx needs a newer Python
+# than the library.
+docs = [
+    "myst-parser",
+    "pydata-sphinx-theme",
+    "sphinx>=9.2",
+]
+
+[tool.uv.dependency-groups]
+docs = { requires-python = ">=3.13" }
 
 [tool.maturin]
 python-source = "python"

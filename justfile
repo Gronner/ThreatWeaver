@@ -72,8 +72,9 @@ audit-rust:
 
 # Audits the hashed uv.lock, so it needs only the dev tools in the venv
 # (`uv sync --no-install-project` is enough), not a build of the native module.
+# The groups that aren't in `dev` (the documentation) have to be asked for.
 audit-python:
-    uv export --locked --no-emit-project --quiet | uv run --no-sync pip-audit -r /dev/stdin --disable-pip --require-hashes
+    uv export --locked --all-groups --no-emit-project --quiet | uv run --no-sync pip-audit -r /dev/stdin --disable-pip --require-hashes
 
 # Generate the CycloneDX 1.7 SBOM (sbom.json, or <name>.json) of the Rust
 # dependencies, plus the bundled fonts and diagraph (resources/sbom-components.json).
