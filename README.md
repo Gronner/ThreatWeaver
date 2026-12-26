@@ -1,15 +1,29 @@
 # ThreatWeaver
 
+[![CI][ci-badge]][ci]
+[![PyPI version][version-badge]][pypi]
+[![Python versions][python-badge]][pypi]
+[![License][license-badge]][license]
+[![Documentation][docs-badge]][docs]
+
 Threat modeling as code: describe your system's data flows in Python, generate
 threats from typed, user-defined rules, rate and treat them, and produce a PDF
 report that traces every threat to its treatment. The library's core is
 implemented in Rust.
 
-> **Status: release candidate.** The features below work, from the model to the
-> PDF report. The documentation for users is still missing, and everything may
-> change before 1.0. The first release candidate, 0.1.0-rc.1, is on PyPI as
-> `threatweaverlib`; newer changes are only in this repository. See the
-> [roadmap](docs/roadmap.md) for what is done and what comes next.
+> **Status: release candidate.** Everything may change before 1.0. The first
+> candidate, 0.1.0-rc.1, is on [PyPI][pypi]. The example below and the
+> [user guide][docs] need a newer version from the repository.
+
+## Installation from PyPI
+
+Use Python 3.12 or newer. Install the pre-release with
+`pip install --pre threatweaverlib` or
+`uv add --prerelease allow threatweaverlib`.
+The distribution is `ThreatWeaverLib`. Import it as `threatweaver`.
+
+Prebuilt wheels cover Linux (glibc and musl), macOS and Windows on x86_64 and
+arm64. Other platforms need a stable Rust toolchain to build from source.
 
 ## Features
 
@@ -23,18 +37,21 @@ implemented in Rust.
   checkers and by model validation. Specialized element types (e.g. a key store
   derived from a data store) come with predefined properties.
 - **Rule-based threat generation**: declarative rules written in Python match
-  element types and properties. A default STRIDE rule set is included, and
+  element types and properties. A built-in STRIDE rule set is available, and
   threats can also be added manually.
-- **Stable, human-readable IDs** for elements and threats
-  (`<threat-id>@<element-id>`), so external documents can reference them.
+- **Stable, human-readable IDs** for elements and threats. A threat ID is
+  `<rule-or-threat-id>@<full-element-id>`, e.g. `STRIDE.T.flow@ota-eu/f-sign`.
+  The first part is the rule ID or the ID of a manual threat. The second
+  includes the component path.
 - **Assessment as code**: justified ratings, treatments (accept, mitigate,
   eliminate, transfer), residual risk and verification of implemented
   treatments, written in Python next to the model. Each threat's status is
   derived automatically.
 - **Pluggable rating schemes**: a simple scheme, risk matrices, CVSS v3.1 and
   v4.0 (Base metrics), or your own.
-- **Profiles** bundle rules, a rating scheme, lint defaults and a report
-  template. The core is standard-agnostic, so you can define profiles for your
+- **Profiles**: a `Profile` object holds the rules, rating scheme, lint defaults
+  and optional report template. Its Python package can also export element
+  types, property schemas and asset types. You can define profiles for your
   organization or a standard. Ready-made profiles for ISO/SAE 21434 and
   IEC 62443 are planned after 1.0.
 - **Configurable checks** for unassessed threats, orphaned assessment entries,
@@ -49,7 +66,9 @@ implemented in Rust.
 
 ## Example
 
-A web shop with one asset, analyzed with the default STRIDE rules:
+Use the [repository setup][setup], not the published candidate. After
+`just setup`, save this as `web_shop.py` in the checkout and run
+`uv run python web_shop.py`. The `generic` profile supplies the STRIDE rules.
 
 ```python
 from threatweaver import Asset, DataStore, ExternalEntity, Flow, FlowProps
@@ -99,9 +118,9 @@ warn unassessed-threat: 15 threats are identified: there is no assessment yet
 
 `f-store` isn't encrypted and carries confidential data, so it has the threat
 `STRIDE.I.flow@f-store`. `f-place` is encrypted and doesn't have it. A threat is
-*undecided* if a value its rule needs is missing, here the `availability` of the
+*undecided* if missing information prevents a decision, here the availability of
 orders. Larger examples, with components, rules of their own and an assessment,
-are in [examples/](examples/README.md).
+are in [examples/][examples].
 
 ## Concepts
 
@@ -118,32 +137,35 @@ are in [examples/](examples/README.md).
 | Component       | A reusable, parameterized group of elements                                     |
 | Rule            | Declarative condition on element types and properties that produces a threat   |
 | Assessment      | Ratings, treatments and rationale for the generated and manual threats          |
-| Profile         | A bundle of element types, rules, rating scheme and report template            |
+| Profile         | Rules and defaults for rating, lints and reporting                             |
 
 ## Documentation
 
-- [Stakeholder requirements](docs/requirements/stakeholder-requirements.md)
-- [Architecture documentation (arc42)](docs/design/README.md)
-- [Architecture decision records](docs/adr/README.md)
-- [Roadmap](docs/roadmap.md)
-
-## Installation and building
-
-ThreatWeaver is on PyPI as a pre-release (0.1.0-rc.1). It installs with `pip
-install --pre threatweaverlib` (or `uv add --prerelease allow threatweaverlib`)
-and is imported as `threatweaver`. The package is named ThreatWeaverLib on PyPI,
-because PyPI doesn't accept a name that close to the existing project
-`threat-weaver`. It comes as prebuilt wheels for Python 3.12 and newer on Linux
-(glibc and musl), macOS and Windows, on x86_64 and arm64. Users need no Rust
-toolchain, and report generation needs no system dependencies or network access.
-Other platforms build the source distribution, which needs a stable Rust
-toolchain.
-
-[CONTRIBUTING.md](https://github.com/Gronner/ThreatWeaver/blob/main/CONTRIBUTING.md)
-says how to build ThreatWeaver from the repository and how to contribute, and
-[SECURITY.md](https://github.com/Gronner/ThreatWeaver/blob/main/SECURITY.md) how
-to report a vulnerability. Changes are listed in the [changelog](CHANGELOG.md).
+- [User guide and Python API reference][docs]
+- [Stakeholder requirements][requirements]
+- [Architecture documentation (arc42)][design] and [decision records][decisions]
+- [Roadmap][roadmap] and [changelog][changes]
+- [Contributing][setup] and [reporting a vulnerability][security]
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](LICENSE).
+Licensed under the [Apache License, Version 2.0][license].
+
+[ci-badge]: https://github.com/Gronner/ThreatWeaver/actions/workflows/ci.yaml/badge.svg?branch=main
+[version-badge]: https://img.shields.io/pypi/v/threatweaverlib
+[python-badge]: https://img.shields.io/pypi/pyversions/threatweaverlib
+[license-badge]: https://img.shields.io/github/license/Gronner/ThreatWeaver
+[docs-badge]: https://img.shields.io/badge/docs-stable-blue
+
+[ci]: https://github.com/Gronner/ThreatWeaver/actions/workflows/ci.yaml
+[pypi]: https://pypi.org/project/ThreatWeaverLib/
+[license]: https://github.com/Gronner/ThreatWeaver/blob/main/LICENSE
+[docs]: https://gronner.github.io/ThreatWeaver/stable/
+[setup]: https://github.com/Gronner/ThreatWeaver/blob/main/CONTRIBUTING.md
+[examples]: https://github.com/Gronner/ThreatWeaver/blob/main/examples/README.md
+[requirements]: https://github.com/Gronner/ThreatWeaver/blob/main/docs/requirements/stakeholder-requirements.md
+[design]: https://github.com/Gronner/ThreatWeaver/blob/main/docs/design/README.md
+[decisions]: https://github.com/Gronner/ThreatWeaver/blob/main/docs/adr/README.md
+[roadmap]: https://github.com/Gronner/ThreatWeaver/blob/main/docs/roadmap.md
+[security]: https://github.com/Gronner/ThreatWeaver/blob/main/SECURITY.md
+[changes]: https://github.com/Gronner/ThreatWeaver/blob/main/CHANGELOG.md
