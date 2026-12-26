@@ -58,6 +58,9 @@ same recipes. What the table in CONTRIBUTING.md leaves out:
   environment of its own (`target/docs/environment`, group `docs`, Python
   `docs_python`), since Sphinx needs a newer Python than the library. It
   rebuilds the native module first, or documents the given wheel instead.
+- `just docs-archive <version>`, `just docs-site`: the archive of a release, and
+  the site with all versions from the archives in `target/docs/releases/`. To
+  try the switcher, serve `target/docs/site` as `/ThreatWeaver/`.
 - `just ci` doesn't run the wheel recipes below. They run in `wheels.yaml`.
 
 Wheels and releases (all use `dist/`; Linux needs `uv sync` with the `build`
