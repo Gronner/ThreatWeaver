@@ -4,13 +4,14 @@ A rule consists of:
 
 - a stable **ID**;
 - a **target** element type (matches the whole subtree of the type chain);
-- a **condition**, a declarative expression over the target's type, properties,
-  boundary crossings, carried, stored and other affected assets, and the
-  counterpart of a paired flow (see "Relations and the counterpart");
-- a **category** (e.g. STRIDE category or a profile-defined taxonomy);
-- a **title** and **description** template (minijinja syntax, rendered in Rust,
-  see below) with access to the target, its endpoints (for flows), its assets
-  and its controls. A plain string is a template without placeholders;
+- an optional **condition** over the target's type, properties, boundary
+  crossings, affected assets and the counterpart of a paired flow (see
+  "Relations and the counterpart"). Without one, every target matches;
+- an optional **category** (e.g. STRIDE category or a profile-defined taxonomy);
+- a **title** and an optional **description** (empty by default). Both are
+  minijinja templates rendered in Rust, with access to the target, its
+  endpoints (for flows), its assets and its controls. A plain string is a
+  template without placeholders;
 - optionally, the **control kinds** that address the threat (`addressed_by`),
   used to show the relevant existing controls next to the threat (see "Control
   kinds");
@@ -80,8 +81,8 @@ Templates:
 
 Evaluation:
 
-- Expressions are lowered to an expression tree and evaluated in Rust. There
-  are no Python callbacks, so evaluation can run in parallel across elements
+- The front end lowers expressions to trees. The core evaluates rule–element
+  pairs in parallel without Python callbacks
   ([ADR-0005](../adr/0005-declarative-rules-without-python-callables.md)).
 - `&` and `|` evaluate the right side only if the left one doesn't decide the
   result (false for `&`, true for `|`; unknown decides neither). `any` and `all`
@@ -234,10 +235,10 @@ functions that build conditions. Rules combine expressions like this:
   `== False`).
 - Collection predicates (`.any()`, `.all()`) take an `Expr[bool]` about the
   related objects.
-- Expressions over an unset property are *unknown*, and `~` keeps them
-  unknown. A rule produces a threat unless its condition is false (see 8.2).
-  `~FlowProps.encrypted` therefore matches a flow whose `encrypted` is unset.
-  `.is_set()` is the explicit test.
+- An unset boolean and its negation are *unknown*. A rule produces a threat
+  unless its condition is false (8.2). `~FlowProps.encrypted` therefore matches
+  a flow whose `encrypted` is unset. `is_set()` tests for a value explicitly.
+  `x.in_([])` is false even when `x` is unset, and `~x.in_([])` is true.
 - An optional bool that is `None` is unknown as a condition, like an unset one,
   but `== None` and `.is_set()` are true for it. A literal `None` in place of a
   condition (`expr | None`) is a problem.

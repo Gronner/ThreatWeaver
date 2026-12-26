@@ -87,17 +87,16 @@ class KeyStore(DataStore[KeyStoreProps]):
   element type can't carry an extended schema, because no rule could target
   its additional properties (see 8.4).
 - Supported value types: `bool`, `int`, `float`, `str`, enums, lists and
-  optionals of these, and references to model elements. More types can be added
-  when needed.
+  optionals of these, and references to DFD elements and assets.
 - At lowering, each schema becomes a Rust schema (fields, types, enum variants,
   defaults, required flags) with a stable, fully qualified schema ID.
 - The core validates all values. A missing required property is reported by
   the lint `missing-required-property` (default level `deny`), so incomplete
   models can still be analyzed while being drafted.
-- A property without a value and without a default is *unset*. A rule
-  condition that uses it is *unknown* (three-valued logic), and a rule produces
-  a threat unless its condition is false. A missing value doesn't hide a threat,
-  and rules that don't use the property are unaffected. An optional bool that is
-  `None` has a value, but as a condition it is unknown, too. Conditions can test
-  explicitly whether a property is set
-  ([ADR-0005](../adr/0005-declarative-rules-without-python-callables.md)).
+- A property without a value and without a default is *unset*. A comparison
+  with it is *unknown*, as is an unset boolean used as a condition. A rule
+  produces a threat unless the condition is false. An optional bool set to
+  `None` is also unknown as a condition. Some tests give a definite answer:
+  `is_set()` checks whether the property is set, and `in_([])` is always false
+  (see 8.4 and
+  [ADR-0005](../adr/0005-declarative-rules-without-python-callables.md)).

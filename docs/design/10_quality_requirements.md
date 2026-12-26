@@ -32,12 +32,12 @@ Quality
 | U2 | A user models two identical backend regions. | A single component function is instantiated twice. Element IDs are namespaced automatically and don't collide. |
 | U3 | A model has three duplicate IDs and one dangling reference. | One analysis run reports all four problems with their IDs. |
 | T1 | A rule's wording or condition is revised. The model is unchanged. | The IDs of all threats the rule still produces stay the same, and their assessment entries remain attached. |
-| T2 | An element is renamed (new ID). | The old threats' assessment entries are reported as orphaned, with suggestions for the new threat IDs. None are silently discarded. `Eliminate` entries are the exception: they aren't orphaned and are listed as eliminated (see the [roadmap](../roadmap.md)). |
+| T2 | An element is renamed. Entries still name the old threat IDs as strings. | The entries are reported as orphaned with up to three suggestions each. `Eliminate` entries are listed as eliminated instead. Object references resolve to the current IDs. |
 | E1 | A user needs a `KeyStore` element with HSM-related properties. | The user subclasses `DataStore` and a property schema in their own code. No change to the library is needed. Existing `DataStore` rules match the new type. |
 | E2 | An organization uses its own 4×4 risk matrix and a corporate report layout. | The matrix is defined as data in Python. The layout is a custom Typst template. No change to the library is needed. |
-| A1 | An auditor asks why a threat has residual risk *low*. | The report shows the original factors with their rationales, the factor changes made by the treatment with their rationales, and the recomputed result. |
+| A1 | An auditor asks why a threat has residual risk *medium*. | The report shows the original factors with their rationales, the factor changes made by the treatment with their rationales, and the recomputed result. |
 | P1 | A developer calls `analyze(model, assessment)` on 2,000 DFD elements (800 nodes and 1,200 flows) with 500 rules. | Interactive response: the median is at most 0.5 s on the reference machine, measured as described [below](#measuring-p1). |
-| O1 | A user installs ThreatWeaver on a machine without Rust, Graphviz or TeX and without network access to anything but the package index. | Installation and report generation succeed. |
+| O1 | A user installs ThreatWeaver from a compatible prebuilt wheel on a machine without Rust, Graphviz or TeX and without network access to anything but the package index. | Installation and report generation succeed. |
 
 ### Measuring P1
 

@@ -28,10 +28,11 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
   from a flow to its counterpart with `Flow.pair.where(...)` (8.4). The helper
   `request_response(...)` creates both flows
   ([ADR-0019](../adr/0019-one-way-flows-with-request-response-pairing.md)).
-- **Boundaries** are nested containers that list their children (DFD elements
-  and other boundaries). Every DFD element belongs to at most one innermost
-  boundary. Component instances don't imply boundaries. The core derives from
-  the boundary tree whether a flow crosses a boundary, which rules read as
+- **Boundaries** contain DFD nodes, components and nested boundaries. A
+  component contributes its nodes, not its flows. A node may be listed in
+  several boundaries if they form one ancestor chain. The innermost one is
+  its boundary. Components don't imply boundaries. The core derives whether
+  a flow crosses a boundary, which rules read as
   `crosses_boundary` ([ADR-0018](../adr/0018-nested-trust-boundaries.md)). It
   doesn't derive which boundaries a flow crosses, so a rule can't ask for a
   specific one.
@@ -90,13 +91,12 @@ Model ──┬── Element (a DFD element; has id, name, description, props, 
 
 ## Building a model
 
-Elements are plain values. A `Model` is built from the flows and elements
-passed to it. Everything reachable from those (flow endpoints, carried and
-named assets, controls, the complete component an element belongs to) is
-collected automatically. Boundaries, elements and
-components that no flow reaches, assets that no element names, assumptions and
-manual threats are passed explicitly. A boundary brings its
-children along. Assumptions and manual threats are only collected from
+Elements are plain values. A `Model` collects flow endpoints, paired flows,
+carried, stored and named assets, controls and the complete component an
+element belongs to. Pass boundaries and any other elements, components and
+assets explicitly. A boundary brings its children along. An object referenced
+by a property must already belong to the model. Assumptions and manual threats
+are only collected from
 `Model(assumptions=...)` and `Model(threats=...)`: neither a component nor a
 treatment that references one adds it. A component function that needs an
 assumption or a manual threat returns it next to the component, or takes it as
@@ -179,12 +179,12 @@ owns (`ota-eu/signing`, `ota-eu/image`). Components can be nested.
 
 ## Assets
 
-`Asset(id, name, *, confidentiality=None, integrity=None, availability=None,
-description="")` is a plain class. The three levels say how much the security
-property matters for the asset. They are optional, and an unset one is unknown
-in rules (ADR-0005). The rules of the `generic` profile read all three (8.7). A
-subclass adds typed properties, as a property schema does (8.2), and rules read
-them with `of_type` (8.4):
+`Asset(id, name)` takes the optional keyword arguments `confidentiality`,
+`integrity`, `availability` and `description`. The description defaults to an
+empty string. Each level says how much that security property matters for the
+asset. Omit an unknown level. `None` isn't a level. The rules of the `generic`
+profile read all three (8.7). A subclass adds typed properties, as a property
+schema does (8.2). Rules read them with `of_type` (8.4):
 
 ```python
 class Severity(Enum):
@@ -203,9 +203,9 @@ brake = Flow("f-brake", "Brake command", ecu, actuator,
 ```
 
 `command` is carried by the flow. `user_safety` is only affected by it. Both
-are affected assets of every threat on `f-brake`. The standards define their
-own scales and impact categories, so the profiles for ISO/SAE 21434 and
-IEC 62443 ship their own subclasses. The core ships none.
+are affected assets of every threat on `f-brake`. A profile for a standard
+such as ISO/SAE 21434 or IEC 62443 can define asset subclasses with its own
+scales and impact categories.
 
 A property the class doesn't have (`Asset("a", "A", colour=...)`) is a problem
 that names the asset, as for a property schema (8.2). The typing base class of

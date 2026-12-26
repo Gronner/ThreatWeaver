@@ -3,8 +3,9 @@
 Every rating scheme turns a set of **factors** into a **risk level** on an
 ordered scale (e.g. none, low, medium, high, critical). The lowest level stands
 for no risk. Its name is up to the scheme (`NONE` in `RiskLevel`, but it can be
-`LOW` in an organization's matrix). The risk level is the only
-result all schemes share. Reports, status overviews and lints rely on it alone.
+`LOW` in an organization's matrix). The risk level is the only result required
+of every scheme. At equal levels, `residual-above-rating` also compares the
+numerical risk values if both are available (8.8).
 Beyond that, a scheme provides what its standard or method defines: typically a
 **likelihood** and an **impact** factor (possibly named differently), and
 sometimes a numerical **risk value**, e.g. a CVSS score or a risk value from 1
@@ -134,8 +135,8 @@ class RiskLevel(Scale):
 
 ## The simple scheme
 
-The simple scheme is the scheme of the `simple` profile (8.7) and of a model
-without a profile. Its single factor is the risk level itself:
+The `simple` profile uses the simple scheme (8.7). So does a model with neither
+a profile nor an explicit scheme. Its single factor is the risk level itself:
 
 ```python
 profile = Profile("simple", rules=[...], rating_scheme=simple)
@@ -423,8 +424,8 @@ Cvss40Rating.residual_from_vector("PR:H/AT:P", rationales={"PR": "..."})
 
 - A residual starts from the original factors and replaces the ones it gives:
   `SimpleRating.residual()` keeps the level, `residual(level=...)` replaces it.
-  The core computes level and risk value of the result and marks the changed
-  factors.
+  The core computes the level and risk value. It marks each supplied factor,
+  even if the value is the same as before.
 - The residual of `Accept`, and of a `Transfer` without a residual, is the
   original rating.
 - The residual of an `Eliminate` without a residual of its own has **no
@@ -433,8 +434,8 @@ Cvss40Rating.residual_from_vector("PR:H/AT:P", rationales={"PR": "..."})
   factor to its lowest member and computing the level instead would give an
   eliminated threat a residual risk above the lowest level in many matrices.
   An `Eliminate` with a residual is computed like any other residual.
-- The core doesn't check that a residual is lower than the rating. The lint
-  `residual-above-rating` does (8.8).
+- `residual-above-rating` reports a residual above the rating (8.8). An equal
+  result is allowed.
 
 ## Typing
 
@@ -445,9 +446,9 @@ classes:
 ```python
 generic.profile                                  # Profile[Cvss40Rating]
 shop = Profile("shop", rating_scheme=risk)       # Profile[MatrixRating[Likelihood, Impact]]
-Model("m")                                       # Model[SimpleRating]
-Model("m", profile=shop)                         # Model[MatrixRating[Likelihood, Impact]]
-Model("m", profile=shop, rating_scheme=simple)   # Model[SimpleRating]
+Model("m", "M")                                  # Model[SimpleRating]
+Model("m", "M", profile=shop)                    # Model[MatrixRating[Likelihood, Impact]]
+Model("m", "M", profile=shop, rating_scheme=simple)   # Model[SimpleRating]
 Assessment(model).threat(...)                    # Entry[R] with rate(rating: R)
 ```
 
