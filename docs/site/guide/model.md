@@ -5,7 +5,8 @@ private database. Start with the trust boundary: the operator runs the API and
 its database but has no control over the phone.
 
 Create `quickstart.py` in your [working directory](index.md). Run it with
-`python quickstart.py`. This first step builds the model and prints nothing.
+`python quickstart.py`. This first step builds the model and prints nothing. The
+next pages use the imports that it doesn't need yet.
 
 ```python
 import threatweaver as tw
