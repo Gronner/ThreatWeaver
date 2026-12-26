@@ -227,12 +227,31 @@ the later steps have to know.
 
 | Step | Content | State |
 |------|---------|-------|
-| 1. Repository files | `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/CODEOWNERS`, pull request template, bug report form | open |
+| 1. Repository files | `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/CODEOWNERS`, pull request template, bug report form | done |
 | 2. Documentation site | Sphinx, `just docs`, the build in CI, GitHub Pages with versions, the ADR for decisions 1 and 6 | open |
 | 3. Public API | missing docstrings, how calls fail, the Python reference, a test that it is complete | open |
 | 4. Guide and README | `examples/quickstart.py`, tutorials, concepts, README with badges, links and classifiers in `pyproject.toml` | open |
 | 5. Internal API | `cargo doc` with private items and the internal Python modules, in a section of their own on the site | open |
 | 6. Corrections | stale statements in the design, the requirement trace, "Done when" | open |
+
+What the later steps have to know from step 1:
+
+- `CONTRIBUTING.md` has the required tools, the common commands and the rules
+  for commits and pull requests. `AGENTS.md` links to it and has only what it
+  leaves out. A new recipe such as `just docs` (step 2) goes into the table of
+  the first, and its details into the second.
+- `CONTRIBUTING.md` names the versions of the three cargo tools in CI. They are
+  bumped by hand together with the workflows. Chapter 7.2 doesn't say so yet
+  (step 6).
+- The README links `CONTRIBUTING.md` and `SECURITY.md` with absolute links. Its
+  other links to the repository are still relative (step 4).
+- `SECURITY.md` says that models, rules, profiles and templates are code that
+  has to be trusted. The guide says the same where it explains templates (step
+  4).
+- The section "Design" of `CONTRIBUTING.md` is the place for a link to the
+  internal API (step 5).
+- The repository layout in 5.4 lacks the new files (step 6). The reference to
+  `AGENTS.md` in `deny.toml` is right, since the file is now in the repository.
 
 Rules for all steps:
 
@@ -346,9 +365,8 @@ The details that the steps have to cover:
   and functions are documented, fields only where the name doesn't say enough.
   The `missing_docs` lint gives about 480 warnings, 344 of them for fields.
 - A docs build in CI, and versioned docs on GitHub Pages (decision 6).
-- `AGENTS.md` becomes part of the repository in step 1. It is for everyone who
-  works on the code, so it has no history of the development and nothing
-  personal.
+- `AGENTS.md` is for everyone who works on the code, so it has no history of the
+  development and nothing personal.
 - Findings of the review before this package that only concern documentation. A
   fix that changes behavior updates the documentation it affects itself.
   - README: absolute links, since it's also the page on PyPI, where relative
@@ -375,8 +393,8 @@ The details that the steps have to cover:
     evaluation as a possibility and the short signature of `analyze` (8.10),
     missing keys in the table of the report data (8.9), the glossary entries
     "Lint finding" and "Reminder", *done* rows of the requirement trace without
-    a test, `cargo-about` in the tool lists (7.2), the reference to `AGENTS.md`
-    in `deny.toml`, and the repository layout (5.4).
+    a test, `cargo-about` in the tool lists (7.2), and the repository layout
+    (5.4).
 
 ### 9. Release 1.0
 
