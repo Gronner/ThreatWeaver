@@ -184,8 +184,8 @@ shows what the row says.
 | ID | Status | Evidence | Gap |
 |----|--------|----------|-----|
 | SR-USE-01 | done | `analyze`, `LintError`, `Analysis.report`; `tests/python/test_v1_examples.py::test_an_example_runs_as_a_script` | |
-| SR-USE-02 | missing | | No generated API documentation, no docs build. |
-| SR-USE-02.1 | missing | docstrings on most classes, functions and methods that `threatweaver` exports | No rendered reference. The four built-in schemas (`FlowProps` and the like) have no docstrings. |
+| SR-USE-02 | missing | `just docs` builds the documentation site | The site has only a small part of the Python API and nothing of the Rust one. |
+| SR-USE-02.1 | missing | docstrings on most classes, functions and methods that `threatweaver` exports | The rendered reference only has `analyze` and the exceptions. The four built-in schemas (`FlowProps` and the like) have no docstrings. |
 | SR-USE-02.2 | missing | `//!` docs on every Rust module, `///` on most `pub` items | No `cargo doc` build and no `missing_docs` lint. |
 | SR-USE-03 | missing | | No user guide. |
 

@@ -228,7 +228,7 @@ the later steps have to know.
 | Step | Content | State |
 |------|---------|-------|
 | 1. Repository files | `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/CODEOWNERS`, pull request template, bug report form | done |
-| 2. Documentation site | Sphinx, `just docs`, the build in CI, GitHub Pages with versions, the ADR for decisions 1 and 6 | open |
+| 2. Documentation site | Sphinx, `just docs`, the build in CI, GitHub Pages with versions, the ADR for decisions 1 and 6 | done |
 | 3. Public API | missing docstrings, how calls fail, the Python reference, a test that it is complete | open |
 | 4. Guide and README | `examples/quickstart.py`, tutorials, concepts, README with badges, links and classifiers in `pyproject.toml` | open |
 | 5. Internal API | `cargo doc` with private items and the internal Python modules, in a section of their own on the site | open |
@@ -252,6 +252,31 @@ What the later steps have to know from step 1:
   internal API (step 5).
 - The repository layout in 5.4 lacks the new files (step 6). The reference to
   `AGENTS.md` in `deny.toml` is right, since the file is now in the repository.
+
+What the later steps have to know from step 2:
+
+- [ADR-0034](../../adr/0034-documentation-with-sphinx-on-github-pages.md) has
+  the decisions and chapter 7.2 the site and its workflow. The theme is
+  pydata-sphinx-theme and not Furo, since it has a version switcher.
+- The pages are in `docs/site/`: `guide/`, `reference/` and `internal/`. The
+  start page and the page of each section say that they aren't complete. Each
+  step removes what it makes wrong (steps 3 to 5).
+- `just docs` needs Python 3.15, which uv installs. Its environment has only the
+  group `docs`, and the examples and the test tools aren't in it.
+- Single backticks in a docstring link to a name only if both are documented in
+  the same module. `.. autofunction:: threatweaver.analyze` puts a name under
+  `threatweaver`, and `LintError` then links to `analyze` (step 3).
+- A wrong name in single backticks gives no warning. Nitpicky mode had 312 of
+  them for one page per module, many for parameters and type variables. Step 3
+  decides about it again. In Markdown, `[text](#threatweaver.analyze)` is
+  checked.
+- Some docstrings refer to chapters and ADRs, e.g. "(8.8)" in `analyze` and
+  "(ADR-0002)" in `LintError`. Users can't follow them (step 3).
+- The site is at <https://gronner.github.io/ThreatWeaver/>. The README should
+  link `/stable/`, which always exists (step 4).
+- Ruff formats the Python code in the pages of the site, too (step 4).
+- The job "Documentation" in `ci.yaml` is the one to extend with `cargo doc`.
+  The release builds the site without a Rust toolchain so far (step 5).
 
 Rules for all steps:
 
@@ -282,7 +307,7 @@ The README gets five badges: CI, version on PyPI, Python versions, license and
 documentation.
 
 Tools for the docstrings, tried on 2026-12-26 with Sphinx 9.2.0 and Furo
-2025.12.19. The ADR of step 2 makes the decision:
+2025.12.19. ADR-0034 made the decision:
 
 - `sphinx-autodoc2` had its last release in 2023 and doesn't support Sphinx 8
   and newer. `click_extra.sphinx.myst_docstrings` converts Markdown docstrings
@@ -290,8 +315,9 @@ Tools for the docstrings, tried on 2026-12-26 with Sphinx 9.2.0 and Furo
 - The proposal is plain autodoc with `default_role = "py:obj"`. Single backticks
   then work as they are and link to the names they mention. The docstrings have
   almost no other Markdown: one link and one list.
-- Autodoc joins the lines of indented code examples without a warning. About 35
-  docstrings have indented blocks, which need a `::` in front if they are code.
+- Autodoc joins the lines of indented code examples without a warning. They need
+  a `::` in front. Three docstrings have an indented block: `Asset` and `Props`
+  an example, `Analysis.report` a list.
 - Some signatures come out badly: `LintConfig`, the default of `Prop`, and
   derived attributes such as `Flow.crosses_boundary`.
 
@@ -301,8 +327,10 @@ the step, and of all that are left at the end of step 6:
 - Step 1: turn on "Require review from Code Owners" in the ruleset of `main`. It
   has no effect before `CODEOWNERS` is on `main`. Nobody can approve their own
   pull request, so his own ones still need the bypass.
-- Step 2: allow the new actions, set the source of GitHub Pages to "GitHub
-  Actions", and add the documentation build to the required checks.
+- Step 2: allow `actions/upload-pages-artifact` and `actions/deploy-pages`, set
+  the source of GitHub Pages to "GitHub Actions", allow `main` and the release
+  tags in the environment `github-pages` (7.2), and add "Documentation" to the
+  required checks.
 - Step 4: set the website and the topics of the repository.
 
 The details that the steps have to cover:
@@ -449,10 +477,9 @@ decisions are in the design and the ADRs.
   Sphinx is mature and widespread and has cross-references (`objects.inv`); the
   MkDocs line was the alternative, but MkDocs 1.x has had no release since 2024,
   Material for MkDocs reaches its end of life in May 2027 and Zensical is still
-  at 0.1.x. Autodoc reads reStructuredText docstrings and ours follow Markdown
-  conventions (single backticks), so work package 8 either converts the
-  docstrings or uses a MyST docstring extension. An ADR records the choice in
-  work package 8, together with the hosting (decision 6).
+  at 0.1.x. Plain autodoc reads the docstrings.
+  [ADR-0034](../../adr/0034-documentation-with-sphinx-on-github-pages.md)
+  records the choice, together with the hosting (decision 6).
 - **Decision 4: The stability policy for 1.0** is in
   [ADR-0033](../../adr/0033-stability-policy-from-1-0-on.md) and
   [chapter 8.14](../../design/08_14_stability.md). The package of the default
@@ -465,7 +492,7 @@ decisions are in the design and the ADRs.
   each release attaches its built docs to the GitHub release, and a Pages
   workflow assembles the site from the releases and `main`, so it never writes
   to the repository. There are no preview builds for pull requests; CI still
-  builds the docs with warnings as errors. The workflow adds three actions to
-  the allow list (chapter 7.2). Work package 8 plans the details and records
-  this with decision 1 in an ADR. Read the Docs (versions and previews without
-  work, but ads and builds outside our CI) stays the alternative.
+  builds the docs with warnings as errors. The workflow adds two actions to the
+  allow list (chapter 7.2). ADR-0034 has the details. Read the Docs (versions
+  and previews without work, but ads and builds outside our CI) stays the
+  alternative.
