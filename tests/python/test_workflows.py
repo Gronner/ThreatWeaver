@@ -405,3 +405,15 @@ def test_the_wheel_recipe_takes_the_profile_the_workflow_passes() -> None:
     )
     assert call is not None
     assert call.group(1) == '"${COMPAT}" "${TARGET}" "${PROFILE}"'
+
+
+def test_the_documentation_is_built_for_every_pull_request() -> None:
+    # The check is a required one, so the workflow must not have a path filter.
+    ci = ROOT / ".github" / "workflows" / "ci.yaml"
+    assert "paths:" not in text_of(ci)
+    job = jobs_of(ci)["docs"]
+    assert re.search(r"^    name: Documentation$", job, re.MULTILINE)
+    assert re.search(r"run: just docs$", job, re.MULTILINE)
+    # It reads the Rust cache of the job `test` and doesn't write a copy.
+    assert "test" in jobs_of(ci)
+    assert "cache-shared-key: test\n          cache-save-if: false\n" in job
