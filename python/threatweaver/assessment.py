@@ -147,8 +147,11 @@ class Triage:
     of: ThreatReference | None = None
 
 
-def _reference(arguments: Sequence[object]) -> ThreatReference:
-    """The threat named by `(threat_id)`, `(manual_threat)` or `(rule, element)`."""
+def _reference(arguments: Sequence[object], then: str = "") -> ThreatReference:
+    """The threat named by `(threat_id)`, `(manual_threat)` or `(rule, element)`.
+
+    `then` is what else the caller takes after it, for the message.
+    """
     match arguments:
         case [str() as threat_id]:
             return ThreatReference(id=threat_id)
@@ -158,7 +161,8 @@ def _reference(arguments: Sequence[object]) -> ThreatReference:
             return ThreatReference(rule=rule, element=element)
         case _:
             raise TypeError(
-                "expected a threat ID string, a manual threat, or a rule and an element"
+                "expected a threat ID string, a manual threat, or a rule and an"
+                f" element{then}"
             )
 
 
@@ -213,7 +217,8 @@ class Entry(Generic[RatingT]):
         element as for `Assessment.threat`.
         """
         *target, justification = arguments or ("",)  # none raise below
-        self.triages.append(Triage("duplicate", justification, _reference(target)))
+        reference = _reference(target, ", and then a justification")
+        self.triages.append(Triage("duplicate", justification, reference))
         return self
 
     def __repr__(self) -> str:

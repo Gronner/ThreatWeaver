@@ -476,10 +476,25 @@ def test_an_id_that_is_no_string_is_no_duplicate(ids: tuple[Any, Any]) -> None:
     assert analysis_problems(model) == named(f"Component({API!r})")
 
 
-def test_a_duplicate_without_arguments_is_a_type_error() -> None:
-    entry: Any = Assessment(small_model()).threat(RULE, P)
-    with pytest.raises(TypeError, match="expected a threat ID string"):
-        entry.duplicate_of()
+A_THREAT = "expected a threat ID string, a manual threat, or a rule and an element"
+
+
+@pytest.mark.parametrize("arguments", [(), ("r@p",), (RULE, P), (RULE, "Same.")])
+def test_a_duplicate_needs_a_threat_and_a_justification(
+    arguments: tuple[Any, ...],
+) -> None:
+    entry: Any = Assessment(small_model()).threat("r@p")
+    with pytest.raises(TypeError) as raised:
+        entry.duplicate_of(*arguments)
+    assert str(raised.value) == f"{A_THREAT}, and then a justification"
+
+
+@pytest.mark.parametrize("arguments", [(), (3,), (P, RULE), ("r@p", "Same.")])
+def test_an_entry_needs_a_threat(arguments: tuple[Any, ...]) -> None:
+    assessment: Any = Assessment(small_model())
+    with pytest.raises(TypeError) as raised:
+        assessment.threat(*arguments)
+    assert str(raised.value) == A_THREAT
 
 
 def test_an_asset_is_no_list_of_assets() -> None:
