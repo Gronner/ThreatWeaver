@@ -230,7 +230,7 @@ the later steps have to know.
 | 1. Repository files | `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/CODEOWNERS`, pull request template, bug report form | done |
 | 2. Documentation site | Sphinx, `just docs`, the build in CI, GitHub Pages with versions, the ADR for decisions 1 and 6 | done |
 | 3. Public API | missing docstrings, how calls fail, the Python reference, a test that it is complete | done |
-| 4. Guide and README | `examples/quickstart.py`, tutorials, concepts, README with badges, links and classifiers in `pyproject.toml` | open |
+| 4. Guide and README | `examples/quickstart.py`, tutorials, concepts, README with badges, links and classifiers in `pyproject.toml` | done |
 | 5. Internal API | `cargo doc` with private items and the internal Python modules, in a section of their own on the site | open |
 | 6. Corrections | stale statements in the design, the requirement trace, "Done when" | open |
 
@@ -299,6 +299,21 @@ What the later steps have to know from step 3:
   only says what a template is (step 4).
 - Chapter 5.4 lacks `docs/site/extensions/` and `scripts/check_reference.py`
   (step 6).
+
+What the later steps have to know from step 4:
+
+- The site still marks the internal API as missing on `docs/site/index.md` and
+  `docs/site/internal/index.md` (step 5). Keep the guide separate. Its examples
+  use only the public reference and run without Sphinx in the Python tests.
+- `tests/python/test_guide.py` compares the first four tutorials with
+  `examples/quickstart.py` and runs the later scripts and templates. The two
+  pictures are crops of the system overview and the risk chart from the guide.
+  Review them by hand after layout changes. The guide lists the template blocks
+  in `guide/template.md` (SR-USE-02.1 and SR-RPT-05.2).
+- Include the guide and the quickstart in the repository layout review (step 6).
+  The README and guide distinguish the first candidate from the checkout. Check
+  both installation notes at release time (work package 9). The Python badge
+  reads the classifiers of the published distribution, not the checkout.
 
 Rules for all steps:
 

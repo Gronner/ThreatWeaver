@@ -37,10 +37,11 @@ The recipes live in the `justfile`, and CI calls the same ones (7.2).
   suppress fails the check. Only pyright runs
   ([ADR-0004](../adr/0004-typed-extensible-property-schemas.md), 8.6).
 - **Documents with facts about the code are tested**: the example of the README
-  with its output, the examples in `examples/`, the names of the blocks in 8.9,
-  the list of allowed actions in 7.2, the links of the documentation site to the
-  repository, the examples in the docstrings and the
-  [requirement trace](../requirements/requirement-trace.md). Whether the
+  with its output, the code and output of the user guide
+  (`tests/python/test_guide.py`), the examples in `examples/`, the names of the
+  blocks in 8.9 and in the guide, the list of allowed actions in 7.2, the links
+  of the documentation site to the repository, the examples in the docstrings
+  and the [requirement trace](../requirements/requirement-trace.md). Whether the
   reference of the Python API is complete needs the built site, so `just docs`
   checks it (7.2) and not `pytest`.
 - **Code we use is not tested again.** The CVSS tests cover how we use the
