@@ -42,6 +42,7 @@ pub enum ElementKind {
 }
 
 impl ElementKind {
+    /// The kind of an element, from its type chain.
     pub fn of(element: &ElementDefinition) -> Self {
         let has = |id: &str| element.types.iter().any(|type_id| type_id == id);
         if has(FLOW) {
@@ -68,6 +69,7 @@ pub enum AssumptionStatus {
 }
 
 impl AssumptionStatus {
+    /// The status with this name in the IR.
     pub fn parse(name: &str) -> Option<Self> {
         match name {
             "unvalidated" => Some(Self::Unvalidated),
@@ -167,7 +169,7 @@ impl Derived {
 pub struct Model {
     pub ir: Ir,
     pub schemas: Schemas,
-    /// The rating scheme, if the model has one and it is valid.
+    /// The rating scheme, if it is valid.
     pub scheme: Option<Scheme>,
     /// The titles and descriptions of the rules, by rule index.
     pub templates: Templates,
@@ -179,6 +181,7 @@ pub struct Model {
     assumptions: HashMap<String, usize>,
     manual_threats: HashMap<String, usize>,
     components: HashMap<String, usize>,
+    /// The parent of every boundary, `None` for one at the top.
     boundary_parents: HashMap<String, Option<String>>,
 }
 
@@ -258,6 +261,7 @@ impl Model {
         }
     }
 
+    /// The DFD element or flow with this ID.
     pub fn element(&self, id: &str) -> Option<&ElementDefinition> {
         self.elements.get(id).map(|&index| &self.ir.elements[index])
     }
@@ -277,20 +281,24 @@ impl Model {
             .map_or(&[], Vec::as_slice)
     }
 
+    /// The asset with this ID.
     pub fn asset(&self, id: &str) -> Option<&AssetDefinition> {
         self.assets.get(id).map(|&index| &self.ir.assets[index])
     }
 
+    /// The control with this ID.
     pub fn control(&self, id: &str) -> Option<&ControlDefinition> {
         self.controls.get(id).map(|&index| &self.ir.controls[index])
     }
 
+    /// The assumption with this ID.
     pub fn assumption(&self, id: &str) -> Option<&AssumptionDefinition> {
         self.assumptions
             .get(id)
             .map(|&index| &self.ir.assumptions[index])
     }
 
+    /// The manual threat with this ID.
     pub fn manual_threat(&self, id: &str) -> Option<&ManualThreatDefinition> {
         self.manual_threats
             .get(id)
@@ -302,16 +310,20 @@ impl Model {
         AssumptionStatus::parse(&self.assumption(id)?.status)
     }
 
+    /// The component with this ID.
     pub fn component(&self, id: &str) -> Option<&ComponentDefinition> {
         self.components
             .get(id)
             .map(|&index| &self.ir.components[index])
     }
 
+    /// Whether there is a boundary with this ID.
     pub fn has_boundary(&self, id: &str) -> bool {
         self.boundary_parents.contains_key(id)
     }
 
+    /// The ID of the boundary around a boundary. `None` for one at the top, and
+    /// for an unknown ID.
     pub fn boundary_parent(&self, id: &str) -> Option<&str> {
         self.boundary_parents.get(id)?.as_deref()
     }

@@ -33,6 +33,7 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// The kind with this name in the IR.
     pub fn parse(name: &str) -> Option<Self> {
         match name {
             COMPOSED => Some(Self::Composed),
@@ -69,7 +70,9 @@ pub struct Scheme {
     pub levels: String,
     /// In the order of the rating class's fields.
     pub factors: Vec<SchemeFactor>,
+    /// The step that gives the level, `None` for the CVSS kinds.
     level: Option<Step>,
+    /// The step that gives the value. A CVSS scheme has a value without it.
     value: Option<Step>,
 }
 
@@ -299,6 +302,7 @@ fn has_variants<'a>(
         .eq(wanted)
 }
 
+/// Names in quotes, for messages.
 fn quoted(names: &[&str]) -> String {
     names
         .iter()

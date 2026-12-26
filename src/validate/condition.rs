@@ -24,6 +24,7 @@ enum ConditionType {
 }
 
 impl ConditionType {
+    /// The type of a property in a condition.
     fn of_field(declared: &FieldType) -> Self {
         match declared {
             FieldType::Bool => Self::Bool,
@@ -39,6 +40,7 @@ impl ConditionType {
         }
     }
 
+    /// The type, for messages.
     fn describe(&self) -> String {
         match self {
             Self::Bool => "bool".into(),
@@ -106,6 +108,7 @@ struct Scope {
     in_pair: bool,
 }
 
+/// The problem of a `pair` inside a `pair`.
 const NESTED_PAIR: &str =
     "'pair' can't be nested, the counterpart of the counterpart is the flow itself";
 
@@ -173,6 +176,8 @@ impl Checker<'_> {
         ConditionType::Any
     }
 
+    /// The predicate of `Flow.pair.where(...)`, checked against the flow
+    /// properties.
     fn pair(
         &mut self,
         subject: &str,
@@ -207,6 +212,7 @@ impl Checker<'_> {
         ConditionType::Bool
     }
 
+    /// A value that the core derives, only for the target.
     fn derived(
         &mut self,
         subject: &str,
@@ -286,6 +292,7 @@ impl Checker<'_> {
         ConditionType::Bool
     }
 
+    /// `in`.
     fn membership(
         &mut self,
         subject: &str,
@@ -331,6 +338,7 @@ impl Checker<'_> {
         ConditionType::Bool
     }
 
+    /// `is_set` of a property or of the pair of a flow.
     fn is_set(
         &mut self,
         subject: &str,
@@ -424,6 +432,7 @@ impl Checker<'_> {
         }
     }
 
+    /// A property, which the schema of the current object has to have.
     fn prop(&mut self, subject: &str, schema: &str, name: &str, scope: &Scope) -> ConditionType {
         let schemas = &self.model.schemas;
         let Some(field) = schemas.field(schema, name) else {
@@ -441,6 +450,7 @@ impl Checker<'_> {
         ConditionType::of_field(&field.field_type)
     }
 
+    /// A value that is written in the condition.
     fn literal(&mut self, subject: &str, value: &Value) -> ConditionType {
         match value {
             Value::Bool { .. } => ConditionType::Bool,
@@ -483,6 +493,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The number of arguments of an operation.
     fn arity(&mut self, subject: &str, expr: &Expr, got: usize, wanted: usize) {
         if got != wanted {
             self.problems.push(format!(

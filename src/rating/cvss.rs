@@ -54,6 +54,7 @@ pub struct Version {
     pub other_metrics: &'static [&'static str],
 }
 
+/// The values of a metric, each as abbreviation, member and rank.
 macro_rules! values {
     ($(($abbreviation:expr, $member:expr, $rank:expr)),* $(,)?) => {
         &[$(MetricValue { abbreviation: $abbreviation, member: $member, rank: $rank }),*]
@@ -328,6 +329,7 @@ fn scales(version: &Version) -> Vec<(&'static str, Vec<&'static Metric>)> {
     found
 }
 
+/// The abbreviations as a text: `VC, VI and VA`.
 fn join_abbreviations(metrics: &[&Metric]) -> String {
     let names: Vec<&str> = metrics.iter().map(|metric| metric.abbreviation).collect();
     match names.as_slice() {

@@ -51,6 +51,7 @@ struct Package {
     files: &'static [(&'static str, &'static [u8])],
 }
 
+/// The path of a file in its package, and its content.
 macro_rules! package_file {
     ($dir:literal, $path:literal) => {
         (
@@ -60,6 +61,7 @@ macro_rules! package_file {
     };
 }
 
+/// The packages that a template can import. There are no others.
 const PACKAGES: &[Package] = &[
     Package {
         spec: "@preview/diagraph:0.3.8",
@@ -116,6 +118,7 @@ pub struct Environment {
     pub diagram_risk_colors: bool,
 }
 
+/// The files, fonts and inputs of one report, as the compiler asks for them.
 pub struct ReportWorld {
     library: LazyHash<Library>,
     book: LazyHash<FontBook>,
@@ -124,6 +127,7 @@ pub struct ReportWorld {
     data: Bytes,
     template_dir: Option<PathBuf>,
     date: Datetime,
+    /// The files that were parsed already.
     sources: Mutex<HashMap<FileId, Source>>,
 }
 
@@ -206,6 +210,8 @@ impl ReportWorld {
         }
     }
 
+    /// A file of the template, or the data. A custom template can only read
+    /// files inside its directory.
     fn project_file(&self, path: &VirtualPath) -> FileResult<Bytes> {
         if path.get_without_slash() == DATA {
             return Ok(self.data.clone());
@@ -238,6 +244,7 @@ impl ReportWorld {
             .map_err(|error| FileError::from_io(error, &real))
     }
 
+    /// A file of a bundled package.
     fn package_file(spec: &PackageSpec, path: &VirtualPath) -> FileResult<Bytes> {
         let name = spec.to_string();
         let wanted = path.get_without_slash();

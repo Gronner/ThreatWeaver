@@ -60,6 +60,7 @@ pub fn generate(analysis: &Analysis, options: &Options) -> Result<Vec<u8>, Vec<S
     result
 }
 
+/// Check the options, and build the data and the world of the report.
 fn prepare(analysis: &Analysis, options: &Options) -> Result<ReportWorld, Vec<String>> {
     let mut problems = Vec::new();
     if !is_language_code(&options.language) {
@@ -202,6 +203,7 @@ fn is_language_code(code: &str) -> bool {
     (2..=3).contains(&code.len()) && code.chars().all(|character| character.is_ascii_lowercase())
 }
 
+/// The errors among the messages of Typst, as problems.
 fn describe_all<'a>(
     world: &ReportWorld,
     diagnostics: impl Iterator<Item = &'a SourceDiagnostic>,

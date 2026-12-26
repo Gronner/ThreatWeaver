@@ -28,6 +28,7 @@ pub enum Level {
 }
 
 impl Level {
+    /// The level with this name in the IR.
     pub fn parse(name: &str) -> Option<Self> {
         match name {
             "allow" => Some(Self::Allow),
@@ -60,6 +61,7 @@ pub struct Draft {
     pub threats: Vec<String>,
 }
 
+/// Finds what a lint reports. `run` adds the ID and the level of the lint.
 type Check = fn(&Input) -> Vec<Draft>;
 
 /// A lint of the registry.
@@ -162,6 +164,7 @@ pub const LINTS: &[Lint] = &[
 /// The ID of the lint that needs a risk level.
 pub const UNTREATED_RISK_ABOVE: &str = "untreated-risk-above";
 
+/// The lint with this ID.
 pub fn lint(id: &str) -> Option<&'static Lint> {
     LINTS.iter().find(|lint| lint.id == id)
 }
@@ -217,6 +220,7 @@ fn is_evaluated(model: &Model, lint: &Lint) -> bool {
     level_of(model, lint) != Level::Allow && (lint.id != UNTREATED_RISK_ABOVE || threshold_fits())
 }
 
+/// The configured level of a lint, else its default.
 fn level_of(model: &Model, lint: &Lint) -> Level {
     model
         .ir
@@ -332,6 +336,7 @@ pub fn run(input: &Input) -> Vec<Finding> {
 
 // -- the checks ---------------------------------------------------------------
 
+/// A finding about one threat and its element.
 fn threat_draft(threat: &Threat, message: String) -> Draft {
     Draft {
         message,

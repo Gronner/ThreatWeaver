@@ -69,6 +69,7 @@ pub struct ElementContext<'model> {
 }
 
 impl<'model> ElementContext<'model> {
+    /// Build the variables for an element.
     pub fn new(model: &'model Model, element: &ElementDefinition) -> Self {
         let controls: Vec<(&ControlDefinition, Json)> = sorted_ids(&element.controls)
             .iter()
@@ -117,6 +118,7 @@ pub enum Part {
 }
 
 impl Part {
+    /// The name of the part in messages.
     pub fn name(self) -> &'static str {
         match self {
             Self::Title => "title",
@@ -139,6 +141,7 @@ fn template_name(rule_index: usize, part: Part) -> String {
     format!("{rule_index}.{}", part.name())
 }
 
+/// An error of minijinja, for messages.
 fn describe(error: &minijinja::Error) -> String {
     match error.detail() {
         Some(detail) => format!("{}: {detail}", error.kind()),
@@ -281,6 +284,7 @@ fn shared_variables(model: &Model, element: &ElementDefinition, controls: Vec<Js
     Json::Object(root)
 }
 
+/// What a template sees of a control.
 fn control_value(control: &ControlDefinition) -> Json {
     let kinds: Vec<&str> = control
         .kinds
@@ -325,6 +329,7 @@ fn counterpart_value(model: &Model, counterpart: &ElementDefinition) -> Json {
     })
 }
 
+/// What a template sees of an asset.
 fn asset_value(model: &Model, asset: &AssetDefinition) -> Json {
     json!({
         "id": asset.id,

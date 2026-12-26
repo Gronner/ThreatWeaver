@@ -48,7 +48,7 @@ fn is_blank(text: &str) -> bool {
 }
 
 impl Checker<'_> {
-    /// The kind and the level scale of the rating scheme.
+    /// The rating scheme, as [`Scheme::resolve`] checks it.
     pub(super) fn rating_scheme(&mut self) {
         let model = self.model;
         if let Err(found) = Scheme::resolve(&model.ir.rating_scheme, &model.schemas) {
@@ -56,6 +56,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The entries, at most one for each threat.
     pub(super) fn assessment(&mut self) {
         let model = self.model;
         let mut seen = HashSet::new();
@@ -71,6 +72,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The parts of an entry, and whether they go together.
     fn entry(&mut self, entry: &EntryDefinition) {
         let subject = format!("assessment entry '{}'", entry.threat);
         if parse_threat_id(&entry.threat).is_none() {
@@ -110,6 +112,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The justification, and the target of a duplicate.
     fn triage(&mut self, subject: &str, threat: &str, triage: &TriageDefinition) {
         let justification = match triage {
             TriageDefinition::NotApplicable { justification } => justification,
@@ -184,6 +187,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The content of a treatment, and whether it has the rating it needs.
     fn treatment(&mut self, subject: &str, has_rating: bool, treatment: &TreatmentDefinition) {
         let (TreatmentDefinition::Accept { rationale, .. }
         | TreatmentDefinition::Mitigate { rationale, .. }
@@ -244,6 +248,7 @@ impl Checker<'_> {
         }
     }
 
+    /// The evidence and the date, and whether there is something to verify.
     fn verification(
         &mut self,
         subject: &str,

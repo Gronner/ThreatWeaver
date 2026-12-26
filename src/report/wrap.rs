@@ -43,6 +43,7 @@ static WRAP_WORDS: NativeFuncData = NativeFuncData {
     returns: LazyLock::new(&|| CastInfo::Any),
 };
 
+/// The function as a value for `sys.inputs`.
 pub fn function() -> Func {
     Func::from(&WRAP_WORDS)
 }

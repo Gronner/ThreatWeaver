@@ -20,6 +20,7 @@ struct Resolved {
 #[derive(Debug)]
 pub struct Schemas {
     schemas: HashMap<String, Resolved>,
+    /// The numbers of the variants, by enum ID and name.
     enums: HashMap<String, BTreeMap<String, i64>>,
 }
 
@@ -69,6 +70,7 @@ impl Schemas {
         Self { schemas, enums }
     }
 
+    /// The schema with this ID, as in the IR.
     pub fn get(&self, id: &str) -> Option<&SchemaDefinition> {
         self.schemas.get(id).map(|resolved| &resolved.definition)
     }
@@ -108,6 +110,7 @@ impl Schemas {
             .or_else(|| self.field(schema, name)?.default.as_ref())
     }
 
+    /// The numbers of the variants of an enum, by name.
     pub fn enum_variants(&self, id: &str) -> Option<&BTreeMap<String, i64>> {
         self.enums.get(id)
     }
@@ -176,6 +179,7 @@ pub fn kind(value: &Value) -> &'static str {
     }
 }
 
+/// A declared type, for messages.
 fn describe(declared: &FieldType) -> String {
     match declared {
         FieldType::Bool => "bool".into(),
