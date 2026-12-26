@@ -71,7 +71,7 @@ testpaths = ["tests/python"]
 pythonpath = ["examples", "benchmarks"]
 
 [tool.pyright]
-include = ["python", "tests/python", "examples", "benchmarks"]
+include = ["python", "tests/python", "examples", "benchmarks", "docs/site"]
 pythonVersion = "3.12"
 extraPaths = ["python", "examples", "benchmarks"]
 typeCheckingMode = "strict"
@@ -80,7 +80,13 @@ reportUnnecessaryTypeIgnoreComment = "error"
 [tool.ruff]
 target-version = "py312"
 src = ["python", "tests/python"]
-extend-exclude = ["docs"]
+extend-exclude = [
+    "docs/adr",
+    "docs/design",
+    "docs/milestones",
+    "docs/requirements",
+    "docs/roadmap.md",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]

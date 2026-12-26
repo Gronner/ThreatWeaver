@@ -91,8 +91,21 @@ notices:
 notices-check:
     python3 scripts/notices.py check
 
+# The Python version that builds the documentation. Sphinx needs a newer one than
+# the library, and the version decides how signatures look. Bump it by hand.
+docs_python := "3.15"
+
+# Build the documentation site into target/docs/html/, with warnings as errors.
+# Without `wheel` it documents the source tree, for which the native module is
+# built again first. A release passes its wheel.
+docs wheel="":
+    UV_PROJECT_ENVIRONMENT=target/docs/environment uv sync --locked --no-install-project --no-default-groups --group docs --python {{ docs_python }}
+    {{ if wheel == "" { "uv run maturin develop --uv" } else { "uv pip install --python target/docs/environment --no-deps " + wheel } }}
+    rm -rf target/docs/html target/docs/doctrees
+    {{ if wheel == "" { "PYTHONPATH=python " } else { "" } }}target/docs/environment/bin/sphinx-build --fail-on-warning --keep-going --doctree-dir target/docs/doctrees docs/site target/docs/html
+
 # Everything CI runs.
-ci: lint test audit sbom notices-check
+ci: lint test audit sbom notices-check docs
 
 # --- Wheels and releases (ADR-0026, ADR-0027, chapter 7.2) ---
 
