@@ -1,9 +1,16 @@
 # 8.7 Profiles
 
-A profile bundles element types, property schemas, asset types, rules, a rating
-scheme, lint defaults and report templates
-([ADR-0013](../adr/0013-profiles-on-a-standard-agnostic-core.md)). The examples
-in `examples/` use `generic`, one of them with a profile derived from it.
+A profile has two parts
+([ADR-0013](../adr/0013-profiles-on-a-standard-agnostic-core.md)):
+
+- the **`Profile` object** has the rules, the rating scheme, the lint defaults
+  and the report template. A model gets it with `Model(..., profile=...)`;
+- the **package of the profile** is the Python package that exports this object.
+  It can also export element types, property schemas and asset types, which a
+  model imports and uses like its own. The `Profile` object doesn't list them.
+
+In `examples/`, the quickstart uses `simple`, and the larger models use
+`generic`, one of them with a profile derived from it.
 
 - The core is standard-agnostic. Two built-in profiles share the same STRIDE
   rules: `generic` (`threatweaver.profiles.generic`) rates with CVSS v4.0, and
@@ -18,9 +25,7 @@ in `examples/` use `generic`, one of them with a profile derived from it.
   models and tests short.
 - A profile has an `id`, its `rules`, a `rating_scheme` (the simple scheme if
   none is given), `lints` (a `LintConfig`, 8.8) and a `template`, a directory
-  with a report template (8.9) or none. Element types, property schemas and
-  asset types are classes that the profile's package exports; the profile
-  doesn't list them.
+  with a report template (8.9) or none.
 - A profile prescribes a rating scheme (`Profile(..., rating_scheme=...)`). A
   model replaces it with `Model(..., rating_scheme=...)`, with or without a
   profile

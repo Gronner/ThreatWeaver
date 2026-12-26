@@ -175,7 +175,7 @@ shows what the row says.
 | SR-RPT-04 | done | `resources/packages/threatweaver-default-report-1.0.0/blocks/status.typ`; `tests/python/test_report.py::test_the_status_section_counts_complete_closed_and_open_threats`, `tests/python/test_v1_examples.py::test_the_locker_shop_reports` (the "Treated, not verified" and "Verified" rows); progress bar, bars and heat maps in `resources/packages/threatweaver-default-report-1.0.0/charts.typ`: `src/report/tests.rs::the_heat_maps_count_the_threats_per_cell_before_and_after_treatment`, `src/report/tests.rs::bars_are_as_long_as_their_part_of_all_threats` | |
 | SR-RPT-05 | done | `template=`, `fonts=`, `language=` | |
 | SR-RPT-05.1 | done | custom template directory in `src/report/world.rs`; `tests/python/test_report.py::test_a_custom_template`; a block for each part of the report in `blocks/`: `src/report/tests/blocks.rs::a_block_alone_has_no_other_heading_and_no_page_break`, `src/report/tests/blocks.rs::the_details_show_the_threats_the_filter_selects` | |
-| SR-RPT-05.2 | done | `resources/templates/default`, the default report package with sections built from blocks; `examples/templates/status-report`: `tests/python/test_v1_examples.py::test_the_status_report_template_with_the_assessment` | Its role as an example isn't explained to users yet (SR-USE-03). |
+| SR-RPT-05.2 | done | `resources/templates/default`, the default report package with sections built from blocks; `examples/templates/status-report`: `tests/python/test_v1_examples.py::test_the_status_report_template_with_the_assessment`; `docs/site/guide/template.md`: `tests/python/test_guide.py::test_the_guide_reports` | |
 | SR-RPT-07 | after v1 | | Roadmap: structured result export. |
 | SR-RPT-08 | done | PDF/UA-1; `src/report/tests.rs::the_default_template_conforms_to_pdf_ua`, `tests/python/test_report.py::test_the_pdf_is_tagged_and_has_a_language`; no meaning by color alone: `src/report/tests.rs::the_diagram_shows_the_highest_level_in_color_and_as_text`, `src/report/tests.rs::the_ramp_gets_darker_with_every_level_and_text_on_it_is_readable`, `tests/python/test_report.py::test_the_progress_bar_has_a_text_alternative_with_the_numbers` | Typst's own checker only; no external validator. |
 
@@ -185,9 +185,9 @@ shows what the row says.
 |----|--------|----------|-----|
 | SR-USE-01 | done | `analyze`, `LintError`, `Analysis.report`; `tests/python/test_v1_examples.py::test_an_example_runs_as_a_script` | |
 | SR-USE-02 | missing | `just docs` builds the documentation site with the reference of the Python API | The site has nothing of the Rust API. |
-| SR-USE-02.1 | done | `docs/site/reference/`; `just docs` checks that it has every public name and member (`scripts/check_reference.py`), `tests/python/test_check_reference.py::test_a_missing_name_is_reported`, `tests/python/test_docstrings.py::test_an_example_in_a_docstring_gives_its_output` | Templates are only described as an argument of `Analysis.report`. The blocks for them are in the guide (SR-USE-03). |
+| SR-USE-02.1 | done | `docs/site/reference/`; `just docs` checks that it has every public name and member (`scripts/check_reference.py`), `tests/python/test_check_reference.py::test_a_missing_name_is_reported`, `tests/python/test_docstrings.py::test_an_example_in_a_docstring_gives_its_output`; template blocks in `docs/site/guide/template.md`, `tests/python/test_guide.py::test_the_guide_reports` | |
 | SR-USE-02.2 | missing | `//!` docs on every Rust module, `///` on most `pub` items | No `cargo doc` build and no `missing_docs` lint. |
-| SR-USE-03 | missing | | No user guide. |
+| SR-USE-03 | done | `docs/site/guide/`, `examples/quickstart.py`; `tests/python/test_guide.py::test_quickstart_matches_the_guide`, `tests/python/test_guide.py::test_ci_rejects_the_untreated_risk`, `tests/python/test_guide.py::test_the_guide_reports`, `tests/python/test_guide.py::test_extensions_build_on_the_locker`, `tests/python/test_guide.py::test_surprising_results` | |
 
 ## Performance (PERF)
 
