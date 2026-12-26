@@ -45,7 +45,7 @@ architecture documentation in [`docs/design`](../design/README.md) and the
 | SR-MOD-04.1 | Every flow shall be one-way. | Must |
 | SR-MOD-04.2 | The user shall be able to mark two flows as a request/response pair. | Must |
 | SR-MOD-05 | The user shall be able to structure the model with trust boundaries. | Must |
-| SR-MOD-05.1 | Trust boundaries shall be nestable containers for DFD elements and other trust boundaries. | Must |
+| SR-MOD-05.1 | Trust boundaries shall be nestable containers for DFD nodes and other trust boundaries. | Must |
 | SR-MOD-05.2 | The library shall derive from the model whether a flow crosses a trust boundary. The user shall not have to state it. | Must |
 | SR-MOD-06 | The user shall be able to model assets as separate model elements, including assets that don't appear in the data flow graph, such as user safety or firmware IP. | Must |
 | SR-MOD-07 | The user shall be able to assign assets to the flows that carry them and the data stores that store them. | Must |
@@ -59,7 +59,7 @@ architecture documentation in [`docs/design`](../design/README.md) and the
 | ID | Requirement | Priority |
 |----|-------------|----------|
 | SR-PROP-01 | Unknown properties and values of the wrong type shall be detectable by standard Python tooling (static type checkers, IDEs) before the model is analyzed. | Must |
-| SR-PROP-02 | The user shall be able to extend model elements with custom typed properties without modifying the library. | Must |
+| SR-PROP-02 | The user shall be able to extend DFD elements and assets with custom typed properties without modifying the library. | Must |
 | SR-PROP-03 | Property schemas shall control which values an element must or may have. | Must |
 | SR-PROP-03.1 | Property schemas shall support default values. | Must |
 | SR-PROP-03.2 | Property schemas shall support required properties. | Must |
@@ -117,7 +117,7 @@ architecture documentation in [`docs/design`](../design/README.md) and the
 | SR-ASM-11 | Assessment entries that don't match any current threat shall be reported, unless they document an elimination. | Must |
 | SR-ASM-11.1 | Duplicate triages whose referenced threat doesn't match any current threat shall be reported the same way. | Must |
 | SR-ASM-12 | The user shall be able to attach references to external artifacts (e.g. tickets, requirements, decision records) to treatments and assumptions. | Should |
-| SR-ASM-13 | The user shall be able to mark a treatment as verified, i.e. confirmed as implemented, with evidence references, so that implementation progress can be tracked. | Must |
+| SR-ASM-13 | The user shall be able to mark a mitigation, transfer or elimination as verified, i.e. confirmed as implemented, with evidence references, so that implementation progress can be tracked. | Must |
 
 ### Rating (RAT)
 
@@ -155,7 +155,7 @@ architecture documentation in [`docs/design`](../design/README.md) and the
 
 | ID | Requirement | Priority |
 |----|-------------|----------|
-| SR-CHK-01 | The library shall lint the model and the assessment and report findings with the IDs of the affected model elements or threats. | Must |
+| SR-CHK-01 | The library shall lint the model and the assessment. Findings shall name the IDs of the affected model elements or threats, except for aggregate findings and findings about the whole model. | Must |
 | SR-CHK-02 | Lints shall be configurable. | Must |
 | SR-CHK-02.1 | The user shall be able to configure which lints run. | Must |
 | SR-CHK-02.2 | The user shall be able to configure how severe each lint is. | Must |
