@@ -9,9 +9,9 @@ request, so a broken audit or SBOM build shows up before merging.
   licenses only, since bundled third-party code must be Apache-2.0-compatible
   ([ADR-0016](../adr/0016-apache-2-0-license.md)).
 - `pip-audit` checks the pinned Python development dependencies in `uv.lock`,
-  so it needs no build of the native module. The only Python runtime
-  dependency is `typing_extensions` (PSF-2.0, permissive and compatible with
-  Apache-2.0).
+  with those of the documentation build, so it needs no build of the native
+  module. The only Python runtime dependency is `typing_extensions` (PSF-2.0,
+  permissive and compatible with Apache-2.0).
 - A single CycloneDX 1.7 SBOM (`cargo cyclonedx --spec-version 1.7`, which needs
   version 0.5.10 or newer) lists the Rust dependencies that end up in the
   wheel. Development tools aren't part of it. The Python runtime dependency
@@ -94,3 +94,10 @@ request, so a broken audit or SBOM build shows up before merging.
     Crates that offer a license without an attribution requirement (`0BSD OR
     CC0-1.0`, the Unlicense) aren't listed, and the file doesn't reproduce those
     texts.
+- The documentation site contains scripts, styles and fonts of Sphinx, its theme
+  and the libraries inside the theme. They aren't in the wheel, so they aren't
+  in the SBOM or in the files above. The page "Licenses" of the site has their
+  license texts and links to the notices of the wheel. `docs/site/conf.py` takes
+  the texts from the installed packages. Those of the libraries inside the theme
+  are in `docs/site/licenses/` and are checked by hand when the theme is
+  updated.

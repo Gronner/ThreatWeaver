@@ -279,4 +279,5 @@ maturin's mixed layout puts the Python package and the Rust crate side by side.
 | `python/threatweaver/` | Python front end, the stubs of the native module (`_core.pyi`) and `py.typed` |
 | `src/` | Rust crate `threatweaver-core`, built as the native module `threatweaver._core` |
 | `tests/python/` | pytest tests and typing tests |
+| `docs/site/` | Sources of the documentation site for users ([ADR-0034](../adr/0034-documentation-with-sphinx-on-github-pages.md), 7.2). The other directories in `docs/` aren't part of the site |
 | `deny.toml`, `justfile`, `.github/workflows/` | Dependency policy, local and CI tasks, CI workflows (see 7.2) |
