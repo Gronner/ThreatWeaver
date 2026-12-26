@@ -349,6 +349,10 @@ Python than the library. Autodoc imports the package, so the native module has
 to be there: `just docs` builds the one of the source tree, and `just docs
 <wheel>` installs the wheel.
 
+After the build, `just docs` compares the reference of the Python API with the
+installed package (`scripts/check_reference.py`). Every public name and member
+(8.14) has to be in it, and no others.
+
 GitHub Pages serves the site at <https://gronner.github.io/ThreatWeaver/>:
 
 | Path | Content |
