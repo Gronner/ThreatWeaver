@@ -46,7 +46,8 @@ Its filter uses the level names of the example scheme.
 ## Choose blocks
 
 Pass `data` first. Use these blocks to build a report without copying the
-default layout.
+default layout. To take over a whole chapter with its heading, call its section
+instead, e.g. `#lints-section(data)`.
 
 | Content | Blocks |
 |---------|--------|

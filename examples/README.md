@@ -1,6 +1,10 @@
 # Examples
 
-Two complete models with an assessment. Each runs on its own, prints the
+Start with `python examples/quickstart.py`. It prints selected threats for a
+parcel locker and their assessment. The [guide](../docs/site/guide/index.md)
+builds the script in four steps. `tests/python/test_guide.py` checks it.
+
+Two larger models have an assessment. Each runs on its own, prints the
 threats and the lint findings and writes a PDF report next to the script:
 
     python examples/locker_shop.py

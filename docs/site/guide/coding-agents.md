@@ -1,6 +1,6 @@
 # Work with a coding agent
 
-Give the agent the system description, the installed version and the matching
+Give the agent a system description, the installed version and the matching
 [Python reference](../reference/index.md). Include the decisions your team has
 already made. Leave out secrets and real pickup codes. Ask for the flows and
 trust boundaries first. Review them before asking for Python.

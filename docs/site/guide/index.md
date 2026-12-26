@@ -38,5 +38,6 @@ rating
 :maxdepth: 1
 
 concepts
-agents
+results
+coding-agents
 ```

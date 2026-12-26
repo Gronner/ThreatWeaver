@@ -6,7 +6,7 @@ import re
 import shutil
 from pathlib import Path
 
-from helpers import ROOT, run_python, text_of
+from helpers import ROOT, read_pdf, run_python, text_of
 
 GUIDE = ROOT / "docs/site/guide"
 
@@ -95,6 +95,17 @@ def test_the_guide_reports(tmp_path: Path) -> None:
     assert "Local chart" in text_of((tmp_path / "status.pdf").read_bytes())
 
 
+def test_the_guide_names_every_block() -> None:
+    package = ROOT / "resources/packages/threatweaver-default-report-1.0.0"
+    library = (package / "lib.typ").read_text(encoding="utf-8")
+    (exported,) = re.findall(r'^#import "blocks\.typ": (.*)$', library, re.M)
+    page = (GUIDE / "template.md").read_text(encoding="utf-8")
+    rows = [line for line in page.splitlines() if line.startswith("|")]
+    named = re.findall(r"`([a-z-]+)`", "\n".join(rows))
+    assert sorted(named) == sorted(exported.split(", "))
+    assert "lints-section" in library
+
+
 def test_extensions_build_on_the_locker(tmp_path: Path) -> None:
     shutil.copy(ROOT / "examples/quickstart.py", tmp_path)
     script = tmp_path / "extend.py"
@@ -108,3 +119,37 @@ def test_extensions_build_on_the_locker(tmp_path: Path) -> None:
         expected += output
         script.write_text(program, encoding="utf-8")
         assert run_python(tmp_path, script.name) == expected
+
+
+def test_surprising_results(tmp_path: Path) -> None:
+    examples = listing("results", *(["python"] * 9), "typst", "python", "python")
+    for index, code in enumerate(examples):
+        if index == 9:
+            directory = tmp_path / "landscape"
+            directory.mkdir()
+            (directory / "main.typ").write_text(code, encoding="utf-8")
+        else:
+            script = tmp_path / f"case_{index}.py"
+            script.write_text(code, encoding="utf-8")
+            assert run_python(tmp_path, script.name) == "", index
+    page = read_pdf((tmp_path / "landscape.pdf").read_bytes()).pages[0]
+    assert page.mediabox.width > page.mediabox.height
+
+
+def test_no_guide_example_is_left_out() -> None:
+    pages = {
+        "model",
+        "analyze",
+        "manual",
+        "assess",
+        "lints",
+        "report",
+        "template",
+        "properties",
+        "rules",
+        "rating",
+        "results",
+    }
+    for page in GUIDE.glob("*.md"):
+        if page.stem not in pages:
+            assert all(language == "{toctree}" for language, _ in blocks(page)), page
