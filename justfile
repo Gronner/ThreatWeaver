@@ -201,4 +201,4 @@ release-notes version:
 
 # Write dist/SHA256SUMS for the files of a release (check: `sha256sum -c`).
 checksums:
-    cd {{ dist }} && sha256sum -- *.whl *.tar.gz *.json > SHA256SUMS
+    cd {{ dist }} && sha256sum -- *.whl *.tar.gz *.json *.zip > SHA256SUMS

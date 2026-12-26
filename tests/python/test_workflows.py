@@ -417,3 +417,19 @@ def test_the_documentation_is_built_for_every_pull_request() -> None:
     # It reads the Rust cache of the job `test` and doesn't write a copy.
     assert "test" in jobs_of(ci)
     assert "cache-shared-key: test\n          cache-save-if: false\n" in job
+
+
+def test_a_release_has_the_documentation_of_its_tested_wheel() -> None:
+    jobs = jobs_of(ROOT / ".github" / "workflows" / "release.yaml")
+    # The wheels are uploaded only after their tests.
+    assert re.search(r"^    needs: wheels$", jobs["docs"], re.MULTILINE)
+    assert "name: wheel-manylinux-x86_64\n" in jobs["docs"]
+    assert "run: just docs 'dist/*.whl'\n" in jobs["docs"]
+    assert "needs: [wheels, sbom, docs]" in jobs["files"]
+    assert 'pattern: "{wheel-*,sdist,sbom,docs}"' in jobs["files"]
+    # `sha256sum` fails if there is no such file.
+    checksums = text_of(ROOT / "justfile").split("\nchecksums:\n", 1)[1]
+    assert " *.zip " in checksums.split("\n", 1)[0]
+    # PyPI gets the wheels and the source distribution only.
+    for job in ("pypi", "testpypi"):
+        assert "mv release/*.whl release/*.tar.gz dist/" in jobs[job]

@@ -67,8 +67,9 @@ The release workflow attests which repository and workflow built the files.
   ```
 
 - **Files of a [GitHub release](https://github.com/Gronner/ThreatWeaver/releases)**
-  are the wheels, the source distribution, the SBOM and `SHA256SUMS`. The
-  [GitHub CLI](https://cli.github.com) checks a downloaded file:
+  are the wheels, the source distribution, the SBOM, the documentation and
+  `SHA256SUMS`. The [GitHub CLI](https://cli.github.com) checks a downloaded
+  file:
 
   ```sh
   gh attestation verify <file> --repo Gronner/ThreatWeaver
