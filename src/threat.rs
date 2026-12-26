@@ -56,9 +56,9 @@ pub struct Threat {
     /// names, each once and sorted by ID.
     pub affected_assets: Vec<String>,
     pub references: Vec<String>,
-    /// The condition depends on a value that is missing: a property that is
-    /// unset, or an optional one that is `none` and compared by order. The
-    /// threat is produced because it can't be ruled out.
+    /// Whether the condition is unknown, e.g. because a property is unset or
+    /// `Flow.pair.where(...)` has no counterpart (chapter 8.10). The threat is
+    /// produced because it can't be ruled out.
     pub undecided: bool,
     /// What the assessment says. Without an entry the threat is *identified*.
     #[serde(flatten)]

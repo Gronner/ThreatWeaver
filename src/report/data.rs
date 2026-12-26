@@ -293,7 +293,7 @@ pub struct Statistics {
     pub closed_by_triage: usize,
     /// Threats that are neither complete nor closed by triage.
     pub open: usize,
-    /// Threats that exist only because a value is missing.
+    /// Threats whose condition is unknown, so they can't be ruled out.
     pub undecided: usize,
     /// `Eliminate` entries whose threat is gone.
     pub eliminated: usize,

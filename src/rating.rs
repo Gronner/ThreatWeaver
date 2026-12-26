@@ -365,7 +365,8 @@ pub struct FactorResult {
     /// The number of the variant. Variants are ordered by it.
     pub weight: i64,
     pub rationale: Option<String>,
-    /// Whether a residual changed the factor. Always `false` in a rating.
+    /// Whether the residual gives this factor, even with the same value. Always
+    /// `false` in a rating.
     pub changed: bool,
 }
 
@@ -501,8 +502,9 @@ impl Scheme {
         self.result(schemas, factors)
     }
 
-    /// `base` with the factors of `changes` replaced and marked as changed.
-    /// The other factors keep their value and their rationale.
+    /// `base` with the factors of `changes` replaced and marked as changed, even
+    /// if the value is the same. The other factors keep their value and their
+    /// rationale.
     pub fn residual(
         &self,
         schemas: &Schemas,
