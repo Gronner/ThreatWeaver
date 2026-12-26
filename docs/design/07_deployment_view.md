@@ -114,11 +114,12 @@ workflows pin every action to a commit SHA.
 
 | Workflow | Trigger | Content |
 |----------|---------|---------|
-| `ci.yaml` | Pull request, push to `main` | `lint` (including the workflows, with actionlint and zizmor), `test` (Python 3.12 and 3.15, to exercise the abi3 build), `audit` and `notices` jobs |
+| `ci.yaml` | Pull request, push to `main` | `lint` (including the workflows, with actionlint and zizmor), `test` (Python 3.12 and 3.15, to exercise the abi3 build), `audit` and `notices` jobs, and `docs`, which builds the documentation site |
 | `sbom.yaml` | Pull request, push to `main` | Generates the CycloneDX SBOM. On `main` it also uploads the SBOM to Dependency-Track (see 8.13). |
 | `wheels.yaml` | Pull request and push to `main` that change the build (code, resources, tests, manifests, lock files, `justfile`, the wheel scripts and workflows), manual, called by `release.yaml` | Checks the source distribution and runs the linters, then builds, checks and tests the Linux x86_64 wheel, or in a release all eight wheels and a wheel from the source distribution (see "Wheel builds") |
 | `build-wheel.yaml` | Called by `wheels.yaml` | Builds, checks and tests the wheel of one platform |
-| `release.yaml` | Tag that equals the version, manual (dry run or TestPyPI) | Checks, `wheels.yaml`, SBOM, checksums and attestations, draft GitHub release, PyPI, Dependency-Track (see "Release process") |
+| `release.yaml` | Tag that equals the version, manual (dry run or TestPyPI) | Checks, `wheels.yaml`, SBOM, documentation, checksums and attestations, draft GitHub release, PyPI, Dependency-Track (see "Release process") |
+| `pages.yaml` | Push to `main`, published GitHub release, manual | Assembles the documentation site and deploys it to GitHub Pages (see "Documentation site") |
 
 On a pull request with a warm cache, `wheels.yaml` should take at most 10
 minutes and `ci.yaml` at most 4. In the first five such runs after the pipelines
@@ -137,6 +138,8 @@ Setup time is kept low with caches:
   requests and releases can read the caches written by `main`. The key
   contains the glibc version, so the jobs that use a tool run on
   `ubuntu-latest` in every workflow.
+- The `docs` job of `ci.yaml` reads the Rust cache of the `test` job, which has
+  the same dev build, and writes none.
 - The lint and audit jobs skip the native build. pyright reads the stubs in
   `python/`, and `pip-audit` reads `uv.lock`.
 - The editable install of the dev environment (`just setup`) is built with the
@@ -151,7 +154,7 @@ Setup time is kept low with caches:
   distribution are built from scratch with the release profile. No build
   output of another run reaches a shipped file. Only the cargo tools above
   come from a cache, and one of them, `cargo-cyclonedx`, writes the SBOM that
-  is attached to the release.
+  is attached to the release. `pages.yaml` restores no cache either.
 
 Merge queues need a repository that belongs to an organization, and larger
 runners a paid plan, so neither is used.
@@ -173,9 +176,9 @@ the allow list extended before it is merged.
 | Allowed action | Used by |
 |----------------|---------|
 | `actions/checkout@*` | All workflows |
-| `actions/upload-artifact@*` | `sbom.yaml`, `build-wheel.yaml`, `wheels.yaml`, `release.yaml` |
+| `actions/upload-artifact@*` | `sbom.yaml`, `build-wheel.yaml`, `wheels.yaml`, `release.yaml`. Called by `upload-pages-artifact` |
 | `actions/download-artifact@*` | `wheels.yaml`, `release.yaml` |
-| `actions/upload-pages-artifact@*` | `pages.yaml` (calls `actions/upload-artifact`) |
+| `actions/upload-pages-artifact@*` | `pages.yaml` |
 | `actions/deploy-pages@*` | `pages.yaml` |
 | `actions/attest@*` | `release.yaml` (build provenance) |
 | `actions-rust-lang/setup-rust-toolchain@*` | All workflows that build Rust code |
@@ -284,8 +287,9 @@ maintainer releases a version like this:
 3. Tag the merge commit with the version and push the tag (`jj tag set
    <version> -r main`, `jj git push --tag <version>`).
 4. `release.yaml` checks the tag against `Cargo.toml` and the source
-   distribution, the changelog section, the audit and the notices. It builds
-   and tests everything (`wheels.yaml`), generates `sbom-<version>.json`,
+   distribution, the changelog section, the audit and the notices. It builds and
+   tests everything (`wheels.yaml`), generates `sbom-<version>.json`, builds the
+   documentation from the tested manylinux x86_64 wheel (`docs-<version>.zip`),
    checks the complete set against the tag, writes `SHA256SUMS` and attests the
    build provenance of all files. It creates a draft GitHub release with these
    files and the changelog section as notes (marked as a pre-release for
@@ -295,7 +299,9 @@ maintainer releases a version like this:
    the SBOM to Dependency-Track.
 6. The maintainer publishes the draft GitHub release. Notes that aren't the
    subject of a commit are added to the draft before that. `CHANGELOG.md` is
-   written anew for each version, so an edit there is lost.
+   written anew for each version, so an edit there is lost. Publishing starts
+   `pages.yaml`. Check that `/stable/` shows the new version, if it is a final
+   one.
 
 The section of a version in `CHANGELOG.md` covers everything since the last
 final version. A candidate lists the changes of the candidates before it again
@@ -332,6 +338,48 @@ One-time setup before the first release, done by the maintainer:
 - The secret `DEPENDENCYTRACK_APIKEY` and the variable `DEPENDENCYTRACK_PARENT`
   that `sbom.yaml` used for releases are now read by `release.yaml`.
 
+### Documentation site
+
+([ADR-0034](../adr/0034-documentation-with-sphinx-on-github-pages.md))
+
+`just docs` builds the site from `docs/site/` and the docstrings, with Sphinx
+and warnings as errors. It has an environment of its own in `target/docs/`, with
+the Python version `docs_python` of the `justfile`, since Sphinx needs a newer
+Python than the library. Autodoc imports the package, so the native module has
+to be there: `just docs` builds the one of the source tree, and `just docs
+<wheel>` installs the wheel.
+
+GitHub Pages serves the site at <https://gronner.github.io/ThreatWeaver/>:
+
+| Path | Content |
+|------|---------|
+| `/latest/` | The documentation of `main` |
+| `/<version>/` | The documentation of a release, as it was built then |
+| `/stable/` | A copy of the newest final release. Without one, of the newest pre-release with documentation, and without that, of `/latest/` |
+| `/versions.json` | The versions, for the switcher and the banner on old versions. All released versions read it, so its format has to stay compatible |
+| `/` | Leads to `/stable/` |
+
+- `pages.yaml` builds the documentation of `main`, downloads
+  `docs-<version>.zip` of every published release and assembles the whole site
+  from them (`scripts/docs_site.py`, `just docs-site`). So it doesn't matter if
+  a run is skipped or repeated. A release without such a file is left out, with
+  a notice in the log. That concerns 0.1.0-rc.1 and 0.0.1-m0.
+- Only the deployment has the permissions `pages: write` and `id-token: write`.
+  No job can write to the repository.
+- A run that a published release starts has its tag as ref. The environment
+  `github-pages` therefore has to allow the release tags next to `main`.
+- To remove or replace the documentation of a release, change its file on GitHub
+  and start `pages.yaml` by hand.
+- Pull requests build the site in `ci.yaml`. There is no preview.
+
+One-time setup, done by the maintainer:
+
+- Allow the two actions of `pages.yaml` in the list above.
+- Set the source of GitHub Pages to "GitHub Actions" (Settings, Pages). Until
+  then, the deployment fails.
+- In the environment `github-pages`, allow deployments from the branch `main`
+  and from tags matching `[0-9]*.[0-9]*.[0-9]*`.
+
 ### Dependency updates
 
 Dependabot (`.github/dependabot.yml`) checks weekly and opens one pull request
@@ -349,4 +397,5 @@ excepted). Dependabot doesn't see the tool versions in the workflow inputs
 
 Dependabot's `github-actions` entry also covers the actions of the wheel and
 release workflows. The pinned `just` version, the Rust toolchain of the wheel
-builds and the container images of the wheel tests are bumped by hand, too.
+builds, the container images of the wheel tests and the Python version of the
+documentation build are bumped by hand, too.
