@@ -309,7 +309,7 @@ results over as JSON (`threats_json`, `eliminated_json`, `orphans_json`,
   without a rating, a current threat shows the lowest level, e.g. `residual
   risk NONE`. A removed threat shows the change reference. An orphan with
   suggestions ends with `(did you mean '<id>', ...?)`. Undecided threats keep
-  the suffix `(undecided: a value is missing)`, and threats and eliminated
+  the suffix `(undecided: information is missing)`, and threats and eliminated
   threats whose treatment relies on an invalid assumption end with `(relies on
   an invalid assumption)`.
 

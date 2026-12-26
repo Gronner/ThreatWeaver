@@ -7,7 +7,7 @@ Report date: 2027-01-15
 Profile: generic
 Rating scheme: threatweaver.rating.cvss40, levels NONE, LOW, MEDIUM, HIGH, CRITICAL
 Size: 3 elements, 3 flows, 2 trust boundaries, 2 assets, 1 control
-Threats: 13 threats identified by 15 rules, 1 of them only because a value is missing
+Threats: 13 threats identified by 15 rules, 1 of them only because information is missing
 Assumptions: none
 1.1 Rating scheme
 Factor Values, lowest first
@@ -202,7 +202,7 @@ Affected assets: Order data
 ID: STRIDE.D.flow@f-order
 Element: Place order f-order
 Category: Denial of service
-Status: Identified (undecided: a value is missing)
+Status: Identified (undecided: information is missing)
 Description: An attacker may block or delay Place order. Data carried by the flow: Card data, Order data.
 Affected assets: Card data, Order data
 Controls on the element: Signed orders (implemented)

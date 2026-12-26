@@ -164,7 +164,7 @@ def test_the_text_marks_undecided_threats() -> None:
     api = WebApp("api", "API", WebAppProps())
     model = Model("m", "M", elements=[api], profile=Profile("p", rules=[_audit_rule()]))
     assert analyze(model).text() == (
-        f"{STRIDE_R}@api: identified (undecided: a value is missing)"
+        f"{STRIDE_R}@api: identified (undecided: information is missing)"
     )
 
 

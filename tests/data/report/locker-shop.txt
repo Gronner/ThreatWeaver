@@ -7,7 +7,7 @@ Report date: 2027-01-15
 Profile: pickup
 Rating scheme: acme.risk-4x4, levels LOW, MEDIUM, HIGH, CRITICAL
 Size: 7 elements, 9 flows, 3 trust boundaries, 7 assets, 5 controls
-Threats: 38 threats: 37 identified by 17 rules, 1 added manually, 3 of them only because a value is missing
+Threats: 38 threats: 37 identified by 17 rules, 1 added manually, 3 of them only because information is missing
 Assumptions: 1 assumption: 1 unvalidated, 0 validated, 0 invalid
 1.1 Rating scheme
 Factor Values, lowest first
@@ -320,7 +320,7 @@ Controls on the element: Signed orders (implemented)
 ID: STRIDE.D.flow@f-order
 Element: Place order f-order
 Category: Denial of service
-Status: Identified (undecided: a value is missing)
+Status: Identified (undecided: information is missing)
 Description: An attacker may block or delay Place order. Data carried by the flow: Card data, Order data.
 Affected assets: Card data, Order data
 Controls on the element: Signed orders (implemented)
@@ -451,7 +451,7 @@ Description: An attacker may change the code, the configuration or the memory of
 ID: SAFETY.unauthenticated-safety-flow@locker-paris/f-unlock
 Element: Unlock door locker-paris/f-unlock
 Category: Elevation of privilege
-Status: Identified (undecided: a value is missing)
+Status: Identified (undecided: information is missing)
 Affected assets: Unlock command (locker-paris/command), Injury to a person at the locker (locker-paris/injury)
 Relevant controls: Lock checks the controller's identity (locker-paris/lock-auth) (implemented), Commands carry a 
 MAC (locker-paris/lock-signing) (implemented)
@@ -468,7 +468,7 @@ carry a MAC (locker-paris/lock-signing) (implemented)
 ID: STRIDE.T.flow@locker-paris/f-unlock
 Element: Unlock door locker-paris/f-unlock
 Category: Tampering
-Status: Identified (undecided: a value is missing)
+Status: Identified (undecided: information is missing)
 Description: An attacker may change or forge messages on Unlock door without the receiver detecting it.
 Affected assets: Unlock command (locker-paris/command), Injury to a person at the locker (locker-paris/injury)
 Relevant controls: Commands carry a MAC (locker-paris/lock-signing) (implemented)

@@ -64,7 +64,7 @@
       if threat.category != none {
         items.push(terms.item[Category][#nice(threat.category.variant)])
       }
-      items.push(terms.item[Status][#nice(threat.status)#if threat.undecided [ (undecided: a value is missing)]#if threat.relies_on_invalid_assumption [ (relies on an invalid assumption)]])
+      items.push(terms.item[Status][#nice(threat.status)#if threat.undecided [ (undecided: information is missing)]#if threat.relies_on_invalid_assumption [ (relies on an invalid assumption)]])
       if threat.description != "" {
         items.push(terms.item[Description][#threat.description])
       }

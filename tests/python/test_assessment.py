@@ -661,7 +661,7 @@ def test_an_unset_value_keeps_the_assessed_threat_undecided() -> None:
     threat = analysis.threat(f"{TAMPERING}@f-confirm")
     assert (threat.status, threat.undecided) == (Status.RATED, True)
     assert str(threat) == (
-        f"{TAMPERING}@f-confirm: rated, risk LOW (undecided: a value is missing)"
+        f"{TAMPERING}@f-confirm: rated, risk LOW (undecided: information is missing)"
     )
     shop.f_confirm.props.encrypted = True
     analysis = analyze(shop.model, shop.assessment)
