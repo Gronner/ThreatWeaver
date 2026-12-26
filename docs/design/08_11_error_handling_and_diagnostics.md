@@ -28,8 +28,9 @@ a surrogate pair is written as an escape. Objects that are fine are never
 printed, since the `__repr__` of a class of the user may fail.
 
 `ModelError` and `ReportError` can be pickled and copied, e.g. to come from a
-process pool with the same version of the library (8.14). `LintError` can't,
-since it holds the analysis
+process pool with the same version of the library (8.14). A shallow copy of
+`LintError` shares its analysis. It can't be pickled or deep-copied because it
+holds the analysis
 ([ADR-0002](../adr/0002-python-modeling-front-end-with-rust-core.md)). A worker
 process calls `analyze` with `raise_on_deny=False` instead and returns the
 findings as text, e.g. `[str(finding) for finding in analysis.lints]`. Chapter
@@ -104,8 +105,10 @@ on the scheme, and lowering reports them (8.6).
 An argument of a wrong type is a problem that names its object, although type
 checkers find most of these mistakes before the model runs. This holds for the
 constructors of the model, the rules, the profiles and the assessment, for the
-methods of an entry except the references to threats (above), and for `analyze`
-itself. Something else than a list, also a single object, is one problem
+methods of an entry except the references to threats (above), and for the model,
+assessment and lint settings passed to `analyze`. The type checker checks the
+boolean `raise_on_deny`; at runtime Python tests its truth value. Something
+other than a list, also a single object, is one problem
 (`'orders/api': expected a list of controls, got Control('tls')`). A module that
 was given instead of the profile in it, or an assessment instead of the model,
 gets a hint.
@@ -137,11 +140,12 @@ location, with the hints of Typst in parentheses. The file is relative to the
 template directory, or starts with the name of the package. Typst warnings are
 dropped.
 
-Characters that the fonts can't show are one problem without a location, since
-Typst reports each of them at each place of the template: `the fonts of the
-report can't show these characters: 💳 (hint: ...)`. It lists up to 20
-characters. For a custom template, it also mentions `fallback: false`, which
-keeps Typst from using a font the template doesn't name.
+With `pdf_ua=True`, characters that the fonts can't show are one problem
+without a location. Typst reports each at each place in the template. The
+combined message reads `the fonts of the report can't show these characters:
+💳 (hint: ...)`. It lists up to 20 characters. For a custom template, it also
+mentions `fallback: false`, which keeps Typst from using a font the template
+doesn't name.
 
 The core returns the PDF, and `Analysis.report` writes it. An error while
 writing is therefore the `OSError` of Python and not a `ReportError`.

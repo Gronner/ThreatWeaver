@@ -354,11 +354,11 @@ class Threat:
     """The IDs of the assets that the element carries, holds or affects, sorted."""
     references: tuple[str, ...]
     undecided: bool
-    """Whether the threat is only there because a value is missing.
+    """Whether the rule's condition was unknown, so it couldn't rule out the threat.
 
-    The condition of the rule depends on a property that is unset, so the threat
-    can't be ruled out. An optional property that is `None` counts, too, if the rule
-    compares it by order or uses it as a condition.
+    This can happen when a property is unset or a rule tests the counterpart of
+    an unpaired flow with ``Flow.pair.where(...)``. An optional property set to
+    `None` also counts if the rule compares it by order or uses it as a condition.
     """
     status: Status
     controls: tuple[ControlView, ...]

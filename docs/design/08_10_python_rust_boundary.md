@@ -2,12 +2,12 @@
 
 - The Python front end holds no analysis logic. It builds the IR and calls the
   core **once** per analysis. The core keeps the result and returns an opaque
-  handle (`Analysis`). Reports and other follow-up calls pass only this handle
-  and don't send the model again. Python reads results through read-only views.
+  handle (`Analysis`). Follow-up calls use the handle and their options, not
+  the model. Python reads results through read-only views.
 - Python object references are resolved to IDs during lowering. The IR is
   versioned so the two sides can be checked for compatibility.
 - The core releases the Python interpreter lock during analysis and report
-  generation. Rule evaluation can be parallelized (e.g. with rayon).
+  generation. It evaluates rule–element pairs in parallel with Rayon.
 - Analyses and reports use the threads of rayon, which Typst uses, too. They are
   started once per process. A forked process doesn't have them, so there each
   call of `analyze` and `report` starts threads of its own and stops them
@@ -18,19 +18,19 @@
   report. Such a program uses `spawn` or `forkserver`.
 - The native module's API is small and has hand-written type stubs. The public
   API lives entirely in the typed Python front end.
-- `threatweaver.analyze(model, assessment=None)` lowers the model and the
-  assessment into one IR document, passes it as a JSON string to
-  `_core.analyze` and wraps the returned handle. The core parses and validates
-  the IR, evaluates the rules, merges the assessment and keeps the result.
+- `analyze(model, assessment=None, *, lints=None, raise_on_deny=True)` lowers
+  the model, assessment and lint settings into one IR document, passes it as a
+  JSON string to `_core.analyze` and wraps the returned handle. The core parses
+  and validates the IR, evaluates the rules, merges the assessment and keeps
+  the result.
   Python reads it through read-only views (`Analysis.threats`, `eliminated`,
   `orphans`, see 8.5). The GIL is released during parsing, validation,
   evaluation and the merge, and the handle reads release it as well.
 - If the core finds problems, `_core.analyze` raises `ValidationError` with the
   list of problems as `args[0]`, and `analyze` raises them as `ModelError`.
-- `analyze(model, assessment=None, *, lints=None, raise_on_deny=True)` also
-  takes the lint levels for this call (8.8). The core runs the lints after the
-  merge and keeps the findings on the handle. If any finding has the level
-  `deny`, `analyze` raises `LintError` (`findings`, `analysis`), unless
+- `lints` sets the lint levels for this call (8.8). The core runs the lints
+  after the merge and keeps the findings on the handle. If any finding has the
+  level `deny`, `analyze` raises `LintError` (`findings`, `analysis`), unless
   `raise_on_deny` is false. Raising is the only thing the front end does with
   the findings. It doesn't check anything itself.
 
@@ -139,10 +139,10 @@ the first problem there: a document that isn't valid JSON, an IR version it
 doesn't understand, unknown keys and values of the wrong type. Then it collects
 these problems and reports them together (8.11 says which checks it skips):
 
-- the syntax of element, component, control, asset, assumption, manual threat
-  and rule IDs, and elements, controls and assets whose ID doesn't match their
-  component (an owned one has the path of its component in front, one without
-  an owner has none);
+- an empty model ID, the syntax of element, component, boundary, control, asset,
+  assumption, manual threat and rule IDs, and elements, controls and assets
+  whose ID doesn't match their component (an owned one has the path of its
+  component in front, one without an owner has none);
 - duplicate IDs per kind, a manual threat with the ID of a rule, and references
   to unknown elements, assets, boundaries, components, controls, assumptions,
   schemas and enums (a manual threat's element too);
@@ -196,7 +196,7 @@ Required properties are not checked here. That is the lint
 | `controls` | Full `id`, `name`, `description`, `component` (as for assets), `kinds` (enum values, sorted) and `evidence` (in the user's order) |
 | `assumptions` | `id`, `name`, `description`, `status` (`unvalidated`, `validated` or `invalid`, a string checked by validation), the IDs it relates to split by namespace (`elements` with components, `boundaries`, `assets`, `controls`) and `evidence` |
 | `elements` | DFD elements and flows: full `id`, `name`, `description`, `types` (the type chain from `Element` down to the element's class), `schema`, `props` (only the values that are set), `component`, innermost `boundary`, `controls` and `assets` (IDs, the named assets only). Flows add `flow`: `source`, `destination`, `data` and `pair`. Data stores add `store`: `data`. |
-| `rules` | `id`, `category` (an enum value), `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `addressed_by` (enum values, sorted, with the STRIDE default filled in by the front end, 8.4), `references` |
+| `rules` | `id`, `category` (an enum value or `null`), `target` (type ID), `schema`, `when` (expression tree or `null`), `title`, `description`, `addressed_by` (enum values, sorted, with the STRIDE default filled in by the front end, 8.4), `references` |
 | `manual_threats` | Manual threats: `id` (the full ID, with the component path), `element` (the full ID of its target), `title`, `description` (both plain text), `category` (an enum value or `null`), `addressed_by` (as for rules) and `references`, sorted by ID |
 | `rating_scheme` | `id`, `kind` (`composed`, `cvss-3.1` or `cvss-4.0`), `levels` (the enum ID of the level scale), `factors` (`name` and `scale`, an enum ID, in the order of the rating class's fields), `level` and `value` (combination steps, or `null`). Never `null`: a model without a scheme of its own rates with the simple scheme. |
 | `assessment` | Assessment entries: `threat` (the threat ID), `triage`, `rating`, `treatment`, `verification` |
@@ -302,14 +302,13 @@ Required properties are not checked here. That is the lint
   unknown.
 - Threats are sorted by element ID, then rule ID (the ID of the manual threat
   for a manual threat). A threat carries `manual`, true for a manual threat
-  (never undecided), and `undecided`
-  if its condition was *unknown* because a value is missing: a property is
-  unset, or an optional one is `none` and the rule compares it by order (`>=`)
-  or uses it as a condition (an optional bool on its own, below `~`, `&` and `|`
-  or as a predicate). Reviewers can find threats that exist only because data is
-  missing. Equality with `none` is decided. `is_set` is `true` for a property
-  that has a value or default, including `none` of an optional one. `x in []` is
-  `false` even if `x` is unset.
+  (never undecided), and `undecided`, true if its condition was *unknown*.
+  This can happen when a property is unset or `Flow.pair.where(...)` has no
+  counterpart. An optional property set to `none` is also unknown in an
+  ordering comparison (`>=`) or as a boolean condition (alone, below `~`,
+  `&` and `|` or as a predicate). Equality with `none` is decided.
+  `is_set` is `true` for a property with a value or default, including `none`
+  of an optional one. `x in []` is `false` even if `x` is unset.
   The title and the description are rendered for the element.
 - A threat also carries its `status`, the `controls` of its element (`id`,
   `name`, `description`, `kinds`, `evidence`, `state`), `relevant_controls`
