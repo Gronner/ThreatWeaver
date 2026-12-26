@@ -11,9 +11,8 @@ threats from typed, user-defined rules, rate and treat them, and produce a PDF
 report that traces every threat to its treatment. The library's core is
 implemented in Rust.
 
-> **Status: release candidate.** Everything may change before 1.0. The first
-> candidate, 0.1.0-rc.1, is on [PyPI][pypi]. The example below and the
-> [user guide][docs] need a newer version from the repository.
+> **Status: release candidate.** 1.0.0-rc.1 is for testing before 1.0.
+> Everything may still change until then.
 
 ## Installation from PyPI
 
@@ -66,9 +65,9 @@ arm64. Other platforms need a stable Rust toolchain to build from source.
 
 ## Example
 
-Use the [repository setup][setup], not the published candidate. After
-`just setup`, save this as `web_shop.py` in the checkout and run
-`uv run python web_shop.py`. The `generic` profile supplies the STRIDE rules.
+Save this as `web_shop.py` and run `python web_shop.py`, or
+`uv run python web_shop.py` in a uv project. The `generic` profile supplies the
+STRIDE rules.
 
 ```python
 from threatweaver import Asset, DataStore, ExternalEntity, Flow, FlowProps
