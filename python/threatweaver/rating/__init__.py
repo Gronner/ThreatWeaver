@@ -118,7 +118,8 @@ RatingT = TypeVar("RatingT", bound=Rating, default=Any)
 
 @dataclass_transform(frozen_default=True, kw_only_default=True)
 class Residual(Generic[RatingT]):
-    """Base class of the residuals. A residual has the factors that a treatment changes.
+    """Base class of the residuals. A residual has new values for factors of a rating.
+    The factors that it doesn't give stay as they were rated.
 
     `RatingT` is the rating class that it belongs to. A subclass has the same fields as
     that class, all optional. It becomes a frozen dataclass whose arguments are
@@ -130,7 +131,8 @@ class Residual(Generic[RatingT]):
         dataclass(frozen=True, kw_only=True)(cls)
 
     def factors(self) -> dict[str, object]:
-        """The values by the names of the factors, without those that stay the same."""
+        """The values by the names of the factors, without the factors that aren't
+        given. A value can be the same as in the rating."""
         return {
             item.name: value
             for item in fields(self)  # pyright: ignore[reportArgumentType]

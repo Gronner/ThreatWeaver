@@ -160,7 +160,8 @@ class FactorView:
     """The value: a member of the scale of the factor."""
     rationale: str | None
     changed: bool
-    """Whether the treatment changed the factor. Always false in a rating."""
+    """Whether the residual of the treatment gives this factor. The value can still be
+    the same as in the rating. Always false in a rating."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -404,7 +405,8 @@ class EliminatedThreat:
     """An entry with an `Eliminate` whose threat is gone. `Analysis.eliminated` has
     them.
 
-    `str(threat)` is one line with the ID and the change.
+    `str(threat)` has the ID and the change. It is one line, unless the change
+    reference has line breaks.
     """
 
     id: str
@@ -463,7 +465,8 @@ class Orphan:
 class LintFinding:
     """Something that a lint found. `Analysis.lints` has them.
 
-    `str(finding)` is one line with the level, the lint and the message.
+    `str(finding)` has the level, the lint and the message. It is one line, unless the
+    message names a change reference with line breaks.
     """
 
     lint: Lint
@@ -564,7 +567,12 @@ class Analysis:
 
     @property
     def orphans(self) -> tuple[Orphan, ...]:
-        """The entries whose threat doesn't exist, sorted like threats."""
+        """The entries whose threat doesn't exist, and the duplicates of a threat that
+        doesn't. Sorted like threats.
+
+        An entry with an `Eliminate` is never an orphan. `eliminated` has it if its
+        threat is gone.
+        """
         return self._orphans
 
     @functools.cached_property
@@ -625,8 +633,8 @@ class Analysis:
         raise KeyError(threat_id)
 
     def text(self) -> str:
-        """The result as text: one line for each threat, then for each eliminated
-        threat and each orphan.
+        """The result as text: the threats, then the eliminated threats and the
+        orphans. Each is one line, unless a change reference has line breaks.
 
         The text is for reading. Its format can change in any version.
         """
@@ -729,9 +737,12 @@ def analyze(
     Order API can be spoofed
     Order API can be tampered with
 
-    Raises `ModelError` with all problems if the model, the assessment or `lints` is
-    invalid. Raises `LintError` if lints at level `deny` have findings, unless
-    `raise_on_deny` is false. `LintError.analysis` has the complete result.
+    Raises `ModelError` with all problems that it found if the model, the assessment
+    or `lints` is invalid. The next call can find others, since some checks only run
+    if the ones before find nothing.
+
+    Raises `LintError` if lints at level `deny` have findings, unless `raise_on_deny`
+    is false. `LintError.analysis` has the complete result.
     """
     ir, enums = lower_with_enums(model, assessment, lints)
     text = json.dumps(ir, allow_nan=False)

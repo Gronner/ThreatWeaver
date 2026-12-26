@@ -39,8 +39,10 @@ profiles and CVSS are only in the module that the reference shows.
 ## Mistakes in a model
 
 Creating an object of a model, a rule or an assessment mostly raises no exception
-for a wrong argument. `analyze` checks everything and raises one `ModelError` with
-all problems. The reference says so where a call raises an exception itself.
+for a wrong argument. `analyze` checks the objects and raises one `ModelError` with
+all problems that it found. The next call can find others, since some checks only
+run if the ones before find nothing. The reference says so where a call raises an
+exception itself.
 
 A type checker such as pyright finds many mistakes before that, for example an
 argument of a wrong type.

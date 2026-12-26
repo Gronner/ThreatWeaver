@@ -233,7 +233,10 @@ class Entry(Generic[RatingT]):
 
         The other threat is named as for `Assessment.threat`: by a rule and an
         element, by a manual threat or by its ID. The justification is the last
-        argument. Raises `TypeError` for other arguments.
+        argument.
+
+        Raises `TypeError` if the arguments don't have this form. It doesn't check the
+        justification: `analyze` raises `ModelError` if that is empty or not a string.
         """
         *target, justification = arguments or ("",)  # none raise below
         reference = _reference(target, ", and then a justification")

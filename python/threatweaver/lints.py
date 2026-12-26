@@ -39,7 +39,8 @@ class Lint(StrEnum):
     """Threats without a valid assessment entry. Default: warn. Without any
     entry, a single finding counts the threats and names none of them."""
     ORPHANED_ASSESSMENT = "orphaned-assessment"
-    """Entries without a threat, except eliminations. Default: warn."""
+    """Entries whose threat doesn't exist, except eliminations, and duplicates of a
+    threat that doesn't exist. Default: warn."""
     ELIMINATED_THREAT_STILL_PRESENT = "eliminated-threat-still-present"
     """`Eliminate` entries whose threat is still generated. Default: warn."""
     DISCONNECTED_ELEMENT = "disconnected-element"
@@ -55,7 +56,8 @@ class Lint(StrEnum):
     FACTOR_WITHOUT_RATIONALE = "factor-without-rationale"
     """Rated factor values without a rationale. Default: warn."""
     UNVERIFIED_TREATMENT = "unverified-treatment"
-    """Treatments that aren't verified yet. Default: allow."""
+    """`Mitigate`, `Transfer` and `Eliminate` treatments that aren't verified yet. An
+    elimination whose threat is gone doesn't count. Default: allow."""
     UNTREATED_RISK_ABOVE = "untreated-risk-above"
     """Untreated threats at or above `LintConfig.untreated_risk_above`.
     Default: allow."""

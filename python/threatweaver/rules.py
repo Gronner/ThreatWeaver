@@ -94,8 +94,9 @@ class Rule[E: Element[Any]]:
     `title` and `description` are templates in the syntax of Jinja. They can use
     `target`, `affected_assets`, `controls` and `relevant_controls`, for a flow or a
     data store `data`, and for a flow `source`, `destination` and `pair`.
-    Expressions, filters, `if` and `for` work. An unknown name is a problem that
-    `analyze` reports.
+    Expressions, filters, `if` and `for` work. `analyze` reports an unknown name, but
+    only if the template uses it for an element. It doesn't find one inside of an
+    `if` that is false.
 
     Profiles share their rules, so don't change the attributes of a rule. Write a
     new one with the same ID and pass it to `Profile.derive`.
