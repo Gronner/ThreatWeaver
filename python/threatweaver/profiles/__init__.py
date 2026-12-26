@@ -1,4 +1,4 @@
-"""Profiles bundle rules and defaults for a standard or method."""
+"""Profiles: rules and defaults for a standard or a method."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ class Keep(Enum):
 
 
 KEEP: Final = Keep.KEEP
-"""The default of `Profile.derive` for the scheme and the template: unchanged."""
+"""Keeps the rating scheme or the template of the profile in `Profile.derive`."""
 
 
 def _as_rule(item: object) -> Rule[Any] | None:
@@ -73,15 +73,27 @@ def _template_path(
 
 
 class Profile(Generic[RatingT]):
-    """A named set of rules, the rating scheme they come with, lint defaults and
-    a report template.
+    """A set of rules with a rating scheme, levels for lints and a report template.
 
-    The type parameter is the rating class of the scheme. Without
-    `rating_scheme`, the profile rates with the simple scheme. `template` is a
-    directory with a report template that `Analysis.report` uses when it is
-    given none of its own. A relative path is relative to the working directory
-    when the report is made, so a profile package passes
-    `Path(__file__).parent / "template"`. `derive` makes a profile from this one.
+    Pass it to the model: `Model(profile=...)`. `derive` makes a new profile from an
+    existing one. The type parameter `RatingT` is the rating class of the scheme.
+
+    Raises `ModelError` if `template` isn't a path.
+    """
+
+    id: str
+    """The ID: any text."""
+    rating_scheme: RatingScheme[RatingT, Any]
+    """The scheme of the ratings. It is the simple scheme by default
+    (`threatweaver.rating.simple`)."""
+    lints: LintConfig
+    """The levels of lints that the profile sets."""
+    template: Path | None
+    """The directory of the report template, or `None`.
+
+    `Analysis.report` uses it if it is given no template of its own. A relative path is
+    relative to the working directory at that time. So a package with a profile passes
+    `Path(__file__).parent / "template"`.
     """
 
     @overload
@@ -118,17 +130,19 @@ class Profile(Generic[RatingT]):
         scheme: RatingScheme[Any, Any] = (
             simple_scheme if rating_scheme is None else rating_scheme
         )
-        self.rating_scheme: RatingScheme[RatingT, Any] = scheme
+        self.rating_scheme = scheme
         self.lints = LintConfig() if lints is None else lints
         problems: list[str] = []
-        self.template: Path | None = _template_path(id, template, problems)
+        self.template = _template_path(id, template, problems)
         if problems:
             raise ModelError(problems)
 
     @property
     def rules(self) -> tuple[Rule[Any], ...]:
-        """The rules, in the order they were given. `derive` makes a profile with
-        other rules."""
+        """The rules in the order in which they were given.
+
+        They can't be changed. `derive` makes a profile with other rules.
+        """
         return self._rules
 
     @overload
@@ -178,20 +192,31 @@ class Profile(Generic[RatingT]):
         lints: LintConfig | None = None,
         template: StrPath | Keep | None = KEEP,
     ) -> Profile[Any]:
-        """A new profile made from this one. This profile stays as it is.
+        """Make a new profile from this one, which stays as it is.
 
-        `remove` takes rules of this profile or their IDs, `replace` rules whose
-        ID is one of this profile (the new rule takes the place of the old one,
-        and entries keep referring to the ID), `add` rules with an ID this profile
-        doesn't have. An ID may be named once. The steps are in this order.
-        `rating_scheme` and `template` keep the value of this profile by default;
-        `None` is the simple scheme and no template. If the new scheme has
-        another level scale, the `untreated_risk_above` of this profile and the
-        level it gave the lint `untreated-risk-above` are dropped, since they
-        were written for the old scale. `lints` is merged over the configuration
-        of this profile.
+        - `add`: rules with an ID that this profile doesn't have.
+        - `replace`: rules with the ID of a rule of this profile. Each takes the
+          place of the old one.
+        - `remove`: rules of this profile, or their IDs.
+        - `rating_scheme`: another scheme. `None` is the simple one.
+        - `lints`: levels that are set in addition to those of this profile.
+        - `template`: another directory. `None` is the default template.
 
-        Raises `ModelError` listing every problem.
+        >>> from threatweaver.profiles import generic
+        >>> shop = generic.profile.derive(
+        ...     "shop", remove=[generic.repudiation_data_store]
+        ... )
+        >>> len(generic.profile.rules), len(shop.rules)
+        (15, 14)
+
+        If the new scheme has another scale for the level, the new profile doesn't get
+        the threshold `LintConfig.untreated_risk_above` of this one, and
+        `Lint.UNTREATED_RISK_ABOVE` has its default level again. Set both in `lints`
+        for the new scale.
+
+        Raises `ModelError` with all problems, e.g. for an ID that this profile has
+        already in `add`, an unknown one in `replace` or `remove`, or one that is
+        given twice.
         """
         problems: list[str] = []
         own: dict[str, Rule[Any]] = {}

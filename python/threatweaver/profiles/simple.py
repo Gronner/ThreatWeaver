@@ -1,7 +1,7 @@
-"""The `simple` profile: the STRIDE rules of `generic` and the simple scheme.
+"""The `simple` profile: the STRIDE rules of `generic` with the simple rating scheme.
 
-It holds the same rule objects and lint defaults as `generic`, so an entry names a
-threat with `generic.tampering_flow` under either profile (chapter 8.7).
+It has the same rules and lint levels as `generic`. So an entry of an assessment also
+names a threat with a rule of `generic`, e.g. `generic.tampering_flow`.
 """
 
 from __future__ import annotations
@@ -17,3 +17,4 @@ profile = Profile(
     rating_scheme=simple_scheme,
     lints=generic.profile.lints,
 )
+"""The profile. Its ratings are a `SimpleRating`, which is the risk level itself."""

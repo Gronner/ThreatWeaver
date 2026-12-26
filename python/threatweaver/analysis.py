@@ -1,11 +1,9 @@
-"""Run an analysis and read its result.
+"""Run an analysis and read its result. `analyze` creates the objects."""
 
-The model and the assessment are lowered to the IR and handed to the native
-core in one call. The core keeps the result. The classes here are read-only
-views on it. They only look up and format what the core computed: enum IDs
-become members of the enums that were lowered, and dates become `date`s.
-`analyze` creates them.
-"""
+# The model and the assessment are lowered to the IR and handed to the native
+# core in one call. The core keeps the result. The classes here are read-only
+# views on it. They only look up and format what the core computed: enum IDs
+# become members of the enums that were lowered, and dates become `date`s.
 
 from __future__ import annotations
 
@@ -63,49 +61,67 @@ __all__ = [
 
 
 class Status(Enum):
-    """How far a threat has come. The core derives it from the entry (8.5)."""
+    """How far the assessment of a threat has come. It follows from the entry."""
 
     IDENTIFIED = "identified"
+    """The threat has no valid entry yet."""
     TRIAGED = "triaged"
+    """It is closed as not applicable or as a duplicate."""
     RATED = "rated"
+    """It has a rating, but no treatment."""
     TREATED = "treated"
+    """It has a treatment that isn't verified. This is the last status for `Accept`,
+    which can't be verified."""
     VERIFIED = "verified"
+    """Its treatment is verified."""
     ELIMINATED = "eliminated"
+    """The threat is gone, as its `Eliminate` said. Only an `EliminatedThreat` has
+    this status."""
 
 
 class ControlState(Enum):
-    """A control that a `Mitigate` references is planned until one is verified."""
+    """Whether a control exists already. It follows from the assessment."""
 
     PLANNED = "planned"
+    """A `Mitigate` refers to the control, and no such treatment is verified."""
     IMPLEMENTED = "implemented"
+    """A `Mitigate` that refers to it is verified, or none refers to it."""
 
 
 class OrphanReason(Enum):
-    """Why an entry names no threat, checked in this order (8.5)."""
+    """Why an entry is orphaned. The first reason that fits counts."""
 
     UNKNOWN_ELEMENT = "unknown_element"
+    """The model has no element with this ID, e.g. since it was renamed."""
     UNKNOWN_RULE = "unknown_rule"
+    """There is no rule and no manual threat with this ID."""
     NO_MATCH = "no_match"
+    """Both exist, but there is no such threat, e.g. since the condition of the rule is
+    false for the element."""
     UNKNOWN_DUPLICATE_TARGET = "unknown_duplicate_target"
+    """The threat exists, but not the one that it is a duplicate of."""
 
 
 @dataclass(frozen=True, slots=True)
 class ControlView:
-    """A control with its state in this analysis."""
+    """A control with its state in this analysis, e.g. from `Threat.controls`."""
 
     id: str
+    """The ID with the path of the component that owns the control."""
     name: str
     description: str
     kinds: tuple[Enum, ...]
-    """The security properties it provides: members of `ControlKind` or of an
-    enum of a profile."""
+    """The security properties it provides, as they are in `Control.kinds`."""
     evidence: tuple[str, ...]
     state: ControlState
 
 
 @dataclass(frozen=True, slots=True)
 class AssumptionView:
-    """An assumption of the model, with the threats that rely on it."""
+    """An assumption of the model, with the threats that rely on it.
+
+    `Analysis.assumptions` has them.
+    """
 
     id: str
     name: str
@@ -114,71 +130,75 @@ class AssumptionView:
     elements: tuple[str, ...]
     """The IDs of the elements and components it relates to, sorted."""
     boundaries: tuple[str, ...]
+    """The IDs of the boundaries it relates to, sorted."""
     assets: tuple[str, ...]
+    """The IDs of the assets it relates to, sorted."""
     controls: tuple[str, ...]
+    """The IDs of the controls it relates to, sorted."""
     evidence: tuple[str, ...]
     threats: tuple[str, ...]
-    """The threats and eliminated threats whose treatment relies on it.
-
-    Only entries that survive the merge count. Sorted like threats.
-    """
+    """The IDs of the threats and eliminated threats whose treatment relies on it, in
+    the order of the threats. Orphaned entries don't count."""
 
 
 @dataclass(frozen=True, slots=True)
 class TriageView:
-    """The triage of a threat."""
+    """How a threat was closed without a treatment: `Threat.triage`."""
 
     kind: Literal["not_applicable", "duplicate"]
     justification: str
     of: str | None
-    """The ID of the other threat, for a duplicate."""
+    """The ID of the other threat for a duplicate, else `None`."""
 
 
 @dataclass(frozen=True, slots=True)
 class FactorView:
-    """A factor of a rating."""
+    """A factor of a rating, e.g. from `RatingView.factors`."""
 
     name: str
     value: Scale
-    """The member of the scale the factor was given."""
+    """The value: a member of the scale of the factor."""
     rationale: str | None
     changed: bool
-    """Whether a treatment changed the factor. Only set in a residual."""
+    """Whether the treatment changed the factor. Always false in a rating."""
 
 
 @dataclass(frozen=True, slots=True)
 class RatingView:
-    """A rating, or a residual, with the risk level the core computed."""
+    """A rating or a residual risk, with its level: `Threat.rating` and
+    `Threat.residual`."""
 
     factors: tuple[FactorView, ...]
-    """In the order of the scheme. Empty for the residual of an elimination
-    without a residual of its own."""
+    """The factors in the order of the scheme. The residual of an `Eliminate` that gives
+    none has no factors."""
     level: Scale
-    """The risk level, a member of the level scale of the model's scheme."""
+    """The risk level: a member of the level scale of the scheme."""
     value: Decimal | None
-    """The risk value, `None` if the scheme has none (and for an elimination)."""
+    """The risk value, e.g. the CVSS score. `None` if the scheme has none, or if there
+    are no factors."""
     vector: str | None
-    """The CVSS vector string, `None` for the other schemes."""
+    """The CVSS vector string. `None` for other schemes, or if there are no factors."""
 
 
 @dataclass(frozen=True, slots=True)
 class TreatmentView:
-    """The treatment of a threat. Its residual is `Threat.residual`."""
+    """The treatment of a threat: `Threat.treatment`. `Threat.residual` has the risk
+    that is left."""
 
     kind: Literal["accept", "mitigate", "transfer", "eliminate"]
     rationale: str
     references: tuple[str, ...]
     controls: tuple[ControlView, ...]
-    """The controls it references, wherever they are attached."""
+    """The controls that a `Mitigate` refers to, also those of other elements."""
     assumptions: tuple[AssumptionView, ...]
     """The assumptions it relies on, sorted by ID."""
     change_reference: str | None
-    """For an elimination."""
+    """The change that an `Eliminate` names, else `None`."""
 
 
 @dataclass(frozen=True, slots=True)
 class VerificationView:
-    """The verification of a treatment."""
+    """The verification of a treatment: `Threat.verification`."""
 
     evidence: tuple[str, ...]
     date: datetime.date | None
@@ -304,44 +324,60 @@ _INVALID_ASSUMPTION = " (relies on an invalid assumption)"
 
 @dataclass(frozen=True, slots=True)
 class Threat:
-    """A threat on an element, with what the assessment says.
+    """A threat to an element, with its assessment. `Analysis.threats` has them.
 
-    A rule produced it, or the user added it as a `ManualThreat`.
+    `str(threat)` is one line with the ID, the status and the risk.
     """
 
     id: str
-    """`<rule-id>@<full-element-id>`, or `<manual-threat-id>@<full-element-id>`."""
+    """``<rule-id>@<element-id>``, e.g. ``STRIDE.S.process@ota-eu/api``.
+
+    The element ID has the path of the component. A manual threat has its own ID in
+    place of the one of a rule, and the path of the component is in front of that,
+    too: ``ota-eu/supply-chain@ota-eu/api``.
+    """
     rule_id: str
-    """The ID of the rule, or of the manual threat if `manual` is set."""
+    """The part of the ID before the `@`: the ID of the rule or of the manual threat."""
     manual: bool
-    """The user added the threat by hand, no rule produced it."""
+    """Whether it is a `ManualThreat` of the model. Else a rule found it."""
     element_id: str
+    """The part of the ID after the `@`: the ID of the element with the path of its
+    component."""
     category: Enum | None
-    """The member the rule or manual threat was given, e.g. `Stride.TAMPERING`."""
+    """The category of the rule or of the manual threat, e.g. `Stride.TAMPERING`."""
     title: str
-    """The title, rendered for the element. A manual threat's title is as written."""
+    """The title. The template of a rule is filled in."""
     description: str
+    """The description. The template of a rule is filled in."""
     affected_assets: tuple[str, ...]
+    """The IDs of the assets that the element carries, holds or affects, sorted."""
     references: tuple[str, ...]
     undecided: bool
-    """The condition depends on a missing value, so the threat can't be ruled out.
+    """Whether the threat is only there because a value is missing.
 
-    A property is missing if it is unset, or if an optional one is `None` and the
-    rule compares it by order or uses it as a condition.
+    The condition of the rule depends on a property that is unset, so the threat
+    can't be ruled out. An optional property that is `None` counts, too, if the rule
+    compares it by order or uses it as a condition.
     """
     status: Status
     controls: tuple[ControlView, ...]
-    """The controls of the element of the threat, with their state."""
+    """The controls of the element."""
     relevant_controls: tuple[ControlView, ...]
-    """The ones among them whose kinds the rule or manual threat addresses."""
+    """The controls of the element whose kinds address the threat, see
+    `Rule.addressed_by`."""
     relies_on_invalid_assumption: bool
-    """The treatment relies on an invalid assumption. It doesn't change the status."""
+    """Whether the treatment relies on an invalid assumption. The status stays the
+    same."""
     triage: TriageView | None
+    """How it was closed, or `None`."""
     rating: RatingView | None
+    """The risk before the treatment, or `None` if it isn't rated."""
     treatment: TreatmentView | None
+    """What is done about it, or `None`."""
     residual: RatingView | None
-    """Computed by the core from the treatment. Set for every treatment."""
+    """The risk after the treatment. `None` if there is no treatment."""
     verification: VerificationView | None
+    """The verification of the treatment, or `None`."""
 
     def __str__(self) -> str:
         if self.triage is not None:
@@ -365,20 +401,33 @@ class Threat:
 
 @dataclass(frozen=True, slots=True)
 class EliminatedThreat:
-    """An `Eliminate` entry whose threat is no longer generated."""
+    """An entry with an `Eliminate` whose threat is gone. `Analysis.eliminated` has
+    them.
+
+    `str(threat)` is one line with the ID and the change.
+    """
 
     id: str
+    """The ID that the entry names."""
     rule_id: str
+    """The part of the ID before the `@`."""
     element_id: str
+    """The part of the ID after the `@`. The model may not have this element
+    anymore."""
     rating: RatingView | None
+    """The risk before the elimination, or `None` if it wasn't rated."""
     treatment: TreatmentView
+    """The elimination."""
     residual: RatingView | None
+    """The risk that is left, by default the lowest level."""
     verification: VerificationView | None
+    """The verification of the elimination, or `None`."""
     relies_on_invalid_assumption: bool
-    """The treatment relies on an invalid assumption."""
+    """Whether the treatment relies on an invalid assumption."""
 
     @property
     def status(self) -> Status:
+        """Always `Status.ELIMINATED`."""
         return Status.ELIMINATED
 
     def __str__(self) -> str:
@@ -388,13 +437,19 @@ class EliminatedThreat:
 
 @dataclass(frozen=True, slots=True)
 class Orphan:
-    """An entry that names no threat, or whose duplicate target isn't one."""
+    """An entry whose threat doesn't exist, or a duplicate of a threat that doesn't.
+
+    `Analysis.orphans` has them. They are typical after an element was renamed.
+    `str(orphan)` is one line with the ID, the reason and the suggestions.
+    """
 
     threat_id: str
+    """The ID that the entry names."""
     reason: OrphanReason
     message: str
+    """The reason as a sentence, with the IDs."""
     suggestions: tuple[str, ...]
-    """Up to three current threats the entry may have meant, nearest first."""
+    """The IDs of up to three threats that the entry may mean, best first."""
 
     def __str__(self) -> str:
         hint = ""
@@ -406,12 +461,15 @@ class Orphan:
 
 @dataclass(frozen=True, slots=True)
 class LintFinding:
-    """What a lint found (8.8)."""
+    """Something that a lint found. `Analysis.lints` has them.
+
+    `str(finding)` is one line with the level, the lint and the message.
+    """
 
     lint: Lint
     level: LintLevel
     message: str
-    """Names the IDs involved."""
+    """What is wrong, with the IDs."""
     elements: tuple[str, ...]
     """The IDs of the elements it concerns, sorted."""
     assets: tuple[str, ...]
@@ -426,7 +484,7 @@ class LintFinding:
 
 
 class Analysis:
-    """The result of analyzing a model. `analyze` creates it."""
+    """The result of an analysis. `analyze` creates it."""
 
     def __init__(
         self,
@@ -480,7 +538,7 @@ class Analysis:
 
     @property
     def eliminated(self) -> tuple[EliminatedThreat, ...]:
-        """The `Eliminate` entries whose threat isn't generated, sorted like threats."""
+        """The entries with an `Eliminate` whose threat is gone, sorted like threats."""
         return self._eliminated
 
     @functools.cached_property
@@ -506,7 +564,7 @@ class Analysis:
 
     @property
     def orphans(self) -> tuple[Orphan, ...]:
-        """The entries that name no threat, sorted like threats."""
+        """The entries whose threat doesn't exist, sorted like threats."""
         return self._orphans
 
     @functools.cached_property
@@ -523,7 +581,7 @@ class Analysis:
 
     @property
     def assumptions(self) -> tuple[AssumptionView, ...]:
-        """Every assumption of the model, sorted by ID."""
+        """The assumptions of the model, sorted by ID."""
         return self._assumptions
 
     @functools.cached_property
@@ -538,9 +596,9 @@ class Analysis:
 
     @property
     def lints(self) -> tuple[LintFinding, ...]:
-        """The lint findings, sorted by lint ID, then by the IDs they name.
+        """The findings of the lints, sorted by the ID of the lint.
 
-        Lints at level `allow` aren't evaluated and have no findings.
+        Lints at level `allow` don't run, so they have no findings.
         """
         return self._lints
 
@@ -567,9 +625,10 @@ class Analysis:
         raise KeyError(threat_id)
 
     def text(self) -> str:
-        """One line per threat, then per eliminated threat, then per orphan.
+        """The result as text: one line for each threat, then for each eliminated
+        threat and each orphan.
 
-        The format is meant for reading. It isn't a stable interface.
+        The text is for reading. Its format can change in any version.
         """
         lines = [str(item) for item in (*self.threats, *self.eliminated, *self.orphans)]
         return "\n".join(lines)
@@ -585,43 +644,36 @@ class Analysis:
         pdf_ua: bool = True,
         diagram_risk_colors: bool = False,
     ) -> bytes:
-        """Generate the PDF report and return its bytes.
+        """Create the PDF report and return its bytes.
 
-        With `path`, the PDF is written there as well. The report is built in
-        the native core, offline, with bundled fonts and no system fonts.
+        With `path`, the report is also written to that file. Creating it needs no
+        network and doesn't use the fonts of the system.
 
-        - `template`: a directory with a Typst template whose entry point is
-          `main.typ`. The default template is used without it. It reads the
-          report data as `json("data.json")` and doubles as an example (see
-          chapter 8.9 of the design documents).
+        - `template`: a directory with a Typst template, whose main file is
+          `main.typ`. Without it, the report uses the template of the profile
+          (`Profile.template`), and without that the default one.
 
-          **A template is code that runs during report generation. Only use
-          templates from trusted sources.** In particular, a template that
-          loads a crafted CSL citation style can make report generation hang
-          or run out of memory. A template reads files of its own directory
-          only. Without it the template of the model's profile is used
-          (`Profile.template`, chapter 8.7), and without that the default.
-        - `fonts`: extra font files, or directories of font files. They are
-          tried before the bundled fonts. Characters that the bundled fonts
-          don't have, such as emoji or Chinese ones, need one.
-        - `creation_date`: the date in the PDF, and what `datetime.today()`
-          returns in the template. Today if omitted. The report doesn't read
-          the clock otherwise, so the same input, options and date give
-          byte-identical PDFs.
-        - `language`: the language of the document, a two or three letter
-          code. The default template is in English whatever this says.
-        - `pdf_ua`: check the PDF against PDF/UA-1 (accessibility) and fail if
-          it doesn't conform. The default template does. Switch it off for a
-          template that doesn't.
-        - `diagram_risk_colors`: color the elements and flows of the overview
-          diagram by their highest risk level after treatment, name the level
-          in their labels and add a legend. Elements and flows without a rated
-          threat stay as they are, which means "not rated", not "safe". It
-          has no effect if the model is too large for the diagram. A custom
-          template gets it through `diagram-section` or `overview-diagram`.
+          **A template is code that runs while the report is created. Only use
+          templates that you trust.** It can only read the files in its directory,
+          but it can make the call hang or run out of memory.
+        - `fonts`: more font files, or directories with font files. They come before
+          the bundled ones, which have no emoji and no Chinese characters, for
+          example.
+        - `creation_date`: the date of the report. It is today by default. The same
+          input, options and date give the same bytes with the same version of
+          ThreatWeaver.
+        - `language`: the language of the document as a code of two or three letters.
+          The default template is in English for every language.
+        - `pdf_ua`: whether the PDF must conform to PDF/UA-1, the standard for
+          accessible documents. The default template does. Turn it off for a template
+          that doesn't.
+        - `diagram_risk_colors`: whether the overview diagram colors elements and
+          flows by their highest risk level after treatment. One without a color
+          isn't rated, which doesn't mean that it is safe.
 
-        Raises `ReportError` listing every problem. Errors in a template come
-        with file, line and column.
+        Raises `ReportError` with all problems if the report can't be created, e.g.
+        for an error in the template or a character that no font has. If the file
+        can't be written, it raises the `OSError` of Python.
         """
         if creation_date is None:
             creation_date = datetime.date.today()
@@ -658,15 +710,28 @@ def analyze(
     lints: LintConfig | None = None,
     raise_on_deny: bool = True,
 ) -> Analysis:
-    """Analyze a model with the rules of its profile and merge the assessment.
+    """Find the threats of a model with the rules of its profile.
 
-    `lints` changes lint levels for this call. It is layered over the lint
-    configuration of the profile and the model (8.8).
+    The result also has the decisions of the assessment and the findings of the
+    lints. `lints` sets levels for this call, over those of the profile and the
+    model.
 
-    Raises `ModelError` listing all problems if the model or the assessment is
-    invalid. If lints at level `deny` have findings, it raises `LintError`
-    with all of them, unless `raise_on_deny` is false. The error carries the
-    complete analysis in `LintError.analysis`.
+    >>> from threatweaver import Model, Process, analyze
+    >>> from threatweaver.profiles import simple
+    >>> api = Process("api", "Order API")
+    >>> model = Model("shop", "Shop", profile=simple.profile, elements=[api])
+    >>> for threat in analyze(model).threats:
+    ...     print(threat.title)
+    Order API can be made unavailable
+    Order API can be made to do more than intended
+    Order API can disclose information
+    Actions of Order API can be denied
+    Order API can be spoofed
+    Order API can be tampered with
+
+    Raises `ModelError` with all problems if the model, the assessment or `lints` is
+    invalid. Raises `LintError` if lints at level `deny` have findings, unless
+    `raise_on_deny` is false. `LintError.analysis` has the complete result.
     """
     ir, enums = lower_with_enums(model, assessment, lints)
     text = json.dumps(ir, allow_nan=False)
