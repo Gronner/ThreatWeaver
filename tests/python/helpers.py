@@ -90,7 +90,7 @@ def write_template(directory: Path, main: str, **files: str) -> Path:
 # -- scripts -------------------------------------------------------------------
 
 
-def run_python(directory: Path, *arguments: str) -> str:
+def run_python(directory: Path, *arguments: str, expected_exit: int = 0) -> str:
     """The standard output of the Python of the tests, started in `directory`."""
     environment = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     # The installed package must be found without help from the caller.
@@ -102,7 +102,7 @@ def run_python(directory: Path, *arguments: str) -> str:
         capture_output=True,
         encoding="utf-8",
     )
-    assert result.returncode == 0, result.stderr
+    assert result.returncode == expected_exit, result.stderr
     return result.stdout
 
 

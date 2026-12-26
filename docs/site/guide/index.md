@@ -24,4 +24,7 @@ model
 analyze
 manual
 assess
+lints
+report
+template
 ```
