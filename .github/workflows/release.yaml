@@ -4,7 +4,8 @@ name: release
 # that equals the version in Cargo.toml (`0.1.0`, `0.1.0-rc.1`) runs the checks,
 # builds and tests everything, attaches the files to a draft GitHub release and,
 # after approval in the `pypi` environment, uploads them to PyPI and the SBOM to
-# Dependency-Track. The maintainer then publishes the GitHub release.
+# Dependency-Track. The maintainer then publishes the GitHub release, which
+# starts pages.yaml.
 #
 # A manual run is a dry run, also on a tag: it builds, tests and checks
 # everything, attests nothing and publishes nothing, unless `publish` is
@@ -202,9 +203,49 @@ jobs:
           path: sbom-${{ env.VERSION }}.json
           if-no-files-found: error
 
+  # The documentation of the version, built from the tested wheel. pages.yaml
+  # puts it on the site when the release is published.
+  docs:
+    name: Documentation
+    needs: wheels
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Setup just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          # Bump by hand, Dependabot only updates the action.
+          just-version: "1.59.0"
+      - name: Download wheel
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheel-manylinux-x86_64
+          path: dist
+      - name: Build
+        run: just docs 'dist/*.whl'
+      - name: Pack
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
+        run: just docs-archive "${VERSION}"
+      - name: Upload documentation
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs
+          path: dist/docs-*.zip
+          if-no-files-found: error
+
   files:
     name: Release files
-    needs: [wheels, sbom]
+    needs: [wheels, sbom, docs]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -225,10 +266,10 @@ jobs:
         with:
           # Bump by hand, Dependabot only updates the action.
           just-version: "1.59.0"
-      - name: Download wheels, source distribution and SBOM
+      - name: Download wheels, source distribution, SBOM and documentation
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{wheel-*,sdist,sbom}"
+          pattern: "{wheel-*,sdist,sbom,docs}"
           path: dist
           merge-multiple: true
       - name: Check the release files
