@@ -25,6 +25,23 @@ version = release = "dev" if from_source else threatweaver.__version__
 extensions = ["myst_parser", "sphinx.ext.autodoc", "python_reference"]
 exclude_patterns = ["licenses/*", "extensions/*"]
 
+# The internal API is only in `/latest/`. A release has a page that leads there.
+if not from_source:
+    exclude_patterns += [
+        f"internal/{page.name}"
+        for page in Path(__file__).parent.glob("internal/*.md")
+        if page.name != "index.md"
+    ]
+INTERNAL_PAGE_OF_A_RELEASE = """\
+# Internal API
+
+The internal API is for people who work on ThreatWeaver itself. It is only in the
+[documentation of the current development version](latest:internal/index.html).
+"""
+# Autodoc shows the native module from its stubs (`_core.pyi`), which have the types,
+# but only if it isn't imported yet.
+sys.modules.pop("threatweaver._core")
+
 # Single backticks in docstrings are code, and links if they name a documented
 # object.
 default_role = "py:obj"
@@ -52,6 +69,11 @@ myst_url_schemes: dict[str, Any] = {
     "repo": "https://github.com/Gronner/ThreatWeaver/blob/"
     + ("main" if from_source else version_name)
     + "/{{path}}",
+    # From a page in `internal/` to a page of rustdoc, which `just docs` adds later.
+    # `scripts/rust_docs.py` checks these links.
+    "rust": "rust/_core/{{path}}",
+    # From a page in `internal/` of a release to the documentation of `main`.
+    "latest": "../../latest/{{path}}",
 }
 
 html_theme = "pydata_sphinx_theme"
@@ -88,6 +110,8 @@ LIBRARIES = {
     "compare-versions": "compare-versions.txt",
     "Font Awesome Free": "font-awesome.txt",
 }
+# The documentation of the Rust core (`scripts/rust_docs.py build`).
+RUSTDOC = ROOT / "target" / "docs" / "rust" / "doc"
 
 
 def package_license(name: str) -> str:
@@ -103,6 +127,11 @@ def package_license(name: str) -> str:
     return "\n".join(texts)
 
 
+def replace_internal_page(app: object, page: str, source: list[str]) -> None:
+    if page == "internal/index" and not from_source:
+        source[0] = INTERNAL_PAGE_OF_A_RELEASE
+
+
 def add_license_texts(app: object, page: str, source: list[str]) -> None:
     """Append the texts to the page `licenses`."""
     if page != "licenses":
@@ -110,9 +139,16 @@ def add_license_texts(app: object, page: str, source: list[str]) -> None:
     texts = {name: package_license(name) for name in PACKAGES}
     for name, file in LIBRARIES.items():
         texts[name] = (SITE / "licenses" / file).read_text(encoding="utf-8")
+    if from_source:
+        # Its license files are next to its fonts and scripts, with other names.
+        (notice,) = RUSTDOC.glob("static.files/COPYRIGHT-*.txt")
+        texts["rustdoc"] = notice.read_text(encoding="utf-8")
     for name, text in texts.items():
         source[0] += f"\n### {name}\n\n``````text\n{text.strip()}\n``````\n"
+    if from_source:
+        source[0] += "\nThe files it names are in `internal/rust/static.files/`.\n"
 
 
 def setup(app: Any) -> None:
     app.connect("source-read", add_license_texts)
+    app.connect("source-read", replace_internal_page)

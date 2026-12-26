@@ -1,4 +1,4 @@
-"""What the reference of the public Python API needs besides autodoc.
+"""What the Python pages need besides autodoc.
 
 - It leaves out constructors that users don't call.
 - It corrects defaults and types that autodoc shows as they are inside.
@@ -53,11 +53,13 @@ PYTHON = {
     "builtins/functions.html": "bool int object type",
     "builtins/stdtypes.html": "bytes dict list str tuple",
     "library/collections.abc.html": """
-        collections.abc.Iterator collections.abc.Mapping collections.abc.Sequence
+        collections.abc.Container collections.abc.Iterable collections.abc.Iterator
+        collections.abc.Mapping collections.abc.Sequence
     """,
     "library/datetime.html": "datetime.date",
     "library/decimal.html": "decimal.Decimal",
-    "library/enum.html": "enum.Enum enum.StrEnum",
+    "library/enum.html": "enum.Enum enum.Flag enum.IntEnum enum.StrEnum",
+    "library/os.html": "os.PathLike",
     "library/pathlib.html": "pathlib.Path",
     "library/typing.html": """
         typing.Any typing.ClassVar typing.Final typing.Literal typing.NamedTuple
@@ -81,8 +83,10 @@ def signature(
     arguments: str | None,
     returned: str | None,
 ) -> tuple[str | None, str | None] | None:
+    # An internal class can have the same name, e.g. `threatweaver._core.Analysis`.
     if what in ("class", "exception") and (
-        issubclass(value, Enum) or value.__name__ in NO_CONSTRUCTOR.split()
+        issubclass(value, Enum)
+        or ("._" not in name and value.__name__ in NO_CONSTRUCTOR.split())
     ):
         return "", None
     if arguments is None:
