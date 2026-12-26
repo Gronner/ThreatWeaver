@@ -352,6 +352,13 @@ def test_a_treatment_with_tuples_stays_hashable() -> None:
 # -- the objects of an analysis ----------------------------------------------------
 
 
+def test_a_model_rejects_a_list_of_two_profiles() -> None:
+    profiles = [Profile("first", rules=[RULE]), Profile("second", rules=[])]
+    assert analysis_problems(small_model(profile=profiles)) == [
+        f"model 'm': the profile must be a Profile, got {profiles!r}"
+    ]
+
+
 def test_a_module_as_the_profile_names_the_profile_in_it() -> None:
     module: Any = threatweaver.profiles.simple
     assert analysis_problems(small_model(profile=module)) == [
