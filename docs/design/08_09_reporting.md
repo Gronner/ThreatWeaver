@@ -14,7 +14,7 @@ analysis.report(
 
 - It returns the PDF as bytes and also writes it to `path` if one is given. The
   front end only passes the options to the core and writes the file. It holds no
-  report logic (8.10).
+  report logic (8.10). If writing the file fails, Python raises `OSError`.
 - `template` is a directory whose entry point is `main.typ`, `fonts` are extra
   font files or directories of font files, tried before the bundled fonts.
   Both are the only parts of the file system a report reads. Without
@@ -25,26 +25,28 @@ analysis.report(
   so the same analysis, options and date give byte-identical PDFs. Typst's
   caches are cleared after each report, so earlier reports in the process don't
   matter either.
-- `language` (a two or three letter code) sets the language of the document.
-  The default template is in English whatever it says.
+- `language` sets the language of the document. The core checks only that it
+  consists of two or three lowercase ASCII letters. The default template is in
+  English whatever the code says.
 - `pdf_ua` checks the PDF against PDF/UA-1 and fails if it doesn't conform. The
   default template does. A custom template that doesn't (no title, a diagram
   without alt text) needs `pdf_ua=False`.
 - PDF/UA-1 doesn't allow characters that no font has. The bundled fonts have
   Latin, Greek, Cyrillic, Hebrew and Arabic letters, but no emoji and no
-  Chinese, for example. Such a report fails with one problem that lists the
-  characters. A font that has them, given with `fonts`, solves it, unless the
-  template sets fonts with `fallback: false` and doesn't name it. With
-  `pdf_ua=False` the report shows a box in their place.
+  Chinese, for example. One problem lists up to 20 distinct characters the
+  fonts can't show and says how many more there are. A font that has them,
+  given with `fonts`, solves it, unless the template sets fonts with
+  `fallback: false` and doesn't name it. With `pdf_ua=False` the report shows
+  a box in their place.
 - `diagram_risk_colors` colors the overview diagram by risk (see
   [Colors and charts](#colors-and-charts)). It never fails: a model without
   ratings has a white diagram and a legend that says so, and one that is too
   large for the diagram has the usual notice.
 - The core builds the report with the interpreter lock released. Problems come
   back as a `ReportError` that carries every message in `problems`: an unusable
-  template directory or font, a language that isn't a code, and every error
-  Typst reports for a template as `file:line:column: message`. A template
-  can't panic the process.
+  template directory or font, a malformed language code and errors from Typst.
+  Typst errors include `file:line:column` when the location is available. A
+  template can't panic the process.
 
 ## Data model, diagram and template
 
@@ -52,23 +54,37 @@ analysis.report(
   It's passed to Typst as the virtual file `data.json` next to `main.typ`, and
   it is meant as the basis of the JSON export planned after v1 (SR-RPT-07), so
   it holds facts and no presentation, with one exception (the diagram below).
-  Every list is sorted by ID, and threats, eliminated threats and orphans keep
-  the order of the analysis, so the data doesn't depend on the order of the IR.
+  The top-level lists of model objects and rules are sorted by ID. Threats,
+  eliminated threats and orphans keep the order of the analysis (element ID,
+  then rule ID). Factors follow the scheme, and evidence and references keep
+  the user's order.
   The shape (`src/report/data.rs`, `format_version` 10):
 
   | Key | Content |
   |-----|---------|
-  | `model`, `profile`, `rating_scheme` | ID, name and description of the model, the profile ID, and the scheme: `id`, `kind` (`composed`, `cvss-3.1` or `cvss-4.0`), the levels of its risk scale, lowest first, its `factors` (`name`, `scale` and the scale's variants, lowest first), `has_value` (whether it computes a risk value), `level_is_factor` (whether the level is a factor as it was rated, not computed from the factors), and `matrix` if its level is a `Matrix` step over two factors (`row` and `column` factor, `cells` as level variants, rows and columns lowest first), otherwise `null` |
-  | `boundaries`, `components`, `assets` | Each with `id`, `name`, `description`. Boundaries add `parent`, `depth` and their `elements`, components `parent` and their `elements`, `controls` and `assets` (the IDs they own), assets their `props`, their owning `component` and the flows and data stores that carry or hold them, and the elements that name them (`elements`) |
-  | `elements` | Elements and flows: `kind` (`external_entity`, `process`, `data_store`, `flow` or `other`), `types`, `props` (all properties of the schema, `null` if unset), `component`, `boundary`, `controls`, the IDs of its named `assets`, the IDs of its `threats`, and `highest_level`, the highest risk level of its rated threats after treatment (`null` if none is rated). Flows add `flow` (`source`, `destination`, `data`, `pair`, `crosses_boundary`), data stores their `store` assets |
-  | `controls` | `id`, `name`, `description`, `kinds`, `evidence`, `component`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` |
+  | `format_version` | Version of the data model |
+  | `model`, `profile` | The model's `id`, `name` and `description`, and the profile ID or `null` |
+  | `rating_scheme` | `null` or `id`, `kind` (`composed`, `cvss-3.1` or `cvss-4.0`), `scale` (risk level enum ID), `levels`, `factors`, `has_value` (whether the scheme computes a risk value), `level_is_factor` (whether the level is a factor as rated rather than computed) and `matrix` |
+  | `rating_scheme.factors`, `rating_scheme.levels` | Each factor has `name`, `scale` (enum ID) and `variants`. Both `variants` and `levels` list `variant` and `weight`, lowest first |
+  | `rating_scheme.matrix` | If the level is a `Matrix` step over two factors: `row` and `column` (factor names) and `cells` (level variants, rows and columns lowest first), otherwise `null` |
+  | `boundaries`, `components`, `assets` | Each with `id`, `name`, `description`. Boundaries add `parent`, `depth` and their direct `elements` (no flows), components `parent` and their `elements`, `controls` and `assets` (the IDs they own), assets their `schema`, `props`, owning `component` and `elements` (the flows, stores and other elements that carry, hold or name them, each once) |
+  | `elements` | `id`, `name`, `description`, `kind` (`external_entity`, `process`, `data_store`, `flow` or `other`), `types`, `schema`, `props` (all properties of the schema, `null` if unset), `component`, `boundary`, `controls`, the IDs of its named `assets`, `flow`, `store`, the IDs of its `threats`, and `highest_level`, the highest risk level of its rated threats after treatment (`null` if none is rated) |
+  | `elements.flow`, `elements.store` | Both keys are present. `flow` is `null` except on flows, where it has `source`, `destination`, `data` (asset IDs), `pair` (counterpart ID or `null`) and `crosses_boundary`. `store` is `null` except on data stores, where it lists asset IDs |
+  | `controls` | `id`, `name`, `description`, `kinds` (each with `enum_id` and `variant`, sorted by both), `evidence`, `component`, `state` (planned or implemented), the `elements` it is attached to and the threats it `mitigates` in analysis order |
   | `assumptions` | As in 8.10: `id`, `name`, `description`, `status`, the related `elements`, `boundaries`, `assets` and `controls`, `evidence` and the `threats` whose treatment relies on it |
-  | `threats` | The threats as in 8.10 (rule, `manual`, rendered title and description, status, controls, `relevant_controls`, `affected_assets`, `relies_on_invalid_assumption`, triage, rating, treatment with the IDs of its `assumptions`, residual, verification; a rating or residual has its factors with `changed`, the level, `value` and `vector`) plus `open` (neither `complete` nor `closed_by_triage`, as `statistics` counts them), `element_name` and `element_kind` |
-  | `eliminated`, `orphans` | As in 8.10 |
-  | `lints` | The lint summary, facts only: `counts` (`deny`, `warn` and `total` findings), `by_lint` (every lint of the core sorted by ID, with `level`, `default`, `evaluated` and the number of `findings`; a lint that wasn't evaluated has none, since it is at `allow` or, for `untreated-risk-above`, its threshold doesn't fit the scheme, 8.8) and the `findings` as in 8.10 (`lint`, `level`, `message`, `elements`, `assets`, `assumptions`, `threats`) |
-  | `statistics` | Threats by status and by treatment, how many threats are `manual`, how many are `complete` (verified, or accepted, which can't be verified), `closed_by_triage` (triaged) and `open` (the rest, so the three add up to the threats), the undecided ones, the counts of eliminated threats and orphans, for each risk level the number of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating), and the assumptions by status (`unvalidated`, `validated`, `invalid`) |
-  | `rules` | The rules of the profile with category, target type, the unrendered title and description templates, references and how many threats each produced. Manual threats aren't rules and aren't listed here |
-  | `diagram` | See below |
+  | `threats` | `id`, `rule_id`, `manual`, `element_id`, `category` (`enum_id` and `variant` or `null`), rendered `title` and `description` (plain text for manual threats), `affected_assets`, `references`, `undecided`, `status`, `controls`, `relevant_controls`, `relies_on_invalid_assumption`, `triage`, `rating`, `treatment`, `residual` and `verification` as in 8.10, plus `open` (neither complete nor closed by triage), `element_name` and `element_kind` |
+  | `threats.triage` | `null` or `kind` and `justification`, plus `of` for a duplicate |
+  | `threats.rating`, `threats.residual` | `null` or `factors` (each with `name`, `scale`, `variant`, `weight`, `rationale`, `changed`), `level` (`scale`, `variant`, `weight`), `value` and `vector` |
+  | `threats.treatment`, `threats.verification` | Treatment: `kind`, `rationale`, `references`, `controls`, `assumptions` (IDs) and `change_reference`. Verification: `evidence`, `date` and `by`. Each is `null` if absent |
+  | `threats.controls`, `threats.relevant_controls`, `threats.treatment.controls` | Control objects with `id`, `name`, `description`, `kinds`, `evidence` and `state` only |
+  | `eliminated` | `id`, `rule_id`, `element_id`, `rating`, `treatment`, `residual`, `verification` and `relies_on_invalid_assumption` as in `threats`, always with a treatment |
+  | `orphans` | `threat_id`, `reason`, `message` and `suggestions` |
+  | `lints` | `counts` (`deny`, `warn` and `total` findings), `by_lint` (every lint of the core sorted by `id`, with `id`, `level`, `default`, `evaluated` and the number of `findings`; a lint that wasn't evaluated has none, since it is at `allow` or, for `untreated-risk-above`, its threshold doesn't fit the scheme, 8.8) and the `findings` in analysis order (`lint`, `level`, `message`, `elements`, `assets`, `assumptions`, `threats`) |
+  | `statistics` | Counts of `threats`, `manual`, `complete` (verified or accepted), `closed_by_triage` (triaged), `open` (the rest), `undecided`, `eliminated` and `orphans`, plus `by_status`, `by_treatment`, `risk` and `assumptions` |
+  | `statistics.by_status`, `statistics.by_treatment`, `statistics.assumptions` | Threats by status (`identified`, `triaged`, `rated`, `treated`, `verified`) and treatment (`accept`, `mitigate`, `transfer`, `eliminate`), and assumptions by status (`unvalidated`, `validated`, `invalid`) |
+  | `statistics.risk` | Per level, lowest first: `variant`, `weight` and counts of rated threats before (`initial`) and after treatment (`residual`, a threat without a residual keeps its rating) |
+  | `rules` | `id`, `category` (as in `threats`), `target` (type ID), unrendered `title` and `description` templates, `references` and the number of `threats` produced. Manual threats aren't rules and aren't listed here |
+  | `diagram` | `status` (`drawn`, `empty` or `too_large`), counts (`elements`, `flows`), limits (`max_elements`, `max_flows`), `dot` (text or `null`), `colored_dot`, `node_labels`, `cluster_labels`, `edge_labels` and `edge_levels` (see below) |
 
   Any change of the shape raises `format_version`. From 1.0 on, only a major
   version removes or changes a key (8.14). The default template doesn't
@@ -142,12 +158,12 @@ analysis.report(
 
   | Section function | Content |
   |------------------|---------|
-  | `scope-section` | Title, model, profile, rating scheme (its factors, unless the level itself is rated, the matrix as a table with colored levels if it has one, and for CVSS the note that CVSS is owned by FIRST and used by permission), size, the number of threats (and how many of them were added manually), and the assumptions: their number by status and a table with ID, name, status, what they relate to and the threats that rely on them |
+  | `scope-section` | Title, model, profile, rating scheme (its factors unless the level itself is rated and the scheme has no risk value, the matrix as a table with colored levels if it has one, and for CVSS the note that CVSS is owned by FIRST and used by permission), size, the number of threats (and how many of them were added manually), and the assumptions: their number by status and a table with ID, name, status, what they relate to and the threats that rely on them |
   | `diagram-section` | The system overview diagram, colored by risk on request, or the notice |
   | `elements-section` | Tables of trust boundaries, elements, flows and assets. The data a flow carries goes below its endpoints. If any flows are paired, this row also names the counterpart or shows a dash. The two flows of a pair follow each other. The asset table says "Carried, held or named by" if an element names an asset |
   | `status-section` | Mitigation status: how many threats are settled (complete or closed by triage) and how many are open, with a progress bar, counts by status and treatment and the risk before and after treatment with bars, and the risk matrix as heat maps if the scheme has one |
   | `threats-section` | The threats of each element with status and risk (level and risk value). Manual threats are marked |
-  | `details-section` | Per threat: rating (the factors with their values and, if given, rationales, only the rationale if the level itself is rated, level, risk value, vector), treatment with the assumptions it relies on (an invalid one is marked), the affected assets, the relevant controls and then the other controls of the element, residual risk (the factors the treatment changed are marked, with their rationales, next to the recomputed level and value), verification, triage. A manual threat says so |
+  | `details-section` | Per threat: rating, treatment with the assumptions it relies on (an invalid one is marked), the affected assets, the relevant controls and then the other controls of the element, residual risk, verification and triage. Rating and residual show the level, risk value and vector when present. They list factor values and rationales and mark changed factors. If the level itself is the only factor, only its rationale follows the level. A residual without factors has no list. A manual threat says so |
   | `controls-section` | Controls with their state and where they are attached. Kinds, evidence and the threats a control mitigates go in a row below it when present |
   | `lints-section` | Lint summary: the number of findings per level, every lint with its level (one that didn't run is marked as not evaluated) and the findings, those at level `deny` first, with the IDs they concern (threats, elements, assets and assumptions) |
   | `eliminated-section` | Eliminated threats with the rationale of the treatment, the assumptions it relies on, references, rating, residual risk and verification, and the assessment entries that name no threat (orphans) |
@@ -164,9 +180,11 @@ analysis.report(
   others are measured, and only in tables of up to 200 entries, since that lays
   out each of them twice. In larger tables they can break.
 
-  Words that are wider than their column wrap. The core adds the places to wrap
-  with `wrap-words`, a function that knows the fonts of the report, since
-  measuring the words in Typst took most of the time and memory of a large
+  For words wider than their column, `wrap-words` adds places to break within
+  runs of graphic ASCII characters, Latin, Greek and Cyrillic letters, marks
+  and decimal digits. It adds no breaks next to other characters, so long words
+  in other scripts can overflow. The core uses the fonts of the report for this
+  because measuring words in Typst took most of the time and memory of a large
   report ([ADR-0032](../adr/0032-wrap-long-words-with-a-native-function.md)).
   The function is internal, like everything that the package doesn't export.
 
@@ -333,9 +351,11 @@ is a complete template made of them.
 - `threat-table` fails for an element ID the model doesn't have, and the
   `ReportError` names it. Calling it in a loop over all elements is slow for a
   large model, since Typst hashes the arguments of every call, and a block gets
-  the data of the whole report. `threats-by-element` sorts the threats once.
-- The charts always cover all threats. Their numbers come from the statistics of
-  the core.
+  the data of the whole report. `threats-by-element` groups threats by element
+  in one pass and shows them in the order of `data.elements`.
+- The `filter` of `threat-details` doesn't affect the charts. The bars use the
+  core's statistics. Typst counts rated threats per heat map cell from their
+  factors, using the initial rating after treatment if there is no residual.
 - The names in the table, the sections, `report-style` and the palettes are the
   interface of the package. Everything else in it is internal and not exported.
 
