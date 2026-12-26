@@ -271,7 +271,9 @@ files of `tests/integration/`. A change of the report data raises its
 
 ## Architectural invariants (from accepted ADRs)
 
-- Python ≥ 3.12, abi3 wheels (`cp312-abi3`); users never need a Rust toolchain.
+- Python ≥ 3.12, abi3 wheels (`cp312-abi3`). Users installing prebuilt wheels
+  need no Rust toolchain. Other platforms build the source distribution, which
+  needs one.
 - The Python front end holds no analysis logic: it lowers to a versioned IR and
   calls the core once, getting back an opaque `Analysis` handle (ch. 8.10).
 - No Python callbacks in the hot path: rules and rating schemes are declarative
