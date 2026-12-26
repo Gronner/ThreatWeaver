@@ -258,7 +258,7 @@ def test_the_locker_shop_reports(assessed: bool) -> None:
     assert "Size: 7 elements, 9 flows, 3 trust boundaries, 7 assets, 5 controls" in text
     assert (
         "38 threats: 37 identified by 17 rules, 1 added manually, "
-        "3 of them only because a value is missing"
+        "3 of them only because information is missing"
     ) in text
     assert "1 assumption: 1 unvalidated, 0 validated, 0 invalid" in text
     assert ("35 findings" if assessed else "3 findings") in text

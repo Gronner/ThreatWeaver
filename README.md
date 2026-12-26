@@ -100,12 +100,12 @@ the checks:
 ```text
 STRIDE.R.external-entity@customer: identified
 STRIDE.S.external-entity@customer: identified
-STRIDE.D.data-store@db: identified (undecided: a value is missing)
+STRIDE.D.data-store@db: identified (undecided: information is missing)
 STRIDE.I.data-store@db: identified
 STRIDE.R.data-store@db: identified
 STRIDE.T.data-store@db: identified
-STRIDE.D.flow@f-place: identified (undecided: a value is missing)
-STRIDE.D.flow@f-store: identified (undecided: a value is missing)
+STRIDE.D.flow@f-place: identified (undecided: information is missing)
+STRIDE.D.flow@f-store: identified (undecided: information is missing)
 STRIDE.I.flow@f-store: identified
 STRIDE.D.process@shop: identified
 STRIDE.E.process@shop: identified

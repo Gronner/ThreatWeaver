@@ -394,7 +394,7 @@ class Threat:
             )
         else:
             detail = _describe_levels(self.rating, None)
-        note = " (undecided: a value is missing)" if self.undecided else ""
+        note = " (undecided: information is missing)" if self.undecided else ""
         if self.relies_on_invalid_assumption:
             note += _INVALID_ASSUMPTION
         return f"{self.id}: {self.status.value}{detail}{note}"
