@@ -429,6 +429,57 @@ def test_a_renamed_element_orphans_the_entry_and_suggests_the_new_id() -> None:
     )
 
 
+def test_only_the_object_reference_follows_an_element_rename() -> None:
+    process = Process("api", "API")
+    audit = Rule(id="audit", target=Process, title="Missing audit log")
+    access = Rule(id="access", target=Process, title="Unauthorized access")
+    leak = Rule(id="leak", target=Process, title="Data leak")
+    profile = Profile("p", rules=[audit, access, leak])
+    model = Model("m", "M", elements=[process], profile=profile)
+    assessment = Assessment(model)
+    assessment.threat("audit@api").rate(SimpleRating(level=RiskLevel.LOW))
+    assessment.threat(access, process).rate(SimpleRating(level=RiskLevel.HIGH))
+    assessment.threat("leak@api").treat(
+        Eliminate("Removed the export.", change_reference="ADR-12")
+    )
+    assert statuses(analyze(model, assessment)) == {
+        "audit@api": Status.RATED,
+        "access@api": Status.RATED,
+        "leak@api": Status.TREATED,
+    }
+
+    process.id = "web"
+    analysis = analyze(model, assessment)
+    assert statuses(analysis) == {
+        "audit@web": Status.IDENTIFIED,
+        "access@web": Status.RATED,
+        "leak@web": Status.IDENTIFIED,
+    }
+    (orphan,) = analysis.orphans
+    assert orphan.threat_id == "audit@api"
+    assert orphan.reason is OrphanReason.UNKNOWN_ELEMENT
+    assert orphan.suggestions == ("audit@web",)
+    (gone,) = analysis.eliminated
+    assert gone.id == "leak@api"
+    assert gone.treatment.change_reference == "ADR-12"
+
+
+def test_renaming_a_rule_creates_a_new_threat_and_orphans_the_old_entry() -> None:
+    rule = Rule(id="audit", target=Process, title="Missing audit log")
+    profile = Profile("p", rules=[rule])
+    model = Model("m", "M", elements=[Process("api", "API")], profile=profile)
+    assessment = Assessment(model)
+    assessment.threat("audit@api").rate(SimpleRating(level=RiskLevel.LOW))
+    assert statuses(analyze(model, assessment)) == {"audit@api": Status.RATED}
+
+    rule.id = "audit-log"
+    analysis = analyze(model, assessment)
+    assert statuses(analysis) == {"audit-log@api": Status.IDENTIFIED}
+    (orphan,) = analysis.orphans
+    assert orphan.threat_id == "audit@api"
+    assert orphan.reason is OrphanReason.UNKNOWN_RULE
+
+
 def test_a_typo_in_the_element_id() -> None:
     shop = fresh_shop()
     shop.assessment.threat(f"{TAMPERING}@f-ordr").rate(

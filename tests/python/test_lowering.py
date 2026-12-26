@@ -418,8 +418,10 @@ def test_values_of_the_wrong_type_are_reported() -> None:
         props=FlowProps(encrypted="yes", protocol=3),  # pyright: ignore[reportArgumentType]
     )
     found = lowering_problems(Model("m", "M", flows=[flow]))
-    assert any("property 'encrypted': expected bool, got 'yes'" in p for p in found)
-    assert any("property 'protocol': expected str, got 3" in p for p in found)
+    assert sorted(found) == [
+        "'f' property 'encrypted': expected bool, got 'yes'",
+        "'f' property 'protocol': expected str, got 3",
+    ]
 
 
 def test_a_bool_is_not_an_int() -> None:
@@ -788,6 +790,18 @@ def test_a_model_without_a_profile_has_no_rules() -> None:
 
 
 # -- reachability and determinism -------------------------------------------
+
+
+def test_the_same_process_can_be_reused_in_two_models() -> None:
+    process = Process("api", "API")
+    first = Model("first", "First", elements=[process])
+    flow = Flow("request", "Request", ExternalEntity("client", "Client"), process)
+    second = Model("second", "Second", flows=[flow])
+
+    original = lower(first)
+    assert list(by_id(original["elements"])) == ["api"]
+    assert set(by_id(lower(second)["elements"])) == {"client", "request", "api"}
+    assert lower(first) == original
 
 
 def test_the_counterpart_of_a_flow_is_collected() -> None:
