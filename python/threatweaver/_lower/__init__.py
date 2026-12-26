@@ -1,7 +1,7 @@
 """Lowering: converts a `Model` into the intermediate representation (IR).
 
-The IR is a JSON-compatible dict. It is the only data that crosses from Python
-to the core, and the core never calls back into Python (ADR-0002, ADR-0005).
+The IR is a JSON-compatible dict. Its JSON representation is the input to the
+native analysis call. The core never calls back into Python (ADR-0002, ADR-0005).
 Python object references are resolved to IDs here, so everything that needs
 object identity happens in this package: collecting what the model reaches,
 namespacing IDs by component, detecting two different objects with the same ID,
