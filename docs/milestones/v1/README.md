@@ -220,6 +220,74 @@ assessed again and is the smallest one that solves the problem.
 
 ### 8. User documentation
 
+This section is the plan for all sessions of the package. Each step is a
+bookmark of its own with a session and a prompt of its own, and starts when the
+one before is merged. The last commit of a step marks it *done* here, with what
+the later steps have to know.
+
+| Step | Content | State |
+|------|---------|-------|
+| 1. Repository files | `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/CODEOWNERS`, pull request template, bug report form | open |
+| 2. Documentation site | Sphinx, `just docs`, the build in CI, GitHub Pages with versions, the ADR for decisions 1 and 6 | open |
+| 3. Public API | missing docstrings, how calls fail, the Python reference, a test that it is complete | open |
+| 4. Guide and README | `examples/quickstart.py`, tutorials, concepts, README with badges, links and classifiers in `pyproject.toml` | open |
+| 5. Internal API | `cargo doc` with private items and the internal Python modules, in a section of their own on the site | open |
+| 6. Corrections | stale statements in the design, the requirement trace, "Done when" | open |
+
+Rules for all steps:
+
+- Every example in the documentation runs as a test: README, guide and
+  docstrings. Output that a page shows is compared with the real one.
+- The reference says briefly if and how a call can fail. Chapter 8.11 has the
+  table to start from.
+- The guide doesn't mention internal names and doesn't link to the internal API.
+
+The guide has one small system that grows from page to page:
+
+1. Model a simple system
+2. Analyze it
+3. Add manual threats
+4. Assess the threats: rate, treat, verify
+5. Run the checks in CI: lints at `deny`, `LintError`
+6. Create a report
+7. Create a report template
+8. Extend: element types and properties
+9. Extend: rules and profiles
+10. Extend: rating schemes
+
+Next to them are a page on the concepts, one on results that are easy to
+misunderstand (below), and a short one for people who write models with a coding
+agent.
+
+The README gets five badges: CI, version on PyPI, Python versions, license and
+documentation.
+
+Tools for the docstrings, tried on 2026-12-26 with Sphinx 9.2.0 and Furo
+2025.12.19. The ADR of step 2 makes the decision:
+
+- `sphinx-autodoc2` had its last release in 2023 and doesn't support Sphinx 8
+  and newer. `click_extra.sphinx.myst_docstrings` converts Markdown docstrings
+  for autodoc, but belongs to a command line library under the GPL.
+- The proposal is plain autodoc with `default_role = "py:obj"`. Single backticks
+  then work as they are and link to the names they mention. The docstrings have
+  almost no other Markdown: one link and one list.
+- Autodoc joins the lines of indented code examples without a warning. About 35
+  docstrings have indented blocks, which need a `::` in front if they are code.
+- Some signatures come out badly: `LintConfig`, the default of `Prop`, and
+  derived attributes such as `Flow.crosses_boundary`.
+
+Settings on GitHub that only the maintainer can change. Remind him at the end of
+the step, and of all that are left at the end of step 6:
+
+- Step 1: turn on "Require review from Code Owners" in the ruleset of `main`. It
+  has no effect before `CODEOWNERS` is on `main`. Nobody can approve their own
+  pull request, so his own ones still need the bypass.
+- Step 2: allow the new actions, set the source of GitHub Pages to "GitHub
+  Actions", and add the documentation build to the required checks.
+- Step 4: set the website and the topics of the repository.
+
+The details that the steps have to cover:
+
 - Explain how to model TLS, message authentication and controls (8.7).
 - A user guide in Markdown (SR-USE-03, chapter 2): getting started, concepts
   (model, rules, assessment, rating, lints, report), how-tos (element types,
@@ -274,11 +342,13 @@ assessed again and is the smallest one that solves the problem.
   and `on_scale`; `Component.all_elements`; the attributes of `Prop`. So are the
   constructors of the results, the entries and the expressions. The docstrings
   say how to get these objects.
-- Rust API documentation with `cargo doc` for contributors (SR-USE-02.2), with
-  the `missing_docs` lint.
+- Rust API documentation with `cargo doc` for contributors (SR-USE-02.2). Types
+  and functions are documented, fields only where the name doesn't say enough.
+  The `missing_docs` lint gives about 480 warnings, 344 of them for fields.
 - A docs build in CI, and versioned docs on GitHub Pages (decision 6).
-- `AGENTS.md` stays untracked until this package is done. Then decide whether it
-  becomes part of the repository.
+- `AGENTS.md` becomes part of the repository in step 1. It is for everyone who
+  works on the code, so it has no history of the development and nothing
+  personal.
 - Findings of the review before this package that only concern documentation. A
   fix that changes behavior updates the documentation it affects itself.
   - README: absolute links, since it's also the page on PyPI, where relative
@@ -361,7 +431,7 @@ decisions are in the design and the ADRs.
   Sphinx is mature and widespread and has cross-references (`objects.inv`); the
   MkDocs line was the alternative, but MkDocs 1.x has had no release since 2024,
   Material for MkDocs reaches its end of life in May 2027 and Zensical is still
-  at 0.0.x. Autodoc reads reStructuredText docstrings and ours follow Markdown
+  at 0.1.x. Autodoc reads reStructuredText docstrings and ours follow Markdown
   conventions (single backticks), so work package 8 either converts the
   docstrings or uses a MyST docstring extension. An ADR records the choice in
   work package 8, together with the hosting (decision 6).
