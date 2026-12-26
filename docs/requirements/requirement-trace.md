@@ -185,7 +185,7 @@ shows what the row says.
 |----|--------|----------|-----|
 | SR-USE-01 | done | `analyze`, `LintError`, `Analysis.report`; `tests/python/test_v1_examples.py::test_an_example_runs_as_a_script` | |
 | SR-USE-02 | missing | `just docs` builds the documentation site with the reference of the Python API | The site has nothing of the Rust API. |
-| SR-USE-02.1 | done | `docs/site/reference/`; `just docs` checks that it has every public name and member (`scripts/check_reference.py`), `tests/python/test_check_reference.py::test_a_missing_name_is_reported`, `tests/python/test_docstrings.py::test_an_example_in_a_docstring_gives_its_output`; template blocks in `docs/site/guide/template.md`, `tests/python/test_guide.py::test_the_guide_reports` | |
+| SR-USE-02.1 | done | `docs/site/reference/`; `just docs` checks that it has every public name and member (`scripts/check_reference.py`), `tests/python/test_check_reference.py::test_a_missing_name_is_reported`, `tests/python/test_docstrings.py::test_an_example_in_a_docstring_gives_its_output`; template blocks in `docs/site/guide/template.md`, `tests/python/test_guide.py::test_the_guide_names_every_block` | |
 | SR-USE-02.2 | missing | `//!` docs on every Rust module, `///` on most `pub` items | No `cargo doc` build and no `missing_docs` lint. |
 | SR-USE-03 | done | `docs/site/guide/`, `examples/quickstart.py`; `tests/python/test_guide.py::test_quickstart_matches_the_guide`, `tests/python/test_guide.py::test_ci_rejects_the_untreated_risk`, `tests/python/test_guide.py::test_the_guide_reports`, `tests/python/test_guide.py::test_extensions_build_on_the_locker`, `tests/python/test_guide.py::test_surprising_results` | |
 

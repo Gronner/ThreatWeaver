@@ -281,14 +281,29 @@ pickup.props.encrypted = True
 assert reply.props.encrypted is True
 ```
 
-## An optional property rejects None
+## None doesn't mean unknown
 
-Leave out a property whose value you don't know. An explicit `None` must be
-allowed by the type. The `confidentiality`, `integrity` and `availability` of
-an [asset](#threatweaver.Asset) can all be omitted, but none accepts `None`.
+Leave out a property whose value you don't know. Most types don't allow `None`.
+The `confidentiality`, `integrity` and `availability` of an
+[asset](#threatweaver.Asset) can all be omitted, but none accepts `None`.
+
+If the type of a property allows it, `None` is a value like any other. Below, the
+rule asks whether `limited` equals `False`. `None` doesn't, so there is no
+threat. Without a value the threat stays, and it is undecided.
 
 ```python
-from threatweaver import Asset, Model, ModelError, analyze
+from threatweaver import (
+    Asset,
+    Model,
+    ModelError,
+    Process,
+    ProcessProps,
+    Profile,
+    Prop,
+    Rule,
+    analyze,
+    prop,
+)
 
 code = Asset("code", "Pickup code")
 model = Model("locker", "Parcel locker", assets=[code])
@@ -301,6 +316,33 @@ except ModelError as error:
     assert "confidentiality" in str(error)
 else:
     raise AssertionError("Expected a problem with confidentiality")
+
+
+class LockerProps(ProcessProps):
+    limited: Prop[bool | None] = prop()
+
+
+class Locker(Process[LockerProps]):
+    pass
+
+
+rule = Rule(
+    id="guess",
+    title="Codes can be guessed",
+    target=Locker,
+    when=LockerProps.limited == False,
+)
+
+
+def check(props):
+    api = Locker("api", "API", props)
+    profile = Profile("pickup", rules=[rule])
+    model = Model("locker", "Parcel locker", profile=profile, elements=[api])
+    return [threat.undecided for threat in analyze(model).threats]
+
+
+assert check(LockerProps(limited=None)) == []
+assert check(LockerProps()) == [True]
 ```
 
 ## Names in a long diagram look small
