@@ -8,8 +8,7 @@ The [README](repo:README.md) shows how to install the library.
 
 - [User guide](guide/index.md): build and assess a parcel locker model.
 - [Python reference](reference/index.md): all public classes and functions.
-- [Internal API](internal/index.md): not written yet. It is for people who work
-  on ThreatWeaver itself.
+- [Internal API](internal/index.md): for people who work on ThreatWeaver itself.
 
 [Licenses](licenses.md) has the licenses of ThreatWeaver, of what its wheels
 contain and of this site.

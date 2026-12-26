@@ -7,6 +7,10 @@ the `__all__` of the modules without an underscore in their path (chapter 8.14).
 Everything public has to be in the reference, and nothing else. The signatures have to
 show the arguments of generic types.
 
+The internal API has pages of its own in `internal/`. They don't count as reference, and
+a public name must not be there. The documentation of `main` has every internal module,
+that of a release none. The guide and the reference don't link to these pages.
+
 HIDDEN and NO_CONSTRUCTOR are lists of their own next to those of the site, so that
 nothing gets hidden or shown by a mistake in one place.
 """
@@ -28,6 +32,11 @@ from html import unescape
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# The directory of the internal API in the site.
+INTERNAL = "internal/"
 
 # Members without an underscore that aren't public.
 HIDDEN = {
@@ -128,15 +137,80 @@ def expected(package: ModuleType) -> set[str]:
     return found
 
 
-def documented(inventory: bytes) -> set[str]:
-    """The Python names in an `objects.inv`, without modules and second names."""
+def documented(
+    inventory: bytes, *, internal: bool = False, modules: bool = False
+) -> set[str]:
+    """The Python names in an `objects.inv`, or the modules, without second names.
+
+    Those of the internal API or all others.
+    """
     *_, packed = inventory.split(b"\n", 4)
     found: set[str] = set()
     for line in zlib.decompress(packed).decode().splitlines():
-        name, kind, priority, *_ = line.split(" ")
+        name, kind, priority, page, *_ = line.split(" ")
         # `threatweaver.model.Flow` leads to `threatweaver.Flow` with priority -1.
-        if kind.startswith("py:") and kind != "py:module" and priority != "-1":
+        if (
+            kind.startswith("py:")
+            and (kind == "py:module") == modules
+            and priority != "-1"
+            and page.startswith(INTERNAL) == internal
+        ):
             found.add(name)
+    return found
+
+
+def internal_modules(package: ModuleType) -> set[str]:
+    return {
+        module.name
+        for module in pkgutil.walk_packages(package.__path__, f"{package.__name__}.")
+        if any(part.startswith("_") for part in module.name.split("."))
+    }
+
+
+def is_public(name: str, package: ModuleType) -> bool:
+    """Whether a full name stands for a public class or function, also under a path
+    that isn't public."""
+    value: object = package
+    for part in name.split(".")[1:]:
+        value = getattr(value, part, None)
+    public = {
+        id(getattr(module, exported))
+        for module in public_modules(package)
+        for exported in module.__all__
+    }
+    return callable(value) and id(value) in public
+
+
+def internal_problems(html: Path, package: ModuleType, *, release: bool) -> list[str]:
+    """What is wrong with the pages of the internal API."""
+    inventory = (html / "objects.inv").read_bytes()
+    if release:
+        pages = {page.name for page in (html / INTERNAL).iterdir()}
+        return [
+            f"{INTERNAL}{page} is in the documentation of a release"
+            for page in pages - {"index.html"}
+        ]
+    wanted = internal_modules(package)
+    modules = documented(inventory, internal=True, modules=True)
+    return [
+        *(f"{name} is internal, but has no page" for name in wanted - modules),
+        *(
+            f"{name} is public, but documented as internal"
+            for name in documented(inventory, internal=True)
+            if is_public(name, package)
+        ),
+    ]
+
+
+def links_to_internal(html: Path) -> list[str]:
+    """The links in the text of the guide and the reference to the internal API."""
+    found: list[str] = []
+    for section in ("guide", "reference"):
+        for page in sorted((html / section).rglob("*.html")):
+            text = page.read_text(encoding="utf-8")
+            article = text.partition("<article")[2].partition("</article>")[0]
+            for link in re.findall(r'href="(\.\./internal/[^"]*)"', article):
+                found.append(f"{section}/{page.name} links to {link}")
     return found
 
 
@@ -214,12 +288,15 @@ def problems(html: Path, package: ModuleType) -> list[str]:
     names = documented((html / "objects.inv").read_bytes())
     wanted = expected(package)
     pages = "".join(
-        page.read_text(encoding="utf-8") for page in sorted(html.rglob("*.html"))
+        page.read_text(encoding="utf-8")
+        for page in sorted(html.rglob("*.html"))
+        if not page.relative_to(html).as_posix().startswith(INTERNAL)
     )
     shown = signatures(pages)
     return [
         *(f"{name} is public, but not in the reference" for name in wanted - names),
         *(f"{name} is in the reference, but not public" for name in names - wanted),
+        *links_to_internal(html),
         *(
             f"{name} is shown with a constructor, which isn't public"
             for name in shown_constructors(pages)
@@ -234,7 +311,13 @@ def problems(html: Path, package: ModuleType) -> list[str]:
 
 
 def main(arguments: list[str]) -> int:
-    found = problems(Path(arguments[0]), importlib.import_module("threatweaver"))
+    html, package = Path(arguments[0]), importlib.import_module("threatweaver")
+    # As in the configuration of the site: a release is built from its wheel.
+    release = not Path(str(package.__file__)).is_relative_to(ROOT / "python")
+    found = [
+        *problems(html, package),
+        *internal_problems(html, package, release=release),
+    ]
     for problem in sorted(found):
         print(problem, file=sys.stderr)
     return 1 if found else 0

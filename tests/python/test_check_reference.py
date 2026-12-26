@@ -84,6 +84,82 @@ def test_modules_and_second_names_are_no_problem(tmp_path: Path) -> None:
     assert problems(tmp_path, NAMES, *lines) == []
 
 
+INTERNAL_MODULES: set[str] = check_reference.internal_modules(threatweaver)
+
+
+def internal_problems(
+    tmp_path: Path, modules: set[str], *names: str, release: bool = False
+) -> list[str]:
+    """What the check says about an internal API with these modules and names."""
+    lines = [
+        *(f"{name} py:module 0 internal/page.html#$ -" for name in sorted(modules)),
+        *(f"{name} py:class 1 internal/page.html#$ -" for name in names),
+    ]
+    assert problems(tmp_path, NAMES, *lines) == []
+    (tmp_path / "internal").mkdir()
+    (tmp_path / "internal" / "index.html").write_text("", encoding="utf-8")
+    if not release:
+        (tmp_path / "internal" / "page.html").write_text("", encoding="utf-8")
+    return check_reference.internal_problems(tmp_path, threatweaver, release=release)
+
+
+def test_internal_names_have_pages_of_their_own(tmp_path: Path) -> None:
+    assert "threatweaver._lower.state" in INTERNAL_MODULES
+    assert "threatweaver._core" in INTERNAL_MODULES
+    names = ["threatweaver._expr.Node", "threatweaver.model.AssetBase"]
+    assert internal_problems(tmp_path, INTERNAL_MODULES, *names) == []
+
+
+def test_an_internal_module_without_a_page_is_reported(tmp_path: Path) -> None:
+    modules = INTERNAL_MODULES - {"threatweaver._fields"}
+    assert internal_problems(tmp_path, modules) == [
+        "threatweaver._fields is internal, but has no page"
+    ]
+
+
+@pytest.mark.parametrize(
+    "name", ["threatweaver._expr.Expr", "threatweaver._fields.prop"]
+)
+def test_a_public_name_among_the_internal_ones_is_reported(
+    tmp_path: Path, name: str
+) -> None:
+    assert internal_problems(tmp_path, INTERNAL_MODULES, name) == [
+        f"{name} is public, but documented as internal"
+    ]
+
+
+def test_a_public_name_that_is_only_among_the_internal_ones_is_missing(
+    tmp_path: Path,
+) -> None:
+    line = "threatweaver.Flow py:class 1 internal/page.html#$ -"
+    assert problems(tmp_path, NAMES - {"threatweaver.Flow"}, line) == [
+        "threatweaver.Flow is public, but not in the reference"
+    ]
+
+
+def test_a_release_has_no_internal_api(tmp_path: Path) -> None:
+    assert internal_problems(tmp_path, set(), release=True) == []
+    (tmp_path / "internal" / "rust").mkdir()
+    assert check_reference.internal_problems(tmp_path, threatweaver, release=True) == [
+        "internal/rust is in the documentation of a release"
+    ]
+
+
+def test_a_link_from_the_reference_to_the_internal_api_is_reported(
+    tmp_path: Path,
+) -> None:
+    link = '<a href="../internal/fields.html#threatweaver._fields.Rel">Rel</a>'
+    (tmp_path / "reference").mkdir()
+    page = tmp_path / "reference" / "model.html"
+    # The navigation of every page has a link to it.
+    page.write_text(f"<nav>{link}</nav><article></article>", encoding="utf-8")
+    assert problems(tmp_path, NAMES) == []
+    page.write_text(f"<article>{link}</article>", encoding="utf-8")
+    assert problems(tmp_path, NAMES) == [
+        "reference/model.html links to ../internal/fields.html#threatweaver._fields.Rel"
+    ]
+
+
 def test_a_constructor_that_is_not_public_is_reported(tmp_path: Path) -> None:
     page = (
         '<dt class="sig sig-object py" id="threatweaver.Rule">'
