@@ -1,6 +1,6 @@
 [package]
 name = "threatweaver-core"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 edition = "2024"
 description = "Native core of ThreatWeaver (threat modeling as code)"
 license = "Apache-2.0"

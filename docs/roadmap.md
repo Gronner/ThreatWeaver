@@ -16,8 +16,8 @@ Should and Could requirements that aren't in "Planned after v1" below. The
 done and what is missing. The library itself has all features of v1. The
 [architecture documentation](design/README.md) describes them.
 
-The release candidate 1.0.0-rc.1 is published. What is left is the final release
-([chapter 7.2](design/07_deployment_view.md#release-process)).
+1.0.0 is the first final release. From then on, the
+[stability policy](design/08_14_stability.md) applies.
 
 The notes of 1.0.0 need the section "Before you update" from the
 [notes of 1.0.0-rc.1](https://github.com/Gronner/ThreatWeaver/releases/tag/1.0.0-rc.1),
