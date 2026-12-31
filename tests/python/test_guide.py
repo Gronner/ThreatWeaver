@@ -121,6 +121,40 @@ def test_extensions_build_on_the_locker(tmp_path: Path) -> None:
         assert run_python(tmp_path, script.name) == expected
 
 
+def test_element_types_of_a_module(tmp_path: Path) -> None:
+    types, use, threats, mistakes, problems, extended, cloud, found = listing(
+        "element-types",
+        *("python", "python", "text", "python", "text", "python", "python", "text"),
+    )
+    module = tmp_path / "locker_types.py"
+    module.write_text(types, encoding="utf-8")
+    script = tmp_path / "vault.py"
+    script.write_text(use, encoding="utf-8")
+    assert run_python(tmp_path, script.name) == threats
+    # What the page says about other lifetimes of the key.
+    old_key = (
+        "\nprint([t.undecided for t in check(keys) if t.rule_id == 'locker.old-key'])\n"
+    )
+    assert use.count(", lifetime_days=90") == 1
+    for lifetime, undecided in (
+        (", lifetime_days=365", "[]"),
+        (", lifetime_days=366", "[False]"),
+        ("", "[True]"),
+    ):
+        changed = use.replace(", lifetime_days=90", lifetime) + old_key
+        script.write_text(changed, encoding="utf-8")
+        output = run_python(tmp_path, script.name)
+        assert output.splitlines()[-1] == undecided, lifetime
+    script.write_text(use + mistakes, encoding="utf-8")
+    assert run_python(tmp_path, script.name) == threats + problems
+    # The reader replaces the class `KeyStore`, and the rest still works.
+    closed = re.findall(r"^class KeyStore\(.*?\n\n\n", types, re.M | re.S)
+    assert len(closed) == 1
+    module.write_text(types.replace(closed[0], extended + "\n\n"), encoding="utf-8")
+    script.write_text(use + mistakes + cloud, encoding="utf-8")
+    assert run_python(tmp_path, script.name) == threats + problems + found
+
+
 def test_surprising_results(tmp_path: Path) -> None:
     examples = listing("results", *(["python"] * 9), "typst", "python", "python")
     for index, code in enumerate(examples):
@@ -148,6 +182,7 @@ def test_no_guide_example_is_left_out() -> None:
         "properties",
         "rules",
         "rating",
+        "element-types",
         "results",
     }
     for page in GUIDE.glob("*.md"):
