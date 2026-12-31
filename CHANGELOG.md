@@ -5,7 +5,7 @@ messages (Conventional Commits) with git-cliff. Versions follow Semantic
 Versioning; the Python package uses the PEP 440 form of pre-releases (`0.1.0rc1`
 for `0.1.0-rc.1`).
 
-## [1.0.0-rc.1](https://github.com/Gronner/ThreatWeaver/releases/tag/1.0.0-rc.1) - 2026-12-26
+## [1.0.0](https://github.com/Gronner/ThreatWeaver/releases/tag/1.0.0) - 2026-12-31
 
 ### Features
 
@@ -365,6 +365,10 @@ for `0.1.0-rc.1`).
 - trace requirements to named tests and enforce evidence
 - close work package 8 and hand off the release checks
 - correct the tag check, undecided threats and marked factors
+- record the benchmark results of 1.0.0-rc.1
+- say how AI is used in the development
+- remove the v1 milestone and keep what is still valid
+- show how to create element types of your own
 
 ### Refactoring
 
@@ -454,11 +458,15 @@ for `0.1.0-rc.1`).
 - publish the documentation on GitHub Pages
 - **docs:** check that the reference has all public names
 - **docs:** document the Rust core with rustdoc
+- **deps:** bump taiki-e/cache-cargo-install-action from 3.0.8 to 3.0.9
+- **pages:** publish the documentation of a release from a run on main
 
 ### Maintenance
 
 - bundle diagraph, the fonts and their license notices
 - add code owners and templates for pull requests and bugs
+- **deps-dev:** bump ruff from 0.17.7 to 0.17.8
+- **deps-dev:** bump pypdf from 7.4.1 to 7.4.2
 ## [0.0.1-m0](https://github.com/Gronner/ThreatWeaver/releases/tag/0.0.1-m0) - 2026-12-17
 
 ### Features

@@ -11,14 +11,10 @@ threats from typed, user-defined rules, rate and treat them, and produce a PDF
 report that traces every threat to its treatment. The library's core is
 implemented in Rust.
 
-> **Status: release candidate.** 1.0.0-rc.1 is for testing before 1.0.
-> Everything may still change until then.
-
 ## Installation from PyPI
 
-Use Python 3.12 or newer. Install the pre-release with
-`pip install --pre threatweaverlib` or
-`uv add --prerelease allow threatweaverlib`.
+Use Python 3.12 or newer. Install the library with
+`pip install threatweaverlib` or `uv add threatweaverlib`.
 The distribution is `ThreatWeaverLib`. Import it as `threatweaver`.
 
 Prebuilt wheels cover Linux (glibc and musl), macOS and Windows on x86_64 and
