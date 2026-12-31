@@ -289,7 +289,7 @@ maturin's mixed layout puts the Python package and the Rust crate side by side.
 | `docs/requirements/` | Stakeholder requirements and their trace to code and tests |
 | `docs/design/` | Architecture documentation |
 | `docs/adr/` | Architecture decisions |
-| `docs/milestones/`, `docs/roadmap.md` | Work packages and plans |
+| `docs/roadmap.md` | Plans, deadlines and postponed features |
 | `docs/site/` | Sources of the site: `guide/`, `reference/` and `internal/` ([ADR-0034](../adr/0034-documentation-with-sphinx-on-github-pages.md)). The other directories in `docs/` aren't part of the site |
 | `docs/site/extensions/`, `docs/site/static/`, `docs/site/licenses/` | Sphinx extensions, style sheets and licenses of libraries in the theme. The [site build](07_deployment_view.md#documentation-site) uses `check_reference.py`, `rust_docs.py` and `docs_site.py` in `scripts/` |
 | `Cargo.toml`, `pyproject.toml`, `Cargo.lock`, `uv.lock` | Build configuration, dependencies and their locked versions |

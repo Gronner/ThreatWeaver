@@ -131,6 +131,10 @@ annotation is in quotes and in parentheses and its type exists only under
 `TYPE_CHECKING` (`"(ClassVar[OrderedDict[str, int]])"`). Without the parentheses
 it is accepted, as long as the schema has no property of its own (8.2).
 
+A single expression with tens of thousands of operators in the title or the
+description of a rule crashes the process, since the template engine runs out of
+stack. Nobody writes such a template, so it isn't checked.
+
 ## Reports
 
 Report generation (8.9) checks the language, the template directory and the

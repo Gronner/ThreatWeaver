@@ -90,7 +90,6 @@ src = ["python", "tests/python"]
 extend-exclude = [
     "docs/adr",
     "docs/design",
-    "docs/milestones",
     "docs/requirements",
     "docs/roadmap.md",
 ]

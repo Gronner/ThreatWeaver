@@ -14,11 +14,21 @@ v1 contains every Must requirement of the
 Should and Could requirements that aren't in "Planned after v1" below. The
 [requirement trace](requirements/requirement-trace.md) says which of them are
 done and what is missing. The library itself has all features of v1. The
-[architecture documentation](design/README.md) describes them. The refactoring
-before 1.0 (work package 7) is done.
+[architecture documentation](design/README.md) describes them.
 
-The [v1 milestone](milestones/v1/README.md) covers the release candidate and
-the final release. The milestone document is deleted before 1.0.
+The release candidate 1.0.0-rc.1 is published. What is left is the final release
+([chapter 7.2](design/07_deployment_view.md#release-process)).
+
+The notes of 1.0.0 need the section "Before you update" from the
+[notes of 1.0.0-rc.1](https://github.com/Gronner/ThreatWeaver/releases/tag/1.0.0-rc.1),
+adapted to 1.0.0, since the changelog leaves these out:
+
+- a report can need a font with `fonts=`;
+- the full texts of the breaking changes `63b8b8b` (undeclared properties) and
+  `a66733e` (categories as enum members);
+- the breaking changes that aren't marked as such.
+
+Remove this list when 1.0.0 is published.
 
 ## Maintenance with a deadline
 

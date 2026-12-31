@@ -145,7 +145,9 @@ profile = generic.profile.derive(
   silently add or hide threats in the others. `derive` is the way to other
   rules. Profiles share the rule objects, too, and nothing stops an assignment
   such as `rule.when = ...`. Don't change a rule: write a new one with the same
-  ID and pass it to `derive(replace=[...])`.
+  ID and pass it to `derive(replace=[...])`. The attributes of a rule aren't
+  read-only, since that would weaken the static check of `Assessment.threat`,
+  and changing one takes a deliberate assignment.
 - `derive` returns a new profile and leaves the parent unchanged. It removes,
   then replaces, then adds. A replacing rule takes the place of the old one
   and may have another target, category and condition: the ID is what

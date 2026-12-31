@@ -197,6 +197,12 @@ the allow list extended before it is merged.
 its container. Local actions need no entry. Our reusable workflows
 (`./.github/workflows/...`) are covered by the "Gronner" part of the setting.
 
+A ruleset protects `main`. A pull request needs the checks of `ci.yaml` and
+`sbom.yaml`, an up-to-date branch, signed commits and the approval of a code
+owner. The checks of `wheels.yaml` can't be required, since its path filter
+skips some pull requests. Nobody can approve their own pull request, so the
+maintainer, as the only code owner, merges his own with the bypass.
+
 ### Wheel builds
 
 ([ADR-0026](../adr/0026-wheel-builds-from-just-recipes.md))
@@ -279,8 +285,9 @@ maintainer releases a version like this:
    in the `justfile` is still the oldest macOS release with security updates
    (raise it if not). Check that the README fits the version (its status, the
    versions it names, how to install it): it is the page on PyPI, which can't be
-   changed for a version. Commit as `chore(release): <version>` on a bookmark,
-   review and merge.
+   changed for a version. The start page of the user guide
+   (`docs/site/guide/index.md`) says how to install it, too. Commit as
+   `chore(release): <version>` on a bookmark, review and merge.
 2. Run `release.yaml` manually on `main` (dry run, or `testpypi`). Pull
    requests build only the Linux x86_64 wheel, so this is the first build of
    all eight wheels with the release profile since the last release. Fix
@@ -303,8 +310,14 @@ maintainer releases a version like this:
 6. The maintainer publishes the draft GitHub release. Notes that aren't the
    subject of a commit are added to the draft before that. `CHANGELOG.md` is
    written anew for each version, so an edit there is lost. Publishing starts
-   `pages.yaml`. Check that `/stable/` shows the new version, if it is a final
-   one.
+   `pages.yaml`.
+7. The maintainer checks what users get, since no workflow does:
+   - The version installs from PyPI in a clean container without Rust, Graphviz
+     and TeX. The example of the README runs there and creates its report, also
+     without network.
+   - The site has the version, also in the version switcher, and its page
+     "Internal API" leads to `/latest/`. `/stable/` shows the version if it is a
+     final one.
 
 The section of a version in `CHANGELOG.md` covers everything since the last
 final version. A candidate lists the changes of the candidates before it again
