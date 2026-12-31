@@ -146,6 +146,13 @@ are in [examples/][examples].
 - [Roadmap][roadmap] and [changelog][changes]
 - [Contributing][setup] and [reporting a vulnerability][security]
 
+## Use of AI
+
+ThreatWeaver is developed with the help of AI coding agents. The maintainer
+makes the design decisions, reviews the changes and is responsible for the
+result. The [decisions][decisions] and the
+[tests behind each requirement][trace] are in the repository.
+
 ## License
 
 Licensed under the [Apache License, Version 2.0][license].
@@ -163,6 +170,7 @@ Licensed under the [Apache License, Version 2.0][license].
 [setup]: https://github.com/Gronner/ThreatWeaver/blob/main/CONTRIBUTING.md
 [examples]: https://github.com/Gronner/ThreatWeaver/blob/main/examples/README.md
 [requirements]: https://github.com/Gronner/ThreatWeaver/blob/main/docs/requirements/stakeholder-requirements.md
+[trace]: https://github.com/Gronner/ThreatWeaver/blob/main/docs/requirements/requirement-trace.md
 [design]: https://github.com/Gronner/ThreatWeaver/blob/main/docs/design/README.md
 [decisions]: https://github.com/Gronner/ThreatWeaver/blob/main/docs/adr/README.md
 [roadmap]: https://github.com/Gronner/ThreatWeaver/blob/main/docs/roadmap.md
