@@ -81,10 +81,16 @@ html_title = f"{project} {version_name}"
 html_copy_source = False
 html_static_path = ["static"]
 html_css_files = ["reference.css"]
+html_favicon = "static/favicon.ico"
 # The page stands alone, so its navigation would be empty.
 html_sidebars: dict[str, list[str]] = {"licenses": []}
 html_theme_options = {
-    "logo": {"text": project},
+    # The README shows the same file, from its place on `main`.
+    "logo": {
+        "text": project,
+        "image_light": "_static/logo.svg",
+        "image_dark": "_static/logo.svg",
+    },
     "github_url": "https://github.com/Gronner/ThreatWeaver",
     "navbar_end": ["version-switcher", "theme-switcher", "navbar-icon-links"],
     # scripts/docs_site.py writes the file next to the versions. It isn't there
