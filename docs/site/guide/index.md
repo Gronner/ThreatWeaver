@@ -33,6 +33,7 @@ template
 properties
 rules
 rating
+element-types
 ```
 
 ```{toctree}

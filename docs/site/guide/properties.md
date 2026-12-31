@@ -34,4 +34,8 @@ knows whether the API limits attempts.
 On the instance, `api.props.limited` is the value we supplied. On the class,
 `LockerProps.limited` is an expression a rule can evaluate for each API.
 
+This is the short version. [Create your own element types](element-types.md)
+covers data stores and assets, required properties and types that build on each
+other.
+
 Next: [Add a rule to the profile](rules.md).

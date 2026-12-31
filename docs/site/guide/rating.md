@@ -91,3 +91,5 @@ Now the last cell of the matrix produces an urgent risk and the check finds it.
 
 For cases a matrix can't describe, see the
 [rating reference](../reference/rating.md).
+
+Next: [Create your own element types](element-types.md).
