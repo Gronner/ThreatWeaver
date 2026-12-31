@@ -443,14 +443,44 @@ def test_the_pages_workflow_writes_nothing_but_the_site() -> None:
         job: set(re.findall(r"^      ([\w-]+): write$", text, re.MULTILINE))
         for job, text in jobs.items()
     }
-    assert writing == {"site": set(), "deploy": {"pages", "id-token"}}
-    # A run for a release has the tag as its ref, but `/latest/` is main.
+    assert writing == {
+        "start": {"actions"},
+        "site": set(),
+        "deploy": {"pages", "id-token"},
+    }
+    # The job that can start workflows runs no code of the repository.
+    assert "uses:" not in jobs["start"]
+    # A manual run can have another ref, but `/latest/` is main.
     assert re.search(r"^          ref: main$", jobs["site"], re.MULTILINE)
     # What is published is never built from a cache.
     assert CACHE_SETTING.findall(jobs["site"]) == [
         ("cache", "false"),
         ("enable-cache", "false"),
     ]
+
+
+def test_a_published_release_deploys_the_site_from_a_run_on_main() -> None:
+    # GitHub Pages drops deployments from the event `release` and reports
+    # success, so that event may only start another run.
+    pages = ROOT / ".github" / "workflows" / "pages.yaml"
+    triggers = text_of(pages).split("\njobs:\n", 1)[0]
+    release = "\n  release:\n    types:\n      - published\n  workflow_dispatch:\n"
+    assert release in triggers
+    jobs = jobs_of(pages)
+    assert re.search(
+        r"^    if: github\.event_name == 'release' && ", jobs["start"], re.MULTILINE
+    )
+    assert "gh workflow run pages.yaml --ref main " in jobs["start"]
+    assert re.search(
+        r"^    if: github\.event_name != 'release' && ", jobs["site"], re.MULTILINE
+    )
+    # It is skipped together with `site`.
+    assert re.search(r"^    needs: site$", jobs["deploy"], re.MULTILINE)
+    assert not re.search(r"^    if:", jobs["deploy"], re.MULTILINE)
+    # The tag of the release gets to the run that needs it.
+    assert "RELEASE: ${{ github.event.release.tag_name }}\n" in jobs["start"]
+    assert '--raw-field "release=${RELEASE}"' in jobs["start"]
+    assert "PUBLISHED: ${{ inputs.release }}\n" in jobs["site"]
 
 
 def test_the_audit_covers_the_documentation_tools() -> None:

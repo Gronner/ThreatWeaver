@@ -5,6 +5,11 @@ name: pages
 # assembles the whole site from the current main and the published releases, so
 # it doesn't matter if one is skipped or repeated. Nothing is written to the
 # repository. Pull requests only build the documentation (ci.yaml).
+#
+# GitHub Pages drops a deployment from the event `release` if its commit was
+# deployed before, and still reports success
+# (https://github.com/actions/deploy-pages/issues/383). So a published release
+# only starts a second run of this workflow on main, which deploys.
 on:
   push:
     branches:
@@ -13,6 +18,11 @@ on:
     types:
       - published
   workflow_dispatch:
+    inputs:
+      release:
+        description: Tag of a release that was just published (can be empty).
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -27,9 +37,24 @@ env:
   UV_LOCKED: "1"
 
 jobs:
+  start:
+    name: Start a run on main
+    if: github.event_name == 'release' && github.repository == 'Gronner/ThreatWeaver'
+    runs-on: ubuntu-latest
+    permissions:
+      # Starts the run. This job checks out nothing and runs no other code.
+      actions: write
+    steps:
+      - name: Start
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE: ${{ github.event.release.tag_name }}
+        run: gh workflow run pages.yaml --ref main --raw-field "release=${RELEASE}"
+
   site:
     name: Assemble the site
-    if: github.repository == 'Gronner/ThreatWeaver'
+    if: github.event_name != 'release' && github.repository == 'Gronner/ThreatWeaver'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -37,7 +62,7 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Also for a release, whose own ref is its tag.
+          # Also for a manual run on another ref.
           ref: main
           persist-credentials: false
       - name: Setup toolchain
@@ -62,7 +87,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PUBLISHED: ${{ github.event.release.tag_name }}
+          PUBLISHED: ${{ inputs.release }}
         run: |
           directory=target/docs/releases
           mkdir -p "${directory}"
@@ -78,7 +103,7 @@ jobs:
               echo "::notice::Release ${tag} has no documentation."
             fi
           done < "${RUNNER_TEMP}/releases.txt"
-          # The list can lag behind the release that started this run.
+          # The list can lag behind the release that led to this run.
           if [[ -n "${PUBLISHED}" && ! -f "${directory}/docs-${PUBLISHED}.zip" ]]; then
             gh release download "${PUBLISHED}" --pattern "docs-${PUBLISHED}.zip" --dir "${directory}"
           fi
@@ -96,7 +121,7 @@ jobs:
     permissions:
       pages: write
       id-token: write
-    # Allows main and the release tags only (chapter 7.2).
+    # Allows main only (chapter 7.2).
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

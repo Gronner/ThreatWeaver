@@ -389,8 +389,13 @@ GitHub Pages serves the site at <https://gronner.github.io/ThreatWeaver/>:
   a notice in the log. That concerns 0.1.0-rc.1 and 0.0.1-m0.
 - Only the deployment has the permissions `pages: write` and `id-token: write`.
   No job can write to the repository.
-- A run that a published release starts has its tag as ref. The environment
-  `github-pages` therefore has to allow the release tags next to `main`.
+- A published release starts two runs: the first one, on its tag, only starts
+  the second one on `main`, which deploys the site. GitHub Pages drops a
+  deployment from the event `release` if its commit was deployed before, and
+  still reports success
+  ([issue](https://github.com/actions/deploy-pages/issues/383)). The job that
+  starts the second run has the permission `actions: write` and runs no code of
+  the repository.
 - If a documentation archive is lost, restore the original `docs-<version>.zip`
   after checking it against `SHA256SUMS` and its attestation, then start
   `pages.yaml` by hand. A new build is not a replacement for the attested file.
@@ -402,7 +407,7 @@ One-time setup, done by the maintainer:
 - Set the source of GitHub Pages to "GitHub Actions" (Settings, Pages). Until
   then, the deployment fails.
 - In the environment `github-pages`, allow deployments from the branch `main`
-  and from tags matching `[0-9]*.[0-9]*.[0-9]*`.
+  only.
 
 ### Dependency updates
 
