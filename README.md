@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Gronner/ThreatWeaver/main/docs/site/static/logo.svg" alt="The ThreatWeaver logo: a spider on its web" width="200">
+</p>
+
 # ThreatWeaver
 
 [![CI][ci-badge]][ci]
