@@ -91,6 +91,9 @@ Before you open one:
   result, and run `just ci`.
 - Add tests for what you changed, and update the documentation.
 
+You may use AI tools. Review what they write before you submit it: you have to
+understand it, answer questions about it and be allowed to contribute it.
+
 A pull request is merged when its checks pass, it is approved, all conversations
 are resolved and its branch is up to date with `main`. Rebase the branch for
 that, and don't merge `main` into it.
