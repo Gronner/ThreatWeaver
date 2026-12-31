@@ -115,7 +115,9 @@ analysis.report(
   number of elements below each other: in the default report, a hub with 12
   services has names of about 8 pt, one with 20 about 5 pt. Larger diagrams have
   to be zoomed in the PDF. In a custom template, the block `overview-diagram`
-  uses the width and height of the page or container it is in.
+  uses the width and height of the page or container it is in. Large diagrams
+  get no landscape page and no other direction of the layout, since that helps
+  some graphs and harms others.
 - Nodes with the same name show their ID below it. Arrow and boundary labels
   keep their names. A reference in a table adds the ID if the name alone is
   ambiguous. For example, only other nodes count for a flow endpoint, but a
