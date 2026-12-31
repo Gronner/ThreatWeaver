@@ -103,7 +103,7 @@ jobs:
           # Nothing is built here, cargo-deny has its own cache below.
           cache: false
       - name: Setup cargo-deny
-        uses: taiki-e/cache-cargo-install-action@9ee83daaa7b96a6fab930949ecf1122bba04a389 # v3.0.8
+        uses: taiki-e/cache-cargo-install-action@ff732f58f8cb7e73ed886cac63425e7da167a519 # v3.0.9
         with:
           tool: cargo-deny@0.22.3
       - name: Setup uv
@@ -139,7 +139,7 @@ jobs:
           cache-targets: false
           cache-bin: false
       - name: Setup cargo-about
-        uses: taiki-e/cache-cargo-install-action@9ee83daaa7b96a6fab930949ecf1122bba04a389 # v3.0.8
+        uses: taiki-e/cache-cargo-install-action@ff732f58f8cb7e73ed886cac63425e7da167a519 # v3.0.9
         with:
           tool: cargo-about@0.9.3
           # The binary is behind the `cli` feature.
