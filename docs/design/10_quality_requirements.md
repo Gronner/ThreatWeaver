@@ -55,9 +55,10 @@ phase measurements help explain the result; they have no targets of their own.
 
 **Target.** The median of `200-24/public` in `just bench analyze` is at most
 0.5 s. It was 0.302 s after the refactoring (December 23, 2026, revision
-`56ab0ab8`). The target adds 50% for variation between runs and is rounded up to
-the next tenth of a second. It doesn't cover `Analysis.report()`, which is
-measured separately and has no target.
+`56ab0ab8`). The target adds 50% to that for variation between runs and is
+rounded up to the next tenth of a second. For 1.0.0-rc.1, the median was 0.327 s
+(December 26, 2026, revision `2dc4826f`). The target doesn't cover
+`Analysis.report()`, which is measured separately and has no target.
 
 **Check before a release.** Run `just bench analyze` by hand on the idle
 reference machine, at the revision to be released, and compare the median with
