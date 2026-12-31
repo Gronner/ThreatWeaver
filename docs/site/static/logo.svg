@@ -51,14 +51,12 @@
       <path d="M868 520A176 154 0 0 1 516 520C546 604 612 634 692 634C772 634 838 604 868 520Z" fill="#3f7db5"/>
       <path d="M554 464C564 440 584 420 610 408" fill="none" stroke="#a9d0ef" stroke-width="17"/>
       <ellipse cx="692" cy="520" rx="176" ry="154" fill="none" stroke="#1b2b44" stroke-width="18"/>
-      <ellipse cx="622" cy="516" rx="46" ry="54" fill="#fff" stroke="#1b2b44" stroke-width="11"/>
-      <ellipse cx="622" cy="517" rx="34" ry="43" fill="#1b2b44"/>
-      <circle cx="612" cy="498" r="14" fill="#fff"/>
-      <circle cx="634" cy="534" r="7" fill="#fff"/>
-      <ellipse cx="762" cy="516" rx="46" ry="54" fill="#fff" stroke="#1b2b44" stroke-width="11"/>
-      <ellipse cx="762" cy="517" rx="34" ry="43" fill="#1b2b44"/>
-      <circle cx="752" cy="498" r="14" fill="#fff"/>
-      <circle cx="774" cy="534" r="7" fill="#fff"/>
+      <path d="M587.9 490.9A44 46 0 1 0 661.5 499.7Z" fill="#fff" stroke="#1b2b44" stroke-width="12"/>
+      <path d="M611.6 493.8A25 33 0 1 0 645.3 497.8Z" fill="#1b2b44"/>
+      <circle cx="618.8" cy="514" r="8" fill="#fff"/>
+      <path d="M722.5 499.7A44 46 0 1 0 796.1 490.9Z" fill="#fff" stroke="#1b2b44" stroke-width="12"/>
+      <path d="M738.7 497.8A25 33 0 1 0 772.4 493.8Z" fill="#1b2b44"/>
+      <circle cx="749.2" cy="514" r="8" fill="#fff"/>
       <g fill="#1b2b44">
         <circle cx="660" cy="428" r="16"/>
         <circle cx="724" cy="428" r="16"/>
@@ -67,12 +65,8 @@
         <circle cx="655" cy="422" r="6"/>
         <circle cx="719" cy="422" r="6"/>
       </g>
-      <g fill="#f58f8a">
-        <ellipse cx="574" cy="588" rx="25" ry="16"/>
-        <ellipse cx="810" cy="588" rx="25" ry="16"/>
-      </g>
-      <path d="M664 594L673 617L684 599ZM700 599L711 617L720 594Z" fill="#fff" stroke="#1b2b44" stroke-width="8"/>
-      <path d="M648 584Q692 612 736 584" fill="none" stroke="#1b2b44" stroke-width="11"/>
+      <path d="M654 592L668 630L684 597ZM700 597L716 630L730 592Z" fill="#fff" stroke="#1b2b44" stroke-width="8"/>
+      <path d="M640 588Q692 610 744 588" fill="none" stroke="#1b2b44" stroke-width="12"/>
     </g>
   </g>
 </svg>
