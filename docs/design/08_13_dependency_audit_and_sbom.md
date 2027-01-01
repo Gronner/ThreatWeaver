@@ -44,6 +44,18 @@ request, so a broken audit or SBOM build shows up before merging.
     XML parser. A custom template that loads a crafted CSL file can make
     report generation hang or run out of memory. Templates are code, so only
     templates from trusted sources should be used.
+- The expat 2.7.5 in the WebAssembly module of diagraph has 21 known CVEs (as of
+  January 2027), all fixed in expat 2.10.0. They are accepted until diagraph
+  updates it (risk R13). `just audit` can't see them, since expat is no crate.
+  Only Dependency-Track reports them, through the CPE in the SBOM. expat runs
+  for every diagram, because diagraph gives each label an HTML-like placeholder.
+  But only the width and the height in it vary, and the DOT of the core has only
+  quoted labels, so no text of the model reaches expat:
+  - 3 CVEs are in the command-line tool `xmlwf`, which isn't in the module;
+  - 11 need calls or XML features that Graphviz doesn't use or allow in a label,
+    e.g. parser calls from handlers, external entities or a DTD;
+  - 7 need crafted markup. Only a custom template that passes its own HTML-like
+    labels to diagraph can supply it.
 - The native module embeds the default template and its package alongside
   third-party resources: the fonts and the diagraph Typst package with its
   WebAssembly module (Graphviz, expat and emscripten's runtime). Only the
