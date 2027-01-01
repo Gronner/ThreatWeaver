@@ -55,7 +55,10 @@ request, so a broken audit or SBOM build shows up before merging.
   - 11 need calls or XML features that Graphviz doesn't use or allow in a label,
     e.g. parser calls from handlers, external entities or a DTD;
   - 7 need crafted markup. Only a custom template that passes its own HTML-like
-    labels to diagraph can supply it.
+    labels to diagraph can supply it. An update doesn't remove one of them,
+    CVE-2026-41080 (hash flooding), although scanners then report it as fixed:
+    the module has no source of random numbers, so the hash salt stays
+    predictable.
 - The native module embeds the default template and its package alongside
   third-party resources: the fonts and the diagraph Typst package with its
   WebAssembly module (Graphviz, expat and emscripten's runtime). Only the
