@@ -19,17 +19,6 @@ done and what is missing. The library itself has all features of v1. The
 1.0.0 is the first final release. From then on, the
 [stability policy](design/08_14_stability.md) applies.
 
-The notes of 1.0.0 need the section "Before you update" from the
-[notes of 1.0.0-rc.1](https://github.com/Gronner/ThreatWeaver/releases/tag/1.0.0-rc.1),
-adapted to 1.0.0, since the changelog leaves these out:
-
-- a report can need a font with `fonts=`;
-- the full texts of the breaking changes `63b8b8b` (undeclared properties) and
-  `a66733e` (categories as enum members);
-- the breaking changes that aren't marked as such.
-
-Remove this list when 1.0.0 is published.
-
 ## Maintenance with a deadline
 
 | Item | Due | Description | Notes |
